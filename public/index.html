@@ -4994,6 +4994,12 @@ body.has-tb.has-eb #toasts,body.has-tb.has-eb #updbar{top:86px}
   .kk-dir { font-size: 28px; color: var(--muted); }
   .kk-acts { min-height: 34px; display: flex; align-items: center; } .kk-acts .mine { color: var(--accent); font-weight: 700; font-size: 13.5px; }
   .kk-hand { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; max-width: 100%; padding: 0 8px; } .kk-hand .kk { --w: clamp(46px, 11vw, 62px); }
+  .hero-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 10px; }
+  .hero-it { margin: 0; border-radius: 12px; overflow: hidden; background: var(--card); border: 1px solid var(--line); display: flex; flex-direction: column; }
+  .hero-it img { width: 100%; aspect-ratio: 1200 / 560; object-fit: cover; display: block; background: #0b0b0e; }
+  .hero-it figcaption { display: flex; align-items: center; gap: 6px; padding: 6px 6px 6px 10px; min-height: 40px; font-size: 13px; font-weight: 700; } .hero-it figcaption span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .hero-it figcaption small { color: var(--muted); font-weight: 600; padding-right: 6px; }
+  .hero-add { align-items: center; justify-content: center; gap: 6px; min-height: 124px; border-style: dashed; color: var(--muted); cursor: pointer; font-weight: 700; font-size: 13px; } .hero-add:hover, .hero-add:focus-visible { color: var(--accent); border-color: var(--accent); outline: none; }
   /* satranç */
   .sc-cq { width: 100%; height: 100%; container: sc / size; }
   .sc-wrap { --sz: min(calc(100cqh - 64px), calc(100cqw - 200px), 640px); width: 100%; height: 100%; display: flex; gap: 16px; align-items: center; justify-content: center; }
@@ -22068,15 +22074,43 @@ function adminPanel(el, sub = 'overview') {
         ${h.lastErr ? `<div class="mail-err"><b>Son hata (${ago(h.lastErrAt)}):</b> ${esc(h.lastErr)}</div>` : ''}
         ${h.log?.length ? `<details class="adm-adv"><summary>Son gönderimler (${h.log.length})</summary><div class="mail-log">${h.log.map(x => `<div class="${x.ok ? 'ok' : 'bad'}"><span>${ago(x.at)}</span><span>${esc(x.kind)}</span><span>${esc(x.to)}</span><span>${x.ok ? 'gönderildi' : esc(x.err || 'hata')}</span></div>`).join('')}</div></details>` : ''}`; })()}
       <ol class="steps"><li><b>kankahq1@gmail.com</b> gibi bir Gmail hesabında <b>2 adımlı doğrulama</b>yı aç.</li><li><a href="https://myaccount.google.com/apppasswords" target="_blank" style="color:var(--accent)">myaccount.google.com/apppasswords</a> adresinde "Kanka" adıyla bir <b>uygulama şifresi</b> oluştur (16 harf).</li><li>Aşağıya yapıştır, kaydet ve test et. Gmail günde 500 e-posta gönderir, beta için fazlasıyla yeter.</li></ol>
-      <div class="st-field st-2"><div><label>Gönderen Gmail adresi</label><input class="field" id="m-user" value="${esc(c.user || '')}" placeholder="kankahq1@gmail.com" style="margin:0"></div>
+      <div class="st-field st-2"><div><label>Gönderen Gmail adresi</label><input class="field" id="m-user" value="${esc(c.user || 'kankahq1@gmail.com')}" placeholder="kankahq1@gmail.com" style="margin:0"></div>
         <div><label>Uygulama şifresi</label><input class="field" id="m-pass" type="password" placeholder="${c.hasPass ? '•••• kayıtlı (değiştirmek için yaz)' : 'abcd efgh ijkl mnop'}" style="margin:0"></div></div>
       <div class="st-field"><label>Site adresi (e-postadaki linkler buna gider)</label><input class="field" id="m-url" value="${esc(c.url && !/sslip/.test(c.url) ? c.url : PUB)}"></div>
       <details class="adm-adv"><summary>Gmail dışı bir SMTP kullan</summary><div class="st-field st-2"><div><label>SMTP sunucusu</label><input class="field" id="m-host" value="${esc(c.host || '')}" placeholder="boş = Gmail" style="margin:0"></div><div><label>Port</label><input class="field" id="m-port" type="number" value="${c.port || 465}" style="margin:0"></div></div></details>
       <div class="rowb" style="justify-content:flex-start"><button class="primary" id="m-save" style="width:auto;padding:11px 20px">Kaydet</button><button class="btns2" id="m-test">${ic('send')} Test e-postası gönder</button></div></div>
+      <div class="adm-box" id="hero-box"><p class="hint">Yükleniyor…</p></div>
       <div class="adm-box" id="bulk-box"><p class="hint">Yükleniyor…</p></div>`;
-    bulkBox(el);
+    heroBox(el); bulkBox(el);
     $('#m-save').onclick = () => socket.emit('adminMail', { set: { user: $('#m-user').value, pass: $('#m-pass').value, url: $('#m-url').value, host: $('#m-host').value, port: $('#m-port').value } }, x => x.error ? toast(x.error) : (toast('Kaydedildi'), adminPanel(el, 'mail')));
     $('#m-test').onclick = () => { $('#m-test').classList.add('busy'); socket.emit('adminMail', { test: true }, x => { $('#m-test')?.classList.remove('busy'); toast(x.error ? x.error : `Test e-postası ${x.to} adresine gönderildi 🎉`, null, false, { type: x.error ? 'err' : 'ok' }); adminPanel(el, 'mail'); }); };
+  });
+}
+
+// E-posta kapak görselleri: hazır olanlar (public/mail) + panelden yüklenenler. Yüklerken 1200 px genişliğe küçültülüp JPEG yapılır.
+function heroBox(el) {
+  const box = $('#hero-box'); if (!box) return;
+  socket.emit('adminMailHero', {}, r => {
+    if (!$('#hero-box')) return;
+    if (r.error) return box.innerHTML = `<p class="hint">${esc(r.error)}</p>`;
+    box.innerHTML = `<h4 style="margin:0 0 6px">${ic('image')}Kapak görselleri</h4>
+      <p class="hint" style="margin:0 0 12px">E-postaların en üstündeki büyük görsel. Hazır olanlar sistem e-postalarında kullanılıyor (şifre ve giriş: güvenlik, bekleme listesi: davet). Toplu duyuru için kendi görselini yükleyebilirsin: en iyi <b>1200 × 560 px</b>, yatay.</p>
+      <div class="hero-grid">${r.heroes.map(h => `<figure class="hero-it"><img src="${esc(h.url)}" alt="" loading="lazy"><figcaption><span>${esc(h.name)}</span>${h.builtin ? '<small>Hazır</small>' : `<button class="ibtn" data-hdel="${esc(h.key.slice(2))}" aria-label="${esc(h.name)} kapağını sil" title="Sil">${ic('trash')}</button>`}</figcaption></figure>`).join('')}
+        <label class="hero-it hero-add" tabindex="0" role="button" aria-label="Kapak görseli yükle">${ic('plus')}<span>Görsel yükle</span><input type="file" id="hero-f" accept="image/jpeg,image/png,image/webp" hidden></label></div>`;
+    box.querySelectorAll('[data-hdel]').forEach(b => b.onclick = () => { if (!confirm('Bu kapak silinsin mi?')) return; socket.emit('adminMailHero', { act: 'del', id: b.dataset.hdel }, x => { if (x.error) return toast(x.error, null, false, { type: 'err' }); heroBox(el); bulkBox(el); }); });
+    const add = box.querySelector('.hero-add'); add.onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); $('#hero-f').click(); } };
+    $('#hero-f').onchange = async e => {
+      const f = e.target.files?.[0]; if (!f) return;
+      const name = prompt('Kapağın adı (panelde böyle görünecek):', f.name.replace(/\.[^.]+$/, '').slice(0, 60)); if (name === null) return;
+      add.classList.add('busy');
+      try {
+        const img = await createImageBitmap(f), w = Math.min(1200, img.width), h = Math.round(img.height * w / img.width);
+        const c = document.createElement('canvas'); c.width = w; c.height = h; c.getContext('2d').drawImage(img, 0, 0, w, h);
+        const data = c.toDataURL('image/jpeg', 0.86);
+        socket.emit('adminMailHero', { act: 'add', data, name }, x => { add.classList.remove('busy'); if (x.error) return toast(x.error, null, false, { type: 'err' }); toast('Kapak eklendi, toplu duyuruda seçebilirsin', null, false, { type: 'ok' }); heroBox(el); bulkBox(el); });
+        if (h / w > 0.75) toast('Görsel çok uzun; e-postada üstte büyük yer kaplar. Yatay (1200 × 560) daha iyi durur.');
+      } catch { add.classList.remove('busy'); toast('Görsel okunamadı', null, false, { type: 'err' }); }
+    };
   });
 }
 
