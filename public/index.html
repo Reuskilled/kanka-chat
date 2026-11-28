@@ -343,7 +343,7 @@
   #voicebar .vt { font-size: 13px; font-weight: 800; color: var(--green); }
   #voicebar .vc { font-size: 12px; color: var(--muted); margin-bottom: 8px; }
   #voicebar .btns { display: flex; gap: 6px; }
-  #voicebar .btns button { flex: 1; padding: 7px; border-radius: 10px; background: var(--hover); font-weight: 800; font-size: 13px; }
+  #voicebar .btns button { flex: 1 1 0; min-width: 0; padding: 7px 0; border-radius: 10px; background: var(--hover); font-weight: 800; font-size: 13px; }
   #voicebar .btns .leave { background: #4a2020; color: #ffb3b3; }
   .ibtn { width: 34px; height: 34px; border-radius: 10px; display: flex; align-items: center; justify-content: center; color: var(--muted); }
   .ibtn:hover { background: var(--hover); color: var(--ink); }
@@ -4478,7 +4478,6 @@ body.has-tb.has-eb #toasts,body.has-tb.has-eb #updbar{top:86px}
   #sbf-wave { width: 100%; height: 70px; border-radius: 10px; background: var(--hover); margin: 10px 0 6px; display: block; }
   .sbf-row { display: grid; grid-template-columns: 96px 1fr 58px; gap: 10px; align-items: center; font-size: 13px; color: var(--muted); margin: 6px 0; } .sbf-row input { accent-color: var(--accent); } .sbf-row em { font-style: normal; text-align: right; color: var(--ink); }
   .sbf-2 { display: grid; grid-template-columns: 64px 1fr; gap: 8px; margin-top: 10px; } .sbf-2 .field { margin: 0; } #sbf-emoji { text-align: center; font-size: 18px; }
-  #vsb, #vpno { flex: 0 0 auto; }
   .px-svg { image-rendering: pixelated; shape-rendering: crispEdges; display: inline-block; vertical-align: middle; flex-shrink: 0; }
   .stag { --tc: #c8ff00; --tc2: #4aa8ff; position: relative; overflow: hidden; display: inline-flex; align-items: center; gap: 4px; margin-left: 6px; padding: 1.5px 6px 1.5px 4px; border-radius: 6px; font-weight: 800; font-size: 10.5px; line-height: 1.45; letter-spacing: .04em; color: var(--tc); background: color-mix(in srgb, var(--tc) 15%, transparent); border: 1px solid color-mix(in srgb, var(--tc) 42%, transparent); vertical-align: middle; cursor: pointer; white-space: nowrap; flex: none; user-select: none; transition: background .14s ease, transform .14s ease, box-shadow .14s ease; }
   .stag:hover { background: color-mix(in srgb, var(--tc) 25%, transparent); transform: translateY(-.5px); } .stag i { font-style: normal; font-size: 11px; line-height: 1; display: inline-flex; align-items: center; }
@@ -6353,6 +6352,7 @@ html.native input, html.native textarea, html.native [contenteditable], html.nat
   @keyframes vcPop { from { transform: scale(1.8); opacity: 0; } to { transform: scale(1); opacity: 1; } }
   @keyframes vcIn { from { opacity: 0; } }
   .sb-instr { display: flex; align-items: center; gap: 10px; width: calc(100% - 24px); margin: 0 12px 10px; padding: 10px 12px; border-radius: 12px; background: linear-gradient(135deg, var(--accent-soft), transparent); border: 1px solid var(--line); text-align: left; font-size: 20px; }
+  .sb-mute.on { color: #ff8a8a; background: rgba(255,90,90,.14); } .sb-offn { color: #ffb3b3; }
   .sb-instr span { flex: 1; display: grid; font-size: 13px; } .sb-instr small { color: var(--muted); font-size: 11.5px; } .sb-instr .ic { transform: rotate(-90deg); width: 16px; color: var(--muted); }
   .ins-pop { position: fixed; left: 50%; bottom: 96px; transform: translateX(-50%); width: min(720px, calc(100vw - 20px)); z-index: 120; padding-bottom: 12px; }
   .ins-pop.sheet { left: 0; right: 0; bottom: 0; transform: none; width: auto; }
@@ -6431,7 +6431,7 @@ html.native input, html.native textarea, html.native [contenteditable], html.nat
     <div id="side-list"></div>
     <div id="me">
       <div id="voicebar"><div class="vt"><svg class="ic " viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9z"/><path d="M16.5 9a4 4 0 0 1 0 6M19.5 6a8 8 0 0 1 0 12"/></svg>Sesli bağlı<span id="vtime" class="vtime"></span><span id="vq" class="vq" role="button" tabindex="0" aria-label="Ses bağlantısı ayrıntıları" hidden><svg viewBox="0 0 16 14" aria-hidden="true"><rect x="0" y="9" width="3.4" height="5" rx="1"/><rect x="6.3" y="5" width="3.4" height="9" rx="1"/><rect x="12.6" y="0" width="3.4" height="14" rx="1"/></svg><em></em></span></div><div class="vc" id="vname"></div>
-        <div class="btns"><button type="button" class="vb-chat2" aria-label="Oda sohbeti" id="vb-chat" title="Bu sesli odanın yazı sohbeti"><svg class="ic " viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v11H8l-4 4z"/></svg></button><button id="vcam" title="Kamera" aria-label="Kamera"><svg class="ic " viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="6" width="14" height="12" rx="3"/><path d="m16 10 6-3v10l-6-3"/></svg></button><button id="vscreen" title="Ekran paylaş" aria-label="Ekran paylaş"><svg class="ic " viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="4" width="20" height="13" rx="2"/><path d="M8 21h8M12 17v4M9 10.5l3-3 3 3M12 7.5V13"/></svg></button><button id="var" title="Kanka Arena" aria-label="Kanka Arena" data-arcount=""><svg class="ic " viewBox="0 0 24 24" aria-hidden="true"><rect x="2.5" y="7" width="19" height="11" rx="5.5"/><path d="M7 10.5v4M5 12.5h4M15.5 11.5h.01M18 13.5h.01"/></svg></button><button id="vsb" title="Ses paneli" aria-label="Ses paneli" data-sbopen><svg class="ic " viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7.5" height="7.5" rx="2"/><rect x="13.5" y="3" width="7.5" height="7.5" rx="2"/><rect x="3" y="13.5" width="7.5" height="7.5" rx="2"/><path d="M15 15.5v3M17.25 14v6M19.5 16v2"/></svg></button><button id="vpno" title="Piyano ve enstrümanlar (odadakiler de duyar)" aria-label="Piyano ve enstrümanlar"><svg class="ic " viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M7.5 5v8M12 5v8M16.5 5v8M7.5 13v6M12 13v6M16.5 13v6"/></svg></button><button class="leave" id="vleave" title="Ayrıl" aria-label="Sesli odadan ayrıl"><svg class="ic " viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 14.5c-1-1-1-2.5 0-3.5 4.7-4.2 12.3-4.2 17 0 1 1 1 2.5 0 3.5l-1.6 1.2c-.6.5-1.5.4-2-.2l-1-1.4a1.6 1.6 0 0 1-.3-1.3l.3-1.2c-2-.7-4.8-.7-6.8 0l.3 1.2c.1.5 0 1-.3 1.3l-1 1.4c-.5.6-1.4.7-2 .2z"/></svg></button><button id="vns" hidden title="Gürültü engelleme" aria-label="Gürültü engelleme"><svg class="ic " viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h2M7 8v8M11 5v14M15 9v6M19 11v2M21 12h0"/></svg></button></div></div>
+        <div class="btns"><button type="button" class="vb-chat2" aria-label="Oda sohbeti" id="vb-chat" title="Bu sesli odanın yazı sohbeti"><svg class="ic " viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v11H8l-4 4z"/></svg></button><button id="vcam" title="Kamera" aria-label="Kamera"><svg class="ic " viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="6" width="14" height="12" rx="3"/><path d="m16 10 6-3v10l-6-3"/></svg></button><button id="vscreen" title="Ekran paylaş" aria-label="Ekran paylaş"><svg class="ic " viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="4" width="20" height="13" rx="2"/><path d="M8 21h8M12 17v4M9 10.5l3-3 3 3M12 7.5V13"/></svg></button><button id="var" title="Kanka Arena" aria-label="Kanka Arena" data-arcount=""><svg class="ic " viewBox="0 0 24 24" aria-hidden="true"><rect x="2.5" y="7" width="19" height="11" rx="5.5"/><path d="M7 10.5v4M5 12.5h4M15.5 11.5h.01M18 13.5h.01"/></svg></button><button id="vsb" title="Ses paneli" aria-label="Ses paneli" data-sbopen><svg class="ic " viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7.5" height="7.5" rx="2"/><rect x="13.5" y="3" width="7.5" height="7.5" rx="2"/><rect x="3" y="13.5" width="7.5" height="7.5" rx="2"/><path d="M15 15.5v3M17.25 14v6M19.5 16v2"/></svg></button><button class="leave" id="vleave" title="Ayrıl" aria-label="Sesli odadan ayrıl"><svg class="ic " viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 14.5c-1-1-1-2.5 0-3.5 4.7-4.2 12.3-4.2 17 0 1 1 1 2.5 0 3.5l-1.6 1.2c-.6.5-1.5.4-2-.2l-1-1.4a1.6 1.6 0 0 1-.3-1.3l.3-1.2c-2-.7-4.8-.7-6.8 0l.3 1.2c.1.5 0 1-.3 1.3l-1 1.4c-.5.6-1.4.7-2 .2z"/></svg></button><button id="vns" hidden title="Gürültü engelleme" aria-label="Gürültü engelleme"><svg class="ic " viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h2M7 8v8M11 5v14M15 9v6M19 11v2M21 12h0"/></svg></button></div></div>
       <div class="row1"><div id="me-av"></div><div><div class="n" id="me-name"></div><div class="s" id="me-lvl"></div></div>
         <button class="ibtn mebtn" id="mute" title="Sustur" aria-label="Mikrofon"><svg class="ic " viewBox="0 0 24 24" aria-hidden="true"><rect class="v-mic-body" x="9" y="2.5" width="6" height="11" rx="3"/><path class="v-mic-arc" d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21M9 21h6"/></svg></button><button class="ibtn mebtn" id="deaf" title="Hoparlörü kapat" aria-label="Hoparlörü kapat"><svg class="ic " viewBox="0 0 24 24" aria-hidden="true"><path class="v-hs-band" d="M4 14v-2a8 8 0 0 1 16 0v2"/><rect class="v-hs-cup l" x="3" y="13.5" width="4.5" height="7" rx="2"/><rect class="v-hs-cup r" x="16.5" y="13.5" width="4.5" height="7" rx="2"/></svg></button><button class="ibtn" id="settings" title="Ayarlar" aria-label="Ayarlar"><svg class="ic " viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M2 12h3M19 12h3M4.9 19.1 7 17M17 7l2.1-2.1"/><circle cx="12" cy="12" r="7"/></svg></button></div>
     </div>
@@ -14484,7 +14484,7 @@ function voicePop(n, anchor, chId) {
     if (matchMedia('(pointer: fine)').matches) setTimeout(() => $('#vp-q')?.focus(), 50);
   }
 }
-document.addEventListener('click', e => { if (!inside(e, '.vpop, .vuser, #members .mem, .row[data-au] .wname, .row[data-au] > .av')) closeVPop(); });
+document.addEventListener('click', e => { if (!inside(e, '.vpop, .vuser, #members .mem, .row[data-au] .wname, .row[data-au] > .av, [data-sbopen], #vd-sb')) closeVPop(); }); // panel açan tuşun tıklaması paneli hemen geri kapatmasın
 document.addEventListener('keydown', e => { if (e.key === 'Escape') closeVPop(); });
 socket.on('voiceFlags', f => { S.vflags = f || {}; if (S.view === 'server' && S.server) renderSide(); pushOverlay(); });
 
@@ -15378,6 +15378,12 @@ socket.on('voiceLeft', sid => {
 // Favoriler, susturulan kişiler ve panel ses seviyesi bu cihazda tutulur.
 const sbFav = new Set(JSON.parse(store.get('kanka-sbfav') || '[]')), sbMute = new Set(JSON.parse(store.get('kanka-sbmute') || '[]'));
 const sbSave = () => { store.set('kanka-sbfav', JSON.stringify([...sbFav])); store.set('kanka-sbmute', JSON.stringify([...sbMute])); };
+// Başkalarının ses paneli ve enstrüman seslerini tek tıkla sustur (sadece senin için)
+const sbOff = () => store.get('kanka-sboff') === '1';
+function sbOffSet(v) { store.set('kanka-sboff', v ? '1' : null); toast(v ? 'Panel ve enstrüman seslerini artık duymayacaksın' : 'Panel ve enstrüman seslerini yine duyacaksın'); }
+const sbMuteBtn = () => `<button class="ibtn sb-mute ${sbOff() ? 'on' : ''}" data-sbmute aria-pressed="${sbOff()}" aria-label="${sbOff() ? 'Panel seslerini aç' : 'Panel seslerini sustur'}" title="${sbOff() ? 'Susturuldu: kimsenin panel ve enstrüman sesini duymuyorsun. Açmak için tıkla' : 'Başkalarının panel ve enstrüman seslerini sustur'}">${ic(sbOff() ? 'volumeoff' : 'volume')}</button>`;
+const sbOffNote = () => sbOff() ? `<p class="sb-note sb-offn">${ic('volumeoff')}Panel ve enstrüman seslerini susturdun. Başkaları çalınca duymazsın.</p>` : '';
+function sbMuteWire(p, redraw) { p.querySelector('[data-sbmute]')?.addEventListener('click', () => { sbOffSet(!sbOff()); redraw(); }); }
 const sbVol = () => { const v = parseFloat(store.get('kanka-sbvol')); return isNaN(v) ? 0.7 : v; };
 const sbKey = (srvId, x) => x.def ? x.id : srvId + '|' + x.id;
 const sbPlaying = new Set();
@@ -15387,7 +15393,7 @@ function sbAudio(url, vol) {
   a.play().catch(() => sbPlaying.delete(a)); return a;
 }
 socket.on('sbPlay', d => {
-  if (!myVoice || deaf || store.get('kanka-sboff') === '1' || sbMute.has(d.by) || uMuted.has(d.by)) return;
+  if (!myVoice || deaf || sbOff() || sbMute.has(d.by) || uMuted.has(d.by)) return;
   if (sbPlaying.size >= 4) return; // aynı anda en fazla 4 ses
   sbAudio(d.url, (d.vol ?? 0.8) * sbVol());
   document.querySelectorAll(`[data-vu="${CSS.escape(d.by)}"]`).forEach(el => {
@@ -15415,9 +15421,9 @@ function openSoundboard(anchor) {
     const sec = (t, items, extra = '') => items.length || extra ? `<h6>${t}</h6><div class="sb-grid">${items.map(tile).join('')}${extra}</div>` : '';
     const favs = all.filter(o => sbFav.has(sbKey(o.g?.srv.id, o.x))).filter(match);
     const cg = groups.find(g => !g.other);
-    p.innerHTML = `<div class="sb-head"><b>${ic('sboard')}Ses paneli</b><label class="sb-vol" title="Panel sesleri ses seviyesi (sadece senin için)">${ic('volume')}<input type="range" min="0" max="1" step="0.05" value="${sbVol()}" aria-label="Panel ses seviyesi"></label><button class="ibtn" id="sb-more" aria-label="Ayarlar">${ic('more')}</button><button class="ibtn" id="sb-x" aria-label="Kapat">${ic('x')}</button></div>
+    p.innerHTML = `<div class="sb-head"><b>${ic('sboard')}Ses paneli</b><label class="sb-vol" title="Panel sesleri ses seviyesi (sadece senin için)">${ic('volume')}<input type="range" min="0" max="1" step="0.05" value="${sbVol()}" aria-label="Panel ses seviyesi"></label>${sbMuteBtn()}<button class="ibtn" id="sb-more" aria-label="Ayarlar">${ic('more')}</button><button class="ibtn" id="sb-x" aria-label="Kapat">${ic('x')}</button></div>${sbOffNote()}
       <button class="sb-instr" id="sb-count">⏱️<span><b>Ekip geri sayımı</b><small>Soygun, baskın, maç başı · odadaki herkesin ekranında aynı anda</small></span>${ic('chevron')}</button>
-      <button class="sb-instr" id="sb-instr">🎸<span><b>Enstrüman çal</b><small>Gitar, piyano, bas, davul, synth · odadaki herkes duyar</small></span>${ic('chevron')}</button>
+      <button class="sb-instr" id="sb-instr">🎹<span><b>Piyano ve enstrümanlar</b><small>Piyano, gitar, bas, davul, synth · odadaki herkes duyar</small></span>${ic('chevron')}</button>
       <div class="sb-search">${ic('search')}<input placeholder="Ses ara" value="${esc(q)}" aria-label="Ses ara"></div>
       ${!inV ? `<p class="sb-note">${ic('info')}Sesli bir odaya girince çaldığın sesleri odadaki herkes duyar. Şimdilik sadece sen dinlersin.</p>` : !can ? `<p class="sb-note">${ic('lock')}Bu odada ses panelini kullanma iznin yok. Sesleri sadece sen dinleyebilirsin.</p>` : ''}
       <div class="sb-in vp-in">${sec(`${ic('star')} Favoriler`, favs)}
@@ -15446,12 +15452,12 @@ function openSoundboard(anchor) {
     });
     const si = p.querySelector('.sb-search input'); si.oninput = () => { q = si.value.trim().toLocaleLowerCase('tr'); const pos = si.selectionStart; draw(); const n = p.querySelector('.sb-search input'); n.focus(); n.setSelectionRange(pos, pos); };
     p.querySelector('.sb-vol input').oninput = e => store.set('kanka-sbvol', e.target.value);
-    $('#sb-x').onclick = closeSoundboard;
+    $('#sb-x').onclick = closeSoundboard; sbMuteWire(p, draw);
     $('#sb-instr').onclick = () => { closeSoundboard(); openInstrument(); };
     $('#sb-count').onclick = e => { const r = e.currentTarget.getBoundingClientRect(); ctxMenu(r.left, r.bottom + 6, VC_PRESETS.map(([t, l, n]) => ({ t: `${t} · ${n} sn`, icon: 'clock', act: () => vCountStart(n, l) })), 'Geri sayım'); };
     if ($('#sb-add')) $('#sb-add').onclick = () => { closeSoundboard(); sbAddForm(cur); };
     $('#sb-more').onclick = e => { const r = e.currentTarget.getBoundingClientRect(), off = store.get('kanka-sboff') === '1', items = [
-      { t: off ? 'Panel seslerini duy' : 'Panel seslerini hiç duyma', icon: off ? 'volume' : 'volumeoff', act: () => { store.set('kanka-sboff', off ? null : '1'); toast(off ? 'Panel seslerini duyacaksın' : 'Kimsenin panel sesini duymayacaksın'); } }];
+      { t: off ? 'Panel seslerini duy' : 'Panel seslerini hiç duyma', icon: off ? 'volume' : 'volumeoff', act: () => { sbOffSet(!off); p._draw?.(); } }];
       if (sbMute.size) items.push({ t: `Susturduklarını aç (${sbMute.size})`, icon: 'users', act: () => { sbMute.clear(); sbSave(); toast('Herkesin panel seslerini yeniden duyacaksın'); } });
       if (S.entrySound) items.push({ t: 'Giriş sesimi kaldır', icon: 'door', act: () => socket.emit('sbEntry', null, () => { S.entrySound = null; draw(); }) });
       if (cur && perm(cur, 'manageSounds') && !cur.public) items.push('-', { t: cur.sbAll !== false ? 'Sadece yetkililer ses eklesin' : 'Herkes ses ekleyebilsin', icon: 'shield', act: () => socket.emit('sbSettings', { serverId: cur.id, all: cur.sbAll === false }, r => r?.error ? toast(r.error) : toast(cur.sbAll === false ? 'Artık herkes ses ekleyebilir' : 'Artık sadece "Ses panelini yönet" yetkisi olanlar ses ekler')) });
@@ -15517,7 +15523,7 @@ function drumHit(ac, out, n, amp, t) {
   else { const ns = noiseSrc(ac, 1.2), hp = ac.createBiquadFilter(); hp.type = n === 51 ? 'bandpass' : 'highpass'; hp.frequency.value = n === 51 ? 6000 : 7000; ns.connect(hp); env(hp, n === 49 ? 0.5 : 0.35, n === 42 ? 0.06 : n === 46 ? 0.35 : n === 51 ? 0.5 : 1.1); ns.start(t); }
 }
 socket.on('instr', d => {
-  if (!myVoice || deaf || store.get('kanka-sboff') === '1' || sbMute.has(d.name) || uMuted.has(d.name)) return;
+  if (!myVoice || deaf || sbOff() || sbMute.has(d.name) || uMuted.has(d.name)) return;
   insPlay(d.i, d.n, d.v, sbVol() * (vol[d.name] ?? 1));
   const now = performance.now(); if (now - (insFx[d.name] || 0) < 350) return; insFx[d.name] = now;
   document.querySelectorAll(`[data-vu="${CSS.escape(d.name)}"]`).forEach(el => { const b = document.createElement('span'); b.className = 'sb-float'; b.textContent = INSTRS.find(x => x[0] === d.i)?.[2] || '🎵'; el.appendChild(b); setTimeout(() => b.remove(), 1500); });
@@ -15578,12 +15584,12 @@ function openInstrument() {
     else { let w = ''; for (let o = 0; o < 2; o++) for (const st of white) { const n = base + o * 12 + st, bl = [1, 3, 6, 8, 10].includes(st + 1) && st !== 4 && st !== 11;
         w += `<button class="wk" data-n="${n}"><span>${names[st]}</span>${bl ? `<i class="bk" data-n="${n + 1}"></i>` : ''}</button>`; }
       keys = `<div class="ins-keys">${w}<button class="wk" data-n="${base + 24}"><span>Do</span></button></div>`; }
-    p.innerHTML = `<div class="sb-head"><b>🎵 Enstrüman</b><button class="ibtn" id="ins-x" aria-label="Kapat">${ic('x')}</button></div>
+    p.innerHTML = `<div class="sb-head"><b>🎵 Enstrüman</b>${sbMuteBtn()}<button class="ibtn" id="ins-x" aria-label="Kapat">${ic('x')}</button></div>${sbOffNote()}
       <div class="ins-tabs">${INSTRS.map(([k, t, e]) => `<button data-ins="${k}" class="${insState.i === k ? 'on' : ''}">${e}<span>${t}</span></button>`).join('')}</div>
       ${!myVoice ? `<p class="sb-note">${ic('info')}Sesli bir odaya girince çaldığını odadaki herkes duyar. Şimdilik sadece sen duyarsın.</p>` : !can ? `<p class="sb-note">${ic('lock')}Bu odada ses paneli iznin yok, çaldığını sadece sen duyarsın.</p>` : ''}
       ${drums ? '' : `<div class="ins-oct"><button id="ins-dn" ${insState.oct <= -2 ? 'disabled' : ''}>−</button><span>Oktav ${insState.oct > 0 ? '+' : ''}${insState.oct}</span><button id="ins-up" ${insState.oct >= 2 ? 'disabled' : ''}>+</button><small>Klavye: Z S X D C… alt sıra, Q 2 W 3 E… üst sıra</small></div>`}
       ${keys}`;
-    p.querySelector('#ins-x').onclick = closeInstrument;
+    p.querySelector('#ins-x').onclick = closeInstrument; sbMuteWire(p, draw);
     p.querySelectorAll('[data-ins]').forEach(b => b.onclick = () => { insState.i = b.dataset.ins; store.set('kanka-instr', insState.i); draw(); });
     if ($('#ins-dn')) { $('#ins-dn').onclick = () => { insState.oct--; store.set('kanka-instr-oct', insState.oct); draw(); }; $('#ins-up').onclick = () => { insState.oct++; store.set('kanka-instr-oct', insState.oct); draw(); }; }
     p.querySelectorAll('[data-n]').forEach(b => b.onpointerdown = e => { e.preventDefault(); e.stopPropagation(); insAc(); insSend(+b.dataset.n, 0.6 + Math.min(0.4, (e.pressure || 0.5) * 0.4)); });
@@ -18189,7 +18195,6 @@ const streamOk = k => { const c = vch()?.c; if (k === 'cam' ? (c?.canVideo ?? c?
 $('#vcam').onclick = () => streamOk('cam') && startVideo('cam');
 $('#vscreen').onclick = () => streamOk('screen') && startVideo('screen');
 $('#vsb').onclick = e => openSoundboard(e.currentTarget);
-$('#vpno').onclick = () => { if (!myVoice) return toast('Önce bir sesli odaya gir'); if (!$('#ins-panel') && !store.get('kanka-instr')) insState.i = 'piyano'; setTimeout(openInstrument); }; // aynı tıklama açılan paneli "dışarı tıklandı" diye kapatmasın
 $('#var').onclick = () => openArena();
 function updateVoiceBtns() { $('#vcam').classList.toggle('on', videoKind === 'cam'); $('#vscreen').classList.toggle('on', videoKind === 'screen'); fsSync(); }
 
