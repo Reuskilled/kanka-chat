@@ -8199,14 +8199,36 @@ io.on('connection', socket => {
     if (!me) return cb([]);
     q = clean(q, 60).toLocaleLowerCase('tr');
     const on = new Set(onlineNames()), W = { resmi: 60, partner: 55, yildiz: 50, dogrulanmis: 20, yukselen: 20, topluluk: 10 };
-    const list = db.servers.filter(s => (s.public || s.discoverable) && !s.bans?.[me])
+    const catCounts = {}, onAll = new Set();
+    let voiceTotal = 0;
+    const mapped = db.servers.filter(s => (s.public || s.discoverable) && !s.bans?.[me]).map(s => {
+      const mem = membersOf(s), b = srvBadges(s);
+      const srvCat = s.public ? 'Sohbet' : (CATS.includes(s.category) ? s.category : 'Diğer');
+      catCounts[srvCat] = (catCounts[srvCat] || 0) + 1;
+      let onlineCnt = 0;
+      for (const n of mem) if (on.has(n)) { onlineCnt++; onAll.add(n); }
+      const vSet = new Set();
+      for (const c of (s.channels || [])) {
+        if (!voiceLike(c.type)) continue;
+        const rm = voice.get(c.id);
+        if (rm) for (const u of rm.values()) vSet.add(u);
+      }
+      voiceTotal += vSet.size;
+      return {
+        id: s.id, name: s.name, icon: s.icon, iconImg: s.iconImg || null, banner: s.banner || null, bannerColor: s.bannerColor || null,
+        description: s.description || (s.public ? 'Kanka Chat\'in resmi sunucusu. Duyurular, yenilikler ve sohbet.' : ''),
+        category: srvCat, badges: b, members: mem.length, online: onlineCnt, voice: vSet.size,
+        energyLevel: energyLevel(s), channelCount: (s.channels || []).filter(c => !c.priv).length,
+        hasGate: !!(s.gate?.approval || (s.gate?.questions || []).filter(Boolean).length),
+        createdAt: s.createdAt || 0, invite: s.invite, joined: s.public || s.members.includes(me),
+        _w: b.reduce((a, x) => a + (W[x.id] || 0), 0),
+      };
+    });
+    const list = mapped
       .filter(s => !cat || s.category === cat)
       .filter(s => !q || s.name.toLocaleLowerCase('tr').includes(q) || (s.description || '').toLocaleLowerCase('tr').includes(q))
-      .map(s => { const mem = membersOf(s), b = srvBadges(s); return { id: s.id, name: s.name, icon: s.icon, iconImg: s.iconImg || null, banner: s.banner || null, bannerColor: s.bannerColor || null,
-        description: s.description || (s.public ? 'Kanka Chat\'in resmi sunucusu. Duyurular, yenilikler ve sohbet.' : ''), category: s.public ? 'Sohbet' : s.category || 'Diğer', badges: b,
-        members: mem.length, online: mem.filter(n => on.has(n)).length, invite: s.invite, joined: s.public || s.members.includes(me), _w: b.reduce((a, x) => a + (W[x.id] || 0), 0) }; })
-      .sort((a, b) => b._w - a._w || b.online - a.online || b.members - a.members).slice(0, 60);
-    cb({ list, cats: CATS });
+      .sort((a, b) => b._w - a._w || b.voice - a.voice || b.online - a.online || b.members - a.members).slice(0, 60);
+    cb({ list, cats: CATS, catCounts, totals: { servers: mapped.length, online: onAll.size, voice: voiceTotal } });
   });
   socket.on('acceptRules', (serverId, cb = () => {}, answers) => {
     if (typeof serverId === 'object' && serverId) { answers = serverId.answers; serverId = serverId.serverId; }
