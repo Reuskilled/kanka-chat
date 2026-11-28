@@ -1492,8 +1492,16 @@
     font-size: 12px; font-weight: 800; color: var(--ink);
   }
   .dc-stat i { width: 7px; height: 7px; border-radius: 50%; display: inline-block; flex-shrink: 0; }
+  .dc-stat .ic { width: 13px; height: 13px; color: var(--muted); flex-shrink: 0; }
   .dc-stat.live { border-color: color-mix(in srgb, var(--accent) 38%, var(--line)); color: var(--accent); }
+  .dc-stat.live .ic { color: var(--accent); }
   .dc-stat.live i { background: var(--accent); box-shadow: 0 0 8px var(--accent); }
+  .dc-dot-on { width: 7px; height: 7px; border-radius: 50%; background: #22c55e; display: inline-block; flex-shrink: 0; box-shadow: 0 0 6px rgba(34,197,94,.55); }
+  .dc-sec-h .ic { width: 14px; height: 14px; color: var(--accent); flex-shrink: 0; }
+  .dc-cattag .ic { width: 12px; height: 12px; flex-shrink: 0; opacity: .88; }
+  .dc-epill .ic { width: 11px; height: 11px; flex-shrink: 0; }
+  .dc-pv-kv b { display: inline-flex; align-items: center; gap: 5px; font-size: 14px; font-weight: 900; margin-top: 2px; }
+  .dc-pv-kv b .ic { width: 14px; height: 14px; }
   .dc-hero-r { flex: 1 1 310px; max-width: 440px; display: flex; flex-direction: column; gap: 10px; align-items: stretch; }
   .dc-sbox { position: relative; display: flex; align-items: center; }
   .dc-sbox .dc-sic { position: absolute; left: 13px; width: 16px; height: 16px; color: var(--muted); pointer-events: none; }
@@ -8158,19 +8166,34 @@ function openTplApply(s) {
 // ================= Keşfet 2.0 =================
 let discCat = null, discQ = '', discSort = 'rec', discOnlyNew = false, discBadged = false;
 let discRaw = [], discTotals = null, discCatCounts = {}, discCats = [];
-const DC_CAT_META = {
-  'Oyun': ['🎮', 'linear-gradient(135deg,#172554,#312e81 55%,#1e1b4b)'],
-  'Sohbet': ['💬', 'linear-gradient(135deg,#132a1c,#1e3a2f 55%,#111c18)'],
-  'Müzik': ['🎵', 'linear-gradient(135deg,#3b0764,#581c87 55%,#1e1033)'],
-  'Eğitim': ['📚', 'linear-gradient(135deg,#0c2d48,#164e63 55%,#0f172a)'],
-  'Yazılım': ['💻', 'linear-gradient(135deg,#092018,#14362a 55%,#0c1317)'],
-  'Anime': ['🌸', 'linear-gradient(135deg,#3d102a,#5b1840 55%,#1b0d1f)'],
-  'Film ve dizi': ['🎬', 'linear-gradient(135deg,#3a1118,#5c1a24 55%,#1b0d12)'],
-  'Spor': ['⚽', 'linear-gradient(135deg,#143018,#1f4a24 55%,#0e1911)'],
-  'Sanat': ['🎨', 'linear-gradient(135deg,#3b1a0c,#612a10 55%,#1c120d)'],
-  'Diğer': ['✨', 'linear-gradient(135deg,#181c28,#262b3d 55%,#12141c)'],
+const DC_SVG_PATHS = {
+  oyun: '<rect x="2.5" y="7" width="19" height="11" rx="5.5"/><path d="M7 10.5v4M5 12.5h4M15.5 11.5h.01M18 13.5h.01"/>',
+  sohbet: '<path d="M4 5h16v11H8l-4 4z"/>',
+  muzik: '<path d="M9 18V5l11-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="16" r="3"/>',
+  egitim: '<path d="M2 10l10-5 10 5-10 5z"/><path d="M6 12v5c0 1.7 2.7 3 6 3s6-1.3 6-3v-5"/>',
+  yazilim: '<path d="m8 7-5 5 5 5M16 7l5 5-5 5M14 4l-4 16"/>',
+  anime: '<path d="M12 3l2.1 6.4L20.5 12l-6.4 2.6L12 21l-2.1-6.4L3.5 12l6.4-2.6z"/>',
+  film: '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M7 4v16M17 4v16M3 9h4M17 9h4M3 15h4M17 15h4"/>',
+  spor: '<path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0z"/><path d="M7 6H4v2a3 3 0 0 0 3 3M17 6h3v2a3 3 0 0 1-3 3"/>',
+  sanat: '<path d="M12 3a9 9 0 1 0 0 18h1.5a2.5 2.5 0 0 0 0-5H12a2 2 0 0 1 0-4h4.5A4.5 4.5 0 0 0 12 3z"/><circle cx="7.5" cy="10.5" r=".8"/><circle cx="10.5" cy="7.5" r=".8"/><circle cx="15.5" cy="7.5" r=".8"/>',
+  diger: '<rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/>',
+  globe: '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/>',
+  zap: '<path d="M13 2 4 14h7l-1 8 9-12h-7z"/>',
 };
-const dcCatIco = c => (DC_CAT_META[c] || ['✨'])[0];
+const dcSvg = (k, cls = '') => `<svg class="ic ${cls}" viewBox="0 0 24 24" aria-hidden="true">${DC_SVG_PATHS[k] || DC_SVG_PATHS.diger}</svg>`;
+const DC_CAT_META = {
+  'Oyun': ['oyun', 'linear-gradient(135deg,#172554,#312e81 55%,#1e1b4b)'],
+  'Sohbet': ['sohbet', 'linear-gradient(135deg,#132a1c,#1e3a2f 55%,#111c18)'],
+  'Müzik': ['muzik', 'linear-gradient(135deg,#3b0764,#581c87 55%,#1e1033)'],
+  'Eğitim': ['egitim', 'linear-gradient(135deg,#0c2d48,#164e63 55%,#0f172a)'],
+  'Yazılım': ['yazilim', 'linear-gradient(135deg,#092018,#14362a 55%,#0c1317)'],
+  'Anime': ['anime', 'linear-gradient(135deg,#3d102a,#5b1840 55%,#1b0d1f)'],
+  'Film ve dizi': ['film', 'linear-gradient(135deg,#3a1118,#5c1a24 55%,#1b0d12)'],
+  'Spor': ['spor', 'linear-gradient(135deg,#143018,#1f4a24 55%,#0e1911)'],
+  'Sanat': ['sanat', 'linear-gradient(135deg,#3b1a0c,#612a10 55%,#1c120d)'],
+  'Diğer': ['diger', 'linear-gradient(135deg,#181c28,#262b3d 55%,#12141c)'],
+};
+const dcCatIco = c => dcSvg((DC_CAT_META[c] || ['diger'])[0]);
 const dcCatBg = c => (DC_CAT_META[c] || DC_CAT_META['Diğer'])[1];
 const srvArt = (o, cls) => {
   const hasImg = !!o.banner;
@@ -8179,7 +8202,7 @@ const srvArt = (o, cls) => {
 };
 const srvIco = (o, cls) => `<div class="${cls}">${o.iconImg ? `<img src="${esc(o.iconImg)}" alt="">` : esc(o.icon || '?')}</div>`;
 const discCard = (o, preview, feat = false) => {
-  const tags = `${o.voice > 0 ? `<span class="dc-vpill" title="Şu an sesli odada aktif"><i></i>${o.voice} seste</span>` : ''}${o.energyLevel > 0 ? `<span class="dc-epill" title="Energy Seviye ${o.energyLevel}">⚡ Sv.${o.energyLevel}</span>` : ''}`;
+  const tags = `${o.voice > 0 ? `<span class="dc-vpill" title="Şu an sesli odada aktif"><i></i>${o.voice} seste</span>` : ''}${o.energyLevel > 0 ? `<span class="dc-epill" title="Energy Seviye ${o.energyLevel}">${dcSvg('zap')}Sv.${o.energyLevel}</span>` : ''}`;
   return `<div class="dc-card${feat ? ' feat' : ''}" ${preview ? '' : `data-dprev="${esc(o.id)}"`}>
     <div class="cb-w">${srvArt(o, 'cb')}${tags ? `<div class="dc-cb-tags">${tags}</div>` : ''}</div>
     ${srvIco(o, 'ci')}
@@ -8189,7 +8212,7 @@ const discCard = (o, preview, feat = false) => {
       <div class="dc-foot">
         <div class="dc-meta">
           <div class="cm"><span class="on">${o.online ?? 0} çevrimiçi</span><span>${o.members ?? 0} üye</span></div>
-          ${o.category ? `<span class="dc-cattag">${dcCatIco(o.category)} ${esc(o.category)}</span>` : ''}
+          ${o.category ? `<span class="dc-cattag">${dcCatIco(o.category)}${esc(o.category)}</span>` : ''}
         </div>
         ${preview ? '' : `<button type="button" class="cj ${o.joined ? 'joined' : ''}" data-dj="${esc(o.invite)}" data-did="${esc(o.id)}">${o.joined ? 'Aç →' : 'Katıl'}</button>`}
       </div>
@@ -8224,8 +8247,8 @@ function openDiscoverPreview(o) {
       <div class="dc-pv-top">
         <div class="dc-pv-ico">${o.iconImg ? `<img src="${esc(o.iconImg)}" alt="">` : esc(o.icon || '?')}</div>
         <div style="display:flex;gap:6px;flex-wrap:wrap">
-          ${o.category ? `<span class="dc-cattag">${dcCatIco(o.category)} ${esc(o.category)}</span>` : ''}
-          ${o.energyLevel > 0 ? `<span class="dc-epill">⚡ Energy Sv.${o.energyLevel}</span>` : ''}
+          ${o.category ? `<span class="dc-cattag">${dcCatIco(o.category)}${esc(o.category)}</span>` : ''}
+          ${o.energyLevel > 0 ? `<span class="dc-epill">${dcSvg('zap')}Energy Sv.${o.energyLevel}</span>` : ''}
         </div>
       </div>
       <div class="dc-pv-title">${badgeRow(o, 20)}<span>${esc(o.name)}</span></div>
@@ -8233,7 +8256,7 @@ function openDiscoverPreview(o) {
       <div class="dc-pv-grid">
         <div class="dc-pv-kv"><small>Çevrimiçi</small><b style="color:#22c55e">${o.online ?? 0}</b></div>
         <div class="dc-pv-kv"><small>Toplam Üye</small><b>${o.members ?? 0}</b></div>
-        <div class="dc-pv-kv"><small>${o.voice > 0 ? 'Seste Canlı' : 'Açık Kanal'}</small><b style="${o.voice > 0 ? 'color:var(--accent)' : ''}">${o.voice > 0 ? `🔊 ${o.voice}` : (o.channelCount || '—')}</b></div>
+        <div class="dc-pv-kv"><small>${o.voice > 0 ? 'Seste Canlı' : 'Açık Kanal'}</small><b style="${o.voice > 0 ? 'color:var(--accent)' : ''}">${o.voice > 0 ? `${ic('volume')}${o.voice}` : (o.channelCount || '—')}</b></div>
       </div>
       ${o.hasGate ? `<div class="dc-pv-b" style="margin-bottom:12px">${ic('lock')}<div><b>Başvurulu katılım</b><small>Bu topluluğa girerken kurallar veya kısa katılım soruları olabilir.</small></div></div>` : ''}
       ${bList.length ? `<div class="dc-pv-badges">${bList.map(b => `<div class="dc-pv-b">${badgeSvg(b.id, 20)}<div><b>${SRV_BADGES[b.id].t}</b><small>${SRV_BADGES[b.id].d}</small></div></div>`).join('')}</div>` : ''}
@@ -8249,9 +8272,9 @@ function openDiscoverPreview(o) {
 }
 function renderDiscoverStats() {
   const el = $('#dc-stats'); if (!el || !discTotals) return;
-  el.innerHTML = `<span class="dc-stat">🌐 ${discTotals.servers} topluluk</span>
+  el.innerHTML = `<span class="dc-stat">${dcSvg('globe')}${discTotals.servers} topluluk</span>
     <span class="dc-stat"><i style="background:#22c55e"></i>${discTotals.online} çevrimiçi</span>
-    ${discTotals.voice > 0 ? `<span class="dc-stat live"><i></i>${discTotals.voice} kişi seste</span>` : ''}`;
+    ${discTotals.voice > 0 ? `<span class="dc-stat live">${ic('volume')}${discTotals.voice} kişi seste</span>` : ''}`;
 }
 function renderDiscoverList() {
   const host = $('#dc-list'); if (!host) return;
@@ -8284,11 +8307,11 @@ function renderDiscoverList() {
 
   let html = '';
   if (featItems.length) {
-    html += `<div class="dc-sec-h"><b>✨ Öne Çıkan Topluluklar</b><small>Resmi, partner ve doğrulanan sunucular</small></div>
+    html += `<div class="dc-sec-h"><b>${ic('sparkle')}Öne Çıkan Topluluklar</b><small>Resmi, partner ve doğrulanan sunucular</small></div>
       <div class="dc-grid">${featItems.map(o => discCard(o, false, true)).join('')}</div>`;
   }
   if (restItems.length) {
-    const label = discCat ? `${dcCatIco(discCat)} ${esc(discCat)}` : featItems.length ? 'Tüm Topluluklar' : 'Topluluklar';
+    const label = discCat ? `${dcCatIco(discCat)}${esc(discCat)}` : featItems.length ? 'Tüm Topluluklar' : 'Topluluklar';
     html += `<div class="dc-sec-h${featItems.length ? ' dc-sec-gap' : ''}"><b>${label}</b><small>${restItems.length} sunucu</small></div>
       <div class="dc-grid">${restItems.map(o => discCard(o, false, false)).join('')}</div>`;
   }
@@ -8340,15 +8363,15 @@ function showDiscover() {
     </div>
     <div class="dc-bar">
       <div class="dc-sorts" id="dc-sorts">
-        <button type="button" class="dc-pill" data-dsort="rec">✨ Önerilen</button>
-        <button type="button" class="dc-pill" data-dsort="online">🟢 En Aktif</button>
-        <button type="button" class="dc-pill" data-dsort="voice">🔊 Seste Canlı</button>
-        <button type="button" class="dc-pill" data-dsort="members">👥 En Büyük</button>
+        <button type="button" class="dc-pill" data-dsort="rec">${ic('sparkle')}Önerilen</button>
+        <button type="button" class="dc-pill" data-dsort="online"><i class="dc-dot-on"></i>En Aktif</button>
+        <button type="button" class="dc-pill" data-dsort="voice">${ic('volume')}Seste Canlı</button>
+        <button type="button" class="dc-pill" data-dsort="members">${ic('users')}En Büyük</button>
       </div>
       <div class="dc-filts">
         <button type="button" class="dc-pill fbtn" id="dc-fnew">Sadece Yeniler</button>
         <button type="button" class="dc-pill fbtn" id="dc-fbdg">Rozetli</button>
-        <button type="button" class="dc-pill fbtn" id="dc-bdginfo">${ic('sparkle')} Rozetler?</button>
+        <button type="button" class="dc-pill fbtn" id="dc-bdginfo">${ic('sparkle')}Rozetler?</button>
       </div>
     </div>
     <div id="dc-list"><div class="dc-empty">Yükleniyor…</div></div>
@@ -8382,7 +8405,7 @@ function loadDiscover() {
       <div class="label">Kategoriler</div>` +
       [[null, 'Tümü', totalAll], ...discCats.map(c => [c, c, discCatCounts[c] || 0])].map(([k, t, cnt]) => {
         const zero = k !== null && cnt === 0;
-        const icoHtml = k === null ? ic('compass') : `<span style="font-size:15px;line-height:1">${dcCatIco(k)}</span>`;
+        const icoHtml = k === null ? ic('compass') : dcCatIco(k);
         return `<div class="room ${discCat === k ? 'active' : ''} ${zero ? 'dc-zero' : ''}" data-cat="${esc(k || '')}"><div class="ico">${icoHtml}</div><span>${esc(t)}</span><span class="dc-side-cnt">${cnt}</span></div>`;
       }).join('');
     $('#side-list').querySelector('[data-dsv]').onclick = () => { discCat = null; closeDrawer?.(); loadDiscover(); };
