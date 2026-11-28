@@ -2731,6 +2731,19 @@ const EMO_KEY_RE = /^(?:[a-z0-9]{1,32}\/[a-z0-9_]{2,24}|[^\s/<>"'&]{1,40})$/u;
 // İstemci bir ara art arda yazılan emojileri tek anahtar olarak gönderiyordu; tek tek ayır
 const EMO_SEG = (() => { try { return new Intl.Segmenter('tr', { granularity: 'grapheme' }); } catch { return null; } })();
 const emoSplit = k => EMO_SEG ? [...EMO_SEG.segment(k)].map(x => x.segment) : [k];
+// Sunucu klasörleri (sol şerit): [{ id, name, color (0-7 ya da null), open, ids }]. Bir sunucu tek klasörde olabilir,
+// yalnızca üye olunan sunucular girer, 2'den az sunucusu kalan klasör dağılır.
+function saneFolders(list, me) {
+  const mine = new Set(serversFor(me).map(s => s.id)), used = new Set(), out = [];
+  for (const f of (Array.isArray(list) ? list : []).slice(0, 50)) {
+    if (!f || typeof f !== 'object' || !/^[a-z0-9]{4,16}$/.test(f.id || '')) continue;
+    const fids = (Array.isArray(f.ids) ? f.ids : []).filter(x => typeof x === 'string' && mine.has(x) && !used.has(x)).slice(0, 100);
+    if (fids.length < 2) continue;
+    fids.forEach(x => used.add(x));
+    out.push({ id: f.id, name: clean(f.name, 32), color: Number.isInteger(f.color) && f.color >= 0 && f.color < 8 ? f.color : null, open: !!f.open, ids: fids });
+  }
+  return out;
+}
 function saneEmojiPrefs(e) {
   const out = { fav: [], use: {} };
   if (!e || typeof e !== 'object') return out;
@@ -6499,11 +6512,13 @@ io.on('connection', socket => {
       const srv = {}; for (const [k, v] of Object.entries(p.srv && typeof p.srv === 'object' ? p.srv : (u.prefs?.srv || {})).slice(0, 200)) if (typeof k === 'string' && k.length < 40 && v && typeof v === 'object') {
         const o = {}; if (['all', 'mentions', 'none'].includes(v.lvl) && v.lvl !== 'mentions') o.lvl = v.lvl; if (v.ev) o.ev = 1; if (v.rol) o.rol = 1; if (Object.keys(o).length) srv[k] = o; }
       u.prefs = { notif: p.notif !== false, muted: ids(p.muted), ch, srv, order: p.order ? ids(p.order) : u.prefs?.order || [], muteUntil: mu,
+        // Klasörleri bilmeyen eski uygulama "folders" göndermez: o zaman mevcut klasörler korunur
+        folders: p.folders === undefined ? (u.prefs?.folders || []) : saneFolders(p.folders, me),
         read: u.prefs?.read || {}, emoji: p.emoji === undefined ? (u.prefs?.emoji || { fav: [], use: {} }) : saneEmojiPrefs(p.emoji), at: Date.now() };
       save();
-      for (const [sid, n] of online) if (n === me && sid !== socket.id) io.to(sid).emit('prefs', { notif: u.prefs.notif, muted: u.prefs.muted, ch, srv, order: u.prefs.order, muteUntil: mu, emoji: u.prefs.emoji });
+      for (const [sid, n] of online) if (n === me && sid !== socket.id) io.to(sid).emit('prefs', { notif: u.prefs.notif, muted: u.prefs.muted, ch, srv, order: u.prefs.order, folders: u.prefs.folders, muteUntil: mu, emoji: u.prefs.emoji });
     }
-    cb(u.prefs ? { notif: u.prefs.notif, muted: u.prefs.muted, ch: u.prefs.ch, srv: u.prefs.srv || {}, order: u.prefs.order || [], muteUntil: u.prefs.muteUntil || {}, read: u.prefs.read || {}, emoji: u.prefs.emoji || { fav: [], use: {} }, at: u.prefs.at } : null);
+    cb(u.prefs ? { notif: u.prefs.notif, muted: u.prefs.muted, ch: u.prefs.ch, srv: u.prefs.srv || {}, order: u.prefs.order || [], folders: u.prefs.folders || [], muteUntil: u.prefs.muteUntil || {}, read: u.prefs.read || {}, emoji: u.prefs.emoji || { fav: [], use: {} }, at: u.prefs.at } : null);
   });
   socket.on('vping', cb => { if (typeof cb === 'function') cb({ t: Date.now(), lag: loopLag.ort, lagMax: loopLag.max, kayitMs: Math.round(lastSaveCost) }); }); // ses bağlantısı penceresi: Kanka sunucusuna gecikme
   socket.on('read', id => { // okundu bilgisi her cihazda aynı olsun

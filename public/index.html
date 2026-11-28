@@ -188,6 +188,22 @@
   .srv.dash { border-style: dashed; color: var(--accent); font-size: 20px; }
   .srv .dot { position: absolute; right: -2px; top: -2px; width: 14px; height: 14px; border-radius: 50%; background: var(--red); border: 3px solid var(--panel); }
   .rsep { width: 30px; height: 2px; background: var(--line); border-radius: 2px; flex-shrink: 0; }
+  /* sunucu klasörleri */
+  .rfold { display: flex; flex-direction: column; align-items: center; gap: inherit; flex-shrink: 0; width: 100%; border-radius: 18px; }
+  #rail .rfold { gap: 10px; }
+  .rfold.open { width: 64px; padding-bottom: 6px; background: color-mix(in srgb, var(--fc) 16%, transparent); }
+  .srv.rfold-btn { background: color-mix(in srgb, var(--fc) 26%, var(--card)) !important; color: var(--fc); }
+  .rfold.open > .srv.rfold-btn { background: transparent !important; }
+  .rf-ic { display: grid; place-items: center; color: var(--fc); } .rf-ic svg { width: 26px; height: 26px; }
+  .rf-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 3px; width: 36px; height: 36px; }
+  .rf-grid i { display: grid; place-items: center; overflow: hidden; border-radius: 6px; background: var(--hover); color: var(--ink); font-style: normal; font-size: 9px; font-weight: 800; line-height: 1; }
+  .rf-grid i img { width: 100%; height: 100%; object-fit: cover; }
+  .srv.rmerge { outline: 3px solid var(--accent); outline-offset: 3px; transform: scale(1.08); }
+  .ff-cols { display: flex; gap: 8px; flex-wrap: wrap; } .ff-cols button { width: 30px; height: 30px; border-radius: 50%; background: var(--c); border: 2px solid transparent; padding: 0; }
+  .ff-cols button[aria-checked="true"] { box-shadow: 0 0 0 2px var(--bg), 0 0 0 4px var(--c); } .ff-cols button:focus-visible { outline: 2px solid var(--ink); outline-offset: 3px; }
+  .ff-pick { max-height: 240px; overflow: auto; display: flex; flex-direction: column; gap: 2px; margin: 4px 0 12px; }
+  .ff-row { display: flex; align-items: center; gap: 10px; padding: 7px 8px; border-radius: 10px; cursor: pointer; font-weight: 600; } .ff-row:hover { background: var(--hover); }
+  .ff-ic { width: 28px; height: 28px; border-radius: 9px; background: var(--card); display: grid; place-items: center; overflow: hidden; font-size: 13px; flex: none; } .ff-ic img { width: 100%; height: 100%; object-fit: cover; }
 
   #side { width: 260px; flex-shrink: 0; display: flex; flex-direction: column; overflow: hidden; }
   .shead { padding: 18px 16px 6px 20px; display: flex; align-items: center; justify-content: space-between; gap: 8px; }
@@ -7983,6 +7999,32 @@ function orderedServers() {
   return S.servers.map((s, i) => [s, i]).sort((a, b) => pos(a[0].id) - pos(b[0].id) || a[1] - b[1]).map(x => x[0]);
 }
 function setSrvOrder(ids) { store.set('kanka-srvorder', JSON.stringify(ids)); syncPrefs(); renderRail(); }
+// ---- Sunucu klasörleri (Discord gibi) ----
+// Şerit "birim"lerden oluşur: tek sunucu { id } ya da klasör { f: { id, name, color, open, ids } }. Düz sıra listesi (kanka-srvorder)
+// klasör üyelerini yan yana tutar; böylece klasörü bilmeyen eski uygulama da düzgün sıra görür. 2'den az sunucusu kalan klasör dağılır.
+const FOLDER_COLORS = ['#7c5cff', '#4aa8ff', '#2fbf71', '#c8ef00', '#f5a524', '#ef4444', '#ec4899', '#94a3b8'];
+const FOLDER_COLOR_AD = ['Mor', 'Mavi', 'Yeşil', 'Neon', 'Turuncu', 'Kırmızı', 'Pembe', 'Gri'];
+const srvFolders = () => { try { const a = JSON.parse(store.get('kanka-folders') || '[]'); return Array.isArray(a) ? a : []; } catch { return []; } };
+const folderCol = f => FOLDER_COLORS[f?.color] || 'var(--accent)';
+const folderName = f => f.name || f.ids.map(id => S.servers.find(s => s.id === id)?.name).filter(Boolean).slice(0, 3).join(', ') || 'Klasör';
+function railUnits() {
+  const have = new Set(S.servers.map(s => s.id)), used = new Set(), of = {};
+  const folders = srvFolders().map(f => ({ ...f, ids: (f.ids || []).filter(id => have.has(id) && !used.has(id) && used.add(id)) })).filter(f => f.ids.length >= 2);
+  folders.forEach(f => f.ids.forEach(id => of[id] = f));
+  const units = [], done = new Set();
+  for (const s of orderedServers()) { const f = of[s.id]; if (!f) units.push({ id: s.id }); else if (!done.has(f.id)) { done.add(f.id); units.push({ f }); } }
+  return units;
+}
+function saveUnits(units) {
+  const folders = [], order = [];
+  for (const u of units) { if (!u.f) { order.push(u.id); continue; } const ids = u.f.ids.filter(Boolean); order.push(...ids); if (ids.length >= 2) folders.push({ id: u.f.id, name: u.f.name || '', color: u.f.color ?? null, open: !!u.f.open, ids }); }
+  store.set('kanka-folders', JSON.stringify(folders)); store.set('kanka-srvorder', JSON.stringify(order)); syncPrefs(); renderRail();
+}
+const newFolderId = () => Math.random().toString(36).slice(2, 10).padEnd(8, '0');
+// Birimlerden bir sunucuyu çıkarır (klasördeyse klasörden); boşalan klasör saveUnits'te dağılır
+const unitsWithout = (units, sid) => units.filter(u => u.id !== sid).map(u => u.f && u.f.ids.includes(sid) ? { f: { ...u.f, ids: u.f.ids.filter(x => x !== sid) } } : u);
+function toggleFolder(fid) { const units = railUnits(), u = units.find(x => x.f?.id === fid); if (!u) return; u.f.open = !u.f.open; saveUnits(units); }
+function markSrvRead(s) { s.channels.forEach(c => { if (S.unread.has(c.id) || mentCountCh(c.id)) markRead(c.id); S.unread.delete(c.id); }); S.unreadServers.delete(s.id); }
 function muteServerFor(sid, ms) {
   const mu = muteUntil();
   if (ms) { mutedServers.add(sid); if (ms === Infinity) delete mu[sid]; else mu[sid] = Date.now() + ms; }
@@ -8014,7 +8056,7 @@ function railCalls() {
 document.addEventListener('click', e => { const b = e.target.closest('[data-callchat]'); if (!b) return; openChat(b.dataset.callchat, b.dataset.cw || undefined); });
 const railVoiceN = s => new Set(s.channels.filter(c => voiceLike(c.type)).flatMap(c => S.voice?.[c.id] || [])).size;
 const railVoiceBadge = s => { const n = railVoiceN(s); return n ? `<span class="rvc">${ic('volume')}${n}</span>` : ''; };
-function updRailVoice() { $('#rail')?.querySelectorAll('.srv[data-id]').forEach(b => { const s = S.servers.find(x => x.id === b.dataset.id); if (!s) return; b.querySelector('.rvc')?.remove(); b.insertAdjacentHTML('beforeend', railVoiceBadge(s)); }); }
+function updRailVoice() { if ($('#rail')?.querySelector('.rfold:not(.open)')) return renderRail(); $('#rail')?.querySelectorAll('.srv[data-id]').forEach(b => { const s = S.servers.find(x => x.id === b.dataset.id); if (!s) return; b.querySelector('.rvc')?.remove(); b.insertAdjacentHTML('beforeend', railVoiceBadge(s)); }); }
 function updTitle() {
   // Sekme sayacı: yalnızca gerçekten açılıp okunabilecek yerler (görünen kanal / mevcut DM). Görünmeyen ya da silinmiş kanal kayıtları temizlenir.
   const vis = new Set((S.dms || []).map(d => d.id)); for (const sv of S.servers) for (const c of sv.channels) vis.add(c.id);
@@ -8024,11 +8066,20 @@ function updTitle() {
   window.kankaDesktop?.badge(unreadN);
   document.title = (unreadN ? `(${unreadN}) ` : '') + 'Kanka Chat';
 }
+const isActSrv = s => S.view === 'server' && s.id === S.server?.id;
+const railSrv = s => `<button class="srv ${isActSrv(s) ? 'active' : ''} ${mutedServers.has(s.id) ? 'smuted' : ''}" data-id="${s.id}" aria-label="${esc(s.name)}">${s.iconImg ? `<img src="${esc(s.iconImg)}" alt="">` : esc(s.icon)}${S.unreadServers.has(s.id) && !isActSrv(s) ? '<span class="upill"></span>' : ''}${(() => { const n = mentCount(s); return n ? `<span class="mcnt">${n > 9 ? '9+' : n}</span>` : ''; })()}${railVoiceBadge(s)}</button>`;
+function railFolder(f) {
+  const list = f.ids.map(id => S.servers.find(s => s.id === id)).filter(Boolean), open = !!f.open, act = list.some(isActSrv);
+  const unread = list.some(s => S.unreadServers.has(s.id) && !isActSrv(s) && !mutedServers.has(s.id)), ment = list.reduce((a, s) => a + mentCount(s), 0), voice = list.reduce((a, s) => a + railVoiceN(s), 0);
+  const head = `<button class="srv rfold-btn ${act && !open ? 'active' : ''}" data-fid="${esc(f.id)}" aria-expanded="${open}" aria-label="${esc(folderName(f))} klasörü, ${list.length} sunucu${ment ? `, ${ment} bahsetme` : ''}">${open ? `<span class="rf-ic">${ic('folder')}</span>`
+    : `<span class="rf-grid">${list.slice(0, 4).map(s => `<i>${s.iconImg ? `<img src="${esc(s.iconImg)}" alt="">` : esc(s.icon)}</i>`).join('')}</span>`}${!open && unread ? '<span class="upill"></span>' : ''}${!open && ment ? `<span class="mcnt">${ment > 9 ? '9+' : ment}</span>` : ''}${!open && voice ? `<span class="rvc">${ic('volume')}${voice}</span>` : ''}</button>`;
+  return `<div class="rfold ${open ? 'open' : ''}" data-f="${esc(f.id)}" style="--fc:${folderCol(f)}">${head}${open ? list.map(railSrv).join('') : ''}</div>`;
+}
 function renderRail() {
   updTitle();
   $('#rail').innerHTML =
     `<button class="srv home ${S.view === 'dm' ? 'active' : ''}" id="home" title="Arkadaşlar ve özel mesajlar">${ic('logo')}${S.unreadDM ? '<span class="dot"></span>' : ''}</button>${railCalls()}${railDMs()}<div class="rsep"></div>` +
-    orderedServers().map(s => `<button class="srv ${S.view === 'server' && s.id === S.server?.id ? 'active' : ''} ${mutedServers.has(s.id) ? 'smuted' : ''}" data-id="${s.id}" aria-label="${esc(s.name)}">${s.iconImg ? `<img src="${esc(s.iconImg)}" alt="">` : esc(s.icon)}${S.unreadServers.has(s.id) && !(S.view === 'server' && s.id === S.server?.id) ? '<span class="upill"></span>' : ''}${(() => { const n = mentCount(s); return n ? `<span class="mcnt">${n > 9 ? '9+' : n}</span>` : ''; })()}${railVoiceBadge(s)}</button>`).join('') +
+    railUnits().map(u => u.f ? railFolder(u.f) : railSrv(S.servers.find(s => s.id === u.id))).join('') +
     `<button class="srv dash" id="add-srv" title="Sunucu oluştur" aria-label="Sunucu oluştur">${ic('plus')}</button><button class="srv dash" id="join-srv" title="Davet koduyla katıl" aria-label="Davet koduyla katıl">${ic('link')}</button><button class="srv dash ${S.view === 'discover' ? 'active' : ''}" id="disc-srv" title="Sunucuları keşfet" aria-label="Sunucuları keşfet">${ic('rcompass')}</button>`;
   $('#disc-srv').onclick = () => showDiscover();
   $('#disc-srv').classList.toggle('hint', !S.servers.some(s => s.id !== 's1') && S.view !== 'discover');
@@ -8040,6 +8091,7 @@ function renderRail() {
     openDMHome();
   };
   $('#rail').querySelectorAll('.srv[data-id]').forEach(b => b.onclick = () => { if (railDragged) return; selectServer(b.dataset.id); });
+  $('#rail').querySelectorAll('.rfold-btn').forEach(b => b.onclick = () => { if (railDragged) return; toggleFolder(b.dataset.fid); });
   mtabsSync();
   $('#add-srv').onclick = () => showTemplates();
   $('#join-srv').onclick = () => form('Sunucuya katıl', 'Arkadaşının gönderdiği davet linkini ya da kodunu yapıştır.', [{ k: 'code', p: 'Davet linki ya da kodu' }], v => joinInvite(v.code));
@@ -11954,7 +12006,7 @@ function countEmojiUsage(text) {
 }
 const freqKeys = () => Object.entries(eUse).filter(([, v]) => v?.n > 0).map(([k, v]) => [k, v.n / (1 + Math.max(0, Date.now() - (v.t || 0)) / 1209600e3)]).sort((a, b) => b[1] - a[1]).map(x => x[0]);
 // Bildirim tercihleri hesapta: bir cihazda değişince hepsinde geçerli, telefon bildirimi de uyar
-const prefsNow = () => ({ notif: notifOn(), muted: [...mutedServers], ch: Object.fromEntries(Object.entries(chNotif()).filter(([, v]) => v === 'all' || v === 'none')), srv: srvNotif(), order: srvOrder(), muteUntil: muteUntil(), emoji: { fav: eFav, use: eUse } });
+const prefsNow = () => ({ notif: notifOn(), muted: [...mutedServers], ch: Object.fromEntries(Object.entries(chNotif()).filter(([, v]) => v === 'all' || v === 'none')), srv: srvNotif(), order: srvOrder(), folders: srvFolders(), muteUntil: muteUntil(), emoji: { fav: eFav, use: eUse } });
 let prefsT = null;
 const syncPrefs = () => { clearTimeout(prefsT); prefsT = setTimeout(() => socket.emit('prefs', prefsNow()), 300); };
 function applyServerPrefs(p) {
@@ -11963,6 +12015,7 @@ function applyServerPrefs(p) {
   mutedServers.clear(); (p.muted || []).forEach(x => mutedServers.add(x)); store.set('kanka-muted', JSON.stringify([...mutedServers]));
   store.set('kanka-chnotif', JSON.stringify(p.ch || {})); if (p.srv) store.set('kanka-srvnotif', JSON.stringify(p.srv));
   if (Array.isArray(p.order)) store.set('kanka-srvorder', JSON.stringify(p.order));
+  if (Array.isArray(p.folders)) store.set('kanka-folders', JSON.stringify(p.folders));
   if (p.muteUntil) store.set('kanka-muteuntil', JSON.stringify(p.muteUntil));
   if (p.emoji) applyEmojiPrefs(p.emoji);
 }
@@ -20502,15 +20555,18 @@ function ctxMenu(x, y, items, title) {
 // Sol çubukta sunucuya sağ tık / basılı tut menüsü
 function railMenu(s, x, y) {
   const muted = mutedServers.has(s.id), mu = muteUntil()[s.id], P = p => s.owner === S.me || !!s.myPerms?.includes(p);
-  const list = orderedServers(), i = list.findIndex(x => x.id === s.id), ids = list.map(x => x.id);
-  const move = to => { const a = ids.filter(x => x !== s.id); a.splice(Math.max(0, Math.min(a.length, to)), 0, s.id); setSrvOrder(a); };
+  // Taşıma birimlerle: klasördeyse klasörün içinde, değilse şeritteki sunucu ve klasörler arasında
+  const units = railUnits(), inF = units.find(u => u.f?.ids.includes(s.id))?.f, arr = inF ? inF.ids : units;
+  const i = inF ? inF.ids.indexOf(s.id) : units.findIndex(u => u.id === s.id), list = arr;
+  const move = to => { const [it] = arr.splice(i, 1); arr.splice(Math.max(0, Math.min(arr.length, to)), 0, it); saveUnits(units); };
+  const others = units.filter(u => u.f && u.f !== inF);
   const modes = s.channels.filter(c => !voiceLike(c.type)).map(c => notifMode(c.id)), allM = modes.length && modes.every(v => v === modes[0]) ? modes[0] : null;
   // Sunucu varsayılanı (sonradan açılan odalar da uyar); odalardaki özel ayarlar temizlenir
   const setAll = v => { const o = chNotif(); s.channels.forEach(c => delete o[c.id]); store.set('kanka-chnotif', JSON.stringify(o)); setSrvNotif(s.id, { lvl: v }); if (S.view === 'server') renderSide(); toast('Sunucunun bildirim ayarı güncellendi'); };
   const sp = srvNotif()[s.id] || {};
   const until = mu ? new Date(mu).toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' }) + (new Date(mu).toDateString() !== new Date().toDateString() ? ' (yarın)' : '') : '';
   ctxMenu(x, y, [
-    { t: 'Okundu olarak işaretle', icon: 'check', act: () => { s.channels.forEach(c => { if (S.unread.has(c.id) || mentCountCh(c.id)) markRead(c.id); S.unread.delete(c.id); }); S.unreadServers.delete(s.id); renderRail(); if (S.view === 'server') renderSide(); toast('Hepsi okundu'); } },
+    { t: 'Okundu olarak işaretle', icon: 'check', act: () => { markSrvRead(s); renderRail(); if (S.view === 'server') renderSide(); toast('Hepsi okundu'); } },
     { t: 'Sunucuya davet et', icon: 'userplus', act: () => showInvite(s) },
     '-',
     muted ? { t: 'Sunucunun sesini aç', icon: 'bell', sub2: mu ? `${until} saatine kadar sessizde` : 'Sen açana kadar sessizde', act: () => { muteServerFor(s.id, 0); toast('Sunucunun sesi açıldı'); } }
@@ -20524,11 +20580,82 @@ function railMenu(s, x, y) {
       ...(i > 0 ? [{ t: 'En üste', icon: 'up', act: () => move(0) }, { t: 'Bir yukarı', icon: 'up', act: () => move(i - 1) }] : []),
       ...(i < list.length - 1 ? [{ t: 'Bir aşağı', icon: 'chevron', act: () => move(i + 1) }, { t: 'En alta', icon: 'chevron', act: () => move(list.length) }] : []),
       { t: 'İpucu: sunucuyu sürükleyerek de taşıyabilirsin', icon: 'sparkle', act: () => {} }] },
+    inF ? { t: 'Klasörden çıkar', icon: 'folder', sub2: folderName(inF), act: () => { const u2 = unitsWithout(railUnits(), s.id), at = u2.findIndex(u => u.f?.id === inF.id); u2.splice(at < 0 ? u2.length : at + 1, 0, { id: s.id }); saveUnits(u2); toast('Klasörden çıkarıldı'); } }
+      : { t: 'Klasöre ekle', icon: 'folder', sub: [
+        ...others.map(u => ({ t: folderName(u.f), icon: 'folder', act: () => { const u2 = unitsWithout(railUnits(), s.id); u2.find(x => x.f?.id === u.f.id)?.f.ids.push(s.id); saveUnits(u2); toast(`${folderName(u.f)} klasörüne eklendi`); } })),
+        ...(others.length ? ['-'] : []),
+        { t: 'Yeni klasör…', icon: 'plus', act: () => newFolderDialog(s) },
+        { t: 'İpucu: bir sunucuyu diğerinin üstüne sürükleyip bırak', icon: 'sparkle', act: () => {} }] },
     ...(['manageServer', 'manageRoles', 'manageChannels', 'kick', 'ban'].some(P) || isMod(s, S.me) ? [{ t: 'Sunucu ayarları', icon: 'gear', act: () => showServerSettings(s) }] : []),
     '-',
     ...(s.public ? [] : [{ t: 'Sunucudan ayrıl', icon: 'door', danger: true, act: () => confirmBox(`${s.name} sunucusundan ayrılmak istiyor musun?`, () => socket.emit('leaveServer', s.id, r => r.error ? toast(r.error) : toast('Sunucudan ayrıldın'))) }]),
     { t: 'Sunucu kimliğini kopyala', icon: 'idcopy', act: () => navigator.clipboard?.writeText(s.id).then(() => toast('Sunucu kimliği kopyalandı')) },
   ], esc(s.name));
+}
+// Sürükleyip bırakma sonucu. b: sürüklenen (sunucu ya da klasör düğmesi), merge: ortasına bırakılan, prev/next: çizginin üstü/altı.
+function railDrop(b, merge, prev, next, y) {
+  let units = railUnits();
+  const fOf = el => el?.closest('.rfold')?.dataset.f || null, isHead = el => !!el?.dataset.fid;
+  const unitIdx = el => !el ? units.length : isHead(el) || fOf(el) ? units.findIndex(u => u.f?.id === (el.dataset.fid || fOf(el))) : units.findIndex(u => u.id === el.dataset.id);
+  if (b.dataset.fid) { // klasörü bütün olarak taşı: başka klasörün içine girmez, o klasörün önüne konur
+    const i = units.findIndex(u => u.f?.id === b.dataset.fid); if (i < 0) return; const [u] = units.splice(i, 1);
+    units.splice(next ? unitIdx(next) : units.length, 0, u); return saveUnits(units);
+  }
+  const sid = b.dataset.id; units = unitsWithout(units, sid);
+  if (merge) {
+    const tf = merge.dataset.fid || fOf(merge);
+    if (tf) { const f = units.find(u => u.f?.id === tf)?.f; if (!f) return; const at = merge.dataset.id ? f.ids.indexOf(merge.dataset.id) + 1 : f.ids.length; f.ids.splice(at, 0, sid); saveUnits(units); return toast(`${folderName(f)} klasörüne eklendi`); }
+    const i = units.findIndex(u => u.id === merge.dataset.id); if (i < 0) return;
+    units.splice(i, 1, { f: { id: newFolderId(), name: '', color: null, open: true, ids: [merge.dataset.id, sid] } }); saveUnits(units);
+    return toast('Klasör oluşturuldu. Sağ tıkla adını ve rengini değiştirebilirsin.');
+  }
+  // Açık bir klasörün içine mi düştü? (altı klasör üyesi ya da üstü açık klasörün başlığı)
+  const inside = (next && !isHead(next) && fOf(next)) || (prev && isHead(prev) && prev.getAttribute('aria-expanded') === 'true' && prev.dataset.fid)
+    || (prev && !isHead(prev) && fOf(prev) && y != null && y < prev.closest('.rfold').getBoundingClientRect().bottom - 2 ? fOf(prev) : null) || null;
+  const atEnd = inside && !(next && fOf(next) === inside && !isHead(next)) && !(prev && isHead(prev));
+  if (inside) { const f = units.find(u => u.f?.id === inside)?.f; if (f) { const at = atEnd ? f.ids.length : next && fOf(next) === inside && !isHead(next) ? f.ids.indexOf(next.dataset.id) : 0; f.ids.splice(at < 0 ? f.ids.length : at, 0, sid); return saveUnits(units); } }
+  units.splice(unitIdx(next), 0, { id: sid }); saveUnits(units);
+}
+// Klasöre sağ tık
+function folderMenu(fid, x, y) {
+  const units = railUnits(), u = units.find(v => v.f?.id === fid); if (!u) return;
+  const f = u.f, list = f.ids.map(id => S.servers.find(s => s.id === id)).filter(Boolean);
+  ctxMenu(x, y, [
+    { t: f.open ? 'Klasörü kapat' : 'Klasörü aç', icon: 'folder', act: () => toggleFolder(fid) },
+    { t: 'Okundu olarak işaretle', icon: 'check', act: () => { list.forEach(markSrvRead); renderRail(); if (S.view === 'server') renderSide(); toast('Klasördeki her şey okundu'); } },
+    { t: 'Klasör ayarları', icon: 'gear', act: () => folderSettings(fid) },
+    '-',
+    { t: 'Klasörü dağıt', icon: 'grid', danger: true, act: () => { const i = units.indexOf(u); units.splice(i, 1, ...f.ids.map(id => ({ id }))); saveUnits(units); toast('Klasör dağıtıldı, sunucular yerinde duruyor'); } },
+  ], esc(folderName(f)));
+}
+const folderColorsHTML = cur => `<div class="ff-cols" role="radiogroup" aria-label="Klasör rengi">${FOLDER_COLORS.map((c, i) => `<button type="button" role="radio" aria-checked="${cur === i}" aria-label="${FOLDER_COLOR_AD[i]}" data-c="${i}" style="--c:${c}"></button>`).join('')}</div>`;
+function wireFolderColors(box, onPick) { box.querySelectorAll('[data-c]').forEach(b => b.onclick = () => { box.querySelectorAll('[data-c]').forEach(x => x.setAttribute('aria-checked', x === b)); onPick(+b.dataset.c); }); }
+function folderSettings(fid) {
+  const u = railUnits().find(v => v.f?.id === fid); if (!u) return; let color = u.f.color ?? null;
+  modal(`<form id="mform"><h3>Klasör ayarları</h3><div style="height:10px"></div>
+    <div class="st-field"><label for="ff-n">Klasör adı</label><input class="field" id="ff-n" maxlength="32" value="${esc(u.f.name || '')}" placeholder="${esc(folderName({ ...u.f, name: '' }))}" autocomplete="off"></div>
+    <div class="st-field"><label>Renk</label>${folderColorsHTML(color)}</div>
+    <div class="rowb"><button type="button" id="mx">Vazgeç</button><button class="primary" type="submit">Kaydet</button></div></form>`);
+  wireFolderColors($('#mform'), c => color = c); $('#ff-n').focus(); $('#mx').onclick = closeModal;
+  $('#mform').onsubmit = e => { e.preventDefault(); const units = railUnits(), v = units.find(x => x.f?.id === fid); if (v) { v.f.name = $('#ff-n').value.trim().slice(0, 32); v.f.color = color; saveUnits(units); } closeModal(); };
+}
+// Menüden yeni klasör: bu sunucu + seçilen diğer sunucular, ad ve renk
+function newFolderDialog(s) {
+  const units = railUnits(), cand = units.filter(u => !u.f && u.id !== s.id).map(u => S.servers.find(x => x.id === u.id)).filter(Boolean); let color = null;
+  if (!cand.length) return toast('Klasöre koyacak başka sunucun yok');
+  modal(`<form id="mform"><h3>Yeni klasör</h3><p class="hint"><b>${esc(s.name)}</b> ile aynı klasöre girecek sunucuları seç.</p>
+    <div class="ff-pick">${cand.map(x => `<label class="ff-row"><input type="checkbox" value="${esc(x.id)}"><span class="ff-ic">${x.iconImg ? `<img src="${esc(x.iconImg)}" alt="">` : esc(x.icon)}</span><span>${esc(x.name)}</span></label>`).join('')}</div>
+    <div class="st-field"><label for="ff-n">Klasör adı (isteğe bağlı)</label><input class="field" id="ff-n" maxlength="32" placeholder="Örn. Oyun" autocomplete="off"></div>
+    <div class="st-field"><label>Renk</label>${folderColorsHTML(color)}</div>
+    <div class="rowb"><button type="button" id="mx">Vazgeç</button><button class="primary" type="submit">Oluştur</button></div></form>`);
+  wireFolderColors($('#mform'), c => color = c); $('#mx').onclick = closeModal;
+  $('#mform').onsubmit = e => {
+    e.preventDefault(); const pick = [...$('#mform').querySelectorAll('.ff-pick input:checked')].map(x => x.value);
+    if (!pick.length) return toast('En az bir sunucu daha seç');
+    let u2 = railUnits(); for (const id of pick) u2 = unitsWithout(u2, id);
+    const at = u2.findIndex(u => u.id === s.id); u2.splice(at, 1, { f: { id: newFolderId(), name: $('#ff-n').value.trim().slice(0, 32), color, open: true, ids: [s.id, ...pick] } });
+    closeModal(); saveUnits(u2); toast('Klasör oluşturuldu');
+  };
 }
 // Sol çubuk: üzerine gelince ad + sesteki kişiler, sağ tık menüsü, sürükleyerek sıralama
 let railDragged = false, railTouchAt = 0;
@@ -20536,6 +20663,12 @@ let railDragged = false, railTouchAt = 0;
   const rail = $('#rail'); let tip = null, tipFor = null;
   const hideTip = () => { tip?.remove(); tip = null; tipFor = null; };
   const showTip = b => {
+    if (b.dataset.fid) { // klasör: adı ve içindeki sunucular
+      const f = railUnits().find(u => u.f?.id === b.dataset.fid)?.f; if (!f) return;
+      tip?.remove(); tip = document.createElement('div'); tip.className = 'srvtip'; tipFor = b;
+      tip.innerHTML = `<b>${esc(folderName(f))}</b><small>${f.ids.map(id => esc(S.servers.find(s => s.id === id)?.name || '')).filter(Boolean).join(' · ')}</small>`;
+      document.body.appendChild(tip); const r = b.getBoundingClientRect(); tip.style.left = (r.right + 12) + 'px'; tip.style.top = Math.max(8, r.top + r.height / 2 - tip.offsetHeight / 2) + 'px'; return;
+    }
     const s = S.servers.find(x => x.id === b.dataset.id); if (!s) return;
     const inVoice = [...new Set(s.channels.filter(c => voiceLike(c.type)).flatMap(c => S.voice?.[c.id] || []))];
     tip?.remove(); tip = document.createElement('div'); tip.className = 'srvtip'; tipFor = b;
@@ -20545,15 +20678,17 @@ let railDragged = false, railTouchAt = 0;
     const r = b.getBoundingClientRect(); tip.style.left = (r.right + 12) + 'px'; tip.style.top = Math.max(8, r.top + r.height / 2 - tip.offsetHeight / 2) + 'px';
   };
   if (matchMedia('(hover: hover)').matches) {
-    rail.addEventListener('mouseover', e => { const b = e.target.closest('.srv[data-id]'); if (b && b !== tipFor && !document.body.classList.contains('rdrag')) showTip(b); else if (!b) hideTip(); });
+    rail.addEventListener('mouseover', e => { const b = e.target.closest('.srv[data-id], .rfold-btn'); if (b && b !== tipFor && !document.body.classList.contains('rdrag')) showTip(b); else if (!b) hideTip(); });
     rail.addEventListener('mouseleave', hideTip);
   }
-  rail.addEventListener('dragstart', e => { if (e.target.closest?.('.srv[data-id]')) e.preventDefault(); });
-  rail.addEventListener('contextmenu', e => { const b = e.target.closest('.srv[data-id]'); if (!b) return; e.preventDefault(); if (railTouchAt && Date.now() - railTouchAt < 1500) return; hideTip(); const s = S.servers.find(x => x.id === b.dataset.id); if (s) railMenu(s, e.clientX, e.clientY); });
+  rail.addEventListener('dragstart', e => { if (e.target.closest?.('.srv[data-id], .rfold-btn')) e.preventDefault(); });
+  rail.addEventListener('contextmenu', e => { const fb = e.target.closest('.rfold-btn'); if (fb) { e.preventDefault(); if (railTouchAt && Date.now() - railTouchAt < 1500) return; hideTip(); return folderMenu(fb.dataset.fid, e.clientX, e.clientY); }
+    const b = e.target.closest('.srv[data-id]'); if (!b) return; e.preventDefault(); if (railTouchAt && Date.now() - railTouchAt < 1500) return; hideTip(); const s = S.servers.find(x => x.id === b.dataset.id); if (s) railMenu(s, e.clientX, e.clientY); });
   // Sürükle-bırak: farede 6 px oynatınca, dokunmada basılı tutunca başlar. Dokunmada bırakınca oynatmadıysa menü açılır.
   rail.addEventListener('pointerdown', e => {
-    const b = e.target.closest('.srv[data-id]'); if (!b || (e.pointerType === 'mouse' && e.button !== 0)) return;
-    const touch = e.pointerType !== 'mouse', sx = e.clientX, sy = e.clientY; let started = false, ghost = null, line = null, holdT = null, target = -1, moved = false;
+    const b = e.target.closest('.srv[data-id], .rfold-btn'); if (!b || (e.pointerType === 'mouse' && e.button !== 0)) return;
+    const touch = e.pointerType !== 'mouse', sx = e.clientX, sy = e.clientY; let started = false, ghost = null, line = null, holdT = null, target = -1, moved = false, merge = null, slots = [];
+    const isFold = !!b.dataset.fid, fid = b.dataset.fid, foldBox = isFold ? b.closest('.rfold') : null;
     railDragged = false; if (touch) railTouchAt = Date.now();
     const ids = () => orderedServers().map(x => x.id);
     const start = () => {
@@ -20565,27 +20700,34 @@ let railDragged = false, railTouchAt = 0;
       if (!started) { const d = Math.hypot(ev.clientX - sx, ev.clientY - sy); if (touch) { if (d > 10) cleanup(); return; } if (d < 6) return; start(); }
       moved = moved || Math.hypot(ev.clientX - sx, ev.clientY - sy) > 6;
       ghost.style.top = (ev.clientY - 24) + 'px';
-      const btns = [...rail.querySelectorAll('.srv[data-id]')], rr = btns.map(x => x.getBoundingClientRect());
+      // Yuvalar: görünen sunucu ve klasör düğmeleri (sürüklenen ve sürüklenen klasörün üyeleri hariç)
+      slots = [...rail.querySelectorAll('.srv[data-id], .rfold-btn')].filter(x => x !== b && !(foldBox && foldBox.contains(x)));
+      const rr = slots.map(x => x.getBoundingClientRect());
+      // Sunucuyu başka bir sunucunun ya da klasörün tam ortasına getirince: klasöre koy / yeni klasör
+      const prevM = merge; merge = null;
+      if (!isFold) { const k = rr.findIndex(r => ev.clientY > r.top + r.height * .25 && ev.clientY < r.bottom - r.height * .25); if (k >= 0) merge = slots[k]; }
+      if (prevM !== merge) { prevM?.classList.remove('rmerge'); merge?.classList.add('rmerge'); }
+      line.hidden = !!merge;
       target = rr.filter(r => r.top + r.height / 2 < ev.clientY).length;
-      const y = target < rr.length ? rr[target].top - 5 : rr[rr.length - 1].bottom + 5; line.style.top = y + 'px'; line.style.left = (rr[0].left - 4) + 'px';
+      if (rr.length) { const y = target < rr.length ? rr[target].top - 5 : rr[rr.length - 1].bottom + 5; line.style.top = y + 'px'; line.style.left = (rr[0].left - 4) + 'px'; }
     };
     const blockTouch = ev => { if (started) ev.preventDefault(); };
     const finish = ev => {
       if (started) {
         railDragged = true; setTimeout(() => railDragged = false, 50);
-        if (moved && target >= 0) { const a = ids(), from = a.indexOf(b.dataset.id); a.splice(from, 1); a.splice(target > from ? target - 1 : target, 0, b.dataset.id); setSrvOrder(a); }
+        if (moved && (merge || target >= 0)) railDrop(b, merge, slots[target - 1], slots[target], ev.clientY);
         else if (touch) {
           const s = S.servers.find(x => x.id === b.dataset.id), r = b.getBoundingClientRect();
           // parmağı kaldırınca gelen tıklama menüyü hemen kapatmasın
           const eat = ev => { ev.stopPropagation(); ev.preventDefault(); }; addEventListener('click', eat, true); setTimeout(() => removeEventListener('click', eat, true), 400);
-          s && setTimeout(() => railMenu(s, r.right + 8, r.top), 0);
+          if (isFold) setTimeout(() => folderMenu(fid, r.right + 8, r.top), 0); else s && setTimeout(() => railMenu(s, r.right + 8, r.top), 0);
         }
       }
       cleanup();
     };
     const cleanup = () => {
       clearTimeout(holdT); removeEventListener('pointermove', move); removeEventListener('pointerup', finish); removeEventListener('pointercancel', cleanup); removeEventListener('touchmove', blockTouch);
-      ghost?.remove(); line?.remove(); b.classList.remove('rsrc'); document.body.classList.remove('rdrag');
+      ghost?.remove(); line?.remove(); merge?.classList.remove('rmerge'); b.classList.remove('rsrc'); document.body.classList.remove('rdrag');
     };
     addEventListener('pointermove', move); addEventListener('pointerup', finish); addEventListener('pointercancel', cleanup); addEventListener('touchmove', blockTouch, { passive: false });
     if (touch) holdT = setTimeout(start, 420);
