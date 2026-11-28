@@ -913,7 +913,7 @@ async function mailBackup(f, name) {
   if (db.backupCfg?.mail === false || !mailCfg?.ok) return false;
   const size = fs.statSync(f).size; if (size > 20 * 1024 * 1024) return false;
   const owner = db.servers.find(x => x.id === 's1')?.owner, to = db.users[owner]?.email || mailCfg.user;
-  const ok = await sendMail(to, `Kanka yedeği · ${name.slice(5, 15)}`, mailHtml('Günlük yedek', `Kanka Chat'in ${name.slice(5, 15)} tarihli veritabanı yedeği ekte (${Math.round(size / 1024)} KB). Sunucuya bir şey olursa bu dosyadan geri yüklenebilir. Bu e-postayı silme.`), [{ filename: 'kanka-' + name, path: f }]);
+  const ok = await sendMail(to, `Kanka yedeği · ${name.slice(5, 15)}`, mailHtml('Günlük yedek', `Kanka Chat'in ${name.slice(5, 15)} tarihli veritabanı yedeği ekte (${Math.round(size / 1024)} KB). Sunucuya bir şey olursa bu dosyadan geri yüklenebilir. Bu e-postayı silme.`, null, null, null), [{ filename: 'kanka-' + name, path: f }]);
   db.backupLog = { ...(db.backupLog || {}), mail: { at: Date.now(), ok, to } }; save();
   return ok;
 }
@@ -3371,11 +3371,28 @@ function getMailer() {
 }
 // Linkler istekteki adrese göre değil, yönetimin kaydettiği adrese göre kurulur (link zehirlemesine karşı)
 const baseUrl = () => ((mailCfg?.url && !/sslip\.io|\/\/\d+\.\d+\.\d+\.\d+/.test(mailCfg.url) ? mailCfg.url : '') || process.env.PUBLIC_URL || 'https://kankahq.com').replace(/\/+$/, '');
-const mailHtml = (title, body, btn, url) => `<!doctype html><html><body style="margin:0;background:#17120f;font-family:Segoe UI,Arial,sans-serif;color:#f3e9e1">
-<div style="max-width:480px;margin:0 auto;padding:36px 22px"><div style="font-size:22px;font-weight:800;color:#ff8a4c;margin-bottom:22px">🦝 Kanka Chat</div>
-<div style="background:#231b17;border:1px solid #3a2e27;border-radius:20px;padding:28px"><h1 style="font-size:20px;margin:0 0 12px">${title}</h1><div style="font-size:15px;line-height:1.6;color:#d8c9bd">${body}</div>
-${btn ? `<a href="${url}" style="display:inline-block;margin-top:22px;background:#ff8a4c;color:#1b130f;font-weight:800;text-decoration:none;padding:13px 22px;border-radius:12px">${btn}</a>` : ''}</div>
-<p style="font-size:12px;color:#8c7b6f;margin-top:18px">Bu e-postayı Kanka Chat gönderdi. Sen istemediysen görmezden gelebilirsin.</p></div></body></html>`;
+// E-posta şablonu (Discord tarzı): logo, büyük kapak görseli, beyaz kart, tek buton. Açık tema: koyu modda arka planlar
+// silinse de yazılar okunur. Görseller siteden yüklenir (public/mail/*.jpg), eke konmaz. hero: MAIL_HEROES anahtarı ya da null.
+const MAIL_HEROES = { genel: 'Uygulama ekranları', arena: 'Kanka Arena oyunları', davet: 'Davet bileti', guvenlik: 'Hesap güvenliği' };
+const MF = 'font-family:Segoe UI,Arial,Helvetica,sans-serif';
+const mailHtml = (title, body, btn, url, hero = 'genel', foot = 'Bu e-postayı Kanka Chat gönderdi. Sen istemediysen görmezden gelebilirsin.') => {
+  const base = baseUrl(), img = MAIL_HEROES[hero] ? `${base}/mail/${hero}.jpg?v=1` : '';
+  return `<!doctype html><html lang="tr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light"><meta name="supported-color-schemes" content="light"></head>
+<body style="margin:0;padding:0;background-color:#f1f1f3">
+<table role="presentation" width="100%" cellspacing="0" cellpadding="0" bgcolor="#f1f1f3" style="background-color:#f1f1f3"><tr><td align="center" style="padding:28px 12px">
+<table role="presentation" width="560" cellspacing="0" cellpadding="0" style="width:100%;max-width:560px">
+<tr><td style="padding:0 6px 18px"><a href="${base}" style="text-decoration:none"><table role="presentation" cellspacing="0" cellpadding="0"><tr><td><img src="${base}/icon-192.png" width="36" height="36" alt="" style="display:block;border-radius:10px"></td><td style="padding-left:11px;${MF};font-size:19px;font-weight:800;color:#111114">Kanka Chat</td></tr></table></a></td></tr>
+<tr><td bgcolor="#ffffff" style="background-color:#ffffff;border:1px solid #e4e4e8;border-radius:22px;overflow:hidden">
+${img ? `<img src="${img}" width="560" alt="${MAIL_HEROES[hero]}" style="display:block;width:100%;height:auto;border-radius:22px 22px 0 0">` : ''}
+<table role="presentation" width="100%" cellspacing="0" cellpadding="0"><tr><td style="padding:30px 32px 6px">
+<h1 style="margin:0;${MF};font-size:25px;font-weight:800;line-height:1.25;color:#111114">${title}</h1>
+<div style="margin-top:14px;${MF};font-size:15.5px;line-height:1.65;color:#3f3f46">${body}</div></td></tr>
+${btn ? `<tr><td style="padding:24px 32px 6px"><table role="presentation" cellspacing="0" cellpadding="0"><tr><td bgcolor="#d4ff00" style="background-color:#d4ff00;border-radius:12px"><a href="${url}" style="display:inline-block;padding:14px 26px;${MF};font-size:15.5px;font-weight:800;color:#111114;text-decoration:none">${btn}</a></td></tr></table></td></tr>` : ''}
+<tr><td style="padding:26px 32px 30px"></td></tr></table></td></tr>
+<tr><td align="center" style="padding:18px 16px 0;${MF};font-size:12px;line-height:1.6;color:#8a8a94">${foot}</td></tr>
+<tr><td align="center" style="padding:8px 16px 0;${MF};font-size:12px;color:#a1a1aa"><a href="${base}" style="color:#71717a;text-decoration:none">kankahq.com</a></td></tr>
+</table></td></tr></table></body></html>`;
+};
 // E-posta sağlığı: son başarı/hata yönetim panelinde görünür, bozulunca yöneticilere haber gider
 const mailHealth = { lastOk: 0, lastErr: '', lastErrAt: 0, warned: 0 };
 const maskMail = e => String(e || '').replace(/^(.{2}).*(@.*)$/, '$1•••$2');
@@ -3401,12 +3418,12 @@ const bulkOk = u => !!u && !u.bot && u.name !== BOT_NAME && u.name !== 'Claude' 
 const bulkPick = aud => Object.values(db.users).filter(u => bulkOk(u) && (aud === 'active' ? (u.seen || 0) > Date.now() - 30 * 864e5 : aud === 'sleep' ? (u.seen || 0) <= Date.now() - 30 * 864e5 : true)).map(u => u.name);
 const mailTokOf = u => (u.mailTok ||= crypto.randomBytes(16).toString('hex'));
 // Yönetimin yazdığı düz metin: HTML kaçırılır, **kalın** ve satır sonları desteklenir, {ad} kişinin kullanıcı adı olur
-const bulkText = (t, name) => escH(String(t || '')).replace(/\{ad\}/g, escH(name)).replace(/\*\*(.+?)\*\*/g, '<b style="color:#fff">$1</b>').replace(/\r?\n/g, '<br>');
+const bulkText = (t, name) => escH(String(t || '')).replace(/\{ad\}/g, escH(name)).replace(/\*\*(.+?)\*\*/g, '<b style="color:#111114">$1</b>').replace(/\r?\n/g, '<br>');
 function bulkHtml(j, u) {
   const off = `${baseUrl()}/eposta-iptal?u=${encodeURIComponent(u.name)}&t=${mailTokOf(u)}`;
   // Alttaki standart not yerine: neden aldığı ve duyurulardan çıkma linki
-  return mailHtml(bulkText(j.title, u.name), bulkText(j.body, u.name), j.btn || null, j.url || null)
-    .replace(/<p style="font-size:12px;color:#8c7b6f;margin-top:18px">[\s\S]*?<\/p>/, `<p style="font-size:12px;line-height:1.6;color:#8c7b6f;margin-top:18px">Bu e-postayı Kanka Chat hesabın (<b>${escH(u.name)}</b>) olduğu için aldın. Duyuru e-postaları almak istemiyorsan <a href="${off}" style="color:#ff8a4c">buradan çıkabilirsin</a>.</p>`);
+  return mailHtml(bulkText(j.title, u.name), bulkText(j.body, u.name), j.btn || null, j.url || null, j.hero === undefined ? 'genel' : j.hero,
+    `Bu e-postayı Kanka Chat hesabın (<b>${escH(u.name)}</b>) olduğu için aldın. Duyuru e-postaları almak istemiyorsan <a href="${off}" style="color:#52525b">buradan çıkabilirsin</a>.`);
 }
 let bulkBusy = false;
 async function bulkTick() {
@@ -3537,7 +3554,7 @@ function loginAlert(u, meta) {
   botDm(u.name, { title: '🔐 Yeni cihazdan giriş', tone: 'info', text: `hesabına yeni bir cihazdan giriş yapıldı.\n\n**Cihaz:** ${where}\n**Zaman:** ${when}\n\nbu sendin, her şey yolunda. **sen değilsen** hemen Ayarlar > Hesabım > Giriş yapılan cihazlar bölümünden o cihazı çıkar ve şifreni değiştir.${u.tfa?.on ? '' : ' iki adımlı doğrulamayı da açmanı öneririz.'}` });
   if (u.email && getMailer() && mailCfg?.ok !== false && !limited('girisMail|' + u.name, 6, 3600e3)) {
     const t = secLink(u.name, 'kilit');
-    sendMail(u.email, 'Kanka hesabına yeni bir cihazdan giriş yapıldı', mailHtml('Yeni cihazdan giriş', `Selam <b>${u.name}</b>, hesabına yeni bir cihazdan giriş yapıldı.<br><br><b>Cihaz:</b> ${escH(where)}<br><b>Zaman:</b> ${when}<br><br>Bu sendin, bir şey yapmana gerek yok.<br><br><b>Sen değilsen</b> aşağıdaki butona bas: hesabındaki tüm oturumları hemen kapatırız ve yeni şifre belirlemen için seni sıfırlama sayfasına götürürüz. Link 7 gün geçerli.`, 'Bu ben değilim, hesabımı kilitle', `${baseUrl()}/guvenlik/kilit?t=${t}`), null, 'güvenlik').catch(() => {});
+    sendMail(u.email, 'Kanka hesabına yeni bir cihazdan giriş yapıldı', mailHtml('Yeni cihazdan giriş', `Selam <b>${u.name}</b>, hesabına yeni bir cihazdan giriş yapıldı.<br><br><b>Cihaz:</b> ${escH(where)}<br><b>Zaman:</b> ${when}<br><br>Bu sendin, bir şey yapmana gerek yok.<br><br><b>Sen değilsen</b> aşağıdaki butona bas: hesabındaki tüm oturumları hemen kapatırız ve yeni şifre belirlemen için seni sıfırlama sayfasına götürürüz. Link 7 gün geçerli.`, 'Bu ben değilim, hesabımı kilitle', `${baseUrl()}/guvenlik/kilit?t=${t}`, 'guvenlik'), null, 'güvenlik').catch(() => {});
   }
 }
 
@@ -3549,7 +3566,7 @@ function resetToken(name, hours) {
   return t;
 }
 async function sendInviteMail(email, code) {
-  return sendMail(email, 'Kanka Chat davetin geldi 🎉', mailHtml('Sıra sende kanka!', `Bekleme listesinden çıktın. Davet kodun: <b style="font-size:18px;color:#fff;letter-spacing:1px">${code}</b><br><br>Aşağıdaki butona basınca kod otomatik yazılır.`, 'Hesabımı oluştur', `${baseUrl()}/kod/${code}`));
+  return sendMail(email, 'Kanka Chat davetin geldi 🎉', mailHtml('Sıra sende kanka!', `Bekleme listesinden çıktın. Davet kodun: <b style="font-size:18px;color:#111114;letter-spacing:1px">${code}</b><br><br>Aşağıdaki butona basınca kod otomatik yazılır.`, 'Hesabımı oluştur', `${baseUrl()}/kod/${code}`, 'davet'));
 }
 
 // ---------- Şikayetler ----------
@@ -5750,7 +5767,7 @@ io.on('connection', socket => {
     const u = findUserBy(who);
     if (u?.email && !u.siteBan && !limited('forgotU|' + u.name, 5, 3600e3)) {
       const t = resetToken(u.name, 1);
-      const ok = await sendMail(u.email, 'Kanka Chat şifre sıfırlama', mailHtml('Şifreni sıfırla', `Selam <b>${u.name}</b>, şifreni sıfırlamak için bir istek aldık. Link <b>1 saat</b> geçerli.<br><br>Buton çalışmazsa bu adresi tarayıcına yapıştır:<br><span style="word-break:break-all;color:#ffb38a">${baseUrl()}/login?sifirla=${t}</span>`, 'Yeni şifre belirle', `${baseUrl()}/login?sifirla=${t}`), null, 'şifre');
+      const ok = await sendMail(u.email, 'Kanka Chat şifre sıfırlama', mailHtml('Şifreni sıfırla', `Selam <b>${u.name}</b>, şifreni sıfırlamak için bir istek aldık. Link <b>1 saat</b> geçerli.<br><br>Buton çalışmazsa bu adresi tarayıcına yapıştır:<br><span style="word-break:break-all;color:#52525b">${baseUrl()}/login?sifirla=${t}</span>`, 'Yeni şifre belirle', `${baseUrl()}/login?sifirla=${t}`, 'guvenlik'), null, 'şifre');
       if (!ok) return cb(DOWN); // gönderim sunucu genelinde bozuksa herkese aynı cevap gider, hesap varlığı belli olmaz
     } else if (mailDown()) return cb(DOWN);
     cb({ ok: true }); // hesabın var olup olmadığını belli etme
@@ -5856,7 +5873,7 @@ io.on('connection', socket => {
     if (old && old !== email) { // eski adrese haber ver: hesap çalan ilk iş e-postayı değiştirir, sahibi 7 gün içinde geri alabilsin
       secLog('eposta-degisti', me, '');
       if (getMailer() && mailCfg?.ok !== false) { const t = secLink(me, 'eposta', { old, tfaAt: Date.now() });
-        sendMail(old, 'Kanka hesabının e-posta adresi değişti', mailHtml('E-posta adresin değişti', `Selam <b>${me}</b>, Kanka hesabının e-posta adresi az önce değiştirildi (${trTime(Date.now())}). Bundan sonra şifre sıfırlama linkleri yeni adrese gidecek.<br><br>Bu sendin, bir şey yapmana gerek yok.<br><br><b>Sen değilsen</b> aşağıdaki butona bas: e-postanı bu adrese geri alırız, tüm oturumları kapatırız ve yeni şifre belirlersin. Link 7 gün geçerli.`, 'Bu ben değilim, geri al', `${baseUrl()}/guvenlik/eposta?t=${t}`), null, 'güvenlik').catch(() => {}); }
+        sendMail(old, 'Kanka hesabının e-posta adresi değişti', mailHtml('E-posta adresin değişti', `Selam <b>${me}</b>, Kanka hesabının e-posta adresi az önce değiştirildi (${trTime(Date.now())}). Bundan sonra şifre sıfırlama linkleri yeni adrese gidecek.<br><br>Bu sendin, bir şey yapmana gerek yok.<br><br><b>Sen değilsen</b> aşağıdaki butona bas: e-postanı bu adrese geri alırız, tüm oturumları kapatırız ve yeni şifre belirlersin. Link 7 gün geçerli.`, 'Bu ben değilim, geri al', `${baseUrl()}/guvenlik/eposta?t=${t}`, 'guvenlik'), null, 'güvenlik').catch(() => {}); }
     }
   });
   socket.on('exportData', (cb = () => {}) => {
@@ -6143,7 +6160,7 @@ io.on('connection', socket => {
           return cb({ error: bad ? 'Gmail şifreyi kabul etmedi. Normal Gmail şifren değil, 16 harfli uygulama şifresi olmalı; 2 adımlı doğrulama açık ve şifre aynı hesapta oluşturulmuş olmalı.' : 'Bağlanamadı: ' + e.message.slice(0, 160) });
         }
         mailCfg.ok = true; try { fs.writeFileSync(MAIL_FILE, JSON.stringify(mailCfg)); } catch {}
-        const ok = await sendMail(to, 'Kanka Chat test e-postası', mailHtml('E-posta çalışıyor 🎉', 'Bu test e-postası geldiyse şifre sıfırlama ve bekleme listesi davetleri hazır.'));
+        const ok = await sendMail(to, 'Kanka Chat test e-postası', mailHtml('E-posta çalışıyor 🎉', 'Bu test e-postası geldiyse şifre sıfırlama ve bekleme listesi davetleri hazır.', null, null, 'genel'));
         cb(ok ? { ok: true, to } : { error: 'Gönderilemedi, sunucu kayıtlarına bak' });
       })();
     }
@@ -6151,14 +6168,15 @@ io.on('connection', socket => {
     const health = { lastOk: mailHealth.lastOk, lastErr: mailHealth.lastErrAt > mailHealth.lastOk ? mailHealth.lastErr : '', lastErrAt: mailHealth.lastErrAt, noMail, total: Object.keys(db.users).length, log: (db.mailLog || []).slice(-15).reverse() };
     cb({ ok: true, health, cfg: mailCfg ? { user: mailCfg.user, host: mailCfg.host || '', port: mailCfg.port || 465, url: mailCfg.url || baseUrl(), hasPass: !!mailCfg.pass } : { url: baseUrl() }, ready: !!getMailer() && mailCfg?.ok === true, unverified: !!getMailer() && mailCfg?.ok !== true, failed: mailCfg?.ok === false });
   });
-  socket.on('adminBulk', async ({ act, subject, title, body, btn, url, aud } = {}, cb = () => {}) => {
+  socket.on('adminBulk', async ({ act, subject, title, body, btn, url, aud, hero } = {}, cb = () => {}) => {
     if (!SA(cb)) return;
     const j = db.bulkMail;
     if (act === 'stop' || act === 'resume') { if (!j || j.done) return cb({ error: 'Süren bir gönderim yok' }); j.paused = act === 'stop'; save(); return cb({ ok: true, job: bulkView() }); }
     if (act === 'cancel') { if (j && !j.done) { j.done = Date.now(); j.cancelled = true; j.queue = []; save(); } return cb({ ok: true, job: bulkView() }); }
-    if (!act) return cb({ ok: true, job: bulkView(), aud: bulkAud, day: BULK_DAY, gap: BULK_GAP });
+    if (!act) return cb({ ok: true, job: bulkView(), aud: bulkAud, day: BULK_DAY, gap: BULK_GAP, heroes: MAIL_HEROES });
     if (act === 'count') return cb({ ok: true, counts: Object.fromEntries(Object.keys(bulkAud).map(k => [k, bulkPick(k).length])), off: Object.values(db.users).filter(u => u.mailOff).length });
-    const draft = { subject: clean(subject, 120), title: clean(title, 120), body: String(body ?? '').slice(0, 4000).replace(/\r/g, ''), btn: clean(btn, 40), url: clean(url, 300) };
+    const draft = { subject: clean(subject, 120), title: clean(title, 120), body: String(body ?? '').slice(0, 4000).replace(/\r/g, ''), btn: clean(btn, 40), url: clean(url, 300), hero: MAIL_HEROES[hero] ? hero : null };
+    if (act === 'preview') return cb({ ok: true, html: bulkHtml({ ...draft, title: draft.title || 'Başlık', body: draft.body || 'Metin' }, db.users[me]) });
     if (!draft.subject || !draft.title || !draft.body.trim()) return cb({ error: 'Konu, başlık ve metin boş olamaz' });
     if (draft.btn && !/^https:\/\/[^\s"<>]+$/.test(draft.url)) return cb({ error: 'Buton linki https:// ile başlamalı' });
     if (!draft.btn) draft.url = '';
