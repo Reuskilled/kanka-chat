@@ -3300,6 +3300,7 @@ function myCodes(name) {
 
 // ---------- E-posta (şifre sıfırlama, bekleme listesi davetleri) ----------
 const MAIL_FILE = path.join(DATA_DIR, 'mail.json');
+const MAIL_DEFAULT = 'kankahq1@gmail.com'; // varsayılan gönderen: panelde adres boş bırakılırsa bu kullanılır
 // ---- GIF (KLIPY ya da GIPHY; Tenor 30 Haziran 2026'da kapandı) ----
 const GIF_FILE = path.join(DATA_DIR, 'gif.json');
 let gifCfg = null; try { gifCfg = JSON.parse(fs.readFileSync(GIF_FILE, 'utf8')); } catch {}
@@ -3375,15 +3376,18 @@ const baseUrl = () => ((mailCfg?.url && !/sslip\.io|\/\/\d+\.\d+\.\d+\.\d+/.test
 // silinse de yazılar okunur. Görseller siteden yüklenir (public/mail/*.jpg), eke konmaz. hero: MAIL_HEROES anahtarı ya da null.
 const MAIL_HEROES = { genel: 'Uygulama ekranları', arena: 'Kanka Arena oyunları', davet: 'Davet bileti', guvenlik: 'Hesap güvenliği' };
 const MF = 'font-family:Segoe UI,Arial,Helvetica,sans-serif';
+// Panelden yüklenen kapaklar: db.mailHeroes = [{ id, name, file, by, at }], anahtarı 'u:<id>', dosya uploads/ içinde
+const mailHeroList = () => ({ ...MAIL_HEROES, ...Object.fromEntries((db.mailHeroes || []).map(h => ['u:' + h.id, h.name])) });
+const mailHeroUrl = (hero, base = baseUrl()) => { if (MAIL_HEROES[hero]) return `${base}/mail/${hero}.jpg?v=1`; const h = String(hero || '').startsWith('u:') && (db.mailHeroes || []).find(x => 'u:' + x.id === hero); return h ? `${base}/uploads/${h.file}` : ''; };
 const mailHtml = (title, body, btn, url, hero = 'genel', foot = 'Bu e-postayı Kanka Chat gönderdi. Sen istemediysen görmezden gelebilirsin.') => {
-  const base = baseUrl(), img = MAIL_HEROES[hero] ? `${base}/mail/${hero}.jpg?v=1` : '';
+  const base = baseUrl(), img = mailHeroUrl(hero, base);
   return `<!doctype html><html lang="tr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light"><meta name="supported-color-schemes" content="light"></head>
 <body style="margin:0;padding:0;background-color:#f1f1f3">
 <table role="presentation" width="100%" cellspacing="0" cellpadding="0" bgcolor="#f1f1f3" style="background-color:#f1f1f3"><tr><td align="center" style="padding:28px 12px">
 <table role="presentation" width="560" cellspacing="0" cellpadding="0" style="width:100%;max-width:560px">
 <tr><td style="padding:0 6px 18px"><a href="${base}" style="text-decoration:none"><table role="presentation" cellspacing="0" cellpadding="0"><tr><td><img src="${base}/icon-192.png" width="36" height="36" alt="" style="display:block;border-radius:10px"></td><td style="padding-left:11px;${MF};font-size:19px;font-weight:800;color:#111114">Kanka Chat</td></tr></table></a></td></tr>
 <tr><td bgcolor="#ffffff" style="background-color:#ffffff;border:1px solid #e4e4e8;border-radius:22px;overflow:hidden">
-${img ? `<img src="${img}" width="560" alt="${MAIL_HEROES[hero]}" style="display:block;width:100%;height:auto;border-radius:22px 22px 0 0">` : ''}
+${img ? `<img src="${img}" width="560" alt="${escH(mailHeroList()[hero] || 'Kanka Chat')}" style="display:block;width:100%;height:auto;border-radius:22px 22px 0 0">` : ''}
 <table role="presentation" width="100%" cellspacing="0" cellpadding="0"><tr><td style="padding:30px 32px 6px">
 <h1 style="margin:0;${MF};font-size:25px;font-weight:800;line-height:1.25;color:#111114">${title}</h1>
 <div style="margin-top:14px;${MF};font-size:15.5px;line-height:1.65;color:#3f3f46">${body}</div></td></tr>
@@ -3400,7 +3404,7 @@ function mailLog(to, kind, ok, err) { db.mailLog ||= []; db.mailLog.push({ at: D
 const mailDown = () => mailHealth.lastErrAt > mailHealth.lastOk && Date.now() - mailHealth.lastErrAt < 20 * 60e3;
 async function sendMail(to, subject, html, attachments, kind = 'diğer') {
   const t = getMailer(); if (!t) return false;
-  try { await t.sendMail({ from: `"Kanka Chat" <${mailCfg.from || mailCfg.user}>`, to, subject, html, ...(attachments ? { attachments } : {}) }); mailHealth.lastOk = Date.now(); mailLog(to, kind, true); save(); return true; }
+  try { await t.sendMail({ from: `"Kanka Chat" <${mailCfg.from || mailCfg.user}>`, replyTo: mailCfg.from || mailCfg.user, to, subject, html, ...(attachments ? { attachments } : {}) }); mailHealth.lastOk = Date.now(); mailLog(to, kind, true); save(); return true; }
   catch (e) {
     console.error('E-posta gönderilemedi:', e.message); mailHealth.lastErr = e.message; mailHealth.lastErrAt = Date.now(); mailLog(to, kind, false, e.message); save();
     if (/535|BadCredentials|Invalid login|Username and Password not accepted/i.test(e.message) && mailCfg) { mailCfg.ok = false; try { fs.writeFileSync(MAIL_FILE, JSON.stringify(mailCfg)); } catch {} }
@@ -6145,7 +6149,7 @@ io.on('connection', socket => {
   socket.on('adminMail', ({ set, test } = {}, cb = () => {}) => {
     if (!SA(cb)) return;
     if (set) {
-      const cfg = { user: clean(set.user, 190), pass: String(set.pass || '').replace(/\s+/g, '').slice(0, 200) || mailCfg?.pass || '', host: clean(set.host, 120), port: +set.port || 465, url: clean(set.url, 200).replace(/\/+$/, '') || baseUrl() };
+      const cfg = { user: clean(set.user, 190) || MAIL_DEFAULT, pass: String(set.pass || '').replace(/\s+/g, '').slice(0, 200) || mailCfg?.pass || '', host: clean(set.host, 120), port: +set.port || 465, url: clean(set.url, 200).replace(/\/+$/, '') || baseUrl() };
       if (!EMAIL_RE.test(cfg.user)) return cb({ error: 'Gönderen e-posta adresi geçersiz' });
       mailCfg = cfg; mailer = null;
       try { fs.writeFileSync(MAIL_FILE, JSON.stringify(cfg)); } catch (e) { return cb({ error: 'Kaydedilemedi: ' + e.message }); }
@@ -6168,14 +6172,35 @@ io.on('connection', socket => {
     const health = { lastOk: mailHealth.lastOk, lastErr: mailHealth.lastErrAt > mailHealth.lastOk ? mailHealth.lastErr : '', lastErrAt: mailHealth.lastErrAt, noMail, total: Object.keys(db.users).length, log: (db.mailLog || []).slice(-15).reverse() };
     cb({ ok: true, health, cfg: mailCfg ? { user: mailCfg.user, host: mailCfg.host || '', port: mailCfg.port || 465, url: mailCfg.url || baseUrl(), hasPass: !!mailCfg.pass } : { url: baseUrl() }, ready: !!getMailer() && mailCfg?.ok === true, unverified: !!getMailer() && mailCfg?.ok !== true, failed: mailCfg?.ok === false });
   });
+  // E-posta kapak görselleri: listele, yükle (panel 1200 px genişliğe küçültüp JPEG gönderir), sil
+  socket.on('adminMailHero', ({ act, data, name, id } = {}, cb = () => {}) => {
+    if (!SA(cb)) return;
+    const list = () => cb({ ok: true, heroes: [...Object.entries(MAIL_HEROES).map(([k, n]) => ({ key: k, name: n, url: mailHeroUrl(k, ''), builtin: true })), ...(db.mailHeroes || []).map(h => ({ key: 'u:' + h.id, name: h.name, url: '/uploads/' + h.file, by: h.by, at: h.at }))] });
+    if (!act) return list();
+    if (act === 'add') {
+      if (limited('mailHero|' + me, 20, 3600e3)) return cb({ error: 'Çok fazla görsel yükledin, biraz bekle' });
+      const m = /^data:image\/(jpeg|png|webp);base64,(.+)$/.exec(String(data || '')); if (!m) return cb({ error: 'Sadece JPEG, PNG ya da WebP' });
+      const buf = Buffer.from(m[2], 'base64'); if (buf.length > 3 * 1024 * 1024) return cb({ error: 'Görsel en fazla 3 MB olabilir' });
+      if ((db.mailHeroes ||= []).length >= 30) return cb({ error: 'En fazla 30 kapak olabilir, eskilerden sil' });
+      const hid = crypto.randomBytes(5).toString('hex'), file = `mail-${hid}.${m[1] === 'jpeg' ? 'jpg' : m[1]}`;
+      try { fs.mkdirSync(UPLOADS, { recursive: true }); fs.writeFileSync(path.join(UPLOADS, file), buf); } catch (e) { return cb({ error: 'Kaydedilemedi: ' + e.message }); }
+      db.mailHeroes.push({ id: hid, name: clean(name, 60) || 'Kapak', file, by: me, at: Date.now() }); staffLog(me, 'E-posta kapağı yükledi', '', clean(name, 60)); save(); return list();
+    }
+    if (act === 'del') {
+      const i = (db.mailHeroes || []).findIndex(h => h.id === id); if (i < 0) return cb({ error: 'Bulunamadı' });
+      if (db.bulkMail && !db.bulkMail.done && db.bulkMail.hero === 'u:' + id) return cb({ error: 'Süren toplu gönderim bu kapağı kullanıyor' });
+      const [h] = db.mailHeroes.splice(i, 1); try { fs.unlinkSync(path.join(UPLOADS, h.file)); } catch {} save(); return list();
+    }
+    cb({ error: 'Geçersiz işlem' });
+  });
   socket.on('adminBulk', async ({ act, subject, title, body, btn, url, aud, hero } = {}, cb = () => {}) => {
     if (!SA(cb)) return;
     const j = db.bulkMail;
     if (act === 'stop' || act === 'resume') { if (!j || j.done) return cb({ error: 'Süren bir gönderim yok' }); j.paused = act === 'stop'; save(); return cb({ ok: true, job: bulkView() }); }
     if (act === 'cancel') { if (j && !j.done) { j.done = Date.now(); j.cancelled = true; j.queue = []; save(); } return cb({ ok: true, job: bulkView() }); }
-    if (!act) return cb({ ok: true, job: bulkView(), aud: bulkAud, day: BULK_DAY, gap: BULK_GAP, heroes: MAIL_HEROES });
+    if (!act) return cb({ ok: true, job: bulkView(), aud: bulkAud, day: BULK_DAY, gap: BULK_GAP, heroes: mailHeroList() });
     if (act === 'count') return cb({ ok: true, counts: Object.fromEntries(Object.keys(bulkAud).map(k => [k, bulkPick(k).length])), off: Object.values(db.users).filter(u => u.mailOff).length });
-    const draft = { subject: clean(subject, 120), title: clean(title, 120), body: String(body ?? '').slice(0, 4000).replace(/\r/g, ''), btn: clean(btn, 40), url: clean(url, 300), hero: MAIL_HEROES[hero] ? hero : null };
+    const draft = { subject: clean(subject, 120), title: clean(title, 120), body: String(body ?? '').slice(0, 4000).replace(/\r/g, ''), btn: clean(btn, 40), url: clean(url, 300), hero: mailHeroList()[hero] ? hero : null };
     if (act === 'preview') return cb({ ok: true, html: bulkHtml({ ...draft, title: draft.title || 'Başlık', body: draft.body || 'Metin' }, db.users[me]) });
     if (!draft.subject || !draft.title || !draft.body.trim()) return cb({ error: 'Konu, başlık ve metin boş olamaz' });
     if (draft.btn && !/^https:\/\/[^\s"<>]+$/.test(draft.url)) return cb({ error: 'Buton linki https:// ile başlamalı' });
