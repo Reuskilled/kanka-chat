@@ -5680,7 +5680,11 @@ io.on('connection', socket => {
   // Tek bir bağlantıdan olağandışı yoğunlukta istek gelirse (betik/saldırı) bağlantıyı kes
   { let n = 0, t0 = Date.now();
     // Gerçek zamanlı oyun girdisi (masa hokeyi 60Hz) sayılmaz: kendi sınırı var (arenaIn), yoksa oyuncu bağlantıdan ve sesten düşer
-    socket.onAny(ev => { if (ev === 'arenaIn' || ev === 'instr') return; const now = Date.now(); if (now - t0 > 10e3) { n = 0; t0 = now; } if (++n === 400) { secLog('istek-seli', socket.data?.me || 'bağlantı', '10 saniyede 400+ istek, bağlantı kesildi'); socket.disconnect(true); } }); }
+    // Ses sinyali (ICE adayları) ayrı sayılır: iPhone her ağ arayüzü için aday üretir, kalabalık odaya girerken 10 sn'de yüzlerce olur
+    let ns = 0, ts0 = Date.now();
+    socket.onAny(ev => { if (ev === 'arenaIn' || ev === 'instr') return; const now = Date.now();
+      if (ev === 'signal') { if (now - ts0 > 10e3) { ns = 0; ts0 = now; } if (++ns === 4000) { secLog('istek-seli', socket.data?.me || me || 'bağlantı', '10 saniyede 4000+ ses sinyali, bağlantı kesildi'); socket.disconnect(true); } return; }
+      if (now - t0 > 10e3) { n = 0; t0 = now; } if (++n === 400) { secLog('istek-seli', socket.data?.me || 'bağlantı', '10 saniyede 400+ istek, bağlantı kesildi'); socket.disconnect(true); } }); }
   socket.emit('build', build); if (buildParts) socket.emit('buildParts', buildParts);
   // Eski sayfa (büyük güncellemeden önce açılmış) yenile uyarısını bilmiyor: ona birkaç kez yazılı haber ver.
   // Yeni sayfalar bağlanınca 'yeniIstemci' der; demeyenler eski sayfadır.
@@ -8468,6 +8472,8 @@ io.on('connection', socket => {
     const f = isCall ? null : findChannel(chId);
     { const e = voiceDeny(chId, true); if (e) return cb({ error: e }); }
     leaveVoice();
+    // Aynı hesap başka cihazda seste kalmasın (telefondan girince bilgisayardaki ses düşer, Discord'daki gibi)
+    if (!old) { const mine = [...voice].filter(([, r]) => [...r].some(([sid, n]) => n === me && sid !== socket.id)).map(([c]) => c); if (mine.length) voiceKick(mine, me, 'Başka bir cihazdan sese bağlandın'); }
     const room = voice.get(chId) || new Map();
     const peers = [...room].map(([sid, name]) => ({ sid, name, media: voiceMedia.get(sid) || null, old: io.sockets.sockets.get(sid)?.data?.vold || null }));
     room.set(socket.id, me); voice.set(chId, room);
