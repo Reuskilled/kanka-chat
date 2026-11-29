@@ -210,6 +210,45 @@ app.get('/', (req, res) => {
   res.set('Cache-Control', 'no-store'); res.sendFile(PAGE('sesli-sohbet.html'));
 });
 // Uygulama kabuğu. /kanal/... : Discord'daki gibi her sunucu/oda/sohbetin kendi adresi (yenileyince aynı yere döner)
+// Telefon uygulaması için gerçek zamanlı arena oyunları (dart, bilardo, bilek güreşi, hokey): webdeki çizim kodu
+// index.html'den çıkarılıp tek sayfada sunulur; uygulama bunu WebView'de açar, hamleleri postMessage ile alır.
+let arEmb = { src: null, html: '' };
+function arenaEmbed() {
+  let src; try { src = fs.readFileSync(INDEX, 'utf8'); } catch { return null; }
+  if (src === arEmb.src) return arEmb.html;
+  const a = src.indexOf('// ---- Canvas yardımcıları ----'), b = src.indexOf('// ---- Sohbetteki davet kartı ----');
+  if (a < 0 || b < a) return null;
+  const css = [...src.matchAll(/<style[^>]*>([\s\S]*?)<\/style>/g)].map(m => m[1]).join('\n');
+  const shim = `var S={me:null},AR={lobby:null,rt:null,rtAt:0,mounted:null},AR_R={},NAMES={};
+function post(o){try{if(window.ReactNativeWebView)window.ReactNativeWebView.postMessage(JSON.stringify(o));else parent.postMessage(o,'*');}catch(e){}}
+function $(q){return document.querySelector(q);} function $$(q){return [].slice.call(document.querySelectorAll(q));}
+function esc(t){return String(t==null?'':t).replace(/[&<>"']/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
+function dn(n){return NAMES[n]||n;} function buzz(ms){post({t:'buzz',ms:ms});} function toast(m){post({t:'toast',m:String(m).replace(/<[^>]+>/g,'')});}
+var cbs={},cbn=0; function arMove(mv,cb){if(!AR.lobby)return;var k=++cbn;if(cb)cbs[k]=cb;post({t:'move',mv:mv,k:k});}
+var socket={emit:function(ev,d){if(ev==='arenaIn'){var x={};for(var p in d)if(p!=='id')x[p]=d[p];post({t:'in',d:x});}},on:function(){}};
+function playSound(){} var myVoice=null; function soundOn(){return true;}
+function arIdx(){return AR.lobby&&AR.lobby.ps?AR.lobby.ps.indexOf(S.me):-1;} function arMine(){return !!(AR.lobby&&AR.lobby.ps&&AR.lobby.ps.indexOf(S.me)>=0);}`;
+  const boot = `function key(L){return L.id+'|'+L.game+'|'+(L.ps||[]).join(',');}
+function mountIf(){var L=AR.lobby;if(!L||!L.g||!AR_R[L.game])return;var k=key(L);if(AR.mounted&&AR.mounted.key===k){try{AR.mounted.R.update(L,AR.mounted.st);}catch(e){post({t:'err',m:String(e&&e.message)});}return;}
+if(AR.mounted){try{AR.mounted.R.unmount(AR.mounted.st);}catch(e){}}var el=document.getElementById('st');el.innerHTML='';AR.rt=null;AR.mounted={key:k,R:AR_R[L.game],st:{}};
+try{AR.mounted.R.mount(el,AR.mounted.st);AR.mounted.R.update(L,AR.mounted.st);}catch(e){post({t:'err',m:String(e&&e.message)});}}
+function onMsg(e){var d=e.data;if(typeof d==='string'){try{d=JSON.parse(d);}catch(x){return;}}if(!d||!d.t)return;
+if(d.t==='init'){S.me=d.me;NAMES=d.names||{};AR.lobby=d.lobby;mountIf();}
+else if(d.t==='lobby'){AR.lobby=d.lobby;mountIf();}
+else if(d.t==='rt'){if(AR.lobby&&AR.lobby.id===d.id){AR.rt=d.g;AR.rtAt=performance.now();AR.lobby.g=d.g;}}
+else if(d.t==='res'){var f=cbs[d.k];delete cbs[d.k];if(f)f(d.r);}}
+window.addEventListener('message',onMsg);document.addEventListener('message',onMsg);
+window.onerror=function(m){post({t:'err',m:String(m)});};post({t:'ready'});`;
+  const html = `<!DOCTYPE html><html lang="tr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no"><style>${css}
+html,body{margin:0;height:100%;background:transparent;overflow:hidden;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
+#st{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;padding:4px}</style></head>
+<body><div class="ar-stage" id="st"></div><script>${shim}\n${src.slice(a, b)}\n${boot}</script></body></html>`;
+  arEmb = { src, html }; return html;
+}
+app.get('/arena-oyun', (req, res) => {
+  const h = arenaEmbed(); if (!h) return res.status(503).send('Hazır değil');
+  res.set({ 'Cache-Control': 'no-cache', 'Content-Security-Policy': "frame-ancestors *; object-src 'none'" }).type('html').send(h);
+});
 app.get(['/app', '/login', '/register', /^\/kanal(\/.*)?$/], (req, res) => { res.set('Cache-Control', 'no-store'); if (KB.shell) return kbSend(req, res, KB.shell); res.sendFile(PAGE('index.html')); });
 app.get('/_k/:f', (req, res) => { const f = KB.files.get(req.params.f); if (!f) return res.status(404).end(); res.set('Cache-Control', 'public, max-age=31536000, immutable'); kbSend(req, res, f); });
 app.get(['/giris', '/giris-yap'], (req, res) => res.redirect(301, '/login' + qsOf(req)));
