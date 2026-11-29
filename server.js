@@ -5688,7 +5688,7 @@ const ipConns = new Map();
 // Kullanıcı başına (tüm bağlantıları toplamında) olay bütçesi ve ağır olayların dakikalık sınırları
 const evBudget = new Map();
 setInterval(() => { const now = Date.now(); for (const [k, b] of evBudget) if (now - b.t > 60e3) evBudget.delete(k); }, 60e3).unref();
-const EV_FREE = new Set(['arenaIn', 'instr', 'signal', 'vflags', 'typing', 'read']);
+const EV_FREE = new Set(['arenaIn', 'instr', 'signal', 'vflags', 'typing', 'read', 'pushNative']); // pushNative: iPhone 2.0.0 (≤140) jeton döngüsü diğer istekleri boğmasın
 const EV_HEAVY = { updateProfile: 30, setStatus: 30, setCustomStatus: 30, prefs: 120, statPrefs: 60, edit: 60, delete: 120, pin: 30,
   updateServer: 30, channelSave: 60, renameChannel: 30, createChannel: 30, chDuplicate: 20, channelMove: 60, chLayout: 30, catSave: 30, catDelete: 30,
   roleSave: 60, roleDelete: 30, roleMove: 60, roleOrder: 60, roleHoist: 30, setRole: 120, roleMembers: 60,
@@ -5721,7 +5721,7 @@ io.on('connection', socket => {
     // Gerçek zamanlı oyun girdisi (masa hokeyi 60Hz) sayılmaz: kendi sınırı var (arenaIn), yoksa oyuncu bağlantıdan ve sesten düşer
     // Ses sinyali (ICE adayları) ayrı sayılır: iPhone her ağ arayüzü için aday üretir, kalabalık odaya girerken 10 sn'de yüzlerce olur
     let ns = 0, ts0 = Date.now(), evc = {};
-    socket.onAny(ev => { if (ev === 'arenaIn' || ev === 'instr') return; const now = Date.now();
+    socket.onAny(ev => { if (ev === 'arenaIn' || ev === 'instr' || ev === 'pushNative') return; const now = Date.now();
       if (ev === 'signal') { if (now - ts0 > 10e3) { ns = 0; ts0 = now; } if (++ns === 4000) { secLog('istek-seli', socket.data?.me || me || 'bağlantı', '10 saniyede 4000+ ses sinyali, bağlantı kesildi'); socket.disconnect(true); } return; }
       if (now - t0 > 10e3) { n = 0; t0 = now; evc = {}; } evc[ev] = (evc[ev] || 0) + 1;
       if (++n === 400) {
@@ -6457,6 +6457,7 @@ io.on('connection', socket => {
   socket.on('pushNative', ({ token, platform, sandbox, voip } = {}, cb = () => {}) => {
     if (!me) return cb({ error: 'Giriş yap' }); token = String(token || '').trim();
     if (!/^[\w:.\-]{20,4096}$/.test(token) || !['android', 'ios'].includes(platform)) return cb({ error: 'Geçersiz jeton' });
+    { const had = db.users[me]?.npush?.find(d => d.t === token); if (had && Date.now() - had.at < 600e3) { socket.data.npTok = token; return cb({ ok: true, hazir: platform === 'ios' ? !!npCfg.apns : !!npCfg.fcm }); } } // aynı jeton az önce kaydedildi: diske yazma
     if (limited('npush|' + me, 20, 3600e3)) return cb({ error: 'Biraz bekle' });
     for (const u of Object.values(db.users)) if (u.npush?.some(d => d.t === token) && u.name !== me) u.npush = u.npush.filter(d => d.t !== token);
     const u = db.users[me]; u.npush = (u.npush || []).filter(d => d.t !== token);
