@@ -226,7 +226,7 @@ function esc(t){return String(t==null?'':t).replace(/[&<>"']/g,function(c){retur
 function dn(n){return NAMES[n]||n;} function buzz(ms){post({t:'buzz',ms:ms});} function toast(m){post({t:'toast',m:String(m).replace(/<[^>]+>/g,'')});}
 var cbs={},cbn=0; function arMove(mv,cb){if(!AR.lobby)return;var k=++cbn;if(cb)cbs[k]=cb;post({t:'move',mv:mv,k:k});}
 var socket={emit:function(ev,d){if(ev==='arenaIn'){var x={};for(var p in d)if(p!=='id')x[p]=d[p];post({t:'in',d:x});}},on:function(){}};
-function playSound(){} var myVoice=null; function soundOn(){return true;}
+function playSound(){} var myVoice=null; function soundOn(){return false;} // WebView'de WebAudio iPhone'da ses oturumunu değiştirip sesli odadaki mikrofonu kesebiliyor
 function arIdx(){return AR.lobby&&AR.lobby.ps?AR.lobby.ps.indexOf(S.me):-1;} function arMine(){return !!(AR.lobby&&AR.lobby.ps&&AR.lobby.ps.indexOf(S.me)>=0);}`;
   const boot = `function key(L){return L.id+'|'+L.game+'|'+(L.ps||[]).join(',');}
 function mountIf(){var L=AR.lobby;if(!L||!L.g||!AR_R[L.game])return;var k=key(L);if(AR.mounted&&AR.mounted.key===k){try{AR.mounted.R.update(L,AR.mounted.st);}catch(e){post({t:'err',m:String(e&&e.message)});}return;}
@@ -258,7 +258,7 @@ app.get('/discord-alternatifi', (req, res) => res.redirect(301, '/sesli-sohbet' 
 // Değerler gizli değildir ama imzaya bağlıdır: ANDROID_SHA256 (Play imza sertifikası SHA-256, virgülle birden fazla) ve IOS_TEAM_ID ortam değişkenleri yoksa 404 döner.
 app.get('/.well-known/assetlinks.json', (req, res) => { const fp = String(process.env.ANDROID_SHA256 || '').split(',').map(x => x.trim()).filter(Boolean); if (!fp.length) return res.status(404).end();
   res.json([{ relation: ['delegate_permission/common.handle_all_urls'], target: { namespace: 'android_app', package_name: process.env.ANDROID_PACKAGE || 'com.kanka.chat', sha256_cert_fingerprints: fp } }]); });
-app.get(['/.well-known/apple-app-site-association', '/apple-app-site-association'], (req, res) => { const team = String(process.env.IOS_TEAM_ID || npCfg.apns?.teamId || '').trim(); if (!team) return res.status(404).end(); // Team ID: ortam değişkeni ya da Yönetim › Mobil bildirimler'deki APNs ayarı
+app.get(['/.well-known/apple-app-site-association', '/apple-app-site-association'], (req, res) => { const team = String(process.env.IOS_TEAM_ID || npCfg.apns?.teamId || '4F8BWKN3W4').trim(); // Apple Team ID gizli değil; APNs ayarlanmadan da evrensel linkler çalışsın if (!team) return res.status(404).end(); // Team ID: ortam değişkeni ya da Yönetim › Mobil bildirimler'deki APNs ayarı
   res.type('application/json').send(JSON.stringify({ applinks: { details: [{ appIDs: [`${team}.${process.env.IOS_BUNDLE || npCfg.apns?.bundle || 'com.kanka.chat'}`], components: [...['/davet/*', '/kod/*', '/s/*', '/app*', '/bot-ekle/*', '/kanal/*'].map(p => ({ '/': p })), { '/': '/login', '?': { sifirla: '?*' } }] }] } })); });
 app.get('/davet/:code', (req, res) => res.redirect('/app?davet=' + encodeURIComponent(req.params.code)));
 // Özel davet linki (Discord'daki discord.gg/isim gibi): kankahq.com/isim.
