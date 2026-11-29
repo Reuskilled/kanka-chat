@@ -2970,7 +2970,8 @@
   /* Yerel Şeffaf VP9+Alpha (.webm) Profil Efekti & İsim Plakası Motoru
      Genişliğe oturan doğal oran (height: auto; max-height: 100%) sayesinde DM sağ paneli (.dmp) gibi çok uzun
      profillerde object-fit: cover kenar efektlerini sağdan/soldan kesmez; kısa kartlarda ise alttan temiz kırpar. */
-  .pfx-vid, .pfx-cv.pfx-vid { position: absolute; top: 0; left: 0; right: 0; bottom: auto; width: 100%; height: auto; max-height: 100%; object-fit: cover; object-position: center top; pointer-events: none; z-index: 6; border-radius: inherit; }
+  .pfx-vid, .pfx-cv.pfx-vid { position: absolute; top: 0; left: 0; right: 0; bottom: auto; width: 100%; height: auto; max-height: 100%; object-fit: cover; object-position: center top; pointer-events: none; z-index: 6; border-radius: inherit; transition: opacity .35s ease; }
+  .pfx-vid.pfx-tall, .pfx-cv.pfx-vid.pfx-tall { -webkit-mask-image: linear-gradient(to bottom, #000 0%, #000 80%, rgba(0,0,0,.48) 92%, transparent 100%); mask-image: linear-gradient(to bottom, #000 0%, #000 80%, rgba(0,0,0,.48) 92%, transparent 100%); }
   .pfx-vid.screen, .pfx-cv.pfx-vid.screen { mix-blend-mode: screen; }
   .nb-vid { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: right center; z-index: 0; pointer-events: none; opacity: .88; transition: opacity .2s ease, filter .25s ease; }
   .has-nb:hover .nb-vid, .nb-card:hover .nb-vid { opacity: 1; filter: brightness(1.08); }
@@ -7680,7 +7681,7 @@ function showSettings(tab) {
     $('#st-card')?.querySelectorAll('.pfx-cv').forEach(c => { c._stop?.(); c.remove(); });
     $('#st-card').innerHTML = profSideHTML(S.me, pu, { preview: true }) + `<div class="pf-prevabout">${pu.bio ? `<div class="pf-bio">${bioFmt(pu.bio)}</div>` : ''}${Object.values(pu.socials || {}).some(Boolean) ? `<div class="psocs">${socialsHTML({ socials: Object.fromEntries(Object.entries(pu.socials).filter(([, x]) => x)) })}</div>` : ''}</div>`;
     $('#st-card .pf-actslot').innerHTML = `<button class="btnp" tabindex="-1">${ic('chat')} Mesaj</button><button class="btns2" tabindex="-1">${ic('userplus')}</button>`;
-    mountProfileEffect($('#st-card .pf-side'), pu.effect);
+    mountProfileEffect($('#st-card .pf-side'), pu.effect, { loop: true });
     drawLiveStrip();
     syncStudioBadges();
     fillBars();
@@ -10300,16 +10301,16 @@ const SPARK_HIDE = STORE_APP && !PLAY_BILL;
 // ---------- Market (tam genişlik koleksiyon vitrini: canlı önizleme, arama ve filtreleme; fiyat/satın alma yok) ----------
 const MARKET_IC = 'tag';
 const PFX_POSTER_MAP = {
-  yin_yang: '/effects/yinyang_profile_poster.webp?v=1',
-  sun_moon: '/effects/sunmoon_profile_poster.webp?v=1',
-  frost_flame: '/effects/frostflame_profile_poster.webp?v=1',
-  light_shadow: '/effects/lightshadow_profile_poster.webp?v=1',
-  chrono_gear: '/effects/chrono_profile_poster.webp?v=1',
-  acid_volt: '/effects/acid_profile_poster.webp?v=1',
-  koi_ripple: '/effects/koi_profile_poster.webp?v=1',
-  gold_ace: '/effects/gold_ace_profile_poster.webp?v=1',
-  cosmic_orbit: '/effects/cosmic_profile_poster.webp?v=1',
-  ember_blade: '/effects/ember_profile_poster.webp?v=1',
+  yin_yang: '/effects/yinyang_profile_poster.webp?v=2',
+  sun_moon: '/effects/sunmoon_profile_poster.webp?v=2',
+  frost_flame: '/effects/frostflame_profile_poster.webp?v=2',
+  light_shadow: '/effects/lightshadow_profile_poster.webp?v=2',
+  chrono_gear: '/effects/chrono_profile_poster.webp?v=2',
+  acid_volt: '/effects/acid_profile_poster.webp?v=2',
+  koi_ripple: '/effects/koi_profile_poster.webp?v=2',
+  gold_ace: '/effects/gold_ace_profile_poster.webp?v=2',
+  cosmic_orbit: '/effects/cosmic_profile_poster.webp?v=2',
+  ember_blade: '/effects/ember_profile_poster.webp?v=2',
   ghost_wisp: '/effects/ghost_profile_poster.webp?v=1',
   sakura_moon: '/effects/sakura_profile_poster.webp?v=1',
   kitsune_cyber: '/effects/kitsune_profile_poster.webp?v=2',
@@ -10635,7 +10636,7 @@ function openCollectionShowcase(colId = mkHeroCol) {
   const render = () => {
     const pf = $('#mkset-pf'); if (!pf) return;
     pf.querySelectorAll(':scope > .pfx-cv').forEach(c => { c._stop?.(); c.remove(); });
-    if (st.effect && typeof PFX_VIDEO_MAP !== 'undefined' && PFX_VIDEO_MAP[col.effId]) mountVideoProfileEffect(pf, PFX_VIDEO_MAP[col.effId]);
+    if (st.effect && typeof PFX_VIDEO_MAP !== 'undefined' && PFX_VIDEO_MAP[col.effId]) mountVideoProfileEffect(pf, PFX_VIDEO_MAP[col.effId], { loop: true });
     const av1 = $('#mkset-av1'), av2 = $('#mkset-av2');
     for (const a of [av1, av2]) {
       if (!a) continue;
@@ -10739,7 +10740,7 @@ function openEffectLab() {
   const render = () => {
     const card = $('#mklab-card'); if (!card) return;
     card.querySelectorAll(':scope > .pfx-cv').forEach(c => { c._stop?.(); c.remove(); });
-    if (state.loop || state.intro) mountVideoProfileEffect(card, { intro: state.intro || null, loop: state.loop || state.intro, screen: state.screen });
+    if (state.loop || state.intro) mountVideoProfileEffect(card, { intro: state.intro || null, loop: state.loop || state.intro, screen: state.screen }, { loop: true });
     const fr = $('#mklab-fr');
     if (fr) { fr.style.display = state.frame ? '' : 'none'; if (state.frame) { fr.src = state.frame; fr.style.setProperty('--fsz', state.frameSz + '%'); } }
     const nb = $('#mklab-nb');
@@ -13890,16 +13891,16 @@ const PEFFECTS = [
   ['sparkles', 'Prizma', '✧', 'linear-gradient(135deg,#181429,#26240c)', '#fde047'],
 ];
 const PEFFECTS_OWNER = [
-  ['yin_yang', 'Yin & Yang', '☯️', '#0b0c10', '#e2e8f0', '/effects/yinyang_profile_poster.webp?v=1', ''],
-  ['sun_moon', 'Güneş & Ay', '☀️', '#0b1024', '#fcd34d', '/effects/sunmoon_profile_poster.webp?v=1', ''],
-  ['frost_flame', 'Buz & Alev', '❄️', '#091826', '#67e8f9', '/effects/frostflame_profile_poster.webp?v=1', ''],
-  ['light_shadow', 'Işık & Gölge', '🪽', '#140a20', '#f8ce62', '/effects/lightshadow_profile_poster.webp?v=1', ''],
-  ['chrono_gear', 'Zaman & Çark', '⏳', '#0d101c', '#e8b858', '/effects/chrono_profile_poster.webp?v=1', ''],
-  ['acid_volt', 'Kanka Asit', '⚡', '#0a1208', '#b8ff2c', '/effects/acid_profile_poster.webp?v=1', ''],
-  ['koi_ripple', 'İkiz Koi', '🌊', '#081529', '#74e8f5', '/effects/koi_profile_poster.webp?v=1', ''],
-  ['gold_ace', 'Altın As', '🃏', '#140b0f', '#f8d06b', '/effects/gold_ace_profile_poster.webp?v=1', ''],
-  ['cosmic_orbit', 'Kozmik Yörünge', '🪐', '#0b071c', '#c084fc', '/effects/cosmic_profile_poster.webp?v=1', ''],
-  ['ember_blade', 'Kor & Çelik', '🔥', '#160908', '#ff6b35', '/effects/ember_profile_poster.webp?v=1', ''],
+  ['yin_yang', 'Yin & Yang', '☯️', '#0b0c10', '#e2e8f0', '/effects/yinyang_profile_poster.webp?v=2', ''],
+  ['sun_moon', 'Güneş & Ay', '☀️', '#0b1024', '#fcd34d', '/effects/sunmoon_profile_poster.webp?v=2', ''],
+  ['frost_flame', 'Buz & Alev', '❄️', '#091826', '#67e8f9', '/effects/frostflame_profile_poster.webp?v=2', ''],
+  ['light_shadow', 'Işık & Gölge', '🪽', '#140a20', '#f8ce62', '/effects/lightshadow_profile_poster.webp?v=2', ''],
+  ['chrono_gear', 'Zaman & Çark', '⏳', '#0d101c', '#e8b858', '/effects/chrono_profile_poster.webp?v=2', ''],
+  ['acid_volt', 'Kanka Asit', '⚡', '#0a1208', '#b8ff2c', '/effects/acid_profile_poster.webp?v=2', ''],
+  ['koi_ripple', 'İkiz Koi', '🌊', '#081529', '#74e8f5', '/effects/koi_profile_poster.webp?v=2', ''],
+  ['gold_ace', 'Altın As', '🃏', '#140b0f', '#f8d06b', '/effects/gold_ace_profile_poster.webp?v=2', ''],
+  ['cosmic_orbit', 'Kozmik Yörünge', '🪐', '#0b071c', '#c084fc', '/effects/cosmic_profile_poster.webp?v=2', ''],
+  ['ember_blade', 'Kor & Çelik', '🔥', '#160908', '#ff6b35', '/effects/ember_profile_poster.webp?v=2', ''],
   ['ghost_wisp', 'Minik Hayalet', '👻', '#08111f', '#7dd3fc', '/effects/ghost_profile_poster.webp?v=1', ''],
   ['sakura_moon', 'Ay & Sakura', '🌸', '#090c1d', '#f9a8d4', '/effects/sakura_profile_poster.webp?v=1', ''],
   ['kitsune_cyber', 'Siber Tilki', '🦊', '#080c18', '#00e5ff', '/effects/kitsune_profile_poster.webp?v=2', ''],
@@ -13919,14 +13920,14 @@ const NAME_BANNERS = [
   { id: 'none', cat: 'all', name: 'Yok', svg: '' },
   { id: 'yinyang', cat: 'soft', name: 'Yin & Yang', tag: 'YAKINDA', soon: true, vid: '/effects/yinyang_nameplate.webm?v=1', poster: '/effects/yinyang_nameplate_poster.webp?v=1', svg: '' },
   { id: 'gunesay', cat: 'space', name: 'Güneş & Ay', tag: 'YAKINDA', soon: true, vid: '/effects/sunmoon_nameplate.webm?v=1', poster: '/effects/sunmoon_nameplate_poster.webp?v=1', svg: '' },
-  { id: 'buzalev', cat: 'fire', name: 'Buz & Alev', tag: 'YAKINDA', soon: true, vid: '/effects/frostflame_nameplate.webm?v=1', poster: '/effects/frostflame_nameplate_poster.webp?v=1', svg: '' },
+  { id: 'buzalev', cat: 'fire', name: 'Buz & Alev', tag: 'YAKINDA', soon: true, vid: '/effects/frostflame_nameplate.webm?v=2', poster: '/effects/frostflame_nameplate_poster.webp?v=2', svg: '' },
   { id: 'isikgolge', cat: 'soft', name: 'Işık & Gölge', tag: 'YAKINDA', soon: true, vid: '/effects/lightshadow_nameplate.webm?v=1', poster: '/effects/lightshadow_nameplate_poster.webp?v=1', svg: '' },
   { id: 'zamancark', cat: 'space', name: 'Zaman & Çark', tag: 'YAKINDA', soon: true, vid: '/effects/chrono_nameplate.webm?v=1', poster: '/effects/chrono_nameplate_poster.webp?v=1', svg: '' },
   { id: 'kankaasit', cat: 'neon', name: 'Kanka Asit', tag: 'YAKINDA', soon: true, vid: '/effects/acid_volt_nameplate.webm?v=1', poster: '/effects/acid_nameplate_poster.webp?v=1', svg: '' },
   { id: 'ikizkoi', cat: 'ice', name: 'İkiz Koi', tag: 'YAKINDA', soon: true, vid: '/effects/koi_ripple_nameplate.webm?v=1', poster: '/effects/koi_nameplate_poster.webp?v=1', svg: '' },
   { id: 'altinas', cat: 'fire', name: 'Altın As', tag: 'YAKINDA', soon: true, vid: '/effects/gold_ace_nameplate.webm?v=1', poster: '/effects/gold_ace_nameplate_poster.webp?v=1', svg: '' },
   { id: 'kozmik', cat: 'space', name: 'Kozmik Yörünge', tag: 'YAKINDA', soon: true, vid: '/effects/cosmic_orbit_nameplate.webm?v=1', poster: '/effects/cosmic_nameplate_poster.webp?v=1', svg: '' },
-  { id: 'korcelik', cat: 'fire', name: 'Kor & Çelik', tag: 'YAKINDA', soon: true, vid: '/effects/ember_blade_nameplate.webm?v=1', poster: '/effects/ember_nameplate_poster.webp?v=1', svg: '' },
+  { id: 'korcelik', cat: 'fire', name: 'Kor & Çelik', tag: 'YAKINDA', soon: true, vid: '/effects/ember_blade_nameplate.webm?v=2', poster: '/effects/ember_nameplate_poster.webp?v=2', svg: '' },
   { id: 'minikhayalet', cat: 'soft', name: 'Minik Hayalet', tag: 'YAKINDA', soon: true, vid: '/effects/ghost_wisp_nameplate.webm?v=1', poster: '/effects/ghost_nameplate_poster.webp?v=1', svg: '' },
   { id: 'sakuramoon', cat: 'soft', name: 'Ay & Sakura', tag: 'YAKINDA', soon: true, vid: '/effects/sakura_moon_nameplate.webm?v=1', poster: '/effects/sakura_nameplate_poster.webp?v=1', svg: '' },
   { id: 'kitsune', cat: 'neon', name: 'Siber Tilki', tag: 'YAKINDA', soon: true, vid: '/effects/kitsune_nameplate.webm?v=1', poster: '/effects/kitsune_nameplate_poster.webp?v=1', svg: '' },
@@ -14343,39 +14344,47 @@ const PFX_VIDEO_MAP = {
   kitsune_cyber: { loop: '/effects/kitsune_cyber_effect.webm?v=2', screen: false },
   sakura_moon: { loop: '/effects/sakura_moon_effect.webm?v=1', screen: false },
   ghost_wisp: { loop: '/effects/ghost_wisp_effect.webm?v=1', screen: false },
-  acid_volt: { loop: '/effects/acid_volt_effect.webm?v=1', screen: false },
-  koi_ripple: { loop: '/effects/koi_ripple_effect.webm?v=1', screen: false },
-  gold_ace: { loop: '/effects/gold_ace_effect.webm?v=1', screen: false },
-  cosmic_orbit: { loop: '/effects/cosmic_orbit_effect.webm?v=1', screen: false },
-  ember_blade: { loop: '/effects/ember_blade_effect.webm?v=1', screen: false },
-  yin_yang: { loop: '/effects/yinyang_effect.webm?v=1', screen: false },
-  sun_moon: { loop: '/effects/sunmoon_effect.webm?v=1', screen: false },
-  frost_flame: { loop: '/effects/frostflame_effect.webm?v=1', screen: false },
-  light_shadow: { loop: '/effects/lightshadow_effect.webm?v=1', screen: false },
-  chrono_gear: { loop: '/effects/chrono_effect.webm?v=1', screen: false },
+  acid_volt: { loop: '/effects/acid_volt_effect.webm?v=2', screen: false },
+  koi_ripple: { loop: '/effects/koi_ripple_effect.webm?v=2', screen: false },
+  gold_ace: { loop: '/effects/gold_ace_effect.webm?v=2', screen: false },
+  cosmic_orbit: { loop: '/effects/cosmic_orbit_effect.webm?v=2', screen: false },
+  ember_blade: { loop: '/effects/ember_blade_effect.webm?v=2', screen: false },
+  yin_yang: { loop: '/effects/yinyang_effect.webm?v=2', screen: false },
+  sun_moon: { loop: '/effects/sunmoon_effect.webm?v=2', screen: false },
+  frost_flame: { loop: '/effects/frostflame_effect.webm?v=2', screen: false },
+  light_shadow: { loop: '/effects/lightshadow_effect.webm?v=2', screen: false },
+  chrono_gear: { loop: '/effects/chrono_effect.webm?v=2', screen: false },
 };
-function mountVideoProfileEffect(el, cfg) {
+function mountVideoProfileEffect(el, cfg, opts = {}) {
   if (!el || !cfg || (!cfg.loop && !cfg.intro)) return false;
+  const shouldLoop = !!opts.loop;
+  const syncTall = v => {
+    if (!v || !el || !v.isConnected) return;
+    const vh = v.offsetHeight || (v.videoWidth ? (el.clientWidth * v.videoHeight / v.videoWidth) : 0);
+    v.classList.toggle('pfx-tall', vh > 40 && el.clientHeight > vh + 10);
+  };
   const mkVid = (src, loop) => {
     const v = document.createElement('video');
     v.className = 'pfx-cv pfx-vid' + (cfg.screen ? ' screen' : '');
     v.src = src; v.muted = true; v.playsInline = true; v.loop = !!loop; v.autoplay = true;
     v.setAttribute('muted', ''); v.setAttribute('playsinline', ''); v.setAttribute('disablePictureInPicture', ''); v.setAttribute('aria-hidden', 'true');
+    v.addEventListener('loadedmetadata', () => syncTall(v), { once: true });
+    v.addEventListener('playing', () => syncTall(v), { once: true });
     return v;
   };
   let dead = false, cur = null, nxt = null;
-  const onVis = () => { if (!cur || dead) return; if (document.hidden) cur.pause(); else cur.play().catch(() => {}); };
+  const onVis = () => { if (!cur || dead) return; if (document.hidden) cur.pause(); else if (!cur.ended) cur.play().catch(() => {}); };
   const stop = () => {
     if (dead) return; dead = true;
     document.removeEventListener('visibilitychange', onVis);
-    // Kart kapanırken çözücüyü aynı anda yıkmak yerine: hemen durdur ve gizle, boşta serbest bırak (donma olmasın)
+    // Kart kapanırken veya 1 kez oynama bitince çözücüyü hemen durdur/gizle, boşta serbest bırak (sıfır kasma)
     const list = [cur, nxt].filter(Boolean); cur = nxt = null;
     for (const v of list) { try { v.pause(); } catch {} v.style.display = 'none'; }
     const rel = () => list.forEach(v => { try { v.removeAttribute('src'); v.load(); } catch {} v.remove(); });
     setTimeout(() => (window.requestIdleCallback ? requestIdleCallback(rel, { timeout: 2000 }) : rel()), 400);
   };
   document.addEventListener('visibilitychange', onVis);
-  if (cfg.intro && cfg.loop) {
+  if (cfg.intro && cfg.loop && shouldLoop) {
     cur = mkVid(cfg.intro, false); nxt = mkVid(cfg.loop, true);
     nxt.style.opacity = '0'; nxt.preload = 'auto';
     cur._stop = stop; nxt._stop = stop;
@@ -14389,20 +14398,26 @@ function mountVideoProfileEffect(el, cfg) {
     el.appendChild(nxt); el.appendChild(cur);
     cur.play().catch(() => {});
   } else {
-    cur = mkVid(cfg.loop || cfg.intro, true);
+    // Profil kartlarında 1 kez oynar, bitince yumuşakça sönüp çözücüyü serbest bırakır; Market/Stüdyo önizlemesinde döngüde kalır
+    cur = mkVid(cfg.loop || cfg.intro, shouldLoop);
     cur._stop = stop;
     cur.onerror = stop;
+    if (!shouldLoop) cur.onended = () => {
+      if (dead) return;
+      cur.style.opacity = '0';
+      setTimeout(stop, 320);
+    };
     el.appendChild(cur);
     cur.play().catch(() => {});
   }
   return true;
 }
-function mountProfileEffect(el, fx) {
+function mountProfileEffect(el, fx, opts = {}) {
   if (!el) return;
   el.querySelectorAll(':scope > .pfx-cv').forEach(c => { c._stop?.(); c.remove(); });
   el.classList.remove('has-vfx3d', 'has-catfx');
   if (!fx || fx === 'none' || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-  if (fx in PFX_VIDEO_MAP && mountVideoProfileEffect(el, PFX_VIDEO_MAP[fx])) return;
+  if (fx in PFX_VIDEO_MAP && mountVideoProfileEffect(el, PFX_VIDEO_MAP[fx], opts)) return;
   if (fx === 'cat_midnight') {
     // Profili boğmayan ferah tasarım: sadece üst banner'da yumuşak eriyen ay ışıklı kedi + kenarlarda yürüyen pati izleri, sakura yaprakları & ay ışığı kıvılcımları
     el.classList.add('has-catfx');
