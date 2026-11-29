@@ -182,9 +182,12 @@ html,body{width:1080px;height:1920px;overflow:hidden;background:#07070a;font-fam
 <div id="cap"></div>
 <div id="flash"></div>
 <script>
-const TOT=22;
-const HOOK=+((location.pathname.match(/yayinci(\d)\.html/)||[])[1]||0);
-const H1=.45,Q=1.1,ST=2.35,LG=3.3,F=[4.7,6.9,9.1,11.3,13.5],M0=15.8,MT=16.3,END=19.8;
+const HOOK=+((location.pathname.match(/yayinci(\d)s?\.html/)||[])[1]||0);
+// Seslendirmeli sürüm (yayinci1s.html): sahneler ElevenLabs sesindeki cümlelerin başladığı yere oturur (28,4 sn ses)
+const VO=/yayinci\ds\.html/.test(location.pathname);
+const TOT=VO?29.4:22;
+const H1=.45,Q=1.1,ST=VO?3.5:2.35,LG=VO?6.15:3.3,F=VO?[8.0,12.5,14.9,16.45,18.8]:[4.7,6.9,9.1,11.3,13.5],M0=VO?21.85:15.8,MT=VO?22.3:16.3,END=VO?24.8:19.8;
+const FD=F.map((x,i)=>(F[i+1]||M0)-x); // her özelliğin süresi; kart içi canlandırmalar buna göre esner
 const MARKS=[{t:0,k:'slam'},{t:H1,k:'slam'},{t:ST,k:'stamp'},{t:LG,k:'logo'}];
 F.forEach((t,i)=>MARKS.push({t,k:'swipe',i}));
 MARKS.push({t:F[4]+.55,k:'badge'},{t:M0,k:'cta'},{t:END,k:'end'});
@@ -195,7 +198,8 @@ const MSG=[['mert_07','abi discord linki?','#ff8a4c'],['zeyno','discord açılm�
  ['kaan.tr','abi discord yok mu artık','#8ad8ff'],['elifsu','vpn açınca ping 300','#b6ff8a']];
 // 0: eski yavaş akış; 3 (POV): ilk karede ekran zaten dolu ve hızlı akıyor
 const MT0=MSG.map((_,i)=>HOOK===3?-0.9+.2*i:.12+1.95*Math.pow(i/MSG.length,.75));
-const NT=[...Array(22).keys()].map(i=>-0.55+.11*i*(1-i/70));
+const NT=[...Array(22).keys()].map(i=>-0.55+.11*i*(1-i/70)*(VO?2.5:1));
+const DL=VO?[1.8,2.2]:[1.15,1.45]; // "DISCORD LİNKİ?" vuruşları
 const OFF=[5,17,2,11,20,8,14,0,23,6,19,3,12,21,9,16,1,22,10,4,18,13,7].filter(x=>x!==15); // 15 = sen
 if(HOOK===1)NT.forEach((t,i)=>t>0&&MARKS.push({t,k:'msg',i}));
 else if(HOOK===2){OFF.forEach((a,i)=>MARKS.push({t:.35+1.85*Math.pow(i/OFF.length,.8),k:'off',i}))}
@@ -205,7 +209,17 @@ const HCAP=[
  [[['HER',0],['YAYINDA',.18],['AYNI',.5],['SORU:',.7]],[['!DISCORD',1.15],['!LİNKİ?',1.45]],[['Topluluğun',ST+.15],['dağıldı.',ST+.6]]],
  [[['TAKİPÇİLERİNİ',0],['!KAYBEDİYORSUN',.4]],[['Discord',1.35],['kapandı…',1.6]],[['Seste',ST],['kimse',ST+.3],['kalmadı.',ST+.55]]],
  [[['POV:',0]],[['Discord',.4],['!kapandı',.65]],[['ve',1.15],['yayındasın',1.35],['😭',1.9]],[['Topluluğun',ST+.15],['dağıldı.',ST+.6]]]][HOOK];
-const CAP=[...HCAP,
+const VCAP=[[['Her',0],['yayında',.3],['aynı',.75],['soru:',1.0]],[['!“Abi,',1.8],['!Discord',2.2],['!linki?”',2.55]],
+ [['Discord',3.5],['!kapandı.',4.0]],[['Topluluğun',4.83],['dağıldı.',5.3]],
+ [['Topluluğunu',6.24],['Kanka’ya',6.8],['taşı.',7.2]],
+ [['Discord',8.06],['sunucunu',8.5]],[['tek',9.0],['linkle',9.25],['taşı',9.6]],[['odalar,',10.3],['roller,',10.85],['hepsi',11.4],['aynen',11.75]],
+ [['Takipçilerin',12.6],['VPN’siz',13.55],['girer',14.05]],
+ [['Sesli',14.95],['odada',15.3],['yayın',15.7],['aç',16.05]],
+ [['takipçilerinle',16.45],['okey,',17.35],['satranç',17.75],['oyna',18.2]],
+ [['Partner',18.87],['rozeti',19.3]],[['sana',20.1],['özel',20.4],['link',20.7]],
+ [['Yayıncıysan',21.92],['bize',22.6],['yaz',22.85]],[['sunucunu',23.31],['birlikte',23.75],['kuralım',24.1]],
+ [['Ücretsiz.',24.84]],[['VPN',25.67],['yok.',25.95]],[['Yerli.',26.76]],[['Kanka',27.59],['Chat.',27.85]]];
+const CAP=VO?VCAP:[...HCAP,
  [['Topluluğunu',LG+.1],['Kanka’ya',LG+.55],['taşı.',LG+.9]],
  [['Discord',F[0]],['sunucunu',F[0]+.35]],[['tek',F[0]+.85],['linkle',F[0]+1.05],['taşı',F[0]+1.35]],
  [['Takipçilerin',F[1]],['VPN’siz',F[1]+.6],['girer',F[1]+1.0]],
@@ -235,7 +249,7 @@ function setT(t){
     NP.forEach((n,i)=>{const at=NT[i];if(t<at||i<nn-9){n.style.display='none';return}n.style.display='flex';
       const pos=nn-1-i, slide=eo((Math.min(t,ST)-at)/.14);n.style.top=(40+pos*190-(1-slide)*190)+'px';n.style.opacity=(frz?.35:1)*cl(1-(pos-6)/3)*(.4+.6*slide);n.style.transform=`scale(${1-pos*.012})`});
     $('ncnt').textContent='+'+Math.min(99,nn*5);$('ncnt').style.transform=`scale(${1+.12*Math.abs(Math.sin(t*9))})`;
-    $('hk1').style.transform=`translateX(${shake(t,0,20)+shake(t,1.15,30)+shake(t,1.45,30)+shake(t,ST,34,.3)}px)`;
+    $('hk1').style.transform=`translateX(${shake(t,0,20)+shake(t,DL[0],30)+shake(t,DL[1],30)+shake(t,ST,34,.3)}px)`;
     $('hk1').style.filter=frz?'saturate(.3) brightness(.75)':'none';
   }
   // kanca 2: kayıp
@@ -257,7 +271,7 @@ function setT(t){
     const sp=$('stamp');sp.style.display=frz?'block':'none';
     if(frz){const p=cl((t-ST)/.16);sp.style.transform=`scale(${2.8-1.8*eo(p)}) rotate(-8deg)`;sp.style.opacity=p}
   }
-  if(HOOK===0){flash(0,.35,.1);flash(H1,.3,.1)}flash(ST,.5,.16);if(HOOK===1){flash(1.15,.35,.1)}if(HOOK===2){flash(.4,.3,.1)}if(HOOK===3){flash(.65,.3,.1)}
+  if(HOOK===0){flash(0,.35,.1);flash(H1,.3,.1)}flash(ST,.5,.16);if(HOOK===1){flash(DL[0],.35,.1)}if(HOOK===2){flash(.4,.3,.1)}if(HOOK===3){flash(.65,.3,.1)}
   // 2) logo
   show('lg',t>=LG&&t<F[0]);
   if(t>=LG&&t<F[0]){const p=back((t-LG)/.35),img=$('lg').querySelector('img');
@@ -274,18 +288,18 @@ function setT(t){
     cd.style.transform=`perspective(2200px) rotateY(${tilt*(1-pin)*2.2+tilt*.25}deg) rotateZ(${(k%2?1:-1)*1.5}deg) scale(${.9+.05*eo(lt/1.6)+.05*(1-pin)}) translateX(${(k%2?1:-1)*(1-pin)*620}px)`;
     $('grid').style.transform=`perspective(900px) rotateX(58deg) translateY(${300+(t*160)%120}px)`;
     const tg=$('tag');tg.textContent=TAG[k];tg.style.opacity=cl(lt/.25);tg.style.transform=`translateX(${(1-eo(lt/.3))*-80}px)`;
-    // kart içi canlandırmalar
-    if(k===0){const L='discord.new/kanka-yayin';const n=Math.round(cl((lt-.15)/.55)*L.length);$('tpl').textContent=L.slice(0,n);$('tcar').style.opacity=lt<.75||Math.floor(t*3)%2?1:0;
-      [...$('f1').querySelectorAll('li')].forEach((li,j)=>{const at=.8+j*.2;li.className=lt>=at?'on':'';li.querySelector('i').style.transform=`scale(${lt>=at?back((lt-at)/.18):1})`});
-      const ok=$('f1').querySelector('.ok');ok.style.opacity=lt>=1.65?1:.25;ok.style.transform=`scale(${lt>=1.65?back((lt-1.65)/.2):1})`;}
-    if(k===1){const v=$('vpn');const p=cl((lt-.55)/.16);v.style.opacity=p;v.style.transform=`scale(${2.4-1.4*eo(p)}) rotate(12deg)`;}
-    if(k===2){const ppl=[...$('f3').querySelectorAll('.ppl div')];ppl.forEach((d,j)=>d.className=(Math.floor(lt*3+j)%3===0?'sp ':'')+'emo');
-      $('f3').querySelector('.scr span').textContent=`👀 ${37+Math.floor(cl(lt/2)*40)} izliyor`;}
-    if(k===3){[...$('f4').querySelectorAll('.g div')].forEach((d,j)=>{const at=.1+j*.14;d.style.transform=`scale(${lt>=at?back((lt-at)/.25):0}) rotate(${(j%2?1:-1)*(1-eo((lt-at)/.4))*10}deg)`});
-      $('f4').querySelector('.lb').style.transform=`translateY(${(1-eo((lt-.75)/.3))*400}px)`;}
-    if(k===4){const S='senin-adin';const n=Math.round(cl((lt-.95)/.6)*S.length);$('slug').textContent=S.slice(0,n);$('scar').style.opacity=lt<1.6||Math.floor(t*3)%2?1:0;
-      const d=$('dia'),p=lt-.55;d.style.display=p>0?'block':'none';d.style.transform=`scale(${back(p/.3)}) rotate(${-30+30*eo(p/.4)+Math.sin(t*3)*6}deg)`;
-      $('f5').querySelector('.pb').style.transform=`scale(${lt>=.55?1+.15*(1-eo((lt-.55)/.3)):1})`;}
+    const ls=lt*2.2/FD[k]; // kart içi canlandırmalar sahne süresine göre esner
+    if(k===0){const L='discord.new/kanka-yayin';const n=Math.round(cl((ls-.15)/.55)*L.length);$('tpl').textContent=L.slice(0,n);$('tcar').style.opacity=ls<.75||Math.floor(t*3)%2?1:0;
+      [...$('f1').querySelectorAll('li')].forEach((li,j)=>{const at=.8+j*.2;li.className=ls>=at?'on':'';li.querySelector('i').style.transform=`scale(${ls>=at?back((ls-at)/.18):1})`});
+      const ok=$('f1').querySelector('.ok');ok.style.opacity=ls>=1.65?1:.25;ok.style.transform=`scale(${ls>=1.65?back((ls-1.65)/.2):1})`;}
+    if(k===1){const v=$('vpn');const p=cl((ls-.55)/.16);v.style.opacity=p;v.style.transform=`scale(${2.4-1.4*eo(p)}) rotate(12deg)`;}
+    if(k===2){const ppl=[...$('f3').querySelectorAll('.ppl div')];ppl.forEach((d,j)=>d.className=(Math.floor(ls*3+j)%3===0?'sp ':'')+'emo');
+      $('f3').querySelector('.scr span').textContent=`👀 ${37+Math.floor(cl(ls/2)*40)} izliyor`;}
+    if(k===3){[...$('f4').querySelectorAll('.g div')].forEach((d,j)=>{const at=.1+j*.14;d.style.transform=`scale(${ls>=at?back((ls-at)/.25):0}) rotate(${(j%2?1:-1)*(1-eo((ls-at)/.4))*10}deg)`});
+      $('f4').querySelector('.lb').style.transform=`translateY(${(1-eo((ls-.75)/.3))*400}px)`;}
+    if(k===4){const S='senin-adin';const n=Math.round(cl((ls-.95)/.6)*S.length);$('slug').textContent=S.slice(0,n);$('scar').style.opacity=ls<1.6||Math.floor(t*3)%2?1:0;
+      const d=$('dia'),p=ls-.55;d.style.display=p>0?'block':'none';d.style.transform=`scale(${back(p/.3)}) rotate(${-30+30*eo(p/.4)+Math.sin(t*3)*6}deg)`;
+      $('f5').querySelector('.pb').style.transform=`scale(${ls>=.55?1+.15*(1-eo((ls-.55)/.3)):1})`;}
     const stk=$('stk'),STK=['🚚','🚀','📡','🀄','💜'],SX=[[790,250],[60,1170],[800,230],[40,240],[60,230]];
     stk.style.display='block';stk.textContent=STK[k];stk.style.left=SX[k][0]+'px';stk.style.top=SX[k][1]+'px';
     stk.style.transform=`scale(${back((lt-.1)/.25)}) rotate(${(k%2?-1:1)*(14-10*eo(lt/.4))}deg)`;
