@@ -22,6 +22,29 @@ html,body{width:1080px;height:1920px;overflow:hidden;background:#07070a;font-fam
 #msgs p b{font-weight:800;margin-right:14px}
 #stamp{position:absolute;left:50%;top:640px;z-index:9;transform-origin:50% 50%}
 #stamp div{margin-left:-50%;white-space:nowrap;font:900 92px 'Inter Display';color:#ff2e4d;border:14px solid #ff2e4d;border-radius:34px;padding:8px 44px;background:#000c;letter-spacing:2px}
+/* kanca 1: bildirim yağmuru */
+#hk1{background:radial-gradient(900px 1200px at 50% 30%,#3a1030 0%,#0b0610 65%)}
+#ntf{position:absolute;left:40px;right:40px;top:0}
+#ntf .n{position:absolute;left:0;right:0;height:170px;border-radius:44px;background:#2a2a30ee;display:flex;align-items:center;gap:26px;padding:0 34px;box-shadow:0 20px 50px #000a}
+#ntf .n i{width:100px;height:100px;border-radius:26px;background:linear-gradient(145deg,#a855f7,#6d28d9);display:grid;place-items:center;font-style:normal;font-size:56px;flex:none}
+#ntf .n div{flex:1;min-width:0}
+#ntf .n small{display:flex;justify-content:space-between;font:700 30px 'Inter';color:#a1a1aa}
+#ntf .n p{font:700 42px 'Inter';white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:4px}
+#ntf .n p b{font-weight:900}
+#ncnt{position:absolute;right:40px;top:60px;z-index:4;background:#ff2e4d;border-radius:999px;padding:8px 26px;font:900 52px 'Inter Display';box-shadow:0 0 0 8px #0b0610}
+#scrim{position:absolute;left:0;right:0;top:620px;height:760px;background:radial-gradient(ellipse at center,#000d 0%,#0009 45%,transparent 72%);z-index:3}
+/* kanca 2: kayıp */
+#hk2{background:#0b0b0f}
+#rm{position:absolute;left:40px;right:40px;top:120px;border-radius:44px;background:#131318;box-shadow:inset 0 0 0 2px #22222a;padding:36px 34px}
+#rm .h{display:flex;align-items:center;gap:18px;font:800 46px 'Inter'}
+#rm .h b{margin-left:auto;font:900 46px 'Inter Display';color:#4cc38a}
+#av{display:grid;grid-template-columns:repeat(4,1fr);gap:22px;margin-top:30px}
+#av div{position:relative;height:165px;border-radius:30px;background:#1d1d24;display:grid;place-items:center;font-size:96px;font-family:'Noto Color Emoji'}
+#av div::after{content:'';position:absolute;right:16px;bottom:16px;width:30px;height:30px;border-radius:50%;background:#4cc38a;box-shadow:0 0 0 6px #1d1d24}
+#av div.off{filter:grayscale(1) brightness(.35)}#av div.off::after{background:#52525b}
+#av div.me{box-shadow:0 0 0 6px #D4FF00}
+#av div small{position:absolute;left:0;right:0;bottom:-2px;text-align:center;font:800 24px 'Inter';color:#d4d4d8;font-family:'Inter'}
+#cap span.red{color:#ff2e4d}
 /* 2) logo */
 #lg{background:radial-gradient(1100px 900px at 50% 45%,#2a3a05 0%,#07070a 70%)}
 #lg img{position:absolute;left:50%;top:50%;width:420px;height:420px;margin:-300px 0 0 -210px;border-radius:100px;box-shadow:0 40px 120px #000c,0 0 200px #D4FF0055}
@@ -117,6 +140,8 @@ html,body{width:1080px;height:1920px;overflow:hidden;background:#07070a;font-fam
   <div id="chat"><div class="hd">Yayın sohbeti</div><div id="msgs"></div></div>
   <div id="stamp"><div>DISCORD KAPANDI</div></div>
 </div>
+<div class="L" id="hk1"><div id="ntf"></div><div id="ncnt">+99</div><div id="scrim"></div></div>
+<div class="L" id="hk2"><div id="rm"><div class="h"><span class="emo">🔊</span>Yayın Odası<b id="rmn">24 kişi</b></div><div id="av"></div></div></div>
 <div class="L" id="lg"><img src="k/logo.png"><div class="nm">Kanka Chat</div></div>
 <div class="L" id="ft"><div id="grid"></div><div class="tag" id="tag"></div>
   <div class="cd" id="f1"><div class="card">
@@ -158,6 +183,7 @@ html,body{width:1080px;height:1920px;overflow:hidden;background:#07070a;font-fam
 <div id="flash"></div>
 <script>
 const TOT=22;
+const HOOK=+((location.pathname.match(/yayinci(\d)\.html/)||[])[1]||0);
 const H1=.45,Q=1.1,ST=2.35,LG=3.3,F=[4.7,6.9,9.1,11.3,13.5],M0=15.8,MT=16.3,END=19.8;
 const MARKS=[{t:0,k:'slam'},{t:H1,k:'slam'},{t:ST,k:'stamp'},{t:LG,k:'logo'}];
 F.forEach((t,i)=>MARKS.push({t,k:'swipe',i}));
@@ -167,10 +193,19 @@ const MSG=[['mert_07','abi discord linki?','#ff8a4c'],['zeyno','discord açılm�
  ['elifsu','sese giremiyorum','#b6ff8a'],['x_emre','dc çöktü mü','#a78bfa'],['deniz44','linki tekrar atar mısın','#ff8a4c'],['selin','vpn ile de olmadı','#8ad8ff'],
  ['ahmettt','abi grup nerde','#f5c542'],['can_bey','toplanamıyoruz 😭','#ff8ad8'],['mert_07','LİNK LİNK LİNK','#ff8a4c'],['zeyno','hangi uygulamaya geçiyoz','#ff8ad8'],
  ['kaan.tr','abi discord yok mu artık','#8ad8ff'],['elifsu','vpn açınca ping 300','#b6ff8a']];
-const MT0=MSG.map((_,i)=>.12+1.95*Math.pow(i/MSG.length,.75));
-MT0.forEach((t,i)=>MARKS.push({t,k:'msg',i}));
-const CAP=[[['YAYINCI',0],['MISIN?',H1]],[['Bu',Q],['mesajlar',Q+.22]],[['tanıdık',1.7],['mı?',2.0]],
- [['Topluluğun',ST+.15],['dağıldı.',ST+.6]],
+// 0: eski yavaş akış; 3 (POV): ilk karede ekran zaten dolu ve hızlı akıyor
+const MT0=MSG.map((_,i)=>HOOK===3?-0.9+.2*i:.12+1.95*Math.pow(i/MSG.length,.75));
+const NT=[...Array(22).keys()].map(i=>-0.55+.11*i*(1-i/70));
+const OFF=[5,17,2,11,20,8,14,0,23,6,19,3,12,21,9,16,1,22,10,4,18,13,7].filter(x=>x!==15); // 15 = sen
+if(HOOK===1)NT.forEach((t,i)=>t>0&&MARKS.push({t,k:'msg',i}));
+else if(HOOK===2){OFF.forEach((a,i)=>MARKS.push({t:.35+1.85*Math.pow(i/OFF.length,.8),k:'off',i}))}
+else MT0.forEach((t,i)=>t>0&&MARKS.push({t,k:'msg',i}));
+const HCAP=[
+ [[['YAYINCI',0],['MISIN?',H1]],[['Bu',Q],['mesajlar',Q+.22]],[['tanıdık',1.7],['mı?',2.0]],[['Topluluğun',ST+.15],['dağıldı.',ST+.6]]],
+ [[['HER',0],['YAYINDA',.18],['AYNI',.5],['SORU:',.7]],[['!DISCORD',1.15],['!LİNKİ?',1.45]],[['Topluluğun',ST+.15],['dağıldı.',ST+.6]]],
+ [[['TAKİPÇİLERİNİ',0],['!KAYBEDİYORSUN',.4]],[['Discord',1.35],['kapandı…',1.6]],[['Seste',ST],['kimse',ST+.3],['kalmadı.',ST+.55]]],
+ [[['POV:',0]],[['Discord',.4],['!kapandı',.65]],[['ve',1.15],['yayındasın',1.35],['😭',1.9]],[['Topluluğun',ST+.15],['dağıldı.',ST+.6]]]][HOOK];
+const CAP=[...HCAP,
  [['Topluluğunu',LG+.1],['Kanka’ya',LG+.55],['taşı.',LG+.9]],
  [['Discord',F[0]],['sunucunu',F[0]+.35]],[['tek',F[0]+.85],['linkle',F[0]+1.05],['taşı',F[0]+1.35]],
  [['Takipçilerin',F[1]],['VPN’siz',F[1]+.6],['girer',F[1]+1.0]],
@@ -185,13 +220,35 @@ const eo=x=>1-Math.pow(1-cl(x),3);
 const back=x=>{x=cl(x);const c=1.9;return 1+(c+1)*Math.pow(x-1,3)+c*Math.pow(x-1,2)};
 const shake=(t,t0,a,d=.22)=>t>=t0&&t<t0+d?Math.sin((t-t0)*95)*a*(1-(t-t0)/d):0;
 $('msgs').innerHTML=MSG.map(m=>`<p><b style="color:${m[2]}">${m[0]}</b>${m[1]}</p>`).join('');const MP=[...$('msgs').children];
+const NM=[...MSG,['ahmettt','abi bugün seste miyiz'],['selin','dc linki çalışmıyo'],['x_emre','vpn önerin var mı'],['baronreis','klan dağıldı abi'],['zeyno','discord nerde 😭'],['deniz44','link pls'],['can_bey','sese nasıl gelcez'],['kaan.tr','abi discord?']];
+$('ntf').innerHTML=NM.map(m=>`<div class="n"><i class="emo">💬</i><div><small><span>YAYIN SOHBETİ</span><span>şimdi</span></small><p><b>${m[0]}:</b> ${m[1]}</p></div></div>`).join('');const NP=[...$('ntf').children];
+const ANI=['🐶','🐱','🐭','🐹','🐰','🦊','🐻','🐼','🐨','🐯','🦁','🐮','🐷','🐸','🐵','🦊','🐔','🐧','🐦','🐤','🦉','🐺','🐗','🐴'];
+$('av').innerHTML=ANI.map((a,j)=>`<div>${a}${j===15?'<small>sen</small>':''}</div>`).join('');const AV=[...$('av').children];
 let lastCap=-1;
 function setT(t){
   let fl=0;const flash=(t0,a,d=.14)=>{const x=t-t0;if(x>=0&&x<d)fl=Math.max(fl,a*(1-x/d))};
   const show=(id,on)=>{$(id).style.display=on?'block':'none'};
-  // 1) yayın + mesaj yağmuru
-  show('st',t<LG);
-  if(t<LG){
+  // kanca 1: bildirim yağmuru
+  show('hk1',HOOK===1&&t<LG);
+  if(HOOK===1&&t<LG){
+    const frz=t>=ST,nn=NT.filter(x=>x<=Math.min(t,ST)).length;
+    NP.forEach((n,i)=>{const at=NT[i];if(t<at||i<nn-9){n.style.display='none';return}n.style.display='flex';
+      const pos=nn-1-i, slide=eo((Math.min(t,ST)-at)/.14);n.style.top=(40+pos*190-(1-slide)*190)+'px';n.style.opacity=(frz?.35:1)*cl(1-(pos-6)/3)*(.4+.6*slide);n.style.transform=`scale(${1-pos*.012})`});
+    $('ncnt').textContent='+'+Math.min(99,nn*5);$('ncnt').style.transform=`scale(${1+.12*Math.abs(Math.sin(t*9))})`;
+    $('hk1').style.transform=`translateX(${shake(t,0,20)+shake(t,1.15,30)+shake(t,1.45,30)+shake(t,ST,34,.3)}px)`;
+    $('hk1').style.filter=frz?'saturate(.3) brightness(.75)':'none';
+  }
+  // kanca 2: kayıp
+  show('hk2',HOOK===2&&t<LG);
+  if(HOOK===2&&t<LG){
+    let on=24;AV.forEach((d,j)=>{const k=OFF.indexOf(j),at=k<0?99:.35+1.85*Math.pow(k/OFF.length,.8),o=t>=at;d.className=(j===15?'me ':'')+(o?'off':'');if(o)on--;
+      d.style.transform=o?`translateY(${eo((t-at)/.25)*14}px) scale(${1-.08*eo((t-at)/.25)})`:j===15&&t>=ST?`scale(${1+.05*Math.sin(t*4)})`:'none'});
+    $('rmn').textContent=on+' kişi';$('rmn').style.color=on>8?'#4cc38a':on>2?'#f5a524':'#ff2e4d';
+    $('hk2').style.transform=`translateX(${shake(t,0,18)+shake(t,.4,24)+shake(t,ST,26,.3)}px) scale(${1+.03*cl((t-ST)/.8)})`;
+  }
+  // 1) yayın + mesaj yağmuru (kanca 0 ve 3)
+  show('st',(HOOK===0||HOOK===3)&&t<LG);
+  if((HOOK===0||HOOK===3)&&t<LG){
     const frz=t>=ST;
     MP.forEach((p,i)=>{const at=MT0[i];p.style.display=t>=at?'block':'none';p.style.transform=`translateX(${t>=at?(1-eo((t-at)/.12))*-60:0}px)`;p.style.opacity=frz?(i>=MP.length-6?.45:.25):1});
     $('game').style.transform=`scale(${1.04+.04*Math.sin(t*1.7)})`;
@@ -200,7 +257,7 @@ function setT(t){
     const sp=$('stamp');sp.style.display=frz?'block':'none';
     if(frz){const p=cl((t-ST)/.16);sp.style.transform=`scale(${2.8-1.8*eo(p)}) rotate(-8deg)`;sp.style.opacity=p}
   }
-  flash(0,.35,.1);flash(H1,.3,.1);flash(ST,.5,.16);
+  if(HOOK===0){flash(0,.35,.1);flash(H1,.3,.1)}flash(ST,.5,.16);if(HOOK===1){flash(1.15,.35,.1)}if(HOOK===2){flash(.4,.3,.1)}if(HOOK===3){flash(.65,.3,.1)}
   // 2) logo
   show('lg',t>=LG&&t<F[0]);
   if(t>=LG&&t<F[0]){const p=back((t-LG)/.35),img=$('lg').querySelector('img');
@@ -250,11 +307,12 @@ function setT(t){
   const cap=$('cap');
   if(ci>=0){
     const g=CAP[ci];
-    if(ci!==lastCap){cap.innerHTML=g.map(w=>`<span>${w[0]}</span>`).join(' ');lastCap=ci}
+    if(ci!==lastCap){cap.innerHTML=g.map(w=>`<span${w[0][0]==='!'?' data-r="1"':''}>${w[0].replace(/^!/,'')}</span>`).join(' ');lastCap=ci}
     const sp=[...cap.children];let on=0;g.forEach((w,k)=>{if(t>=w[1])on=k});
-    sp.forEach((s,k)=>{s.className=k===on?'on':'';const st=g[k][1];s.style.opacity=t>=st?1:0;s.style.transform=`scale(${t>=st?(k===on?1.12:1)*(.85+.15*back((t-st)/.12)):.5})`});
-    const y=t<ST?560:t<LG?1150:t<F[0]?1360:t<M0?1480:170;
-    cap.style.top=y+'px';cap.style.fontSize=(t<LG?140:t<F[0]?110:t<M0?100:104)+'px';cap.style.display='block';
+    sp.forEach((s,k)=>{s.className=s.dataset.r?'red':k===on?'on':'';const st=g[k][1];s.style.opacity=t>=st?1:0;s.style.transform=`scale(${t>=st?(k===on?1.12:1)*(.85+.15*back((t-st)/.12)):.5})`});
+    const big=HOOK===1&&ci===1?190:HOOK===2&&ci===0?108:HOOK===3&&ci===0?230:140;
+    const y=t<LG?(HOOK===1?(ci===1?760:820):HOOK===2?(t<ST?1470:1500):HOOK===3?(t<ST?440:1150):t<ST?560:1150):t<F[0]?1360:t<M0?1480:170;
+    cap.style.top=y+'px';cap.style.fontSize=(t<LG?big:t<F[0]?110:t<M0?100:104)+'px';cap.style.display='block';
   } else {cap.style.display='none';lastCap=-1}
   $('flash').style.opacity=fl;
 }

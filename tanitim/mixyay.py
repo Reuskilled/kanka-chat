@@ -82,6 +82,7 @@ music(END, T); drums(END, T)
 for m in K:
     t, k = m['t'], m['k']
     if k == 'slam': add(impact(.8), t, .8); add(kick(), t, .9)
+    elif k == 'off': add(pluck(520 * 2 ** (-m['i'] / 30), .12), t, .25, .4 - .8 * (m['i'] % 2))
     elif k == 'msg': add(pluck(660 + 40 * (m['i'] % 6), .08), t, .22, .4 - .8 * (m['i'] % 2))
     elif k == 'stamp': add(impact(1.), t, 1.); add(kick(), t, 1.); add(bell(196, 1.4), t, .3)
     elif k == 'logo': add(impact(1.), t, 1.); add(bell(659.3, 2), t, .35); add(bell(987.8, 2), t + .06, .22, .3); add(whoosh(.5), t - .35, .5)

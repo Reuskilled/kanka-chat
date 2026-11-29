@@ -19,5 +19,6 @@ ffmpeg -i out/yk2-v.mp4 -i out/yk2.wav -map 0:v -map 1:a -c:v copy -c:a aac -b:a
 - `beta50p.html` + `mix8.py`: beta 50'nin 8-bit sürümü. 270×480 çizilir, `node r8.js v beta50p` piksel piksel 1080×1920'ye büyütür. Yazı tipi `fonts/` (Press Start 2P, OFL); fontta İ olmadığı için noktası CSS ile çiziliyor
 - `cep.html` + `mixcep.py`: "Kanka artık cebinde": telefon uygulaması kapalı testi + 📱 Cep Öncüsü rozeti (21 sn). Madalya CSS ile çiziliyor (holografik mühür, yay yazı, kurdele)
 - `yayinci.html` + `mixyay.py`: "Yayıncı mısın?": canlı yayın sohbetine yağan "discord linki?" mesajlarıyla kanca → DISCORD KAPANDI → şablon aktar, VPN'siz, sesli odada yayın, Arena, Kanka Partner → yayıncı iş birliği e-postası (22 sn)
+  - Üç kanca seçeneği aynı dosyada: `yayinci1.html` (bildirim yağmuru), `yayinci2.html` (sesli odadan takipçiler çıkıyor), `yayinci3.html` (POV) bu dosyaya bağlantı; kanca dosya adındaki rakamdan seçilir. `node r.js v yayinci2`
 - `k/` logo, `e2/` telefon uygulaması ekran görüntüleri, `f2/` eski web ekranları
 - #1'in `rr/` ekran görüntüleri büyük olduğu için repoda yok.
