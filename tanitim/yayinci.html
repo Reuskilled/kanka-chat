@@ -1,0 +1,262 @@
+<!DOCTYPE html>
+<html lang="tr"><head><meta charset="utf-8">
+<!-- "Yayıncı mısın?": yayıncılara Kanka. 22 sn, 1080×1920.
+     Kanca (canlı yayın sohbetine yağan "discord linki?" mesajları → DISCORD KAPANDI damgası) → logo → 5 özellik → "Yayıncıysan bize yaz". -->
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+html,body{width:1080px;height:1920px;overflow:hidden;background:#07070a;font-family:'Inter Display','Inter',sans-serif;color:#fff}
+.L{position:absolute;inset:0;overflow:hidden;display:none}
+.emo{font-family:'Noto Color Emoji'}
+/* 1) yayın */
+#st{background:#0b0b0f}
+#game{position:absolute;left:0;right:0;top:0;height:880px;background:url(../public/arena/bilardo.jpg) center/cover;filter:saturate(1.15)}
+#game::after{content:'';position:absolute;inset:0;background:linear-gradient(180deg,#0006 0%,transparent 30%,transparent 70%,#0b0b0f 100%)}
+#live{position:absolute;left:44px;top:56px;display:flex;gap:16px;z-index:3}
+#live b{background:#ff2e4d;border-radius:14px;padding:10px 22px;font:900 38px 'Inter Display';letter-spacing:1px}
+#live span{background:#000a;border-radius:14px;padding:10px 22px;font:800 36px 'Inter'}
+#cam{position:absolute;right:44px;top:520px;width:270px;height:270px;border-radius:40px;background:linear-gradient(145deg,#2b2140,#141020);border:6px solid #ffffff22;display:grid;place-items:center;font-size:150px;z-index:3;box-shadow:0 20px 50px #000a}
+#chat{position:absolute;left:30px;right:30px;top:900px;bottom:40px;border-radius:40px;background:#131318;overflow:hidden;box-shadow:inset 0 0 0 2px #22222a}
+#chat .hd{position:relative;z-index:2;background:#131318;padding:28px 40px;font:800 36px 'Inter';color:#9a9aa2;border-bottom:2px solid #22222a}
+#msgs{position:absolute;left:40px;right:40px;bottom:30px}
+#msgs p{font:600 46px/1.25 'Inter';margin-top:16px;white-space:nowrap}
+#msgs p b{font-weight:800;margin-right:14px}
+#stamp{position:absolute;left:50%;top:640px;z-index:9;transform-origin:50% 50%}
+#stamp div{margin-left:-50%;white-space:nowrap;font:900 92px 'Inter Display';color:#ff2e4d;border:14px solid #ff2e4d;border-radius:34px;padding:8px 44px;background:#000c;letter-spacing:2px}
+/* 2) logo */
+#lg{background:radial-gradient(1100px 900px at 50% 45%,#2a3a05 0%,#07070a 70%)}
+#lg img{position:absolute;left:50%;top:50%;width:420px;height:420px;margin:-300px 0 0 -210px;border-radius:100px;box-shadow:0 40px 120px #000c,0 0 200px #D4FF0055}
+#lg .nm{position:absolute;left:0;right:0;top:1090px;text-align:center;font:900 120px 'Inter Display';letter-spacing:-3px}
+/* 3) özellikler */
+#ft{background:radial-gradient(1200px 900px at 50% 38%,#18210a 0%,#07070a 70%)}
+#grid{position:absolute;inset:-200px;background-image:linear-gradient(#ffffff0a 2px,transparent 2px),linear-gradient(90deg,#ffffff0a 2px,transparent 2px);background-size:120px 120px;transform:perspective(900px) rotateX(58deg) translateY(300px)}
+.cd{position:absolute;left:70px;right:70px;top:300px;height:1080px;display:none;transform-origin:50% 60%}
+.card{border-radius:52px;background:#16161b;box-shadow:0 40px 110px #000d,0 0 0 2px #26262e;overflow:hidden}
+.tag{position:absolute;left:70px;top:150px;font:900 40px 'Inter Display';color:#D4FF00;letter-spacing:4px}
+.stk{position:absolute;font-family:'Noto Color Emoji';line-height:1;z-index:6;font-size:170px;
+  filter:drop-shadow(5px 0 0 #fff) drop-shadow(-5px 0 0 #fff) drop-shadow(0 5px 0 #fff) drop-shadow(0 -5px 0 #fff) drop-shadow(0 18px 24px #0008)}
+/* f1 şablon aktar */
+#f1 .card{padding:50px}
+#f1 h3{font:800 50px 'Inter';display:flex;gap:20px;align-items:center}
+#f1 .inp{margin-top:40px;height:120px;border-radius:30px;background:#0c0c10;border:3px solid #3a3a46;display:flex;align-items:center;padding:0 36px;font:600 44px 'Inter';color:#d4d4dc}
+#f1 .inp i{display:inline-block;width:5px;height:56px;background:#D4FF00;margin-left:6px}
+#f1 ul{list-style:none;margin-top:40px}
+#f1 li{display:flex;align-items:center;gap:28px;font:700 52px 'Inter';padding:22px 0;border-bottom:2px solid #22222a}
+#f1 li em{font-style:normal;margin-left:auto;font:700 38px 'Inter';color:#9a9aa2}
+#f1 li i{width:72px;height:72px;border-radius:50%;border:5px solid #3a3a42;display:grid;place-items:center;font:900 42px 'Inter';color:#111;font-style:normal;flex:none}
+#f1 li.on i{background:#D4FF00;border-color:#D4FF00}
+#f1 .ok{margin-top:44px;height:130px;border-radius:65px;background:#D4FF00;color:#111;display:grid;place-items:center;font:900 54px 'Inter Display'}
+/* f2 vpn */
+#f2 .card{height:1000px;display:flex;flex-direction:column}
+#f2 .bar{height:130px;background:#0f0f13;display:flex;align-items:center;gap:22px;padding:0 40px;border-bottom:2px solid #22222a}
+#f2 .bar .u{flex:1;height:86px;border-radius:43px;background:#1f1f26;display:flex;align-items:center;padding:0 36px;font:700 44px 'Inter';gap:16px}
+#f2 .bar .u b{color:#4cc38a}
+#f2 .bd{flex:1;display:grid;place-items:center;text-align:center;padding:40px}
+#f2 .bd img{width:240px;height:240px;border-radius:60px}
+#f2 .bd h4{font:900 76px/1.1 'Inter Display';margin-top:40px;letter-spacing:-1px}
+#f2 .bd p{font:700 44px 'Inter';color:#9a9aa2;margin-top:20px}
+#vpn{position:absolute;right:40px;top:-40px;z-index:7;transform-origin:50% 50%}
+#vpn div{font:900 96px 'Inter Display';color:#fff;background:#ff2e4d;border:10px solid #fff;border-radius:30px;padding:6px 34px;position:relative}
+#vpn div::after{content:'';position:absolute;left:-20px;right:-20px;top:50%;height:16px;margin-top:-8px;background:#fff;transform:rotate(-14deg);border-radius:8px}
+/* f3 canlı yayın */
+#f3 .card{padding:40px}
+#f3 .rh{display:flex;align-items:center;gap:18px;font:800 46px 'Inter'}
+#f3 .rh span{color:#4cc38a}
+#f3 .scr{position:relative;margin-top:34px;height:560px;border-radius:36px;background:url(../public/arena/satranc.jpg) center/cover;box-shadow:0 0 0 5px #D4FF00}
+#f3 .scr b{position:absolute;left:24px;top:24px;background:#ff2e4d;border-radius:12px;padding:8px 20px;font:900 34px 'Inter Display'}
+#f3 .scr span{position:absolute;right:24px;top:24px;background:#000b;border-radius:12px;padding:8px 20px;font:800 32px 'Inter'}
+#f3 .scr em{position:absolute;left:24px;bottom:24px;background:#000b;border-radius:12px;padding:8px 20px;font:800 34px 'Inter';font-style:normal}
+#f3 .ppl{display:flex;gap:22px;margin-top:34px}
+#f3 .ppl div{flex:1;height:250px;border-radius:30px;background:#202028;display:grid;place-items:center;position:relative;font-size:100px}
+#f3 .ppl div.sp{box-shadow:0 0 0 5px #4cc38a}
+#f3 .ppl div small{position:absolute;left:18px;bottom:14px;font:800 30px 'Inter';font-family:'Inter'}
+/* f4 arena */
+#f4 .g{display:grid;grid-template-columns:1fr 1fr;gap:30px}
+#f4 .g div{height:330px;border-radius:36px;background-size:cover;background-position:center;box-shadow:0 30px 70px #000c,0 0 0 3px #2a2a33;position:relative;overflow:hidden}
+#f4 .g div b{position:absolute;left:24px;bottom:20px;font:900 46px 'Inter Display';text-shadow:0 4px 16px #000}
+#f4 .lb{margin-top:40px;border-radius:40px;background:#16161b;padding:34px 40px;box-shadow:0 0 0 2px #26262e;font:800 44px 'Inter';display:flex;align-items:center;gap:24px}
+#f4 .lb small{display:block;font:600 34px 'Inter';color:#9a9aa2;margin-top:4px}
+#f4 .lb .n{margin-left:auto;display:flex}
+#f4 .lb .n i{width:74px;height:74px;border-radius:50%;border:5px solid #16161b;margin-left:-22px;display:grid;place-items:center;font-style:normal;font:900 32px 'Inter';color:#111}
+/* f5 partner */
+#f5 .card{padding:0}
+#f5 .bn{height:300px;background:linear-gradient(135deg,#5b2bd6,#a855f7 55%,#ec4899)}
+#f5 .ic{position:absolute;left:60px;top:200px;width:200px;height:200px;border-radius:56px;background:#0f0f14;border:10px solid #16161b;display:grid;place-items:center;font-size:110px}
+#f5 .in{padding:120px 60px 50px}
+#f5 .in h4{font:900 72px 'Inter Display';display:flex;align-items:center;gap:22px;letter-spacing:-1px}
+#f5 .in .pb{display:inline-flex;align-items:center;gap:14px;margin-top:22px;border-radius:999px;padding:12px 30px 12px 16px;background:#7c5cff;font:800 40px 'Inter'}
+#f5 .in .pb svg{width:56px;height:56px}
+#f5 .url{margin-top:44px;height:120px;border-radius:30px;background:#0c0c10;border:3px solid #7c5cff;display:flex;align-items:center;padding:0 36px;font:700 50px 'Inter';color:#c8b6ff}
+#f5 .url b{color:#fff}
+#f5 .url i{display:inline-block;width:5px;height:58px;background:#c8b6ff;margin-left:6px}
+#f5 .perk{display:flex;gap:18px;margin-top:36px;flex-wrap:wrap}
+#f5 .perk span{border-radius:24px;background:#202028;padding:18px 28px;font:700 38px 'Inter'}
+#dia{position:absolute;right:30px;top:120px;width:300px;height:300px;z-index:7}
+/* 4) e-posta */
+#mail{background:radial-gradient(1100px 900px at 50% 40%,#18210a 0%,#07070a 70%)}
+#mcard{position:absolute;left:50px;right:50px;top:400px;border-radius:50px;background:#18181d;box-shadow:0 40px 100px #000c;overflow:hidden}
+#mcard .hd{padding:40px 50px;border-bottom:2px solid #26262c;font:800 46px 'Inter';display:flex;align-items:center;gap:20px}
+#mcard .row{padding:30px 50px;border-bottom:2px solid #26262c;font:600 42px 'Inter';color:#9a9aa2;display:flex;gap:20px;white-space:nowrap}
+#mcard .row b{color:#fff;font-weight:700}
+#mcard .car{display:inline-block;width:4px;height:48px;background:#4a9dff;vertical-align:middle}
+#mcard ul{list-style:none;padding:30px 50px 46px}
+#mcard li{display:flex;align-items:center;gap:26px;font:700 46px 'Inter';padding:18px 0}
+#mcard li i{width:64px;height:64px;border-radius:50%;border:5px solid #3a3a42;display:grid;place-items:center;font-style:normal;font:900 38px 'Inter';color:#111}
+#mcard li.on i{background:#D4FF00;border-color:#D4FF00}
+#send{position:absolute;left:50px;right:50px;top:1340px;height:150px;border-radius:75px;background:#D4FF00;color:#111;display:grid;place-items:center;font:900 64px 'Inter Display'}
+#foot{position:absolute;left:0;right:0;top:1550px;text-align:center;font:800 48px 'Inter';color:#9a9aa2}
+#foot b{color:#D4FF00}
+/* altyazı */
+#cap{position:absolute;left:40px;right:40px;text-align:center;z-index:20;font:900 104px/1.05 'Inter Display';letter-spacing:-2px}
+#cap span{display:inline-block;margin:0 14px;-webkit-text-stroke:16px #000;paint-order:stroke fill;filter:drop-shadow(0 9px 0 #000)}
+#cap span.on{color:#D4FF00}
+#flash{position:absolute;inset:0;background:#fff;opacity:0;z-index:30}
+</style></head><body>
+<div class="L" id="st"><div id="game"></div>
+  <div id="live"><b>● CANLI</b><span>👀 1.248</span></div>
+  <div id="cam" class="emo">🎮</div>
+  <div id="chat"><div class="hd">Yayın sohbeti</div><div id="msgs"></div></div>
+  <div id="stamp"><div>DISCORD KAPANDI</div></div>
+</div>
+<div class="L" id="lg"><img src="k/logo.png"><div class="nm">Kanka Chat</div></div>
+<div class="L" id="ft"><div id="grid"></div><div class="tag" id="tag"></div>
+  <div class="cd" id="f1"><div class="card">
+    <h3><span class="emo">📥</span>Şablon aktar</h3>
+    <div class="inp"><span id="tpl"></span><i id="tcar"></i></div>
+    <ul><li><i>✓</i>Odalar<em>24</em></li><li><i>✓</i>Kategoriler<em>6</em></li><li><i>✓</i>Roller<em>12</em></li><li><i>✓</i>İzinler<em>aynen</em></li></ul>
+    <div class="ok">Sunucu hazır ✓</div></div></div>
+  <div class="cd" id="f2"><div class="card">
+    <div class="bar"><span class="emo" style="font-size:50px">🔒</span><div class="u"><b>kankahq.com</b></div></div>
+    <div class="bd"><div><img src="k/logo.png"><h4>Direkt açılır</h4><p>Telefonda, bilgisayarda, tarayıcıda</p></div></div></div>
+    <div id="vpn"><div>VPN</div></div></div>
+  <div class="cd" id="f3"><div class="card">
+    <div class="rh"><span class="emo">🔊</span>Yayın Odası<span>· 8 kişi</span></div>
+    <div class="scr"><b>● CANLI</b><span>👀 37 izliyor</span><em>Ekran: Satranç</em></div>
+    <div class="ppl"><div class="sp emo">🦊<small>sen</small></div><div class="emo">🐼<small>zeyno</small></div><div class="emo">🐸<small>kaan</small></div></div></div></div>
+  <div class="cd" id="f4"><div class="g">
+    <div style="background-image:url(../public/arena/okey.jpg)"><b>Okey</b></div><div style="background-image:url(../public/arena/satranc.jpg)"><b>Satranç</b></div>
+    <div style="background-image:url(../public/arena/pisti.jpg)"><b>Pişti</b></div><div style="background-image:url(../public/arena/bilardo.jpg)"><b>Bilardo</b></div></div>
+    <div class="lb"><span class="emo" style="font-size:70px">🀄</span><div>Okey lobisi<small>Sesli odada, sırayla</small></div><div class="n"><i style="background:#D4FF00">S</i><i style="background:#ff8ad8">Z</i><i style="background:#8ad8ff">K</i><i style="background:#fff38a">+1</i></div></div></div>
+  <div class="cd" id="f5"><div class="card"><div class="bn"></div><div class="ic emo">🎙️</div>
+    <div class="in"><h4>Senin Sunucun</h4>
+      <div class="pb"><svg viewBox="0 0 24 24"><path d="M8.6 9.2a3 3 0 1 0 0 5.6c1.6 0 2.4-1.4 3.4-2.8s1.8-2.8 3.4-2.8a3 3 0 1 1 0 5.6c-1.6 0-2.4-1.4-3.4-2.8S10.2 9.2 8.6 9.2z" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round"/></svg>Kanka Partner</div>
+      <div class="url">kankahq.com/<b id="slug"></b><i id="scar"></i></div>
+      <div class="perk"><span>⭐ Keşfet'te öne çık</span><span>😀 +150 emoji</span><span>🎨 Özel tema</span></div></div></div>
+    <svg id="dia" viewBox="0 0 48 48"><defs><linearGradient id="pg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#f5d0fe"/><stop offset=".5" stop-color="#a78bfa"/><stop offset="1" stop-color="#7c3aed"/></linearGradient></defs>
+      <rect x="8" y="8" width="32" height="32" rx="10" transform="rotate(45 24 24)" fill="#160d24" stroke="url(#pg)" stroke-width="2.4"/>
+      <path d="M16.5 19.5a4.5 4.5 0 1 0 0 9c2.8 0 4.5-2.3 6.2-4.5s3.4-4.5 6.2-4.5a4.5 4.5 0 1 1 0 9c-2.8 0-4.5-2.3-6.2-4.5s-3.4-4.5-6.2-4.5Z" transform="translate(1.3 0)" fill="none" stroke="#f5d0fe" stroke-width="3.2" stroke-linecap="round"/></svg></div>
+  <div class="stk" id="stk"></div>
+</div>
+<div class="L" id="mail">
+  <div id="mcard"><div class="hd"><span class="emo">✉️</span>Yeni e-posta</div>
+    <div class="row">Kime: <b id="to"></b><span class="car" id="car"></span></div>
+    <div class="row">Konu: <b>Yayıncı iş birliği</b></div>
+    <ul><li id="l1"><i>✓</i>Kanal linkin</li><li id="l2"><i>✓</i>Oynadığın oyunlar</li><li id="l3"><i>✓</i>Topluluğunun adı</li></ul></div>
+  <div id="send">Gönder ➜</div>
+  <div id="foot">Sunucunu <b>birlikte kuralım</b></div>
+</div>
+<div id="cap"></div>
+<div id="flash"></div>
+<script>
+const TOT=22;
+const H1=.45,Q=1.1,ST=2.35,LG=3.3,F=[4.7,6.9,9.1,11.3,13.5],M0=15.8,MT=16.3,END=19.8;
+const MARKS=[{t:0,k:'slam'},{t:H1,k:'slam'},{t:ST,k:'stamp'},{t:LG,k:'logo'}];
+F.forEach((t,i)=>MARKS.push({t,k:'swipe',i}));
+MARKS.push({t:F[4]+.55,k:'badge'},{t:M0,k:'cta'},{t:END,k:'end'});
+// mesaj zamanları (giderek hızlanır)
+const MSG=[['mert_07','abi discord linki?','#ff8a4c'],['zeyno','discord açılmıyo 😭','#ff8ad8'],['kaan.tr','vpn lazım mı','#8ad8ff'],['baronreis','sunucu nerde abi','#f5c542'],
+ ['elifsu','sese giremiyorum','#b6ff8a'],['x_emre','dc çöktü mü','#a78bfa'],['deniz44','linki tekrar atar mısın','#ff8a4c'],['selin','vpn ile de olmadı','#8ad8ff'],
+ ['ahmettt','abi grup nerde','#f5c542'],['can_bey','toplanamıyoruz 😭','#ff8ad8'],['mert_07','LİNK LİNK LİNK','#ff8a4c'],['zeyno','hangi uygulamaya geçiyoz','#ff8ad8'],
+ ['kaan.tr','abi discord yok mu artık','#8ad8ff'],['elifsu','vpn açınca ping 300','#b6ff8a']];
+const MT0=MSG.map((_,i)=>.12+1.95*Math.pow(i/MSG.length,.75));
+MT0.forEach((t,i)=>MARKS.push({t,k:'msg',i}));
+const CAP=[[['YAYINCI',0],['MISIN?',H1]],[['Bu',Q],['mesajlar',Q+.22]],[['tanıdık',1.7],['mı?',2.0]],
+ [['Topluluğun',ST+.15],['dağıldı.',ST+.6]],
+ [['Topluluğunu',LG+.1],['Kanka’ya',LG+.55],['taşı.',LG+.9]],
+ [['Discord',F[0]],['sunucunu',F[0]+.35]],[['tek',F[0]+.85],['linkle',F[0]+1.05],['taşı',F[0]+1.35]],
+ [['Takipçilerin',F[1]],['VPN’siz',F[1]+.6],['girer',F[1]+1.0]],
+ [['Sesli',F[2]],['odada',F[2]+.3],['yayın',F[2]+.65],['aç',F[2]+.95]],
+ [['Takipçilerinle',F[3]],['okey,',F[3]+.75],['satranç…',F[3]+1.1]],
+ [['Partner',F[4]],['rozeti',F[4]+.35]],[['+',F[4]+.9],['özel',F[4]+1.05],['link',F[4]+1.3]],
+ [['Yayıncıysan',M0],['bize',M0+.55],['yaz',M0+.8]],[['Ücretsiz.',END-.6],['VPN',END],['yok.',END+.25]],[['Yerli.',END+.8]]];
+const TAG=['ŞABLON AKTAR','VPN GEREKMEZ','CANLI YAYIN','KANKA ARENA','KANKA PARTNER'];
+const $=id=>document.getElementById(id);
+const cl=(x,a=0,b=1)=>Math.max(a,Math.min(b,x));
+const eo=x=>1-Math.pow(1-cl(x),3);
+const back=x=>{x=cl(x);const c=1.9;return 1+(c+1)*Math.pow(x-1,3)+c*Math.pow(x-1,2)};
+const shake=(t,t0,a,d=.22)=>t>=t0&&t<t0+d?Math.sin((t-t0)*95)*a*(1-(t-t0)/d):0;
+$('msgs').innerHTML=MSG.map(m=>`<p><b style="color:${m[2]}">${m[0]}</b>${m[1]}</p>`).join('');const MP=[...$('msgs').children];
+let lastCap=-1;
+function setT(t){
+  let fl=0;const flash=(t0,a,d=.14)=>{const x=t-t0;if(x>=0&&x<d)fl=Math.max(fl,a*(1-x/d))};
+  const show=(id,on)=>{$(id).style.display=on?'block':'none'};
+  // 1) yayın + mesaj yağmuru
+  show('st',t<LG);
+  if(t<LG){
+    const frz=t>=ST;
+    MP.forEach((p,i)=>{const at=MT0[i];p.style.display=t>=at?'block':'none';p.style.transform=`translateX(${t>=at?(1-eo((t-at)/.12))*-60:0}px)`;p.style.opacity=frz?(i>=MP.length-6?.45:.25):1});
+    $('game').style.transform=`scale(${1.04+.04*Math.sin(t*1.7)})`;
+    $('st').style.transform=`translateX(${shake(t,0,18)+shake(t,H1,22)+shake(t,ST,34,.3)}px) scale(${1+.02*cl((t-ST)/.6)})`;
+    $('st').style.filter=frz?`saturate(${.4}) brightness(.8)`:'none';
+    const sp=$('stamp');sp.style.display=frz?'block':'none';
+    if(frz){const p=cl((t-ST)/.16);sp.style.transform=`scale(${2.8-1.8*eo(p)}) rotate(-8deg)`;sp.style.opacity=p}
+  }
+  flash(0,.35,.1);flash(H1,.3,.1);flash(ST,.5,.16);
+  // 2) logo
+  show('lg',t>=LG&&t<F[0]);
+  if(t>=LG&&t<F[0]){const p=back((t-LG)/.35),img=$('lg').querySelector('img');
+    img.style.transform=`scale(${p*(1+.04*Math.sin((t-LG)*6))}) rotate(${(1-cl((t-LG)/.35))*-25}deg)`;
+    $('lg').querySelector('.nm').style.transform=`translateY(${(1-eo((t-LG-.2)/.3))*200}px)`;$('lg').querySelector('.nm').style.opacity=cl((t-LG-.2)/.2);
+    $('lg').style.transform=`translateX(${shake(t,LG,26)}px)`;}
+  flash(LG,.8,.22);
+  // 3) özellikler
+  show('ft',t>=F[0]&&t<M0);
+  if(t>=F[0]&&t<M0){
+    let k=0;for(let j=0;j<5;j++)if(t>=F[j])k=j;const lt=t-F[k];
+    ['f1','f2','f3','f4','f5'].forEach((id,j)=>show(id,j===k));
+    const cd=$(['f1','f2','f3','f4','f5'][k]),tilt=[-9,8,-8,9,-6][k],pin=eo(lt/.3);
+    cd.style.transform=`perspective(2200px) rotateY(${tilt*(1-pin)*2.2+tilt*.25}deg) rotateZ(${(k%2?1:-1)*1.5}deg) scale(${.9+.05*eo(lt/1.6)+.05*(1-pin)}) translateX(${(k%2?1:-1)*(1-pin)*620}px)`;
+    $('grid').style.transform=`perspective(900px) rotateX(58deg) translateY(${300+(t*160)%120}px)`;
+    const tg=$('tag');tg.textContent=TAG[k];tg.style.opacity=cl(lt/.25);tg.style.transform=`translateX(${(1-eo(lt/.3))*-80}px)`;
+    // kart içi canlandırmalar
+    if(k===0){const L='discord.new/kanka-yayin';const n=Math.round(cl((lt-.15)/.55)*L.length);$('tpl').textContent=L.slice(0,n);$('tcar').style.opacity=lt<.75||Math.floor(t*3)%2?1:0;
+      [...$('f1').querySelectorAll('li')].forEach((li,j)=>{const at=.8+j*.2;li.className=lt>=at?'on':'';li.querySelector('i').style.transform=`scale(${lt>=at?back((lt-at)/.18):1})`});
+      const ok=$('f1').querySelector('.ok');ok.style.opacity=lt>=1.65?1:.25;ok.style.transform=`scale(${lt>=1.65?back((lt-1.65)/.2):1})`;}
+    if(k===1){const v=$('vpn');const p=cl((lt-.55)/.16);v.style.opacity=p;v.style.transform=`scale(${2.4-1.4*eo(p)}) rotate(12deg)`;}
+    if(k===2){const ppl=[...$('f3').querySelectorAll('.ppl div')];ppl.forEach((d,j)=>d.className=(Math.floor(lt*3+j)%3===0?'sp ':'')+'emo');
+      $('f3').querySelector('.scr span').textContent=`👀 ${37+Math.floor(cl(lt/2)*40)} izliyor`;}
+    if(k===3){[...$('f4').querySelectorAll('.g div')].forEach((d,j)=>{const at=.1+j*.14;d.style.transform=`scale(${lt>=at?back((lt-at)/.25):0}) rotate(${(j%2?1:-1)*(1-eo((lt-at)/.4))*10}deg)`});
+      $('f4').querySelector('.lb').style.transform=`translateY(${(1-eo((lt-.75)/.3))*400}px)`;}
+    if(k===4){const S='senin-adin';const n=Math.round(cl((lt-.95)/.6)*S.length);$('slug').textContent=S.slice(0,n);$('scar').style.opacity=lt<1.6||Math.floor(t*3)%2?1:0;
+      const d=$('dia'),p=lt-.55;d.style.display=p>0?'block':'none';d.style.transform=`scale(${back(p/.3)}) rotate(${-30+30*eo(p/.4)+Math.sin(t*3)*6}deg)`;
+      $('f5').querySelector('.pb').style.transform=`scale(${lt>=.55?1+.15*(1-eo((lt-.55)/.3)):1})`;}
+    const stk=$('stk'),STK=['🚚','🚀','📡','🀄','💜'],SX=[[790,250],[60,1170],[800,230],[40,240],[60,230]];
+    stk.style.display='block';stk.textContent=STK[k];stk.style.left=SX[k][0]+'px';stk.style.top=SX[k][1]+'px';
+    stk.style.transform=`scale(${back((lt-.1)/.25)}) rotate(${(k%2?-1:1)*(14-10*eo(lt/.4))}deg)`;
+    $('ft').style.transform=`translateX(${shake(t,F[4]+.55,16)}px)`;
+  }
+  F.forEach(x=>flash(x,.2,.08));flash(F[4]+.55,.35,.12);
+  // 4) e-posta
+  show('mail',t>=M0);
+  if(t>=M0){
+    $('mail').style.transform=`translateY(${(1-eo((t-M0)/.3))*300}px)`;
+    const U='kankahq1@gmail.com',nc=Math.round(cl((t-MT)/1.1)*U.length);$('to').textContent=U.slice(0,nc);
+    $('car').style.opacity=(Math.floor(t*3)%2||t<MT+1.1)?1:0;
+    ['l1','l2','l3'].forEach((id,k)=>{const at=MT+1.3+k*.35;$(id).className=t>=at?'on':'';$(id).querySelector('i').style.transform=`scale(${t>=at?back((t-at)/.2):1})`});
+    $('send').style.transform=`scale(${t>=END?1+.06*Math.abs(Math.sin((t-END)*5)):1})`;
+  }
+  flash(M0,.3,.1);flash(END,.25,.1);
+  // altyazı
+  let ci=-1;for(let k=0;k<CAP.length;k++)if(t>=CAP[k][0][1])ci=k;
+  const cap=$('cap');
+  if(ci>=0){
+    const g=CAP[ci];
+    if(ci!==lastCap){cap.innerHTML=g.map(w=>`<span>${w[0]}</span>`).join(' ');lastCap=ci}
+    const sp=[...cap.children];let on=0;g.forEach((w,k)=>{if(t>=w[1])on=k});
+    sp.forEach((s,k)=>{s.className=k===on?'on':'';const st=g[k][1];s.style.opacity=t>=st?1:0;s.style.transform=`scale(${t>=st?(k===on?1.12:1)*(.85+.15*back((t-st)/.12)):.5})`});
+    const y=t<ST?560:t<LG?1150:t<F[0]?1360:t<M0?1480:170;
+    cap.style.top=y+'px';cap.style.fontSize=(t<LG?140:t<F[0]?110:t<M0?100:104)+'px';cap.style.display='block';
+  } else {cap.style.display='none';lastCap=-1}
+  $('flash').style.opacity=fl;
+}
+setT(0);
+</script></body></html>
