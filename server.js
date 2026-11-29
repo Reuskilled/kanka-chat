@@ -5720,10 +5720,17 @@ io.on('connection', socket => {
   { let n = 0, t0 = Date.now();
     // Gerçek zamanlı oyun girdisi (masa hokeyi 60Hz) sayılmaz: kendi sınırı var (arenaIn), yoksa oyuncu bağlantıdan ve sesten düşer
     // Ses sinyali (ICE adayları) ayrı sayılır: iPhone her ağ arayüzü için aday üretir, kalabalık odaya girerken 10 sn'de yüzlerce olur
-    let ns = 0, ts0 = Date.now();
+    let ns = 0, ts0 = Date.now(), evc = {};
     socket.onAny(ev => { if (ev === 'arenaIn' || ev === 'instr') return; const now = Date.now();
       if (ev === 'signal') { if (now - ts0 > 10e3) { ns = 0; ts0 = now; } if (++ns === 4000) { secLog('istek-seli', socket.data?.me || me || 'bağlantı', '10 saniyede 4000+ ses sinyali, bağlantı kesildi'); socket.disconnect(true); } return; }
-      if (now - t0 > 10e3) { n = 0; t0 = now; } if (++n === 400) { secLog('istek-seli', socket.data?.me || 'bağlantı', '10 saniyede 400+ istek, bağlantı kesildi'); socket.disconnect(true); } }); }
+      if (now - t0 > 10e3) { n = 0; t0 = now; evc = {}; } evc[ev] = (evc[ev] || 0) + 1;
+      if (++n === 400) {
+        // hangi olaylar? (hatalı istemciyi bulmak için) · giriş yapmış hesabı düşürme: hesap bütçesi (10 sn'de 1000) fazlasını zaten yutar,
+        // atılan telefon uygulaması bir daha bağlanamayıp "Bağlantı yok"ta kalıyordu
+        const top = Object.entries(evc).sort((a, b) => b[1] - a[1]).slice(0, 4).map(([k, v]) => k + ':' + v).join(' ');
+        secLog('istek-seli', me || 'bağlantı', `10 saniyede 400+ istek (${top}) · ${myUa.t}${me ? '' : ', bağlantı kesildi'}`);
+        if (!me) socket.disconnect(true);
+      } }); }
   socket.emit('build', build); if (buildParts) socket.emit('buildParts', buildParts);
   // Eski sayfa (büyük güncellemeden önce açılmış) yenile uyarısını bilmiyor: ona birkaç kez yazılı haber ver.
   // Yeni sayfalar bağlanınca 'yeniIstemci' der; demeyenler eski sayfadır.
