@@ -5744,10 +5744,13 @@ io.on('connection', socket => {
   // Herkese yayılan / kaydedilen ağır işlemlerin (profil, durum, düzenleme, sunucu ayarı...) ayrıca dakikalık sınırı var.
   socket.use((pkt, next) => {
     const ev = pkt[0]; if (!me || EV_FREE.has(ev)) return next();
-    const now = Date.now(); let b = evBudget.get(me); if (!b || now - b.t > 10e3) evBudget.set(me, b = { t: now, n: 0 });
-    const lim = EV_HEAVY[ev];
-    if (++b.n > 1000 || (lim && limited('ev|' + ev + '|' + me, lim, 60e3))) {
-      if (b.n === 1001) secLog('istek-seli', me, '10 saniyede 1000+ istek (tüm bağlantılar)');
+    const now = Date.now(); let b = evBudget.get(me); if (!b || now - b.t > 10e3) evBudget.set(me, b = { t: now, n: 0, c: {} });
+    const lim = EV_HEAVY[ev]; b.c[ev] = (b.c[ev] || 0) + 1;
+    const heavy = !!lim && limited('ev|' + ev + '|' + me, lim, 60e3);
+    if (++b.n > 1000 || heavy) {
+      // hangi olay? (kullanıcıya sürekli "Çok hızlı" çıkıyorsa kaynağını bulmak için)
+      if (b.n === 1001) secLog('istek-seli', me, `10 saniyede 1000+ istek (${Object.entries(b.c).sort((x, y) => y[1] - x[1]).slice(0, 4).map(([k, v]) => k + ':' + v).join(' ')}) · ${myUa.t}`);
+      else if (heavy && !limited('evlog|' + ev + '|' + me, 1, 600e3)) secLog('istek-seli', me, `dakikalık sınır: ${ev} (${lim}/dk) · ${myUa.t}`);
       const cb = pkt[pkt.length - 1]; if (typeof cb === 'function') cb({ error: 'Çok hızlı gidiyorsun, biraz bekle.' });
       return;
     }
