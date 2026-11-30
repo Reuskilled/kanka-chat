@@ -46,6 +46,8 @@ Testler Playwright ile, sayfa içinden `socket.emit(...)` çağırarak yazılıy
 - Spark: vergi levhasından sonra Play ve App Store ürünleri. App Store bildirim adresi `https://kankahq.com/apple/bildirim`, ayara `"apple": {"on": true}`.
 
 **Claude'da olanlar**
+- **VDS taşıması bitince kullanıcıya HATIRLAT, sonra yap: veri deposunu SQLite'a taşı.** Ölçüm (30 Kasım 2026, gerçek data.json 10 bin kişiye büyütülerek): her kayıtta 406 ms donma (56 MB JSON), 10 dakikalık mesaj görüntüsünde 1,3 sn donma (230 MB). Plan: (1) mesajların data.json'a 10 dakikalık dökümünü kaldır, sadece açık kanallar bellekte kalsın; (2) users, servers, sessions satır satır SQLite'a (mesajlardaki Proxy ile değişen takibi, kod `db.users[...]` gibi aynen çalışır); (3) data.json sadece küçük ayarlar, yedek SQLite backup ile. Önce tam yedek, ilk açılışta otomatik aktarım, eski yönteme tek ayarla dönüş, 10 bin kişilik yük testi. 1.000 kullanıcıya gelmeden bitmeli.
+- **VDS taşıması (Türkiye):** Uygulama için Ekiphost Ryzen VDS-4 (Windows) ya da White Bilişim PRO-4; TURN için ayrı küçük Linux VDS (Ekiphost TR-VDS-1 / White ENT-2) ve node-turn yerine coturn. Satın almadan önce sağlayıcıya TURN trafiği (adil kullanım) ve UDP 3478 + 50000-60000 sorulacak.
 - TestFlight'tan sonra: iOS CallKit/PushKit ve iOS ekran paylaşımı (broadcast extension).
 - `wip/masaustu-oyun-algilama` dalı: masaüstü oyun algılama, yarım kaldı. Kullanıcı istemeden dokunma.
 
