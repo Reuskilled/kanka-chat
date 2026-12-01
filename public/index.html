@@ -8409,10 +8409,16 @@ function syncDiscoverBar() {
   $('#dc-fnew')?.classList.toggle('on', discOnlyNew);
   $('#dc-fbdg')?.classList.toggle('on', discBadged);
 }
+// Odadan çıkıp Yuva/Keşfet/Botlar'a geçince odaya ait şeritler (yanıt, şifre kilidi, yeni mesaj) ekranda kalmasın
+function clearRoomUI() {
+  S.replyTo = null; const rb = $('#replybar'); if (rb) rb.style.display = 'none';
+  $('#e2e-bar')?.remove(); $('#secbar')?.remove();
+  $('#jumpnew')?.remove(); $('#unreadbar')?.remove();
+}
 function showDiscover() {
   hideSuggest(); $('#cmdhint').style.display = 'none';
   S.view = 'discover'; document.body.classList.add('discover'); document.body.classList.remove('vview', 'drawer', 'forumv'); renderPip?.();
-  S.channel = null; S.msgs = []; draftFor = null; roomLoading = null; joinSeq++; renderRail();
+  S.channel = null; S.msgs = []; draftFor = null; roomLoading = null; joinSeq++; clearRoomUI(); renderRail();
   setHeader(`${ic('compass')} Sunucuları keşfet`, 'Yeni kankalar, canlı topluluklar', false); $('#head-actions').innerHTML = '';
   $('#side-head').className = 'shead'; $('#side-head').style.backgroundImage = ''; $('#side-head').onclick = null;
   $('#side-head').innerHTML = '<h3>Keşfet</h3>';
@@ -9469,7 +9475,7 @@ function botProfile() {
 function showBots() {
   hideSuggest(); $('#cmdhint').style.display = 'none';
   S.view = 'discover'; document.body.classList.add('discover'); document.body.classList.remove('vview', 'drawer', 'forumv');
-  S.channel = null; S.msgs = []; draftFor = null; roomLoading = null; joinSeq++; renderRail();
+  S.channel = null; S.msgs = []; draftFor = null; roomLoading = null; joinSeq++; clearRoomUI(); renderRail();
   setHeader(`${ic('shield')} Botlar`, 'Sunucuna tek tıkla ekle', false); $('#head-actions').innerHTML = '';
   $('#side-head').className = 'shead'; $('#side-head').style.backgroundImage = ''; $('#side-head').onclick = null; $('#side-head').innerHTML = '<h3>Keşfet</h3>';
   $('#side-list').innerHTML = `<div class="room" data-dsv><div class="ico">${ic('compass')}</div>Sunucular</div><div class="room active"><div class="ico">${ic('shield')}</div>Botlar</div>`;
@@ -11015,7 +11021,7 @@ function showFriends(tab = friendTab) {
   document.body.classList.remove('discover', 'vview', 'forumv'); renderPip();
   $('#compose')?.classList.remove('ro-bot');
   friendTab = tab;
-  S.view = 'dm'; S.channel = null; S.msgs = []; draftFor = null; roomLoading = null; joinSeq++; renderRail(); renderDMSide(); renderMembers();
+  S.view = 'dm'; S.channel = null; S.msgs = []; draftFor = null; roomLoading = null; joinSeq++; clearRoomUI(); renderRail(); renderDMSide(); renderMembers();
   setWatch(null);
   if (tab === 'spark') setHeader(`${ic('sparkle')} Spark`, 'Kanka\'nın artı paketi · çok yakında', false);
   else if (tab === 'market') setHeader(`${ic(MARKET_IC)} Market`, 'Profilini süsle · koleksiyon vitrini', false);
@@ -15134,7 +15140,8 @@ socket.on('social', soc => {
   for (const n of Object.keys(privCache)) if (n !== S.me && !soc.friends.includes(n)) { delete privCache[n]; if (S.users[n]) Object.assign(S.users[n], { bio: '', pronouns: '', socials: {}, birthday: null, music: null, activities: null, friendCount: 0 }); }
   privFetch(soc.friends);
   if (newReq && S.view !== 'dm') { S.unreadDM = true; renderRail(); }
-  if (S.view === 'dm') { renderDMSide(); if (!S.channel) showFriends(); }
+  // Market/Spark açıkken arkadaş listesi değişti diye sayfayı baştan çizme; Yuva'da da kaydırma yerini koru
+  if (S.view === 'dm') { renderDMSide(); if (!S.channel && friendTab !== 'market' && friendTab !== 'spark') { const y = $('#messages').scrollTop; showFriends(); $('#messages').scrollTop = y; } }
 });
 socket.on('srvMute', ({ on, by }) => { const was = srvMutedNow; srvMutedNow = !!on; applyMute(); if (was !== srvMutedNow) toast(on ? `🔇 ${by ? esc(by) + ' seni' : 'Bir yetkili seni'} seste susturdu` : '🔊 Seste susturman kaldırıldı'); });
 socket.on('voiceMoveTo', ({ ch, by }) => { if (!myVoice) return; toast(`${by ? esc(by) : 'Bir yetkili'} seni başka bir sesli odaya taşıdı`); joinVoiceNow(ch); });
