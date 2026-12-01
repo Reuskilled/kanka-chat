@@ -8073,7 +8073,7 @@ function railDMs() {
   return list.map(d => { const n = dmCnt[d.id] || 1, name = d.group ? groupName(d) : dn(d.with);
     return `<button class="srv rdm" data-dmo="${esc(d.id)}" data-w="${esc(d.with || '')}" aria-label="${esc(name)}: okunmamış mesaj">${d.group ? `<span class="rdm-g">${ic('users')}</span>` : av(d.with)}<span class="mcnt">${n > 9 ? '9+' : n}</span></button>`; }).join('');
 }
-document.addEventListener('click', e => { const b = e.target.closest('[data-dmo]'); if (!b) return; delete dmCnt[b.dataset.dmo]; openChat(b.dataset.dmo, b.dataset.w || undefined); });
+document.addEventListener('click', e => { const b = e.target.closest('[data-dmo]'); if (!b) return; delete dmCnt[b.dataset.dmo]; if (alreadyIn(b.dataset.dmo)) return; openChat(b.dataset.dmo, b.dataset.w || undefined); });
 // Ana sayfanın altında süren özel aramalar: kimle konuştuğunun pp'si, tıklayınca sohbeti aç
 function railCalls() {
   const mine = myVoice?.startsWith('call:') ? myVoice.slice(5) : '';
@@ -8123,7 +8123,7 @@ function renderRail() {
     if (S.view !== 'dm' && l && (l.id.startsWith('g:') ? S.dms.some(d => d.id === l.id) : true)) { S.unreadDM = false; return openChat(l.id, l.with); }
     openDMHome();
   };
-  $('#rail').querySelectorAll('.srv[data-id]').forEach(b => b.onclick = () => { if (railDragged) return; selectServer(b.dataset.id); });
+  $('#rail').querySelectorAll('.srv[data-id]').forEach(b => b.onclick = () => { if (railDragged) return; if (S.view === 'server' && S.server?.id === b.dataset.id && alreadyIn(S.channel?.id)) return; selectServer(b.dataset.id); });
   $('#rail').querySelectorAll('.rfold-btn').forEach(b => b.onclick = () => { if (railDragged) return; toggleFolder(b.dataset.fid); });
   mtabsSync();
   $('#add-srv').onclick = () => showTemplates();
@@ -8681,7 +8681,7 @@ function renderSide() {
   const sl = $('#side-list');
   if (va) $('#va-x').onclick = () => { viewAs = null; renderSide(); };
   sl.querySelectorAll('[data-catk]').forEach(l => l.onclick = e => { if (e.target.closest('button') || dndOn) return; const k = l.dataset.catk; shut.has(k) ? shut.delete(k) : shut.add(k); store.set('kanka-cats', JSON.stringify([...shut])); renderSide(); });
-  sl.querySelectorAll('.room[data-id]:not(.vroom)').forEach(d => d.onclick = e => { if (e.target.closest('.rset')) return; selectChannel(d.dataset.id); });
+  sl.querySelectorAll('.room[data-id]:not(.vroom)').forEach(d => d.onclick = e => { if (e.target.closest('.rset')) return; if (alreadyIn(d.dataset.id)) return; selectChannel(d.dataset.id); });
   renderStageBar();
   sl.querySelectorAll('.vroom').forEach(d => d.onclick = e => {
     if (e.target.closest('.rset')) return;
@@ -10302,6 +10302,13 @@ document.addEventListener('click', e => {
   if (document.body.classList.contains('drawer') && !e.target.closest('#rail, #side, #menu-btn, #modal, #msheet, #mtabs, #inboxp, .umenu')) closeDrawer();
   if (document.body.classList.contains('mdrawer') && !e.target.closest('#members, #mem-btn, #modal, .umenu, .vpop, #msheet')) closeMembers();
 });
+// Zaten açık (ya da yüklenmekte olan) odaya tekrar tıklayınca baştan yükleme; telefonda sadece menüyü kapat
+function alreadyIn(id) {
+  if (!id || S.channel?.id !== id || draftFor !== id) return false;
+  if (S.channel.type === 'forum' || document.body.classList.contains('vview') || $('#retry-join')) return false;
+  document.body.classList.remove('drawer');
+  return true;
+}
 function selectChannel(id) {
   if (!S.server) return;
   const ch = S.server.channels.find(c => c.id === id);
@@ -11618,7 +11625,7 @@ function wireHome() {
   const M = $('#messages');
   M.querySelectorAll('[data-jv]').forEach(b => b.onclick = e => { e.stopPropagation(); selectServer(b.dataset.sv); setTimeout(() => joinVoice(b.dataset.jv), 150); });
   M.querySelectorAll('[data-jc]').forEach(b => b.onclick = e => { e.stopPropagation(); openChat(b.dataset.jc, b.dataset.jw || undefined); setTimeout(() => joinVoice('call:' + b.dataset.jc), 200); });
-  M.querySelectorAll('[data-chat]').forEach(r => r.onclick = () => openChat(r.dataset.chat, r.dataset.with || undefined));
+  M.querySelectorAll('[data-chat]').forEach(r => r.onclick = () => alreadyIn(r.dataset.chat) || openChat(r.dataset.chat, r.dataset.with || undefined));
   M.querySelectorAll('[data-mch]').forEach(r => r.onclick = () => { const s = S.servers.find(s => s.channels.some(c => c.id === r.dataset.mch)); if (s) selectServer(s.id, r.dataset.mch); });
   M.querySelectorAll('[data-usv]').forEach(r => r.onclick = () => selectServer(r.dataset.usv, r.dataset.uch));
   M.querySelectorAll('[data-go="friends"]').forEach(r => r.onclick = e => { if (!e.target.closest('button')) showFriends('pending'); });
@@ -11724,7 +11731,7 @@ function renderDMSide() {
     return `<div class="room ${d.id === S.channel?.id ? 'active' : ''} ${S.unread.has(d.id) ? 'unread' : ''} ${S.calls?.[d.id]?.length ? 'incall' : ''}${!d.group && !on ? ' dmoff' : ''}${dnb ? ' has-nb nb-' + dnb : ''}" data-id="${esc(d.id)}" data-w="${esc(d.with || '')}">${dnb ? nbLayers(dnb) : ''}${d.group ? `<span class="gav">${ic('users')}</span><span style="min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(groupName(d))}<small style="display:block;font-size:11px;color:var(--muted)">${d.members.length} üye</small></span>` : `${av(d.with, on)}<span class="dm-tx"><span class="nb-dmn">${styledNameHTML(d.with, S.users[d.with]?.nameStyle)}</span>${sub}</span>`}</div>`;
   }).join('')
     : `<p style="padding:6px 20px;color:var(--muted);font-size:14px">Henüz sohbet yok.</p>`);
-  $('#side-list').querySelectorAll('.room[data-id]').forEach(r => r.onclick = () => openChat(r.dataset.id, r.dataset.w));
+  $('#side-list').querySelectorAll('.room[data-id]').forEach(r => r.onclick = () => alreadyIn(r.dataset.id) || openChat(r.dataset.id, r.dataset.w));
   $('#mk-link').onclick = () => { document.body.classList.remove('drawer'); showFriends('market'); };
   $('#fr-link').onclick = () => { document.body.classList.remove('drawer'); showFriends(['home', 'spark', 'market'].includes(friendTab) ? (S.social.reqIn.length ? 'pending' : 'online') : friendTab); };
   $('#home-link').onclick = () => { document.body.classList.remove('drawer'); showFriends('home'); };
