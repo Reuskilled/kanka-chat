@@ -1186,7 +1186,7 @@ function addXp(name, n, why, srv, chId) {
 function srvXp(s, name, n, chId) {
   s.xp ||= {}; const b = level(s.xp[name]); s.xp[name] = (s.xp[name] || 0) + n; const a = level(s.xp[name]);
   if (a <= b) return;
-  const cfg = s.levels || {}, rw = (cfg.rewards || []).filter(r => r.level <= a && s.customRoles?.some(x => x.id === r.role)).sort((x, y) => x.level - y.level);
+  const cfg = s.levels || {}, rw = (cfg.rewards || []).filter(r => r.level <= a && s.customRoles?.some(x => x.id === r.role && !x.perms?.length)) /* sonradan yetki eklenen ödül rolü verilmez */.sort((x, y) => x.level - y.level);
   let got = null;
   if (rw.length) { s.memberRoles ||= {}; const l = new Set(s.memberRoles[name] || []), top = rw[rw.length - 1];
     if (cfg.stack === false) for (const r of rw) if (r !== top) l.delete(r.role);
@@ -6760,6 +6760,7 @@ io.on('connection', socket => {
     if (!from || !msgId || !to) return cb({ error: 'Eksik bilgi' });
     if (!canAccess(me, from) || !canAccess(me, to)) return cb({ error: 'Bu odaya erişimin yok' });
     { const fl = msgFlood(me, to); if (fl) return cb({ error: fl }); }
+    { const ff = findChannel(from); if (ff && !chPerm(ff.s, ff.c, me, 'history')) return cb({ error: 'Bu odanın geçmişini okuma iznin yok' }); }
     const src = findMsg(from, msgId);
     if (!src || src.ephemeral) return cb({ error: 'Mesaj bulunamadı' });
     if (src.enc) return cb({ error: 'Şifreli mesajlar iletilemez' });
@@ -7650,7 +7651,7 @@ io.on('connection', socket => {
   socket.on('whList', ({ serverId } = {}, cb = () => {}) => { const s = whSrv(serverId); if (!s) return cb({ error: 'Yetkin yok' }); cb({ list: Object.values(db.webhooks || {}).filter(w => w.serverId === s.id).sort((a, b) => a.createdAt - b.createdAt).map(whView) }); });
   socket.on('whCreate', ({ serverId, channelId, name } = {}, cb = () => {}) => {
     const s = whSrv(serverId); if (!s) return cb({ error: 'Yetkin yok' });
-    const c = s.channels.find(x => x.id === channelId && !voiceLike(x.type)); if (!c) return cb({ error: 'Bir yazı odası seç' });
+    const c = s.channels.find(x => x.id === channelId && !voiceLike(x.type) && seesChannel(s, x, me)); if (!c) return cb({ error: 'Bir yazı odası seç' });
     if (Object.values(db.webhooks || {}).filter(w => w.serverId === s.id).length >= 10) return cb({ error: 'Bir sunucuda en fazla 10 webhook olabilir' });
     if (limited('wh|' + me, 10, 3600e3)) return cb({ error: 'Biraz bekle' });
     const w = { id: crypto.randomBytes(6).toString('hex'), token: crypto.randomBytes(24).toString('base64url'), serverId: s.id, channelId: c.id, name: clean(name, 32) || 'Webhook', avatar: null, by: me, createdAt: Date.now(), uses: 0 };
@@ -7660,7 +7661,7 @@ io.on('connection', socket => {
     const w = db.webhooks?.[wid], s = w && whSrv(w.serverId); if (!s) return cb({ error: 'Yetkin yok' });
     if (name !== undefined) w.name = clean(name, 32) || w.name;
     if (avatar !== undefined) w.avatar = avatar && UPLOAD_RE.test(avatar) ? avatar : null;
-    if (channelId !== undefined) { const c = s.channels.find(x => x.id === channelId && !voiceLike(x.type)); if (!c) return cb({ error: 'Bir yazı odası seç' }); w.channelId = c.id; }
+    if (channelId !== undefined) { const c = s.channels.find(x => x.id === channelId && !voiceLike(x.type) && seesChannel(s, x, me)); if (!c) return cb({ error: 'Bir yazı odası seç' }); w.channelId = c.id; }
     if (reset) { w.token = crypto.randomBytes(24).toString('base64url'); audit(s, me, 'Webhook linkini yeniledi', w.name); }
     save(); cb({ ok: true, w: whView(w) });
   });
@@ -7725,10 +7726,29 @@ io.on('connection', socket => {
   });
   const permServer = (serverId, perm) => { const s = db.servers.find(x => x.id === serverId); if (s) { s.customRoles ||= []; s.memberRoles ||= {}; s.bans ||= {}; s.timeouts ||= {}; s.roles ||= {}; } return me && s && can(s, me, perm) ? s : null; };
   const pushSrv = s => { save(); pushServers(membersOf(s)); };
+  // Yetki güvenliği: kimse sahip olmadığı yetkiyi bir rol, oda izni ya da otomatik ödül üzerinden kendine veya başkasına veremez
+  const isTop = s => s.owner === me || can(s, me, 'administrator');
+  const rolePermsOk = (s, r) => isTop(s) || (r?.perms || []).every(p => can(s, me, p));
+  // Oda/kategori izin değişikliği: senden yüksek (ya da eşit) rollerin ve kişilerin izinlerine dokunamazsın; mesaj yönetimi ve @herkes izinlerini ancak o yetkin varsa verebilirsin
+  const ovGuard = (s, before = {}, after = {}) => {
+    if (isTop(s)) return null;
+    const my = rankOf(s, me);
+    for (const t of new Set([...Object.keys(before), ...Object.keys(after)])) {
+      const changed = CH_KEYS.filter(k => before[t]?.[k] !== after[t]?.[k]); if (!changed.length) continue;
+      if (t.startsWith('u:')) { const n = t.slice(2); if (n === s.owner || (n !== me && !outranks(s, me, n))) return `${n} senden yüksek ya da eşit, onun izinlerini değiştiremezsin`; }
+      else if (t !== '@everyone') { const i = s.customRoles.findIndex(r => r.id === t); if (i >= 0 && my <= 1000 - i) return `"${s.customRoles[i].name}" rolü senden yüksek ya da eşit, izinlerini değiştiremezsin`; }
+      if (changed.includes('manage') && !can(s, me, 'manageMessages')) return 'Mesaj yönetimi yetkin olmadan bu izni değiştiremezsin';
+      if (changed.includes('mention') && !can(s, me, 'mentionEveryone')) return '@herkes yetkin olmadan bu izni değiştiremezsin';
+    }
+    return null;
+  };
   socket.on('roleSave', ({ serverId, role } = {}, cb = () => {}) => {
     const s = permServer(serverId, 'manageRoles'); if (!s) return cb({ error: 'Rolleri yönetme yetkin yok' });
     const name = clean(role?.name, 30); if (!name) return cb({ error: 'Rol adı gerekli' });
-    const perms = (role.perms || []).filter(p => PERMS.includes(p) && (s.owner === me || can(s, me, p)) && (p !== 'administrator' || s.owner === me || (r0 => r0?.perms?.includes('administrator'))(s.customRoles.find(x => x.id === role.id))));
+    const r0 = s.customRoles.find(x => x.id === role?.id), want = new Set(Array.isArray(role.perms) ? role.perms : []);
+    // Dokunabildiğin yetkiler istediğin gibi olur; sahip olmadığın yetkiler rolde nasılsa öyle kalır (önceden düzenleyince sessizce siliniyordu)
+    const touch = p => (s.owner === me || can(s, me, p)) && (p !== 'administrator' || s.owner === me || !!r0?.perms?.includes('administrator'));
+    const perms = PERMS.filter(p => touch(p) ? want.has(p) : !!r0?.perms?.includes(p));
     const color = /^#[0-9a-f]{6}$/i.test(role.color) ? role.color : '#99aab5';
     let r = s.customRoles.find(x => x.id === role.id);
     if (r?.bot) { if (!outranksRole(s, r)) return cb({ error: 'Bu rol senden yüksek' }); r.color = color; pushSrv(s); return cb({ ok: true, id: r.id }); }
@@ -7780,6 +7800,7 @@ io.on('connection', socket => {
     const s = permServer(serverId, 'manageRoles'); if (!s) return cb({ error: 'Rolleri yönetme yetkin yok' });
     const r = s.customRoles.find(x => x.id === roleId); if (!r || r.bot) return cb({ error: 'Rol bulunamadı' });
     if (!outranksRole(s, r)) return cb({ error: 'Senden yüksek bir rolü veremez/alamazsın' });
+    if (Array.isArray(add) && add.length && !rolePermsOk(s, r)) return cb({ error: `"${r.name}" rolünde senin sahip olmadığın yetkiler var, bu rolü veremezsin` });
     const mem = new Set(membersOf(s)); if (s.bot?.added) mem.add(BOT_NAME);
     const addL = Array.isArray(add) ? add.slice(0, 200) : [], remL = Array.isArray(remove) ? remove.slice(0, 200) : [];
     if ([...addL, ...remL].includes(s.owner) && me !== s.owner) return cb({ error: 'Sunucu sahibinin rollerini sadece kendisi değiştirebilir' });
@@ -7802,17 +7823,23 @@ io.on('connection', socket => {
     const old = s.memberRoles[name] || [];
     const want = (roles || []).filter(rid => s.customRoles.some(r => r.id === rid && !r.bot));
     for (const rid of new Set([...old, ...want])) if (old.includes(rid) !== want.includes(rid) && !outranksRole(s, s.customRoles.find(r => r.id === rid))) return cb({ error: 'Senden yüksek bir rolü veremez/alamazsın' });
+    { const bad = want.filter(rid => !old.includes(rid)).map(rid => s.customRoles.find(r => r.id === rid)).find(r => !rolePermsOk(s, r)); if (bad) return cb({ error: `"${bad.name}" rolünde senin sahip olmadığın yetkiler var, bu rolü veremezsin` }); }
     if (want.length) s.memberRoles[name] = want; else delete s.memberRoles[name];
     audit(s, me, 'Rollerini değiştirdi', name); pushSrv(s); botMember(s, name, 'update'); cb({ ok: true });
   });
   socket.on('channelSave', ({ serverId, channelId, name, cat, perms, sync, topic, slow, limit, bitrate, news, icon, color, font } = {}, cb = () => {}) => {
     const s = permServer(serverId, 'manageChannels'); if (!s) return cb({ error: 'Oda yönetme yetkin yok' });
     const c = s.channels.find(x => x.id === channelId); if (!c) return cb({ error: 'Oda bulunamadı' });
+    { // izin kontrolü hiçbir şey değişmeden önce: reddedilirse yarım kalan değişiklik olmasın
+      const tk = cat !== undefined ? (cat ? s.categories.find(x => x.id === cat) : null) : catOf(s, c);
+      const g = sync === true && tk ? ovGuard(s, ovOf(s, c), tk.perms || {}) : perms !== undefined ? ovGuard(s, ovOf(s, c), cleanPerms(s, perms)) : null;
+      if (g) return cb({ error: g }); }
     if (name !== undefined) { name = clean(name, 30); if (c.type === 'text' || c.type === 'forum') name = name.toLowerCase().replace(/\s+/g, '-'); if (name) c.name = name; }
     if (cat !== undefined) {
       const k = cat && s.categories.find(x => x.id === cat);
       if (cat && !k) return cb({ error: 'Kategori bulunamadı' });
-      if ((c.cat || null) !== (k?.id || null)) { c.cat = k?.id || undefined; if (!k) c.sync = false; placeInCat(s, c, k); }
+      // eşitli oda başka yere taşınınca eski kategorinin izinleri odada kalır (önceden gizli oda kategoriden çıkınca herkese açılıyordu)
+      if ((c.cat || null) !== (k?.id || null)) { if (c.sync) { c.perms = JSON.parse(JSON.stringify(ovOf(s, c))); c.sync = false; } c.cat = k?.id || undefined; placeInCat(s, c, k); }
     }
     if (icon !== undefined) {
       if (!CHICON.allowed(s) && icon) return cb({ error: perkErr('chIcon') });
@@ -7868,7 +7895,7 @@ io.on('connection', socket => {
     if (name !== undefined) { name = clean(name, 30); if (!name) return cb({ error: 'Kategori adı gerekli' }); }
     if (!k) { if (s.categories.length >= 50) return cb({ error: 'En fazla 50 kategori olabilir' }); k = { id: id(), name: name || 'Yeni kategori', perms: {} }; s.categories.push(k); audit(s, me, 'Kategori oluşturdu', k.name); }
     else if (name) k.name = name;
-    if (perms !== undefined) { const np = cleanPerms(s, perms), d = permDiff(s, k.perms || {}, np); if (d) audit(s, me, 'Kategori izinlerini değiştirdi', `${k.name}: ${d}`); k.perms = np; }
+    if (perms !== undefined) { const np = cleanPerms(s, perms), g = ovGuard(s, k.perms || {}, np); if (g) return cb({ error: g }); const d = permDiff(s, k.perms || {}, np); if (d) audit(s, me, 'Kategori izinlerini değiştirdi', `${k.name}: ${d}`); k.perms = np; }
     if (s.owner === me) setupOf(s).channels = true;
     save(); pushSrv(s); cb({ ok: true, id: k.id });
   });
@@ -7927,9 +7954,9 @@ io.on('connection', socket => {
     cb({ ok: true });
   });
   socket.on('kick', ({ serverId, name } = {}, cb = () => {}) => {
-    const s = adminServer(serverId, false); if (!s) return cb({ error: 'Yetkin yok' });
+    const s = permServer(serverId, 'kick'); if (!s) return cb({ error: 'Üye atma yetkin yok' });
     if (s.public) return cb({ error: 'Herkese açık sunucudan kimse atılamaz' });
-    if (name === s.owner || !can(s, me, 'kick') || !outranks(s, me, name)) return cb({ error: 'Bu kişiyi atamazsın' });
+    if (name === s.owner || name === me || !s.members.includes(name) || !outranks(s, me, name)) return cb({ error: 'Bu kişiyi atamazsın' });
     if (nukeCheck(s, me, 'üye atma')) return cb({ error: 'Kanka Bot: Kısa sürede çok fazla üye attın, işlem durduruldu.' });
     s.members = s.members.filter(n => n !== name); wipeMember(s, name);
     audit(s, me, 'Sunucudan attı', name);
@@ -8082,7 +8109,7 @@ io.on('connection', socket => {
 
   // ----- Özel emojiler -----
   socket.on('addEmoji', ({ serverId, name, url } = {}, cb = () => {}) => {
-    const s = adminServer(serverId, false) || permServer(serverId, 'manageEmojis'); if (!s) return cb({ error: 'Emoji eklemek için emoji yönetme yetkin olmalı' });
+    const s = permServer(serverId, 'manageEmojis'); if (!s) return cb({ error: 'Emoji eklemek için emoji yönetme yetkin olmalı' });
     name = clean(name, 24).toLowerCase().replace(/[^a-z0-9_]/g, '');
     if (name.length < 2) return cb({ error: 'Emoji adı en az 2 karakter olmalı (a-z, 0-9, _)' });
     if (!UPLOAD_RE.test(url || '')) return cb({ error: 'Geçersiz resim' });
@@ -8094,7 +8121,7 @@ io.on('connection', socket => {
     save(); pushServers(membersOf(s)); cb({ ok: true });
   });
   socket.on('editEmoji', ({ serverId, name, to, url } = {}, cb = () => {}) => {
-    const s = adminServer(serverId, false) || permServer(serverId, 'manageEmojis'); if (!s || !s.emojis?.[name]) return cb({ error: 'Yetkin yok' });
+    const s = permServer(serverId, 'manageEmojis'); if (!s || !s.emojis?.[name]) return cb({ error: 'Yetkin yok' });
     to = clean(to, 24).toLowerCase().replace(/[^a-z0-9_]/g, '');
     if (to.length < 2) return cb({ error: 'Emoji adı en az 2 karakter olmalı (a-z, 0-9, _)' });
     if (to !== name && s.emojis[to]) return cb({ error: 'Bu adda bir emoji zaten var' });
@@ -8110,13 +8137,13 @@ io.on('connection', socket => {
     cb({ ok: true, name: to });
   });
   socket.on('removeEmoji', ({ serverId, name } = {}, cb = () => {}) => {
-    const s = adminServer(serverId, false) || permServer(serverId, 'manageEmojis'); if (!s || !s.emojis?.[name]) return cb({ error: 'Yetkin yok' });
+    const s = permServer(serverId, 'manageEmojis'); if (!s || !s.emojis?.[name]) return cb({ error: 'Yetkin yok' });
     delete s.emojis[name]; if (s.emojiMeta) delete s.emojiMeta[name];
     audit(s, me, 'Emoji sildi', ':' + name + ':');
     save(); pushServers(membersOf(s)); cb({ ok: true });
   });
   socket.on('audit', (serverId, cb) => {
-    const s = adminServer(serverId, false) || permServer(serverId, 'viewAudit'); cb(s ? (s.audit || []).slice(0, 100) : []);
+    const s = permServer(serverId, 'viewAudit'); cb(s ? (s.audit || []).slice(0, 100) : []);
   });
 
   // ----- Konular -----
@@ -8303,6 +8330,7 @@ io.on('connection', socket => {
     const s = db.servers.find(x => x.id === serverId);
     if (!me || !s || !(s.public || s.members.includes(me))) return cb({ error: 'Yetkin yok' });
     if ((s.customRoles?.length || s.lockChannels) && !can(s, me, 'manageChannels')) return cb({ error: 'Oda açma yetkin yok' });
+    if (!can(s, me, 'manageChannels')) { if (priv) return cb({ error: 'Gizli oda açmak için oda yönetme yetkin olmalı' }); if (limited('mkch|' + s.id + '|' + me, 5, 600e3)) return cb({ error: 'Çok hızlı oda açıyorsun, biraz bekle' }); }
     if (s.owner === me) setupOf(s).channels = true;
     const r = addChannel(s, me, { name, type: ['voice', 'stage', 'forum'].includes(type) ? type : 'text', cat, priv }); if (r.error) return cb(r);
     cb(chView(s, r.c, me, true));
