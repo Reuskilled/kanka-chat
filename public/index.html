@@ -8412,7 +8412,7 @@ function syncDiscoverBar() {
 function showDiscover() {
   hideSuggest(); $('#cmdhint').style.display = 'none';
   S.view = 'discover'; document.body.classList.add('discover'); document.body.classList.remove('vview', 'drawer', 'forumv'); renderPip?.();
-  S.channel = null; draftFor = null; roomLoading = null; joinSeq++; renderRail();
+  S.channel = null; S.msgs = []; draftFor = null; roomLoading = null; joinSeq++; renderRail();
   setHeader(`${ic('compass')} Sunucuları keşfet`, 'Yeni kankalar, canlı topluluklar', false); $('#head-actions').innerHTML = '';
   $('#side-head').className = 'shead'; $('#side-head').style.backgroundImage = ''; $('#side-head').onclick = null;
   $('#side-head').innerHTML = '<h3>Keşfet</h3>';
@@ -9469,7 +9469,7 @@ function botProfile() {
 function showBots() {
   hideSuggest(); $('#cmdhint').style.display = 'none';
   S.view = 'discover'; document.body.classList.add('discover'); document.body.classList.remove('vview', 'drawer', 'forumv');
-  S.channel = null; draftFor = null; roomLoading = null; joinSeq++; renderRail();
+  S.channel = null; S.msgs = []; draftFor = null; roomLoading = null; joinSeq++; renderRail();
   setHeader(`${ic('shield')} Botlar`, 'Sunucuna tek tıkla ekle', false); $('#head-actions').innerHTML = '';
   $('#side-head').className = 'shead'; $('#side-head').style.backgroundImage = ''; $('#side-head').onclick = null; $('#side-head').innerHTML = '<h3>Keşfet</h3>';
   $('#side-list').innerHTML = `<div class="room" data-dsv><div class="ico">${ic('compass')}</div>Sunucular</div><div class="room active"><div class="ico">${ic('shield')}</div>Botlar</div>`;
@@ -11015,7 +11015,7 @@ function showFriends(tab = friendTab) {
   document.body.classList.remove('discover', 'vview', 'forumv'); renderPip();
   $('#compose')?.classList.remove('ro-bot');
   friendTab = tab;
-  S.view = 'dm'; S.channel = null; draftFor = null; roomLoading = null; joinSeq++; renderRail(); renderDMSide(); renderMembers();
+  S.view = 'dm'; S.channel = null; S.msgs = []; draftFor = null; roomLoading = null; joinSeq++; renderRail(); renderDMSide(); renderMembers();
   setWatch(null);
   if (tab === 'spark') setHeader(`${ic('sparkle')} Spark`, 'Kanka\'nın artı paketi · çok yakında', false);
   else if (tab === 'market') setHeader(`${ic(MARKET_IC)} Market`, 'Profilini süsle · koleksiyon vitrini', false);
@@ -12133,6 +12133,9 @@ let lastMsgUsersSig = '';
 const msgUsersSig = () => JSON.stringify([...new Set(S.msgs.map(m => m.author).filter(Boolean))].sort().map(n => { const u = S.users[n] || {}; return [n, u.displayName, u.color, u.avatar, u.frame, u.level, u.nameColor, u.avatarDeco, u.nameStyle, u.tg]; }));
 let roomLoading = null;
 function renderMessages(toBottom) {
+  // Yuva, arkadaşlar, keşfet gibi bir sayfadayken (oda açık değil) arkada gelen bir güncelleme (biri yazdı, profili değişti…)
+  // eski odanın mesajlarını o sayfanın üstüne çizip seni odaya geri götürüyordu
+  if (!S.channel) return;
   if (roomLoading) return; // oda yüklenirken eski/boş ekran çizme
   lastMsgUsersSig = msgUsersSig();
   const box = $('#messages');
