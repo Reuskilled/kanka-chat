@@ -1220,6 +1220,17 @@
   .newline { display: flex; align-items: center; gap: 10px; margin: 14px 0 4px; color: var(--red); font-size: 11.5px; font-weight: 800; letter-spacing: .05em; }
   .newline::before, .newline::after { content: ''; flex: 1; height: 1px; background: var(--red); opacity: .6; }
   .loadmore { align-self: center; margin: 6px 0 10px; color: var(--muted); font-size: 12.5px; font-weight: 700; }
+  /* Oda açılırken mesajların yerini tutan iskelet */
+  .skel { display: flex; flex-direction: column; justify-content: flex-end; gap: 22px; flex: 1; min-height: 100%; padding: 8px 0 14px; overflow: hidden; pointer-events: none; }
+  .sk-m { display: flex; gap: 14px; align-items: flex-start; }
+  .sk-av { width: 40px; height: 40px; border-radius: 50%; flex: none; }
+  .sk-b { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 9px; padding-top: 3px; }
+  .sk-l { height: 12px; border-radius: 6px; max-width: 100%; }
+  .sk-l.h { height: 13px; }
+  .sk-img { width: min(360px, 70%); height: 210px; border-radius: 12px; margin-top: 2px; }
+  .sk-av, .sk-l, .sk-img { background: linear-gradient(90deg, color-mix(in srgb, var(--ink) 7%, transparent) 0%, color-mix(in srgb, var(--ink) 12%, transparent) 50%, color-mix(in srgb, var(--ink) 7%, transparent) 100%) 0 0 / 300% 100%; animation: skel 1.4s ease-in-out infinite; }
+  @keyframes skel { from { background-position: 100% 0; } to { background-position: 0 0; } }
+  .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
   .gav { width: 32px; height: 32px; border-radius: 50%; background: var(--mine); color: #fff; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
   .gav .ic { width: 17px; height: 17px; }
   .pick { display: flex; align-items: center; gap: 10px; padding: 8px; border-radius: 12px; cursor: pointer; font-weight: 700; }
@@ -3856,7 +3867,7 @@
   .mc-set .tgl i::after { content: ''; position: absolute; top: 3px; left: 3px; width: 18px; height: 18px; border-radius: 50%; background: #fff; transition: transform .2s; }
   .mc-set .tgl input:checked + i { background: #3fcf8e; } .mc-set .tgl input:checked + i::after { transform: translateX(18px); }
   /* ---------- Sohbet 2.0: herkes solda, baloncuksuz ---------- */
-  #messages { padding: 8px 0 18px; gap: 0; }
+  #messages { padding: 8px 0 18px; gap: 0; } #messages .skel { padding: 8px 14px 14px; }
   #messages .row { justify-content: flex-start; padding: 2px 56px 2px 76px; margin-top: 0; border-radius: 0; transition: background .1s; }
   #messages .row:not(.cont) { margin-top: 16px; padding-top: 4px; }
   #messages .row > .av { position: absolute; left: 24px; top: 6px; width: 40px; height: 40px; margin: 0; display: flex; font-size: 15px; }
@@ -12065,6 +12076,12 @@ let histMore = false, histBusy = false, newLineAt = null;
 const drafts = {};
 let draftFor = null, joinSeq = 0, joinTimer = null;
 const lastCh = JSON.parse(store.get('kanka-lastch') || '{}');
+// Mesajlar gelene kadar gösterilen iskelet: avatar, isim satırı, birkaç yazı satırı, arada bir görsel
+function skelHTML() {
+  const W = [[62, 22], [78, 70, 54], [48], [70, 0], [84, 66], [40], [74, 58, 36], [56]];
+  return `<div class="skel" role="status"><span class="sr-only">Mesajlar yükleniyor</span>${W.map(r => `<div class="sk-m"><div class="sk-av"></div><div class="sk-b">
+    <div class="sk-l h" style="width:${r[0] / 2.4}%"></div>${r.slice(1).map(w => w ? `<div class="sk-l" style="width:${w}%"></div>` : '<div class="sk-img"></div>').join('')}${r.length === 1 ? `<div class="sk-l" style="width:${r[0]}%"></div>` : ''}</div></div>`).join('')}</div>`;
+}
 function enterRoom(id, placeholder, hello, isRetry) {
   if (!isRetry && draftFor !== id && draftFor && navReload()) return;
   if (S.view !== 'server') { $('#secbar')?.remove(); clearTimeout(renderSecBar.t); }
@@ -12087,7 +12104,7 @@ function enterRoom(id, placeholder, hello, isRetry) {
   typers.clear(); renderTyping();
   $('#e2e-bar')?.remove(); setTimeout(() => E2E.enter(id), 0); // şifreli sohbet: kilit simgesi, anahtar ve eski mesajların şifrelenmesi
   // yeni oda yüklenene kadar eski odanın mesajları/boş ekranı görünmesin
-  if (!soft) { S.msgs = []; histMore = false; roomLoading = id; $('#messages').innerHTML = '<div class="loadmore">Mesajlar yükleniyor…</div>'; }
+  if (!soft) { S.msgs = []; histMore = false; roomLoading = id; $('#messages').innerHTML = skelHTML(); }
   joinTimer = setTimeout(() => {
     if (seq !== joinSeq || (roomLoading !== id && !soft)) return;
     if (soft) return;
