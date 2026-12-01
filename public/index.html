@@ -7448,6 +7448,23 @@ const QUEUED = new Set(['message', 'edit', 'react', 'delete', 'pin']);
 { const raw = socket.emit.bind(socket);
   socket.emit = (ev, ...a) => { if (QUEUED.has(ev) && (!socket.connected || !authed)) { if (sendQ.length < 50) sendQ.push([ev, a]); return socket; } return raw(ev, ...a); }; }
 function flushSendQ() { const q = sendQ; sendQ = []; for (const [ev, a] of q) socket.emit(ev, ...a); }
+// Çift tıklama koruması: aynı istek (aynı olay + aynı içerik) cevabı beklenirken bir daha gönderilmez,
+// iki tıklama da ilk isteğin cevabını alır. Sunucu oluştur, katıl, satın al, oy ver gibi işlemler iki kere yapılmaz.
+// Canlı akışlar (mesaj, yazıyor, ses sinyali, oyun girdisi, enstrüman notası, dosya parçası) bu korumaya girmez.
+const EMIT_FREE = new Set(['message', 'typing', 'signal', 'arenaIn', 'instr', 'upload', 'liveThumb', 'pushNative', 'idle']);
+{ const raw = socket.emit.bind(socket), pend = new Map();
+  socket.on('disconnect', () => { for (const [, v] of pend) clearTimeout(v.t); pend.clear(); });
+  socket.emit = (ev, ...a) => {
+    const cb = a[a.length - 1];
+    if (typeof cb !== 'function' || EMIT_FREE.has(ev)) return raw(ev, ...a);
+    let k; try { k = ev + '\u0001' + JSON.stringify(a.slice(0, -1)); } catch { return raw(ev, ...a); }
+    const p = pend.get(k);
+    if (p) { p.cbs.push(cb); return socket; }
+    const v = { cbs: [cb], t: setTimeout(() => pend.get(k) === v && pend.delete(k), 6000) };
+    pend.set(k, v);
+    a[a.length - 1] = (...r) => { clearTimeout(v.t); if (pend.get(k) === v) pend.delete(k); for (const f of v.cbs) try { f(...r); } catch (e) { console.error(e); } };
+    return raw(ev, ...a);
+  }; }
 function onAuth(res) {
   hideBoot();
   if (!res.error) { authed = true; setTimeout(flushSendQ, 50); clearTimeout(restartToast); if (restartShown && Date.now() - restartingAt < 120e3) toast('✅ Kanka güncellendi'); restartingAt = 0; restartShown = false; }
@@ -8114,11 +8131,12 @@ function renderRail() {
     `<button class="srv home ${S.view === 'dm' ? 'active' : ''}" id="home" title="Arkadaşlar ve özel mesajlar">${ic('logo')}${S.unreadDM ? '<span class="dot"></span>' : ''}</button>${railCalls()}${railDMs()}<div class="rsep"></div>` +
     railUnits().map(u => u.f ? railFolder(u.f) : railSrv(S.servers.find(s => s.id === u.id))).join('') +
     `<button class="srv dash" id="add-srv" title="Sunucu oluştur" aria-label="Sunucu oluştur">${ic('plus')}</button><button class="srv dash" id="join-srv" title="Davet koduyla katıl" aria-label="Davet koduyla katıl">${ic('link')}</button><button class="srv dash ${S.view === 'discover' ? 'active' : ''}" id="disc-srv" title="Sunucuları keşfet" aria-label="Sunucuları keşfet">${ic('rcompass')}</button>`;
-  $('#disc-srv').onclick = () => showDiscover();
+  $('#disc-srv').onclick = () => { if (S.view === 'discover' && $('#discover .dc-wrap')) { document.body.classList.remove('drawer'); return; } showDiscover(); };
   $('#disc-srv').classList.toggle('hint', !S.servers.some(s => s.id !== 's1') && S.view !== 'discover');
   renderOnb();
   // DM açıkken sunucuya geçip logoya basınca en son açık DM'e dön (Discord gibi); DM yoksa Yuva
   $('#home').onclick = () => {
+    if (S.view === 'dm' && !S.channel && friendTab === 'home') { document.body.classList.remove('drawer'); return; }
     const l = lastDM; lastDM = null;
     if (S.view !== 'dm' && l && (l.id.startsWith('g:') ? S.dms.some(d => d.id === l.id) : true)) { S.unreadDM = false; return openChat(l.id, l.with); }
     openDMHome();
@@ -15635,7 +15653,18 @@ const peers = {}, peerNames = {}, peerMedia = {}, peerVideo = {}, speaking = new
 const vol = JSON.parse(store.get('kanka-vol') || '{}');
 const ICE = { iceServers: [{ urls: 'stun:stun.l.google.com:19302' }, { urls: 'stun:stun1.l.google.com:19302' }] };
 
-async function joinVoiceNow(chId, keep = null) {
+// Odaya girilirken (izin, mikrofon, sunucu cevabı) tekrar tıklanırsa ikinci bağlantı açılmasın; başka odaya tıklandıysa ilki bitince geçilsin
+let vJoin = null;
+function joinVoiceNow(chId, keep = null) {
+  if (myVoice === chId) return Promise.resolve(true);
+  if (vJoin?.id === chId) return vJoin.p;
+  const prevP = vJoin ? vJoin.p.catch(() => false) : Promise.resolve();
+  const me = { id: chId };
+  me.p = prevP.then(() => joinVoiceNow0(chId, keep)).finally(() => { if (vJoin === me) vJoin = null; });
+  vJoin = me;
+  return me.p;
+}
+async function joinVoiceNow0(chId, keep = null) {
   if (myVoice === chId) return true;
   if (!navigator.mediaDevices?.getUserMedia) return toast('Tarayıcın mikrofon erişimini desteklemiyor (localhost ya da https gerekli).');
   // Önce izin: yoksa mikrofon hiç açılmaz, bulunduğun odadan da çıkılmaz
