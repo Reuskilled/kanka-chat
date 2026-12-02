@@ -8360,14 +8360,14 @@ io.on('connection', socket => {
         category: srvCat, badges: b, members: mem.length, online: onlineCnt, voice: vSet.size,
         energyLevel: energyLevel(s), channelCount: (s.channels || []).filter(c => !c.priv).length,
         hasGate: !!(s.gate?.approval || (s.gate?.questions || []).filter(Boolean).length),
-        createdAt: s.createdAt || 0, invite: s.invite, joined: s.public || s.members.includes(me),
+        createdAt: s.createdAt || 0, since: s.discoverAt || s.createdAt || 0, invite: s.invite, joined: s.public || s.members.includes(me),
         _w: b.reduce((a, x) => a + (W[x.id] || 0), 0),
       };
     });
     const list = mapped
       .filter(s => !cat || s.category === cat)
       .filter(s => !q || s.name.toLocaleLowerCase('tr').includes(q) || (s.description || '').toLocaleLowerCase('tr').includes(q))
-      .sort((a, b) => b._w - a._w || b.voice - a.voice || b.online - a.online || b.members - a.members).slice(0, 60);
+      .sort((a, b) => b._w - a._w || b.voice - a.voice || b.online - a.online || b.members - a.members).slice(0, 400); // 60'ta kesilince yeni ve küçük sunucular keşifte hiç görünmüyordu
     cb({ list, cats: CATS, catCounts, totals: { servers: mapped.length, online: onAll.size, voice: voiceTotal } });
   });
   socket.on('acceptRules', (serverId, cb = () => {}, answers) => {
@@ -8450,6 +8450,7 @@ io.on('connection', socket => {
   socket.on('discoverySave', ({ serverId, discoverable, description, category } = {}, cb = () => {}) => {
     const s = permServer(serverId, 'manageServer'); if (!s) return cb({ error: 'Sunucuyu yönetme yetkin yok' });
     if (discoverable && !clean(description, 200)) return cb({ error: 'Keşfette görünmek için kısa bir açıklama yaz' });
+    if (discoverable && !s.discoverable) s.discoverAt = Date.now(); // "Yeni" sıralaması: keşfe açıldığı an
     s.discoverable = !!discoverable; s.description = clean(description, 200); s.category = CATS.includes(category) ? category : null;
     audit(s, me, s.discoverable ? 'Sunucuyu keşfete açtı' : 'Keşif ayarlarını değiştirdi'); save(); pushServers(membersOf(s)); cb({ ok: true });
   });

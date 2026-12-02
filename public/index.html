@@ -8390,6 +8390,7 @@ function renderDiscoverList() {
   if (discSort === 'online') items.sort((a, b) => b.online - a.online || b.members - a.members);
   else if (discSort === 'voice') items.sort((a, b) => (b.voice || 0) - (a.voice || 0) || b.online - a.online);
   else if (discSort === 'members') items.sort((a, b) => b.members - a.members || b.online - a.online);
+  else if (discSort === 'new') items.sort((a, b) => (b.since || 0) - (a.since || 0));
   else items.sort((a, b) => b._w - a._w || (b.voice || 0) - (a.voice || 0) || b.online - a.online || b.members - a.members);
 
   window.__discList = items;
@@ -8479,6 +8480,7 @@ function showDiscover() {
         <button type="button" class="dc-pill" data-dsort="online"><i class="dc-dot-on"></i>En Aktif</button>
         <button type="button" class="dc-pill" data-dsort="voice">${ic('volume')}Seste Canlı</button>
         <button type="button" class="dc-pill" data-dsort="members">${ic('users')}En Büyük</button>
+        <button type="button" class="dc-pill" data-dsort="new">${ic('clock')}Yeni</button>
       </div>
       <div class="dc-filts">
         <button type="button" class="dc-pill fbtn" id="dc-fnew">Sadece Yeniler</button>
