@@ -25,3 +25,5 @@ ffmpeg -i out/yk2-v.mp4 -i out/yk2.wav -map 0:v -map 1:a -c:v copy -c:a aac -b:a
   - Seslendirmeli sürüm `yayinci1s.html` (kanca 1, 29,4 sn): sahne ve yazı zamanları ElevenLabs sesindeki cümlelere göre. Ses: `mixyay.py` müziği + seslendirme `loudnorm`, müzik `sidechaincompress` ile konuşmanın altında kısılır
 - `k/` logo, `e2/` telefon uygulaması ekran görüntüleri, `f2/` eski web ekranları
 - #1'in `rr/` ekran görüntüleri büyük olduğu için repoda yok.
+
+- `dk.html` + `mixdk.py`: "Discord kapandı. Ama sunucun ölmedi." (23 sn; şablon aktar akışı). `node r.js v dk && python3 mixdk.py out/dk-marks.json out/dk.wav`
