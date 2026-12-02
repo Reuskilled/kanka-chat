@@ -336,6 +336,7 @@ app.get('/api/beta', (req, res) => { betaMigrate(); res.json({ count: Math.min(b
 app.post('/api/beta', (req, res) => {
   betaMigrate();
   const ip = reqIp(req), cap = db.beta.cap || 300;
+  if (limited('betaq|' + ip, 20, 3600e3)) return res.status(429).json({ error: 'Çok fazla deneme, biraz sonra tekrar dene.' }); // e-postanın hesabı var mı diye sınırsız sorgulanmasın
   const name = clean(req.body?.name, 24), email = clean(req.body?.email, 190).toLowerCase();
   if (name.length < 2) return res.status(400).json({ error: 'Kullanıcı adını yaz.' });
   if (!EMAIL_RE.test(email)) return res.status(400).json({ error: 'Geçerli bir e-posta yaz.' });
@@ -425,7 +426,7 @@ const lpCache = new Map();
 // Özel/yerel ağ adreslerine istek atılmasın (SSRF). Kontrol bağlantı anında yapılır, DNS değişse bile atlatılamaz.
 const PRIV = new net.BlockList();
 for (const c of ['0.0.0.0/8', '10.0.0.0/8', '100.64.0.0/10', '127.0.0.0/8', '169.254.0.0/16', '172.16.0.0/12', '192.0.0.0/24', '192.168.0.0/16', '198.18.0.0/15', '224.0.0.0/3']) { const [a, b] = c.split('/'); PRIV.addSubnet(a, +b, 'ipv4'); }
-for (const c of ['::/127', 'fc00::/7', 'fe80::/10', '64:ff9b::/96', 'ff00::/8', '2001:db8::/32']) { const [a, b] = c.split('/'); PRIV.addSubnet(a, +b, 'ipv6'); }
+for (const c of ['::/96', 'fc00::/7', 'fe80::/10', '64:ff9b::/96', 'ff00::/8', '2001:db8::/32']) { const [a, b] = c.split('/'); PRIV.addSubnet(a, +b, 'ipv6'); }
 const privAddr = (a, fam) => { try { return PRIV.check(a, fam === 6 || net.isIPv6(a) ? 'ipv6' : 'ipv4'); } catch { return true; } };
 function safeLookup(host, opts, cb) {
   if (typeof opts === 'function') { cb = opts; opts = {}; }
@@ -5863,19 +5864,24 @@ io.on('connection', socket => {
     const key = 'login|' + ip + '|' + clean(name, 190).toLowerCase(), ipKey = 'loginip|' + ip, now = Date.now();
     // Diziler yerinde güncellenir: aynı anda gelen denemeler birbirinin kaydını ezmesin
     const live = (k, win) => { let a = limits.get(k); if (!a) limits.set(k, a = []); const keep = a.filter(t => now - t < win); a.length = 0; a.push(...keep); return a; };
-    const fails = live(key, 600e3), ipFails = live(ipKey, 900e3);
+    const fails = live(key, 600e3), ipFails = live(ipKey, 900e3), acctKey = 'loginacct|' + clean(name, 190).toLowerCase(), acctFails = live(acctKey, 900e3);
     if (fails.length >= 5) return cb({ error: `Çok fazla hatalı deneme. ${Math.ceil((600e3 - (now - fails[0])) / 60000)} dakika sonra tekrar dene.` });
     if (ipFails.length >= 25) return cb({ error: 'Bu bağlantıdan çok fazla hatalı giriş denendi. 15 dakika sonra tekrar dene.' });
     // Şifre kontrolü bitene kadar deneme hatalı sayılır: aynı anda yüzlerce istek atıp sınırı aşmak mümkün olmasın
-    fails.push(now); ipFails.push(now);
     let u = findUserBy(name);
+    // Farklı IP'lerden aynı hesaba toplu deneme: 15 dakikada 40 hatadan sonra sadece daha önce görülmüş cihaz/bağlantı girebilir (sahibi dışarıda kalmasın)
+    const seenHere = !!(u?.idSeen && ((dH && u.idSeen.d?.some(x => x.h === dH)) || (iH && u.idSeen.i?.some(x => x.h === iH))));
+    if (acctFails.length >= 40 && !seenHere) { if (acctFails.length === 40) { acctFails.push(now); secLog('giris-denemesi', u?.name || clean(name, 40), '15 dakikada 40+ hatalı giriş (farklı bağlantılardan), yeni cihazlardan giriş geçici kapalı'); } return cb({ error: 'Bu hesaba çok fazla hatalı giriş denendi. 15 dakika sonra tekrar dene.' }); }
+    fails.push(now); ipFails.push(now); acctFails.push(now);
     const ok = await pwOk(u, password);
     if (u && !db.users[u.name]) u = null; // beklerken hesap silindiyse
     if (!u || !ok) { if (ipFails.length === 25) secLog('giris-denemesi', 'ip:' + ip, '15 dakikada 25 hatalı giriş'); return cb({ error: fails.length >= 5 ? 'Çok fazla hatalı deneme, 10 dakika bekle.' : 'Kullanıcı adı / e-posta ya da şifre yanlış.' }); }
-    for (const a of [fails, ipFails]) { const i = a.lastIndexOf(now); if (i >= 0) a.splice(i, 1); } // şifre doğru: geçici kaydı geri al
+    for (const a of [fails, ipFails, acctFails]) { const i = a.lastIndexOf(now); if (i >= 0) a.splice(i, 1); } // şifre doğru: geçici kaydı geri al
     if (u.tfa?.on) {
       if (!code) return cb({ needTfa: true });
-      if (!tfaPass(u, code)) { fails.push(now); limits.set(key, fails); return cb({ needTfa: true, error: fails.length >= 5 ? 'Çok fazla hatalı deneme, 10 dakika bekle.' : 'Doğrulama kodu yanlış. Uygulamadaki güncel 6 haneli kodu ya da bir yedek kodu yaz.' }); }
+      const tf = live('tfaacct|' + u.name, 900e3); // 6 haneli kod: IP değiştirerek denenemesin
+      if (tf.length >= 10) return cb({ needTfa: true, error: 'Çok fazla yanlış kod denendi. 15 dakika sonra tekrar dene.' });
+      if (!tfaPass(u, code)) { tf.push(now); fails.push(now); limits.set(key, fails); return cb({ needTfa: true, error: fails.length >= 5 ? 'Çok fazla hatalı deneme, 10 dakika bekle.' : 'Doğrulama kodu yanlış. Uygulamadaki güncel 6 haneli kodu ya da bir yedek kodu yaz.' }); }
       save();
     }
     limits.delete(key);
