@@ -7222,7 +7222,7 @@ function veliGate() {
   $('#veli-out').onclick = () => logout();
   $('#veli-ok').onclick = () => socket.emit('veliOnay', {}, r => { if (r?.error) return toast(r.error); closeModal(); toast('Teşekkürler 🙏', null, false, { type: 'ok' }); });
 }
-const YAS_KEY = 'kanka-yas2', minorLocked = () => { const t = +store.get(YAS_KEY) || 0; return t && Date.now() - t < 864e5; }; // 15 yaş altı tarih girilince bu tarayıcıda kayıt 24 saat kapalı
+const YAS_KEY = 'kanka-yas3', minorLocked = () => { const t = +store.get(YAS_KEY) || 0; return t && Date.now() - t < 864e5; }; // 15 yaş altı tarih girilince bu tarayıcıda kayıt 24 saat kapalı
 function renderAuth(mode = authMode, keep) {
   if (mode === 'register' && minorLocked()) mode = 'minor';
   authMode = mode;
@@ -7313,7 +7313,10 @@ $('#auth-form').onsubmit = e => {
     const dob = `${$('#a-dy').value}-${$('#a-dm').value}-${$('#a-dd').value}`;
     if (!/^\d{4}-\d{2}-\d{2}$/.test(dob)) return authErr({ error: 'Doğum tarihini seç.', field: 'dob' });
     if (!$('#a-terms').checked) return authErr({ error: 'Kullanım şartlarını ve gizlilik politikasını kabul etmelisin.', field: 'terms' });
-    const yas = yasOf(dob); if (yas !== null && yas >= 13 && yas < 18 && !$('#a-veli').checked) return authErr({ error: '18 yaşından küçüksen velinin bilgisi ve izniyle kullandığını onaylamalısın.', field: 'veli' });
+    const yas = yasOf(dob);
+    // 15 altı tarih çoğu zaman yanlış seçimden (yıl listesi bu yıldan başlıyor): kilitlemeden önce bir kez sor
+    if (yas !== null && yas < 15 && authQ.dobOk !== dob) { authQ.dobOk = dob; return authErr({ error: `Seçtiğin tarih ${+$('#a-dd').value} ${AYLAR[+$('#a-dm').value - 1]} ${$('#a-dy').value}, yani ${yas} yaşındasın. Yanlış seçtiysen düzelt; doğruysa tekrar "Hesabı oluştur"a bas.`, field: 'dob' }); }
+    if (yas !== null && yas >= 13 && yas < 18 && !$('#a-veli').checked) return authErr({ error: '18 yaşından küçüksen velinin bilgisi ve izniyle kullandığını onaylamalısın.', field: 'veli' });
     busy(true); E2E.pend($('#a-pass').value); socket.emit('register', { name: val('a-name'), password: $('#a-pass').value, email: val('a-mail'), code: val('a-code'), invite: authQ.davet, terms: true, src: firstSrc, dob, veli: $('#a-veli').checked }, r => { busy(false); if (r.minor) { store.set(YAS_KEY, String(Date.now())); return renderAuth('minor'); } r.error ? authErr(r) : onAuth(r); });
   } else if (authMode === 'forgot') {
     if (!val('a-who')) return authErr({ error: 'Kullanıcı adını ya da e-postanı yaz.' });
