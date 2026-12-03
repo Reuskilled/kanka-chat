@@ -27,3 +27,4 @@ ffmpeg -i out/yk2-v.mp4 -i out/yk2.wav -map 0:v -map 1:a -c:v copy -c:a aac -b:a
 - #1'in `rr/` ekran görüntüleri büyük olduğu için repoda yok.
 
 - `dk.html` + `mixdk.py`: "Discord kapandı. Ama sunucun ölmedi." (23 sn; şablon aktar akışı). `node r.js v dk && python3 mixdk.py out/dk-marks.json out/dk.wav`
+- `dk2.html`: "Discord kapandı #2: ama guild'in dağılmadı" (ilgi alanı seçimi). Ses: `python3 mixdk.py out/dk2-marks.json out/dk2.wav`
