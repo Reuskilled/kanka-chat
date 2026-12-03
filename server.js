@@ -1913,12 +1913,18 @@ function unActivity(chId, gone) {
   const to = isPrivateChat(chId) ? chatMembers(chId) : (() => { const f = findChannel(chId); return f ? membersOf(f.s).filter(n => canAccess(n, chId)) : []; })();
   for (const n of to) io.to('user:' + n).emit('chanUnact', { channelId: chId, last, times });
 }
+// Sohbet listesindeki son mesaj önizlemesi (telefon uygulaması). Şifreli mesajın içeriği sunucuda yok: sadece "şifreli" denir.
+function dmPrev(m) {
+  if (!m) return null;
+  const t = m.enc ? null : m.kind === 'call' ? (m.call?.state === 'missed' ? 'Cevapsız arama' : 'Arama') : m.kind === 'system' ? m.text : m.text || m.embeds?.[0]?.baslik || m.bot?.title || m.bot?.text || m.plan?.title || m.poll?.question || m.song?.title || (m.gif ? 'GIF' : m.audio ? 'Sesli mesaj' : m.files?.length || m.image ? 'Dosya' : m.game ? 'Oyun' : '');
+  return { a: m.author || null, t: t ? String(t).slice(0, 90) : null, e: m.enc ? 1 : 0 };
+}
 function dmsFor(name) {
   const dms = Object.keys(msgRaw)
     .filter(k => k.startsWith('dm:') && dmPeers(k).includes(name) && msgRaw[k].length)
-    .map(k => ({ id: k, with: dmPeers(k).find(n => n !== name) || name, last: msgRaw[k].at(-1).time }));
+    .map(k => ({ id: k, with: dmPeers(k).find(n => n !== name) || name, last: msgRaw[k].at(-1).time, prev: dmPrev(msgRaw[k].at(-1)) }));
   const groups = Object.values(db.groups || {}).filter(g => g.members.includes(name))
-    .map(g => ({ id: 'g:' + g.id, group: true, name: g.name, members: g.members, owner: g.owner, last: msgRaw['g:' + g.id]?.at(-1)?.time || g.created }));
+    .map(g => ({ id: 'g:' + g.id, group: true, name: g.name, members: g.members, owner: g.owner, last: msgRaw['g:' + g.id]?.at(-1)?.time || g.created, prev: dmPrev(msgRaw['g:' + g.id]?.at(-1)) }));
   return [...dms, ...groups].sort((a, b) => b.last - a.last);
 }
 // Her odanın, kullanıcı dışındaki biri tarafından yazılmış son mesajının zamanı (okunmamış noktaları için)
@@ -5729,7 +5735,7 @@ const EV_FREE = new Set(['arenaIn', 'instr', 'signal', 'vflags', 'typing', 'read
 const EV_HEAVY = { updateProfile: 30, setStatus: 30, setCustomStatus: 30, prefs: 120, statPrefs: 60, edit: 60, delete: 120, pin: 30,
   updateServer: 30, channelSave: 60, renameChannel: 30, createChannel: 30, chDuplicate: 20, channelMove: 60, chLayout: 30, catSave: 30, catDelete: 30,
   roleSave: 60, roleDelete: 30, roleMove: 60, roleOrder: 60, roleHoist: 30, setRole: 120, roleMembers: 60,
-  addEmoji: 30, editEmoji: 30, removeEmoji: 30, serverBadge: 30, welcomeSave: 20, partnerCampSet: 20, partnerStats: 40, partnerList: 20, partnerFind: 30, picksSave: 20, picksSet: 30, callAlive: 60, discoverySave: 20, secSave: 20, levelsSave: 20,
+  addEmoji: 30, editEmoji: 30, removeEmoji: 30, serverBadge: 30, welcomeSave: 20, partnerCampSet: 20, partnerStats: 40, partnerList: 20, partnerFind: 30, picksSave: 20, picksSet: 30, callAlive: 60, pins: 30, discoverySave: 20, secSave: 20, levelsSave: 20,
   groupUpdate: 30, createGroup: 10, createServer: 5, schedule: 20, sbEdit: 30, sbSettings: 20, tagCfgSet: 20, noteSet: 60, hideBadges: 20, matchShare: 20, appUpdate: 30 };
 io.on('connection', socket => {
   socket.on('usersPatchOk', () => socket.join('up2'));
@@ -7149,6 +7155,11 @@ io.on('connection', socket => {
     update(cur, msg);
   });
 
+  // Sabitlenen mesajların tamamı (telefon uygulaması: ekranda yüklü olmayan eski sabitlemeler de görünsün)
+  socket.on('pins', (_, cb = () => {}) => {
+    if (typeof cb !== 'function' || !me || !cur || !canAccess(me, cur)) return typeof cb === 'function' && cb({ error: 'Erişim yok' });
+    cb({ messages: (db.messages[cur] || []).filter(m => m.pinned).slice(-50) });
+  });
   socket.on('pin', msgId => {
     if (!canAccess(me, cur)) return;
     const f = findChannel(cur);
