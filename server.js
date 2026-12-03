@@ -5877,11 +5877,13 @@ io.on('connection', socket => {
     const key = 'login|' + ip + '|' + clean(name, 190).toLowerCase(), ipKey = 'loginip|' + ip, now = Date.now();
     // Diziler yerinde güncellenir: aynı anda gelen denemeler birbirinin kaydını ezmesin
     const live = (k, win) => { let a = limits.get(k); if (!a) limits.set(k, a = []); const keep = a.filter(t => now - t < win); a.length = 0; a.push(...keep); return a; };
-    const fails = live(key, 600e3), ipFails = live(ipKey, 900e3), acctKey = 'loginacct|' + clean(name, 190).toLowerCase(), acctFails = live(acctKey, 900e3);
+    const fails = live(key, 600e3), ipFails = live(ipKey, 900e3);
     if (fails.length >= 5) return cb({ error: `Çok fazla hatalı deneme. ${Math.ceil((600e3 - (now - fails[0])) / 60000)} dakika sonra tekrar dene.` });
     if (ipFails.length >= 25) return cb({ error: 'Bu bağlantıdan çok fazla hatalı giriş denendi. 15 dakika sonra tekrar dene.' });
     // Şifre kontrolü bitene kadar deneme hatalı sayılır: aynı anda yüzlerce istek atıp sınırı aşmak mümkün olmasın
     let u = findUserBy(name);
+    // hesabın adıyla tutulur: e-posta ya da büyük/küçük harf değiştirerek ayrı sayaç açılmasın
+    const acctFails = live('loginacct|' + (u?.name || clean(name, 190).toLocaleLowerCase('tr')), 900e3);
     // Farklı IP'lerden aynı hesaba toplu deneme: 15 dakikada 40 hatadan sonra sadece daha önce görülmüş cihaz/bağlantı girebilir (sahibi dışarıda kalmasın)
     const seenHere = !!(u?.idSeen && ((dH && u.idSeen.d?.some(x => x.h === dH)) || (iH && u.idSeen.i?.some(x => x.h === iH))));
     if (acctFails.length >= 40 && !seenHere) { if (acctFails.length === 40) { acctFails.push(now); secLog('giris-denemesi', u?.name || clean(name, 40), '15 dakikada 40+ hatalı giriş (farklı bağlantılardan), yeni cihazlardan giriş geçici kapalı'); } return cb({ error: 'Bu hesaba çok fazla hatalı giriş denendi. 15 dakika sonra tekrar dene.' }); }

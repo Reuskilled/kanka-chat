@@ -8595,7 +8595,7 @@ function showWelcome(s, force) {
 // ================= İlgi alanı seçimi =================
 // Sunucu sahibi seçenekleri rollere bağlar; üye seçince o roller verilir, odalar rol izinlerine göre görünür
 const picksShown = new Set();
-const needPicks = s => !!s?.picks && s.myPicks == null && s.accepted !== false && !picksShown.has(s.id);
+const needPicks = s => !!s?.picks && s.myPicks == null && s.accepted !== false && s.owner !== S.me && !picksShown.has(s.id); // sahip kurduğu seçimi her girişte görmesin
 function showPicks(s, first) {
   const p = s?.picks; if (!p) return;
   picksShown.add(s.id);
@@ -10163,7 +10163,7 @@ function showServerSettings(s, tab, focus) {
       const roles = (s.customRoles || []).filter(r => !r.bot && !(r.perms || []).length);
       const d = { enabled: !!cur?.enabled || !!s.picks, title: cur?.title || 'Neyle ilgileniyorsun?', multi: cur ? cur.multi : true, options: (cur?.options || []).map(o => ({ ...o, roles: [...o.roles] })) };
       const draw = () => {
-        main.innerHTML = `<div class="st-page"><h3>İlgi alanları</h3><p class="hint">Yeni gelen üye sunucuya girince neyle ilgilendiğini seçer, seçtiği seçeneğe bağlı roller ona verilir. Hangi odaları göreceğini o rollerin oda izinleri belirler: örneğin "Albion" odalarını sadece Albion rolüne açarsan, Albion'u seçmeyen o odaları görmez. Üye seçimini sonra sunucu menüsünden değiştirebilir.</p>
+        main.innerHTML = `<div class="st-page"><h3>İlgi alanları</h3><p class="hint">Yeni gelen üye sunucuya girince neyle ilgilendiğini seçer, seçtiği seçeneğe bağlı roller ona verilir. Hangi odaları göreceğini o rollerin oda izinleri belirler: örneğin "Albion" odalarını sadece Albion rolüne açarsan, Albion'u seçmeyen o odaları görmez. Üye seçimini sonra sunucu menüsünden değiştirebilir.</p><p class="hint" style="color:var(--warn,#f5a524)">Bağladığın rolü her üye kendine verebilir. Kayıtla ya da yetkiliyle verilmesi gereken rolleri (örn. guild üyeliği) seçeneğe bağlama.</p>
           <div class="st-field"><label class="switch">İlgi alanı seçimini aç<input type="checkbox" id="pk-on" ${d.enabled ? 'checked' : ''}></label></div>
           <div class="st-field"><label>Başlık</label><input class="field" id="pk-title" maxlength="80" value="${esc(d.title)}"></div>
           <div class="st-field"><label class="switch">Birden fazla seçilebilsin<input type="checkbox" id="pk-multi" ${d.multi ? 'checked' : ''}></label></div>
