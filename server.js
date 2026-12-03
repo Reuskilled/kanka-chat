@@ -2302,7 +2302,7 @@ function partnerStats(s) {
   const from = dayKeyTR(c.start), to = dayKeyTR(c.end), now = Date.now();
   // ayrılan da listede kalsın (ödemeye sayılmaz ama görünür): kampanya içindeki ilk katılış
   const joins = { ...Object.fromEntries(Object.entries(s.joinedAt || {}).filter(([n, t]) => t >= c.start && t <= c.end)), ...(s.partnerJoins || {}) };
-  const rows = Object.entries(joins).filter(([n, t]) => t >= c.start && t <= c.end && n !== s.owner && db.users[n] && !db.users[n].bot).map(([n, t]) => {
+  const rows = Object.entries(joins).filter(([n, t]) => t >= c.start && t <= c.end && n !== s.owner && db.users[n] && !db.users[n].bot && !staffRank(n)) /* Kanka ekibi (rozet vermek için katılan) sayılmaz */.map(([n, t]) => {
     const u = db.users[n], days = (s.actDays?.[n] || []).filter(d => d >= from && d <= to).length, isNew = (u.createdAt || 0) >= c.start - 6e5, still = s.members.includes(n);
     return { name: n, joined: t, isNew, still, days, ok: still && days >= c.minDays && (!c.onlyNew || isNew) };
   }).sort((a, b) => b.joined - a.joined);
@@ -5729,7 +5729,7 @@ const EV_FREE = new Set(['arenaIn', 'instr', 'signal', 'vflags', 'typing', 'read
 const EV_HEAVY = { updateProfile: 30, setStatus: 30, setCustomStatus: 30, prefs: 120, statPrefs: 60, edit: 60, delete: 120, pin: 30,
   updateServer: 30, channelSave: 60, renameChannel: 30, createChannel: 30, chDuplicate: 20, channelMove: 60, chLayout: 30, catSave: 30, catDelete: 30,
   roleSave: 60, roleDelete: 30, roleMove: 60, roleOrder: 60, roleHoist: 30, setRole: 120, roleMembers: 60,
-  addEmoji: 30, editEmoji: 30, removeEmoji: 30, serverBadge: 30, welcomeSave: 20, partnerCampSet: 20, partnerStats: 40, partnerList: 20, picksSave: 20, picksSet: 30, discoverySave: 20, secSave: 20, levelsSave: 20,
+  addEmoji: 30, editEmoji: 30, removeEmoji: 30, serverBadge: 30, welcomeSave: 20, partnerCampSet: 20, partnerStats: 40, partnerList: 20, partnerFind: 30, picksSave: 20, picksSet: 30, discoverySave: 20, secSave: 20, levelsSave: 20,
   groupUpdate: 30, createGroup: 10, createServer: 5, schedule: 20, sbEdit: 30, sbSettings: 20, tagCfgSet: 20, noteSet: 60, hideBadges: 20, matchShare: 20, appUpdate: 30 };
 io.on('connection', socket => {
   socket.on('usersPatchOk', () => socket.join('up2'));
@@ -7734,10 +7734,16 @@ io.on('connection', socket => {
   socket.on('partnerCampSet', ({ serverId, camp } = {}, cb = () => {}) => {
     if (!siteAdmin(me)) return cb({ error: 'Kampanyayı sadece Kanka Chat yönetimi ayarlar' });
     const s = db.servers.find(x => x.id === serverId); if (!s || s.public) return cb({ error: 'Geçersiz' });
-    if (camp === null) { delete s.partnerCamp; delete s.actDays; delete s.partnerJoins; save(); pushServers(membersOf(s)); return cb({ ok: true }); }
+    if (camp === null) { delete s.partnerCamp; delete s.actDays; delete s.partnerJoins; audit(s, me, 'Partner kampanyasını sildi', ''); save(); pushServers(membersOf(s)); return cb({ ok: true }); }
+    if (camp?.endNow) { // sonlandır: sayılar o an donar, kayıtlar kalır
+      if (!s.partnerCamp) return cb({ error: 'Kampanya yok' });
+      s.partnerCamp.end = Math.min(s.partnerCamp.end, Date.now()); s.partnerCamp.endedBy = me;
+      audit(s, me, 'Partner kampanyasını sonlandırdı', ''); save(); pushServers(membersOf(s)); return cb({ ok: true });
+    }
     const num = (v, a, b, d) => { const x = Math.round(Number(v)); return Number.isFinite(x) ? Math.min(b, Math.max(a, x)) : d; };
     const start = Date.parse(camp?.start), end = Date.parse(camp?.end);
     if (!Number.isFinite(start) || !Number.isFinite(end) || end <= start || end - start > 366 * 864e5) return cb({ error: 'Başlangıç ve bitiş tarihini kontrol et' });
+    if (camp.badge && !s.badges?.partner) { (s.badges ||= {}).partner = { by: me, time: Date.now() }; if (!s.badges.yildiz) s.badges.yildiz = { ...s.badges.partner }; setTimeout(partnerPerks, 0); }
     s.partnerCamp = { start, end, rate: num(camp.rate, 0, 100000, 40), bonusAt: num(camp.bonusAt, 1, 100000, 50), bonus: num(camp.bonus, 0, 1000000, 700), minDays: num(camp.minDays, 1, 60, 3), onlyNew: camp.onlyNew !== false, by: me, at: Date.now() };
     audit(s, me, 'Partner kampanyasını ayarladı', `${new Date(start).toLocaleDateString('tr-TR')} – ${new Date(end).toLocaleDateString('tr-TR')}`);
     save(); pushServers(membersOf(s)); cb({ ok: true });
@@ -7748,10 +7754,17 @@ io.on('connection', socket => {
     if (limited('pstat|' + me, 30, 60e3)) return cb({ error: 'Biraz yavaş' });
     cb({ ok: true, stats: partnerStats(s), partner: !!s.badges?.partner });
   });
+  socket.on('partnerFind', (q, cb = () => {}) => {
+    if (!siteAdmin(me)) return cb({ error: 'Yetkin yok' });
+    const code = clean(q, 200).split(/[=/]/).filter(Boolean).pop() || '';
+    const s = db.servers.find(x => !x.public && (x.id === code || x.invite === code || (x.vanity && x.vanity === code.toLowerCase()))) || findInvite(code)?.s;
+    if (!s || s.public) return cb({ error: 'Sunucu bulunamadı. Davet linkini ya da kodunu yapıştır.' });
+    cb({ ok: true, server: { id: s.id, name: s.name, owner: s.owner, members: s.members.length, partner: !!s.badges?.partner, camp: s.partnerCamp ? partnerStats(s).camp : null } });
+  });
   socket.on('partnerList', (_, cb = () => {}) => {
     if (typeof _ === 'function') cb = _;
     if (!siteAdmin(me)) return cb({ error: 'Yetkin yok' });
-    cb({ ok: true, list: db.servers.filter(x => x.partnerCamp || x.badges?.partner).map(x => { const st = partnerStats(x); return { id: x.id, name: x.name, owner: x.owner, members: x.members.length, camp: st?.camp || null, sum: st?.sum || null, ended: st?.ended || false }; }) });
+    cb({ ok: true, list: db.servers.filter(x => x.partnerCamp || x.badges?.partner).map(x => { const st = partnerStats(x); return { id: x.id, name: x.name, owner: x.owner, members: x.members.length, partner: !!x.badges?.partner, camp: st?.camp || null, sum: st?.sum || null, ended: st?.ended || false }; }).sort((a, b) => (b.camp?.start || 0) - (a.camp?.start || 0)) });
   });
   socket.on('serverBadge', ({ serverId, badge, on } = {}, cb = () => {}) => {
     if (!siteAdmin(me)) return cb({ error: 'Rozetleri sadece Kanka Chat yönetimi verebilir' });

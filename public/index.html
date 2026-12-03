@@ -8600,6 +8600,22 @@ function showWelcome(s, force) {
   });
 }
 
+// ================= Partner kampanyası: analiz (sahip ve yönetim aynı görünümü görür) =================
+const ptTL = n => n.toLocaleString('tr-TR') + ' TL', ptDay = t => new Date(t).toLocaleDateString('tr-TR', { day: 'numeric', month: 'long', year: 'numeric' }), ptIso = t => new Date(t + 3 * 3600e3).toISOString().slice(0, 10);
+function partnerStatsHTML(st) {
+  if (!st) return '<p class="hint">Bu sunucuda şu an bir partner kampanyası yok.</p>';
+  const c = st.camp, sm = st.sum, left = Math.max(0, Math.ceil((c.end - st.now) / 864e5));
+  let h = `<p class="hint">${ptDay(c.start)} – ${ptDay(c.end)} · ${st.ended ? '<b>Kampanya bitti</b>' : `<b>${left} gün kaldı</b>`}<br>Sayılan üye: davetinle ${c.onlyNew ? 'Kanka\'ya yeni katılan, ' : ''}sunucunda kalan ve kampanya içinde en az <b>${c.minDays} farklı gün</b> mesaj atan ya da sese giren kişi.</p>
+    <div class="pt-tiles"><div class="pt-tile"><b>${sm.joined}</b><small>Davetle katılan</small></div><div class="pt-tile"><b>${sm.fresh}</b><small>Kanka'ya yeni gelen</small></div><div class="pt-tile"><b>${sm.stayed}</b><small>Sunucuda kalan</small></div><div class="pt-tile"><b>${sm.paid}</b><small>Aktif sayılan</small></div><div class="pt-tile big"><b>${ptTL(sm.total)}</b><small>${sm.paid} × ${ptTL(c.rate)}${sm.bonus ? ' + ' + ptTL(sm.bonus) + ' bonus' : ''}</small></div></div>
+    <div class="st-field"><label>Bonusa kalan: ${Math.min(sm.paid, c.bonusAt)} / ${c.bonusAt} aktif üye ${sm.bonus ? '🎉 bonus kazanıldı' : `(+${ptTL(c.bonus)})`}</label><div class="pt-bar"><i style="width:${Math.min(100, sm.paid / c.bonusAt * 100)}%"></i></div></div>`;
+  const days = []; for (let t = c.start; t <= Math.min(c.end, st.now) + 864e5 && days.length < 120; t += 864e5) days.push(ptIso(t));
+  const mx = Math.max(1, ...days.map(d => st.daily[d] || 0));
+  h += `<div class="st-field"><label>Günlük katılım</label><div class="pt-spark">${days.map(d => `<i title="${d}: ${st.daily[d] || 0} kişi" style="height:${Math.max(4, (st.daily[d] || 0) / mx * 100)}%"></i>`).join('')}</div></div>`;
+  h += st.rows.length ? `<div class="st-field"><label>Katılanlar (${st.rows.length})</label><div style="overflow-x:auto"><table class="pt-tbl"><thead><tr><th>Kişi</th><th>Katıldı</th><th>Yeni hesap</th><th>Aktif gün</th><th>Sayılıyor</th></tr></thead><tbody>${st.rows.map(x => `<tr><td>${esc(dn(x.name))}${x.still ? '' : ' <small style="color:var(--muted)">(ayrıldı)</small>'}</td><td>${new Date(x.joined).toLocaleDateString('tr-TR')}</td><td>${x.isNew ? 'Evet' : 'Hayır'}</td><td>${x.days} / ${c.minDays}</td><td class="${x.ok ? 'ok' : 'no'}">${x.ok ? '✓' : '–'}</td></tr>`).join('')}</tbody></table></div></div>`
+    : `<p class="hint">Henüz davetle katılan yok. Davet linki paylaşılınca burada görünecek.</p>`;
+  return h + `<p class="hint">Sayılar canlı; ödeme kampanya bitince bu tabloya göre yapılır.</p>`;
+}
+
 // ================= İlgi alanı seçimi =================
 // Sunucu sahibi seçenekleri rollere bağlar; üye seçince o roller verilir, odalar rol izinlerine göre görünür
 const picksShown = new Set();
@@ -8948,7 +8964,7 @@ function toggleSrvMenu() {
     (!s.public && wrCanSee() ? item('wrapped', wrOpen() ? `Sunucunun ${trNow().getUTCFullYear()} yılı` : 'Sunucu yılı (önizleme)', 'sparkle') : '') +
     (s.welcome?.enabled ? item('welcome', 'Hoş geldin ekranı', 'sparkle') : '') +
     (s.picks ? item('picks', 'İlgi alanlarım', 'check') : '') +
-    (!s.public && (s.partnerCamp || (s.siteAdmin && (s.badges || []).some(b => b.id === 'partner'))) ? item('partner', 'Partner paneli', 'star') : '') +
+    (!s.public && s.partnerCamp ? item('partner', 'Partner paneli', 'star') : '') +
     (mod && !s.public ? item('reports', `Şikayetler${S.rc?.servers?.[s.id] ? ` <em class="cnt">${S.rc.servers[s.id]}</em>` : ''}`, 'flag') : '') +
     (mod ? item('audit', 'Moderasyon kayıtları', 'log') : '') +
     item('copy', 'Sunucu kimliğini kopyala', 'idcopy') +
@@ -9004,7 +9020,6 @@ function showServerInfo(s) {
   $('#mx').onclick = closeModal;
   if (!s.public) $('#si-inv').onclick = () => showInvite(s);
   if ($('#adm-onb')) $('#adm-onb').onclick = showOnbStats;
-  if (s.siteAdmin && !s.public && $('#modal-box .adm-badges')) { $('#modal-box .adm-badges').insertAdjacentHTML('afterend', `<button class="lrow" id="adm-pt" style="margin-top:8px">${ic('star')}Partner paneli ve kampanya</button>`); $('#adm-pt').onclick = () => { closeModal(); setTimeout(() => showServerSettings(s, 'partner'), 50); }; }
   $('#modal-box').querySelectorAll('[data-adm]').forEach(b => b.onclick = () => { const on = !b.classList.contains('on'); socket.emit('serverBadge', { serverId: s.id, badge: b.dataset.adm, on }, x => { if (x.error) return toast(x.error); toast(on ? 'Rozet verildi' : 'Rozet kaldırıldı'); setTimeout(() => showServerInfo(S.servers.find(y => y.id === s.id) || s), 250); }); });
 }
 function askTimeout(srv, n, after) {
@@ -9596,7 +9611,7 @@ function showServerSettings(s, tab, focus) {
   s = S.servers.find(x => x.id === s.id) || s;
   const P = p => perm(s, p), mod = isMod(s, S.me);
   const tabs = [['general', 'Genel', 'gear', P('manageServer')], ['roles', 'Roller', 'tag', P('manageRoles')], ['channels', 'Odalar', 'hash', mod], ['members', 'Üyeler', 'users', !s.public && (P('manageRoles') || P('kick') || P('ban') || P('timeout'))],
-    ['bot', 'Kanka Bot', 'shield', P('manageServer')], ['welcome', 'Hoş geldin', 'sparkle', P('manageServer')], ['picks', 'İlgi alanları', 'check', !s.public && P('manageServer') && P('manageRoles')], ['partner', 'Partner paneli', 'star', !s.public && (s.partnerCamp || s.siteAdmin)], ['invites', 'Davetler', 'link', !s.public && P('manageServer')], ['security', 'Katılım güvenliği', 'lock', !s.public && P('manageServer')], ['apps', `Başvurular${s.appsWaiting ? ` · ${s.appsWaiting}` : ''}`, 'users', !s.public && mod && (!!s.gate?.approval || s.appsWaiting > 0)], ['discovery', 'Keşif', 'compass', !s.public && P('manageServer')],
+    ['bot', 'Kanka Bot', 'shield', P('manageServer')], ['welcome', 'Hoş geldin', 'sparkle', P('manageServer')], ['picks', 'İlgi alanları', 'check', !s.public && P('manageServer') && P('manageRoles')], ['partner', 'Partner paneli', 'star', !s.public && !!s.partnerCamp], ['invites', 'Davetler', 'link', !s.public && P('manageServer')], ['security', 'Katılım güvenliği', 'lock', !s.public && P('manageServer')], ['apps', `Başvurular${s.appsWaiting ? ` · ${s.appsWaiting}` : ''}`, 'users', !s.public && mod && (!!s.gate?.approval || s.appsWaiting > 0)], ['discovery', 'Keşif', 'compass', !s.public && P('manageServer')],
     ['template', 'Şablon', 'file', s.owner === S.me && P('manageServer')],
     ['badges', 'Rozetler', 'check', s.owner === S.me && !s.public && s.id !== 's1'],
     ['tag', 'Sunucu etiketi', 'tag', !!s.tagAllowed && (P('manageServer') || (s.public && S.siteAdmin))],
@@ -10169,46 +10184,9 @@ function showServerSettings(s, tab, focus) {
         main.querySelectorAll('[data-no]').forEach(b => b.onclick = () => { const note = prompt('Reddetme sebebi (isteğe bağlı, kişiye gösterilir):', ''); if (note === null) return; socket.emit('joinDecide', { serverId: s.id, name: b.dataset.no, ok: false, note }, done('Reddedildi')); });
       });
     },
-    partner: () => {
-      main.innerHTML = `<div class="st-page"><h3>Partner paneli</h3><p class="hint">Yükleniyor…</p></div>`;
-      const dstr = t => new Date(t).toLocaleDateString('tr-TR', { day: 'numeric', month: 'long', year: 'numeric' }), tl = n => n.toLocaleString('tr-TR') + ' TL';
-      const isoD = t => new Date(t + 3 * 3600e3).toISOString().slice(0, 10);
-      socket.emit('partnerStats', { serverId: s.id }, r => {
-        if (!r?.ok) { main.innerHTML = `<div class="st-page"><h3>Partner paneli</h3><p class="hint">${esc(r?.error || 'Açılamadı')}</p></div>`; return; }
-        const st = r.stats, c = st?.camp, sm = st?.sum;
-        let h = `<div class="st-page"><h3>${ic('star')}Partner paneli</h3>`;
-        if (!st) h += `<p class="hint">${s.siteAdmin ? 'Bu sunucuda kampanya yok. Aşağıdan başlat.' : 'Henüz bir kampanya başlamadı.'}</p>`;
-        else {
-          const left = Math.max(0, Math.ceil((c.end - st.now) / 864e5));
-          h += `<p class="hint">${dstr(c.start)} – ${dstr(c.end)} · ${st.ended ? '<b>Kampanya bitti</b>' : `<b>${left} gün kaldı</b>`}<br>Sayılan üye: davetinle ${c.onlyNew ? 'Kanka\'ya yeni katılan, ' : ''}sunucunda kalan ve kampanya içinde en az <b>${c.minDays} farklı gün</b> mesaj atan ya da sese giren kişi.</p>
-            <div class="pt-tiles"><div class="pt-tile"><b>${sm.joined}</b><small>Davetle katılan</small></div><div class="pt-tile"><b>${sm.fresh}</b><small>Kanka'ya yeni gelen</small></div><div class="pt-tile"><b>${sm.stayed}</b><small>Sunucuda kalan</small></div><div class="pt-tile"><b>${sm.paid}</b><small>Aktif sayılan</small></div><div class="pt-tile big"><b>${tl(sm.total)}</b><small>${sm.paid} × ${tl(c.rate)}${sm.bonus ? ' + ' + tl(sm.bonus) + ' bonus' : ''}</small></div></div>
-            <div class="st-field"><label>Bonusa kalan: ${Math.min(sm.paid, c.bonusAt)} / ${c.bonusAt} aktif üye ${sm.bonus ? '🎉 bonus kazanıldı' : `(+${tl(c.bonus)})`}</label><div class="pt-bar"><i style="width:${Math.min(100, sm.paid / c.bonusAt * 100)}%"></i></div></div>`;
-          const days = []; for (let t = c.start; t <= Math.min(c.end, st.now) + 864e5 && days.length < 120; t += 864e5) days.push(isoD(t));
-          const mx = Math.max(1, ...days.map(d => st.daily[d] || 0));
-          h += `<div class="st-field"><label>Günlük katılım</label><div class="pt-spark">${days.map(d => `<i title="${d}: ${st.daily[d] || 0} kişi" style="height:${Math.max(4, (st.daily[d] || 0) / mx * 100)}%"></i>`).join('')}</div></div>`;
-          h += st.rows.length ? `<div class="st-field"><label>Katılanlar (${st.rows.length})</label><div style="overflow-x:auto"><table class="pt-tbl"><thead><tr><th>Kişi</th><th>Katıldı</th><th>Yeni hesap</th><th>Aktif gün</th><th>Sayılıyor</th></tr></thead><tbody>${st.rows.map(x => `<tr><td>${esc(dn(x.name))}${x.still ? '' : ' <small style="color:var(--muted)">(ayrıldı)</small>'}</td><td>${new Date(x.joined).toLocaleDateString('tr-TR')}</td><td>${x.isNew ? 'Evet' : 'Hayır'}</td><td>${x.days} / ${c.minDays}</td><td class="${x.ok ? 'ok' : 'no'}">${x.ok ? '✓' : '–'}</td></tr>`).join('')}</tbody></table></div></div>`
-            : `<p class="hint">Henüz davetle katılan yok. Davet linkini paylaşınca burada görünecek.</p>`;
-          h += `<p class="hint">Sayılar canlı; ödeme kampanya bitince bu tabloya göre yapılır.</p>`;
-        }
-        if (s.siteAdmin) {
-          const v = c || { start: Date.now(), end: Date.now() + 30 * 864e5, rate: 40, bonusAt: 50, bonus: 700, minDays: 3, onlyNew: true };
-          h += `<div class="st-field" style="margin-top:18px;padding-top:14px;border-top:1px solid var(--line)"><label><b>Kanka Chat yönetimi:</b> kampanya ayarı ${r.partner ? '' : '<span style="color:var(--warn,#f5a524)">(bu sunucuda Partner rozeti yok)</span>'}</label>
-            <div class="pt-form"><label>Başlangıç<input class="field" type="date" id="pt-s" value="${isoD(v.start)}"></label><label>Bitiş<input class="field" type="date" id="pt-e" value="${isoD(v.end)}"></label>
-            <label>Üye başı (TL)<input class="field" type="number" id="pt-r" min="0" value="${v.rate}"></label><label>Bonus eşiği (üye)<input class="field" type="number" id="pt-ba" min="1" value="${v.bonusAt}"></label>
-            <label>Bonus (TL)<input class="field" type="number" id="pt-b" min="0" value="${v.bonus}"></label><label>En az aktif gün<input class="field" type="number" id="pt-m" min="1" max="60" value="${v.minDays}"></label></div>
-            <label class="switch" style="margin-top:10px">Sadece Kanka'ya yeni katılanlar sayılsın<input type="checkbox" id="pt-n" ${v.onlyNew ? 'checked' : ''}></label>
-            <div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap"><button class="primary" id="pt-save" style="width:auto;padding:10px 20px">${c ? 'Güncelle' : 'Kampanyayı başlat'}</button>${c ? '<button class="lrow danger" id="pt-del" style="margin:0">Kampanyayı sil</button>' : ''}<button class="lrow" id="pt-all" style="margin:0">${ic('users')}Tüm partnerler</button></div><div id="pt-list"></div></div>`;
-        }
-        main.innerHTML = h + '</div>';
-        const re = () => setTimeout(() => page.partner(), 300);
-        if ($('#pt-save')) $('#pt-save').onclick = () => socket.emit('partnerCampSet', { serverId: s.id, camp: { start: $('#pt-s').value + 'T00:00:00+03:00', end: $('#pt-e').value + 'T23:59:59+03:00', rate: $('#pt-r').value, bonusAt: $('#pt-ba').value, bonus: $('#pt-b').value, minDays: $('#pt-m').value, onlyNew: $('#pt-n').checked } }, x => { if (x?.error) return toast(x.error); toast('Kampanya kaydedildi'); re(); });
-        if ($('#pt-del')) $('#pt-del').onclick = e => { const b = e.currentTarget; if (!b.dataset.sure) { b.dataset.sure = 1; b.textContent = 'Sayaçlar silinir, emin misin? Tekrar bas'; return; }
-          socket.emit('partnerCampSet', { serverId: s.id, camp: null }, x => { if (x?.error) return toast(x.error); toast('Kampanya silindi'); re(); }); };
-        if ($('#pt-all')) $('#pt-all').onclick = () => socket.emit('partnerList', null, x => {
-          if (!x?.ok) return toast(x?.error || 'Açılamadı');
-          $('#pt-list').innerHTML = `<table class="pt-tbl" style="margin-top:10px"><thead><tr><th>Sunucu</th><th>Sahibi</th><th>Kampanya</th><th>Aktif</th><th>Tutar</th></tr></thead><tbody>${x.list.map(p => `<tr><td>${esc(p.name)}</td><td>${esc(p.owner || '')}</td><td>${p.camp ? `${new Date(p.camp.start).toLocaleDateString('tr-TR')} – ${new Date(p.camp.end).toLocaleDateString('tr-TR')}${p.ended ? ' (bitti)' : ''}` : '—'}</td><td>${p.sum ? p.sum.paid + ' / ' + p.sum.joined : '—'}</td><td>${p.sum ? tl(p.sum.total) : '—'}</td></tr>`).join('') || '<tr><td colspan="5">Partner yok</td></tr>'}</tbody></table>`;
-        });
-      });
+    partner: () => { // sadece analiz: kampanyayı Kanka yönetimi, yönetim panelinden açar ve kapatır
+      main.innerHTML = `<div class="st-page"><h3>${ic('star')}Partner paneli</h3><div id="pt-box"><p class="hint">Yükleniyor…</p></div></div>`;
+      socket.emit('partnerStats', { serverId: s.id }, r => { const box = $('#pt-box'); if (!box) return; box.innerHTML = r?.ok ? partnerStatsHTML(r.stats) : `<p class="hint">${esc(r?.error || 'Açılamadı')}</p>`; });
     },
     picks: () => {
       const cur = s.picksCfg || s.picks || null;
@@ -22327,11 +22305,49 @@ function admMint(B) {
   });
   draw();
 }
+// ---- Yönetim › Partnerler: kampanya başlat, düzenle, sonlandır; tüm partnerlerin analizi ----
+function admPartners(B) {
+  const form = (v, sid) => `<div class="pt-form"><label>Başlangıç<input class="field" type="date" data-f="s" value="${ptIso(v.start)}"></label><label>Bitiş<input class="field" type="date" data-f="e" value="${ptIso(v.end)}"></label>
+    <label>Üye başı (TL)<input class="field" type="number" data-f="r" min="0" value="${v.rate}"></label><label>Bonus eşiği (üye)<input class="field" type="number" data-f="ba" min="1" value="${v.bonusAt}"></label>
+    <label>Bonus (TL)<input class="field" type="number" data-f="b" min="0" value="${v.bonus}"></label><label>En az aktif gün<input class="field" type="number" data-f="m" min="1" max="60" value="${v.minDays}"></label></div>
+    <label class="switch" style="margin-top:10px">Sadece Kanka'ya yeni katılanlar sayılsın<input type="checkbox" data-f="n" ${v.onlyNew ? 'checked' : ''}></label>`;
+  const read = (root, extra) => { const g = k => root.querySelector(`[data-f="${k}"]`); return { start: g('s').value + 'T00:00:00+03:00', end: g('e').value + 'T23:59:59+03:00', rate: g('r').value, bonusAt: g('ba').value, bonus: g('b').value, minDays: g('m').value, onlyNew: g('n').checked, ...extra }; };
+  const DEF = () => ({ start: Date.now(), end: Date.now() + 30 * 864e5, rate: 40, bonusAt: 50, bonus: 700, minDays: 3, onlyNew: true });
+  const draw = () => socket.emit('partnerList', null, x => {
+    if (!x?.ok) { B.innerHTML = `<p class="hint">${esc(x?.error || 'Açılamadı')}</p>`; return; }
+    B.innerHTML = `<div class="sect"><h4>Yeni kampanya</h4><p class="hint">Partnerin sunucu davet linkini yapıştır. Kampanyayı sadece Kanka yönetimi başlatır ve bitirir; sunucu sahibi sadece analizi görür (sunucu menüsü › Partner paneli).</p>
+      <div style="display:flex;gap:8px"><input class="field" id="ptn-q" placeholder="kankahq.com/davet/… ya da davet kodu"><button class="primary" id="ptn-find" style="width:auto;padding:0 18px">Bul</button></div><div id="ptn-new"></div></div>
+      <div class="sect"><h4>Partnerler (${x.list.length})</h4>${x.list.length ? `<div style="overflow-x:auto"><table class="pt-tbl"><thead><tr><th>Sunucu</th><th>Sahibi</th><th>Kampanya</th><th>Aktif / katılan</th><th>Tutar</th><th></th></tr></thead><tbody>${x.list.map(p => `<tr><td><b>${esc(p.name)}</b>${p.partner ? '' : ' <small style="color:var(--muted)">(rozetsiz)</small>'}</td><td>${esc(p.owner || '')}</td><td>${p.camp ? `${new Date(p.camp.start).toLocaleDateString('tr-TR')} – ${new Date(p.camp.end).toLocaleDateString('tr-TR')} ${p.ended ? '<small style="color:var(--muted)">bitti</small>' : '<small style="color:var(--green)">sürüyor</small>'}` : '—'}</td><td>${p.sum ? p.sum.paid + ' / ' + p.sum.joined : '—'}</td><td>${p.sum ? ptTL(p.sum.total) : '—'}</td><td><button class="lrow" data-pd="${esc(p.id)}" style="margin:0;padding:6px 10px">${p.camp ? 'Aç' : 'Kampanya başlat'}</button></td></tr><tr class="pt-det" data-pdr="${esc(p.id)}" style="display:none"><td colspan="6"></td></tr>`).join('')}</tbody></table></div>` : '<p class="hint">Henüz partner yok.</p>'}</div>`;
+    const find = () => socket.emit('partnerFind', $('#ptn-q').value, r => {
+      const box = $('#ptn-new'); if (!r?.ok) { box.innerHTML = `<p class="hint">${esc(r?.error || 'Bulunamadı')}</p>`; return; }
+      const sv = r.server;
+      box.innerHTML = `<div class="lrow" style="margin-top:10px"><span><b>${esc(sv.name)}</b> · sahibi ${esc(sv.owner || '')} · ${sv.members} üye${sv.partner ? ' · Partner' : ''}</span></div>${sv.camp ? `<p class="hint">Bu sunucuda zaten kampanya var; aşağıdaki listeden aç.</p>` : `${form(DEF())}<label class="switch" style="margin-top:6px">Partner rozetini de ver<input type="checkbox" id="ptn-badge" ${sv.partner ? 'checked disabled' : 'checked'}></label><button class="primary" id="ptn-go" style="width:auto;padding:10px 20px;margin-top:10px">Kampanyayı başlat</button>`}`;
+      if ($('#ptn-go')) $('#ptn-go').onclick = () => socket.emit('partnerCampSet', { serverId: sv.id, camp: read(box, { badge: $('#ptn-badge').checked }) }, y => { if (y?.error) return toast(y.error); toast(`${sv.name}: kampanya başladı`); draw(); });
+    });
+    $('#ptn-find').onclick = find; $('#ptn-q').onkeydown = e => { if (e.key === 'Enter') find(); };
+    B.querySelectorAll('[data-pd]').forEach(btn => btn.onclick = () => {
+      const id = btn.dataset.pd, row = B.querySelector(`[data-pdr="${CSS.escape(id)}"]`), cell = row.firstElementChild;
+      if (row.style.display !== 'none') { row.style.display = 'none'; return; }
+      row.style.display = ''; cell.innerHTML = '<p class="hint">Yükleniyor…</p>';
+      socket.emit('partnerStats', { serverId: id }, r => {
+        if (!r?.ok) { cell.innerHTML = `<p class="hint">${esc(r?.error || 'Açılamadı')}</p>`; return; }
+        const st = r.stats, c = st?.camp;
+        cell.innerHTML = `<div style="padding:8px 4px">${partnerStatsHTML(st)}<div class="st-field" style="margin-top:14px;padding-top:12px;border-top:1px solid var(--line)"><label><b>${c ? 'Kampanyayı düzenle' : 'Kampanya başlat'}</b></label>${form(c || DEF())}
+          <div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap"><button class="primary" data-a="save" style="width:auto;padding:10px 20px">${c ? 'Kaydet' : 'Kampanyayı başlat'}</button>${c && !st.ended ? '<button class="lrow" data-a="end" style="margin:0">Kampanyayı şimdi sonlandır</button>' : ''}${c ? '<button class="lrow danger" data-a="del" style="margin:0">Sil</button>' : ''}</div></div></div>`;
+        const done = msg => y => { if (y?.error) return toast(y.error); toast(msg); draw(); };
+        cell.querySelector('[data-a="save"]').onclick = () => socket.emit('partnerCampSet', { serverId: id, camp: read(cell) }, done('Kampanya kaydedildi'));
+        const en = cell.querySelector('[data-a="end"]'); if (en) armBtn(en, 'Sayılar donar, emin misin? Tekrar bas', () => socket.emit('partnerCampSet', { serverId: id, camp: { endNow: true } }, done('Kampanya sonlandırıldı')));
+        const dl = cell.querySelector('[data-a="del"]'); if (dl) armBtn(dl, 'Tüm kayıtlar silinir! Tekrar bas', () => socket.emit('partnerCampSet', { serverId: id, camp: null }, done('Kampanya silindi')));
+      });
+    });
+  });
+  B.innerHTML = '<p class="hint">Yükleniyor…</p>'; draw();
+}
 function adminPanel(el, sub = 'overview') {
   const R = S.staff, A = ['owner', 'admin'].includes(R);
   // Her rütbe sadece işlem yapabildiği bölümleri görür (moderatör ve destek botları, rozetleri, ekibi düzenleyemez)
   const subs = [['overview', 'Genel', 'activity'], ['reports', 'Şikayetler', 'flag'], ['users', 'Kullanıcılar', 'users'], ...(A ? [['mint', 'Spark & Energy', 'sparkle']] : []), ['dev', 'Bot geliştiriciler', 'code'], ['log', 'Kayıtlar', 'clock'],
-    ...(A ? [['team', 'Moderasyon ekibi', 'shield'], ['apps', 'Botlar', 'shield'], ['srvapps', 'Sunucu rozetleri', 'check'], ['analiz', 'Analiz', 'activity'], ['beta', 'Beta ve davetler', 'ticket'], ['mail', 'E-posta', 'mail'], ['gif', 'GIF', 'image'], ['mobil', 'Mobil bildirimler', 'bell'], ['backup', 'Yedekler', 'download'], ['sec', 'Güvenlik', 'lock']] : [])];
+    ...(A ? [['team', 'Moderasyon ekibi', 'shield'], ['apps', 'Botlar', 'shield'], ['srvapps', 'Sunucu rozetleri', 'check'], ['partner', 'Partnerler', 'star'], ['analiz', 'Analiz', 'activity'], ['beta', 'Beta ve davetler', 'ticket'], ['mail', 'E-posta', 'mail'], ['gif', 'GIF', 'image'], ['mobil', 'Mobil bildirimler', 'bell'], ['backup', 'Yedekler', 'download'], ['sec', 'Güvenlik', 'lock']] : [])];
   if (!subs.some(x => x[0] === sub)) sub = 'overview';
   el.innerHTML = `<div class="st-page"><h3>Yönetim paneli</h3><p class="hint">Kanka ekibi · rütben: <b>${esc(STAFF_TR[R] || R || '')}</b></p>
     <div class="seg big" id="adm-seg">${subs.map(([k, t, i]) => `<button data-s="${k}" class="${k === sub ? 'on' : ''}">${ic(i)}${t}${k === 'reports' && S.rc?.site ? `<em class="cnt">${S.rc.site}</em>` : ''}</button>`).join('')}</div><div id="adm-body"></div></div>`;
@@ -22343,6 +22359,7 @@ function adminPanel(el, sub = 'overview') {
   if (sub === 'dev') return admDev(B);
   if (sub === 'apps') return admApps(B, el);
   if (sub === 'srvapps') return admSrvApps(B);
+  if (sub === 'partner') return admPartners(B);
   if (sub === 'log') return admLog(B);
   if (sub === 'users') return admUsers(B);
   if (sub === 'mint') return admMint(B);
