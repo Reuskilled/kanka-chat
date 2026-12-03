@@ -5729,7 +5729,7 @@ const EV_FREE = new Set(['arenaIn', 'instr', 'signal', 'vflags', 'typing', 'read
 const EV_HEAVY = { updateProfile: 30, setStatus: 30, setCustomStatus: 30, prefs: 120, statPrefs: 60, edit: 60, delete: 120, pin: 30,
   updateServer: 30, channelSave: 60, renameChannel: 30, createChannel: 30, chDuplicate: 20, channelMove: 60, chLayout: 30, catSave: 30, catDelete: 30,
   roleSave: 60, roleDelete: 30, roleMove: 60, roleOrder: 60, roleHoist: 30, setRole: 120, roleMembers: 60,
-  addEmoji: 30, editEmoji: 30, removeEmoji: 30, serverBadge: 30, welcomeSave: 20, partnerCampSet: 20, partnerStats: 40, partnerList: 20, partnerFind: 30, picksSave: 20, picksSet: 30, discoverySave: 20, secSave: 20, levelsSave: 20,
+  addEmoji: 30, editEmoji: 30, removeEmoji: 30, serverBadge: 30, welcomeSave: 20, partnerCampSet: 20, partnerStats: 40, partnerList: 20, partnerFind: 30, picksSave: 20, picksSet: 30, callAlive: 60, discoverySave: 20, secSave: 20, levelsSave: 20,
   groupUpdate: 30, createGroup: 10, createServer: 5, schedule: 20, sbEdit: 30, sbSettings: 20, tagCfgSet: 20, noteSet: 60, hideBadges: 20, matchShare: 20, appUpdate: 30 };
 io.on('connection', socket => {
   socket.on('usersPatchOk', () => socket.join('up2'));
@@ -6733,6 +6733,11 @@ io.on('connection', socket => {
       sendPush(n, { title: chId.startsWith('g:') ? `${me} · ${title}` : me, body: video ? '📹 Görüntülü arıyor… Dokun, katıl' : '📞 Sesli arıyor… Dokun, katıl', tag: 'call-' + chId, ch: chId, from: me, dm: true, call: true, video: !!video, callTitle: title }); }
   });
   socket.on('ringCancel', chId => { if (canAccess(me, chId)) for (const n of chatMembers(chId)) if (n !== me) io.to('user:' + n).emit('ringCancel', { chatId: chId }); });
+  // Telefonun arama ekranı (iPhone CallKit) açıkken: arayan hâlâ hatta mı? Kapattıysa telefondaki arama ekranı da kapanır.
+  socket.on('callAlive', (chId, cb = () => {}) => {
+    if (typeof cb !== 'function' || !isPrivateChat(chId) || !canAccess(me, chId)) return typeof cb === 'function' && cb({ alive: false });
+    const room = voice.get('call:' + chId), who = room ? [...room.values()] : []; cb({ alive: who.some(n => n !== me), mine: who.includes(me) }); // mine: başka cihazımızdan açıldı
+  });
   socket.on('callDecline', chId => { if (canAccess(me, chId)) for (const n of chatMembers(chId)) if (n !== me) io.to('user:' + n).emit('callDecline', { from: me, chatId: chId }); });
 
   // Profil kartından hızlı DM
