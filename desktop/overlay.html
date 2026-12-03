@@ -22,7 +22,7 @@
   .u.sp { background: rgba(15,11,9,.85); }
   .u.sp .av::after { opacity: 1; transform: none; box-shadow: 0 0 10px rgba(35,209,139,.7); }
   .u.sp b { color: #fff; }
-  .n { display: flex; align-items: center; gap: 6px; min-width: 0; }
+  .n { display: flex; align-items: center; gap: 6px; min-width: 0; } .mic:empty { display: none; } .mic { display: flex; }
   b { font-size: 13.5px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: #e9dcd2; text-shadow: 0 1px 2px rgba(0,0,0,.5); }
   svg { width: 14px; height: 14px; flex-shrink: 0; fill: none; stroke: #ff6b6e; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
   .more { font-size: 11.5px; font-weight: 700; color: #cbb8aa; padding: 2px 10px; border-radius: 999px; background: rgba(15,11,9,.55); }
@@ -46,20 +46,48 @@
 <script>
 const MIC_OFF = '<svg viewBox="0 0 24 24"><path d="M9 9v2a3 3 0 0 0 5.1 2.1M15 9.3V6a3 3 0 0 0-5.8-1"/><path d="M5 11a7 7 0 0 0 11.7 5.2M19 11a7 7 0 0 1-.6 2.8M12 18v3M3 3l18 18"/></svg>';
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
-let last = '';
+let lastCfg = '', lastNotes = '';
+// Konuşan değişince satırlar baştan çizilmez: sadece o satırın yeşil halkası yanar/söner (titreme, zıplama, resim yeniden yüklenmesi olmasın)
+const rows = new Map();
+const avHTML = u => `<div class="av" style="background:${esc(u.c || '#5b4a40')}">${u.av ? `<img src="${esc(u.av)}" alt="" onerror="this.remove()">` : esc((u.n || '?')[0].toUpperCase())}</div>`;
+function rowEl(u) {
+  const k = u.k || u.n; let r = rows.get(k);
+  const look = JSON.stringify([u.n, u.c, u.av]);
+  if (!r || r.look !== look) {
+    const el = r?.el || document.createElement('div');
+    el.innerHTML = `${avHTML(u)}<div class="n"><b>${esc(u.n)}</b><span class="mic"></span></div>`;
+    r = { el, look, sp: null, m: null }; rows.set(k, r);
+  }
+  if (r.sp !== !!u.sp) { r.sp = !!u.sp; r.el.className = 'u' + (u.sp ? ' sp' : ''); }
+  if (r.m !== !!u.m) { r.m = !!u.m; r.el.querySelector('.mic').innerHTML = u.m ? MIC_OFF : ''; }
+  return r.el;
+}
+const box = document.getElementById('box');
+const head = document.createElement('div'); head.className = 'head';
+const more = document.createElement('div'); more.className = 'more';
+const notesBox = document.createElement('div'); notesBox.style.cssText = 'display:flex;flex-direction:inherit;gap:5px;align-items:inherit';
 window.render = (st, cfg, notes) => {
   cfg = cfg || {}; notes = notes || [];
-  document.body.className = (cfg.pos || 'tl') + (cfg.onlySpeaking ? ' only' : '');
-  document.getElementById('box').style.opacity = cfg.opacity ?? 1;
-  document.body.style.zoom = cfg.scale || 1;
-  if (!st && !notes.length) { document.getElementById('box').innerHTML = ''; last = ''; return; }
-  const key = JSON.stringify([st, cfg.pos, cfg.onlySpeaking, notes.map(n => n.at + n.t)]); if (key === last) return; last = key;
-  const users = st?.users || [], max = 10;
-  const row = u => `<div class="u ${u.sp ? 'sp' : ''}"><div class="av" style="background:${esc(u.c || '#5b4a40')}">${u.av ? `<img src="${esc(u.av)}" alt="" onerror="this.remove()">` : esc((u.n || '?')[0].toUpperCase())}</div><div class="n"><b>${esc(u.n)}</b>${u.m ? MIC_OFF : ''}</div></div>`;
-  const note = n => `<div class="nt"><div class="av" style="background:${esc(n.c || '#5b4a40')}">${n.av ? `<img src="${esc(n.av)}" alt="" onerror="this.remove()">` : esc(n.i || '?')}</div><div class="nb"><b>${esc(n.t)}</b>${n.x ? `<p>${esc(n.x)}</p>` : ''}${n.w ? `<small>${esc(n.w)}</small>` : ''}</div></div>`;
-  const voice = st ? `<div class="head"><i>K</i><span>${esc(st.room || 'Sesli oda')}${st.server ? ' · ' + esc(st.server) : ''}</span></div>` +
-    users.slice(0, max).map(row).join('') + (users.length > max ? `<div class="more">+${users.length - max} kişi daha</div>` : '') : '';
-  document.getElementById('box').innerHTML = voice + (voice && notes.length ? '<div class="gap"></div>' : '') + notes.map(note).join('');
+  const ck = JSON.stringify([cfg.pos, cfg.onlySpeaking, cfg.opacity, cfg.scale]);
+  if (ck !== lastCfg) { lastCfg = ck; document.body.className = (cfg.pos || 'tl') + (cfg.onlySpeaking ? ' only' : ''); box.style.opacity = cfg.opacity ?? 1; document.body.style.zoom = cfg.scale || 1; }
+  const users = st?.users || [], max = 10, want = [];
+  if (st) {
+    const ht = `<i>K</i><span>${esc(st.room || 'Sesli oda')}${st.server ? ' · ' + esc(st.server) : ''}</span>`; if (head.innerHTML !== ht) head.innerHTML = ht;
+    want.push(head);
+    const seen = new Set();
+    for (const u of users.slice(0, max)) { want.push(rowEl(u)); seen.add(u.k || u.n); }
+    for (const k of [...rows.keys()]) if (!seen.has(k)) rows.delete(k);
+    if (users.length > max) { more.textContent = `+${users.length - max} kişi daha`; want.push(more); }
+  } else rows.clear();
+  const nk = JSON.stringify(notes.map(n => [n.at, n.t, n.x]));
+  if (nk !== lastNotes) {
+    lastNotes = nk;
+    notesBox.innerHTML = notes.map(n => `<div class="nt"><div class="av" style="background:${esc(n.c || '#5b4a40')}">${n.av ? `<img src="${esc(n.av)}" alt="" onerror="this.remove()">` : esc(n.i || '?')}</div><div class="nb"><b>${esc(n.t)}</b>${n.x ? `<p>${esc(n.x)}</p>` : ''}${n.w ? `<small>${esc(n.w)}</small>` : ''}</div></div>`).join('');
+  }
+  if (notes.length) { if (want.length) { const g = box.querySelector('.gap') || Object.assign(document.createElement('div'), { className: 'gap' }); want.push(g); } want.push(notesBox); }
+  // Sadece gereken yerde DOM'a dokun: sıra aynıysa hiçbir şey taşınmaz
+  const cur = [...box.children];
+  if (cur.length !== want.length || cur.some((el, i) => el !== want[i])) { for (const el of cur) if (!want.includes(el)) el.remove(); want.forEach((el, i) => { if (box.children[i] !== el) box.insertBefore(el, box.children[i] || null); }); }
 };
 </script>
 </body>

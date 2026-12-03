@@ -2665,6 +2665,19 @@ function touchStreak(name) {
   setTimeout(() => pushUsers(), 100);
   return { count, bonus };
 }
+// Seri hatırlatma: serisi olan ama bugün hiç girmemiş kişiye akşam bir kez telefon bildirimi (Türkiye saatiyle 20:00 sonrası)
+setInterval(() => {
+  const h = new Date(Date.now() + 3 * 3600e3).getUTCHours(); if (h < 20 || h > 22) return;
+  const t = ymd(), y = ymd(new Date(Date.now() - 864e5)), on = new Set(online.values());
+  let n = 0;
+  for (const u of Object.values(db.users)) {
+    if (n >= 500 || u.bot || u.siteBan || on.has(u.name) || u.streak?.last !== y || (u.streak.count || 0) < 2 || u.streakRem === t) continue;
+    if (!u.npush?.length && !u.push?.length) continue;
+    u.streakRem = t; n++;
+    sendPush(u.name, { title: `🔥 ${u.streak.count} günlük serin bitmek üzere`, body: 'Gece yarısından önce Kanka\'ya bir uğra, serin devam etsin.', tag: 'seri' });
+  }
+  if (n) save();
+}, 10 * 60e3).unref?.();
 setInterval(() => { // açık kalan bağlantılar da yeni günü saysın
   let any = false;
   for (const n of new Set(online.values())) { const r = touchStreak(n); if (r) { any = true; io.to('user:' + n).emit('toast', `🔥 ${r.count} günlük seri! +${r.bonus} XP`); } }
@@ -2946,8 +2959,9 @@ function sendPush(name, payload) {
   const u = db.users[name]; if (!u || !((webpush && u.push?.length) || u.npush?.length)) return;
   if ((u.presence || 'online') === 'dnd') return;
   if (!pushAllowed(u, payload)) return;
+  const away = (u.presence || 'online') === 'idle'; // kendini "Boşta" yaptıysa bilgisayar açık olsa da telefona gelsin
   // Şu an Kanka'ya bakıyorsa gönderme. Ama ekran açık kalıp kişi uzaklaştıysa (boşta) telefona yine gelsin.
-  if ([...online].some(([sid, n]) => n === name && visibleSockets.has(sid) && !idleSockets.has(sid))) { pushStats.gorunur++; return; }
+  if (!away && [...online].some(([sid, n]) => n === name && visibleSockets.has(sid) && !idleSockets.has(sid))) { pushStats.gorunur++; return; }
   const body = JSON.stringify(payload);
   // Masaüstü uygulaması açıksa bildirimi o zaten gösteriyor: bilgisayardaki tarayıcıya da gönderirsek tıklayınca Chrome açılıyordu.
   // O durumda sadece telefonlara gönder.
@@ -2974,8 +2988,10 @@ const inboxUnseen = u => (u.inbox || []).filter(x => !x.r && x.at > (u.inboxSeen
 const badgeOf = u => Math.min(99, inboxUnseen(u)); // uygulama simgesindeki sayı
 function notifyUser(name, n) {
   io.to('user:' + name).emit('notify', n);
-  if (db.users[name]) inboxAdd(name, n);
-  const title = n.friend ? n.from : n.dm && n.channelId?.startsWith('g:') ? `${n.from} · ${n.where}` : n.dm ? n.from : n.kind === 'reply' ? `${n.from} sana yanıt verdi` : n.kind === 'everyone' ? `${n.from} · @everyone` : n.kind === 'role' ? `${n.from} rolünü etiketledi` : `${n.from} seni etiketledi`;
+  const ie = db.users[name] ? inboxAdd(name, n) : null;
+  const many = n.dm && ie?.n > 1 ? ie.n : 0; // aynı sohbetten üst üste gelenler tek bildirimde toplanır ("Mert · 3 yeni mesaj"), eskisinin yerine geçer
+  const title0 = n.friend ? n.from : n.dm && n.channelId?.startsWith('g:') ? `${n.from} · ${n.where}` : n.dm ? n.from : n.kind === 'reply' ? `${n.from} sana yanıt verdi` : n.kind === 'everyone' ? `${n.from} · @everyone` : n.kind === 'role' ? `${n.from} rolünü etiketledi` : `${n.from} seni etiketledi`;
+  const title = many ? `${title0} · ${many} yeni mesaj` : title0;
   sendPush(name, { direct: !!n.mention, title, body: n.friend ? 'sana arkadaşlık isteği gönderdi' : String(n.text || '').slice(0, 160) + (n.dm ? '' : n.where ? `\n${n.where}` : ''),
     tag: n.channelId || (n.friend ? 'friends' : 'kanka'), ch: n.channelId || null, from: n.from, dm: !!n.dm, friend: !!n.friend, mid: n.mid || undefined, badge: badgeOf(db.users[name] || {}),
     e: n.e && n.e.enc.ct.length <= 2400 ? n.e : undefined }); // bildirim boyutu sınırlı: kısa şifreli mesaj telefonda çözülüp gösterilir

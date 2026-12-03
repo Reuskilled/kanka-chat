@@ -15532,7 +15532,10 @@ if (NPUSH) {
 document.addEventListener('visibilitychange', () => { if (S.me) socket.emit('vis', document.visibilityState === 'visible'); });
 // telefonda ekran kilitlenince / uygulama arka plana atılınca 'görünmüyor' bilgisi kaçabiliyor: o zaman bildirim hiç gelmiyordu
 for (const ev of ['pagehide', 'freeze', 'blur']) addEventListener(ev, () => { if (S.me && (ev !== 'blur' || isTouch)) socket.emit('vis', false); }, { capture: true });
-addEventListener('focus', () => { if (S.me && document.visibilityState === 'visible') socket.emit('vis', true); });
+// Bilgisayarda pencere 2 dakikadır arkadaysa (oyundasın, başka işle uğraşıyorsun) Kanka'ya bakmıyor say: bildirimler telefona da gitsin
+let blurAwayT = null;
+addEventListener('blur', () => { if (!S.me || isTouch) return; clearTimeout(blurAwayT); blurAwayT = setTimeout(() => { if (!document.hasFocus()) socket.emit('vis', false); }, 120e3); });
+addEventListener('focus', () => { clearTimeout(blurAwayT); if (S.me && document.visibilityState === 'visible') socket.emit('vis', true); });
 function pushSettingsHTML() {
   if (window.kankaDesktop) return '';
   return `<div class="push-card" id="push-card"><div class="pk-ic">${ic('bell')}</div><div class="pk-t"><b>Telefon ve tarayıcı bildirimleri</b><span id="pk-s">Kanka kapalıyken de özel mesaj, etiket ve arkadaşlık isteklerinde bildirim gelir.</span></div><div class="pk-b" id="pk-b"></div></div>`;
@@ -16063,10 +16066,15 @@ function sbAudio(url, vol) {
   sbPlaying.add(a); a.onended = a.onerror = () => sbPlaying.delete(a);
   a.play().catch(() => sbPlaying.delete(a)); return a;
 }
+const sbTalkT = {};
 socket.on('sbPlay', d => {
   if (!myVoice || deaf || sbOff() || sbMute.has(d.by) || uMuted.has(d.by)) return;
   if (sbPlaying.size >= 4) return; // aynı anda en fazla 4 ses
-  sbAudio(d.url, (d.vol ?? 0.8) * sbVol());
+  const sa = sbAudio(d.url, (d.vol ?? 0.8) * sbVol());
+  // Ses paneli çalan kişi ses bitene kadar konuşuyor görünür (oyun içi katmanda da)
+  if (d.by) { const by = d.by, k = 'sb:' + by; sbTalkT[k] && clearTimeout(sbTalkT[k]); setSpeaking(by, k, true);
+    const off = () => { clearTimeout(sbTalkT[k]); delete sbTalkT[k]; if (!Object.values(vaMeters).some(m => m.on && m.nameOf?.() === by)) setSpeaking(by, k, false); };
+    sbTalkT[k] = setTimeout(off, 8000); sa.addEventListener('ended', off); sa.addEventListener('error', off); }
   document.querySelectorAll(`[data-vu="${CSS.escape(d.by)}"]`).forEach(el => {
     const b = document.createElement('span'); b.className = 'sb-float'; b.textContent = d.emoji || '🔊'; b.title = d.name; el.appendChild(b); setTimeout(() => b.remove(), 1700);
   });
@@ -22800,8 +22808,7 @@ function pushOverlay() {
     if (!names.includes(S.me)) names.unshift(S.me);
     const abs = u => !u ? null : /^https:\/\//.test(u) ? u : location.origin.startsWith('https') ? location.origin + u : null;
     const users = [...new Set(names)].map(n => { const u = S.users[n] || {}, fl = S.vflags?.[myVoice]?.[n] || {};
-      return { n: dn(n), c: u.color || userColor(n), av: abs(u.avatar), sp: speaking.has(n), m: n === S.me ? muted : !!fl.m }; })
-      .sort((a, b) => (b.sp - a.sp));
+      return { k: n, n: dn(n), c: u.color || userColor(n), av: abs(u.avatar), sp: speaking.has(n), m: n === S.me ? muted : !!fl.m }; }); // sıra sabit: konuşan öne zıplamasın
     window.kankaDesktop.overlay({ room: call ? 'Arama' : f?.c.name || 'Sesli oda', server: call ? '' : f?.s.name || '', users });
   }, 60);
 }

@@ -477,7 +477,7 @@ ipcMain.on('kanka:overlay', (e, st) => {
   if (e.sender !== win?.webContents) return;
   if (st && typeof st === 'object' && Array.isArray(st.users)) {
     const s = v => String(v ?? '').slice(0, 60);
-    ovState = { room: s(st.room), server: s(st.server), users: st.users.slice(0, 40).map(u => ({ n: s(u.n), c: /^#[0-9a-f]{3,8}$/i.test(u.c) ? u.c : null, av: /^https:\/\//.test(u.av || '') ? String(u.av).slice(0, 400) : null, sp: !!u.sp, m: !!u.m })) };
+    ovState = { room: s(st.room), server: s(st.server), users: st.users.slice(0, 40).map(u => ({ k: s(u.k), n: s(u.n), c: /^#[0-9a-f]{3,8}$/i.test(u.c) ? u.c : null, av: /^https:\/\//.test(u.av || '') ? String(u.av).slice(0, 400) : null, sp: !!u.sp, m: !!u.m })) };
   } else ovState = null;
   updateOverlay();
 });
