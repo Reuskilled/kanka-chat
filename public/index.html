@@ -8948,6 +8948,7 @@ function toggleSrvMenu() {
     (!s.public && wrCanSee() ? item('wrapped', wrOpen() ? `Sunucunun ${trNow().getUTCFullYear()} yılı` : 'Sunucu yılı (önizleme)', 'sparkle') : '') +
     (s.welcome?.enabled ? item('welcome', 'Hoş geldin ekranı', 'sparkle') : '') +
     (s.picks ? item('picks', 'İlgi alanlarım', 'check') : '') +
+    (!s.public && (s.partnerCamp || (s.siteAdmin && (s.badges || []).some(b => b.id === 'partner'))) ? item('partner', 'Partner paneli', 'star') : '') +
     (mod && !s.public ? item('reports', `Şikayetler${S.rc?.servers?.[s.id] ? ` <em class="cnt">${S.rc.servers[s.id]}</em>` : ''}`, 'flag') : '') +
     (mod ? item('audit', 'Moderasyon kayıtları', 'log') : '') +
     item('copy', 'Sunucu kimliğini kopyala', 'idcopy') +
@@ -8972,6 +8973,7 @@ function toggleSrvMenu() {
     if (a === 'info') showServerInfo(s);
     if (a === 'welcome') showWelcome(s, true);
     if (a === 'picks') showPicks(s);
+    if (a === 'partner') showServerSettings(s, 'partner');
     if (a === 'lb') showLeaderboard();
     if (a === 'reports') showServerSettings(s, 'reports');
     if (a === 'audit') socket.emit('audit', s.id, list => {
@@ -9002,6 +9004,7 @@ function showServerInfo(s) {
   $('#mx').onclick = closeModal;
   if (!s.public) $('#si-inv').onclick = () => showInvite(s);
   if ($('#adm-onb')) $('#adm-onb').onclick = showOnbStats;
+  if (s.siteAdmin && !s.public && $('#modal-box .adm-badges')) { $('#modal-box .adm-badges').insertAdjacentHTML('afterend', `<button class="lrow" id="adm-pt" style="margin-top:8px">${ic('star')}Partner paneli ve kampanya</button>`); $('#adm-pt').onclick = () => { closeModal(); setTimeout(() => showServerSettings(s, 'partner'), 50); }; }
   $('#modal-box').querySelectorAll('[data-adm]').forEach(b => b.onclick = () => { const on = !b.classList.contains('on'); socket.emit('serverBadge', { serverId: s.id, badge: b.dataset.adm, on }, x => { if (x.error) return toast(x.error); toast(on ? 'Rozet verildi' : 'Rozet kaldırıldı'); setTimeout(() => showServerInfo(S.servers.find(y => y.id === s.id) || s), 250); }); });
 }
 function askTimeout(srv, n, after) {
