@@ -1885,6 +1885,7 @@ const serverView = (s, viewer) => (s.customRoles ||= [], s.memberRoles ||= {}, s
   bot: viewer && can(s, viewer, 'manageServer') ? botCfg(s) : { added: !!s.bot?.added, mod: { on: botOn(s, 'mod') }, welcome: { on: botOn(s, 'welcome') }, ticket: { on: botOn(s, 'ticket'), askReason: s.bot?.ticket?.askReason !== false } },
   myTicketStaff: viewer ? isTicketStaff(s, viewer) : false, appCmds: cmdsFor(s, viewer),
   welcome: s.welcome || null, accepted: !s.welcome?.enabled || !!s.accepted?.[viewer] || s.owner === viewer,
+  picks: picksOut(s), picksCfg: viewer && can(s, viewer, 'manageServer') ? s.picks || null : null, myPicks: viewer && picksOut(s) ? s.pickDone?.[viewer] || null : null,
   secLevel: s.secLevel || 0, sec: viewer ? secMissing(s, viewer) : [], gate: s.gate || null, apply: viewer ? s.applications?.[viewer]?.st || null : null,
   appsWaiting: viewer && isMod(s, viewer) ? Object.values(s.applications || {}).filter(a => a.st === 'bekliyor').length : 0, temp: !!s.temp?.[viewer]
 });
@@ -2172,7 +2173,7 @@ app.post('/apple/bildirim', express.json({ limit: '64kb' }), (req, res) => { // 
 function wipeMember(s, n) {
   if (s.energy?.[n]) energyRelease(n, s.id); // çıkan üyenin Energy'si kendisine geri döner
   if (db.users[n]?.tag === s.id) delete db.users[n].tag; // sunucudan çıkan etiketini de bırakır
-  delete s.roles?.[n]; delete s.memberRoles?.[n]; delete s.joinedAt?.[n]; delete s.accepted?.[n]; delete s.temp?.[n];
+  delete s.roles?.[n]; delete s.memberRoles?.[n]; delete s.joinedAt?.[n]; delete s.accepted?.[n]; delete s.temp?.[n]; delete s.pickDone?.[n];
   if (s.applications?.[n]?.st !== 'ret') delete s.applications?.[n];
   if (s.bot?.autorole?.pending) delete s.bot.autorole.pending[n];
 }
@@ -2289,6 +2290,18 @@ function welcomeChannel(s, w) {
 }
 function welcomeFill(s, t, name, count) {
   return String(t || '').replace(/\{(üye|uye|kullanıcı)\}/gi, '@' + name).replace(/\{sunucu\}/gi, s.name).replace(/\{(sayı|sayi)\}/gi, String(count));
+}
+// ---- İlgi alanı seçimi (Discord'daki "onboarding" gibi): üye katılınca ne ile ilgilendiğini seçer, seçeneğe bağlı roller verilir.
+// Odaların kimde görüneceğini rollerin oda izinleri belirler; burada sadece rol dağıtılır. Yetkisi olan roller seçeneğe bağlanamaz.
+const pickRole = (s, id) => (s.customRoles || []).find(r => r.id === id && !r.bot && !r.perms?.length);
+const picksOut = s => s.picks?.enabled && s.picks.options?.length ? { title: s.picks.title || 'Neyle ilgileniyorsun?', multi: s.picks.multi !== false,
+  options: s.picks.options.map(o => ({ id: o.id, emoji: o.emoji || '', label: o.label, desc: o.desc || '', roles: o.roles.filter(r => pickRole(s, r)) })) } : null;
+function picksApply(s, name, ids) {
+  const p = picksOut(s); if (!p || !s.members.includes(name)) return false;
+  ids = [...new Set((Array.isArray(ids) ? ids : []).map(String))].filter(i => p.options.some(o => o.id === i)); if (!p.multi) ids = ids.slice(0, 1);
+  const all = new Set(p.options.flatMap(o => o.roles)), want = new Set(p.options.filter(o => ids.includes(o.id)).flatMap(o => o.roles));
+  s.memberRoles ||= {}; s.memberRoles[name] = [...(s.memberRoles[name] || []).filter(r => !all.has(r)), ...want];
+  (s.pickDone ||= {})[name] = ids; return true;
 }
 // ---- Oto-rol: yeni gelene (hemen / kuralları kabul edince / X dakika sonra) roller ver ----
 const autoRoleList = s => (s.bot?.autorole?.roles || []).map(id => (s.customRoles || []).find(r => r.id === id && !r.bot)).filter(Boolean);
@@ -5693,7 +5706,7 @@ const EV_FREE = new Set(['arenaIn', 'instr', 'signal', 'vflags', 'typing', 'read
 const EV_HEAVY = { updateProfile: 30, setStatus: 30, setCustomStatus: 30, prefs: 120, statPrefs: 60, edit: 60, delete: 120, pin: 30,
   updateServer: 30, channelSave: 60, renameChannel: 30, createChannel: 30, chDuplicate: 20, channelMove: 60, chLayout: 30, catSave: 30, catDelete: 30,
   roleSave: 60, roleDelete: 30, roleMove: 60, roleOrder: 60, roleHoist: 30, setRole: 120, roleMembers: 60,
-  addEmoji: 30, editEmoji: 30, removeEmoji: 30, serverBadge: 30, welcomeSave: 20, discoverySave: 20, secSave: 20, levelsSave: 20,
+  addEmoji: 30, editEmoji: 30, removeEmoji: 30, serverBadge: 30, welcomeSave: 20, picksSave: 20, picksSet: 30, discoverySave: 20, secSave: 20, levelsSave: 20,
   groupUpdate: 30, createGroup: 10, createServer: 5, schedule: 20, sbEdit: 30, sbSettings: 20, tagCfgSet: 20, noteSet: 60, hideBadges: 20, matchShare: 20, appUpdate: 30 };
 io.on('connection', socket => {
   socket.on('usersPatchOk', () => socket.join('up2'));
@@ -8446,6 +8459,28 @@ io.on('connection', socket => {
       audit(s, me, 'Katılım başvurusunu reddetti', name + (note ? ': ' + note : '')); io.to('user:' + name).emit('toast', `${s.name} sunucusuna katılım başvurun kabul edilmedi${note ? ': ' + note : ''}`);
     }
     save(); pushServers([name, ...membersOf(s)]); cb({ ok: true });
+  });
+  socket.on('picksSave', ({ serverId, enabled, title, multi, options } = {}, cb = () => {}) => {
+    const s = permServer(serverId, 'manageServer'); if (!s || s.public) return cb({ error: 'Sunucuyu yönetme yetkin yok' });
+    if (!can(s, me, 'manageRoles')) return cb({ error: 'Rolleri yönetme yetkin olmalı' });
+    const old = new Map((s.picks?.options || []).map(o => [o.id, o])), opts = [];
+    for (const o of (Array.isArray(options) ? options : []).slice(0, 10)) {
+      const label = clean(o?.label, 40); if (!label) continue;
+      const roles = [...new Set((Array.isArray(o.roles) ? o.roles : []).map(String))].slice(0, 5);
+      for (const rid of roles) { const r = pickRole(s, rid); if (!r) return cb({ error: `"${label}" seçeneğindeki rol bulunamadı ya da yetkili bir rol. Seçeneklere sadece yetkisi olmayan roller bağlanabilir.` });
+        if (s.owner !== me && !(rankOf(s, me) > 1000 - s.customRoles.indexOf(r))) return cb({ error: `"${r.name}" rolü senin rolünden yukarıda, onu bağlayamazsın` }); }
+      if (!roles.length) return cb({ error: `"${label}" seçeneğine en az bir rol bağla` });
+      opts.push({ id: old.has(o.id) ? o.id : id(), emoji: clean(o.emoji, 8), label, desc: clean(o.desc, 80), roles });
+    }
+    if (enabled && !opts.length) return cb({ error: 'En az bir seçenek ekle' });
+    s.picks = { enabled: !!enabled, title: clean(title, 80) || 'Neyle ilgileniyorsun?', multi: multi !== false, options: opts };
+    audit(s, me, 'İlgi alanı seçimini düzenledi', `${opts.length} seçenek${enabled ? '' : ' (kapalı)'}`); save(); pushServers(membersOf(s)); cb({ ok: true });
+  });
+  socket.on('picksSet', ({ serverId, ids } = {}, cb = () => {}) => {
+    const s = db.servers.find(x => x.id === serverId); if (!me || !s || s.public || !s.members.includes(me)) return cb({ error: 'Geçersiz' });
+    if (limited('picks|' + me, 20, 60e3)) return cb({ error: 'Biraz yavaş, birazdan tekrar dene' });
+    if (!picksApply(s, me, ids)) return cb({ error: 'Bu sunucuda ilgi alanı seçimi kapalı' });
+    save(); pushServers(membersOf(s)); cb({ ok: true, picks: s.pickDone[me] });
   });
   socket.on('welcomeSave', ({ serverId, enabled, message, rules, channels } = {}, cb = () => {}) => {
     const s = permServer(serverId, 'manageServer'); if (!s) return cb({ error: 'Sunucuyu yönetme yetkin yok' });
