@@ -572,7 +572,10 @@
   .toast small { display: block; color: var(--muted); font-size: 12px; }
   @keyframes pop { from { transform: translateY(10px); opacity: 0; } }
   #viewer { display: none; position: fixed; inset: 0; z-index: 50; background: rgba(0,0,0,.85); align-items: center; justify-content: center; cursor: zoom-out; }
-  #viewer img { max-width: 90vw; max-height: 90vh; border-radius: 12px; user-select: none; -webkit-user-drag: none; }
+  #viewer img { max-width: 90vw; max-height: 90vh; border-radius: 12px; user-select: none; -webkit-user-drag: none; cursor: zoom-in; transition: transform .2s var(--ease-out); }
+  #viewer img.zoom { transform: scale(2.2); cursor: zoom-out; border-radius: 0; }
+  #viewer .vw-tools { position: absolute; top: 16px; right: 66px; display: flex; gap: 8px; }
+  #viewer .vw-t { position: static; width: 40px; height: 40px; border-radius: 50%; }
   #viewer .vw-b { position: absolute; display: grid; place-items: center; border: 0; color: #fff; background: rgba(20,20,22,.55); backdrop-filter: blur(6px); cursor: pointer; transition: background .15s, transform .15s; }
   #viewer .vw-b:hover { background: rgba(60,60,64,.8); }
   #viewer .vw-x { top: 16px; right: 16px; width: 40px; height: 40px; border-radius: 50%; }
@@ -3955,6 +3958,9 @@
   .fimgs { display: grid; gap: 4px; margin: 6px 0 2px; max-width: 440px; border-radius: 12px; overflow: hidden; }
   .fimgs.n1 { grid-template-columns: 1fr; } .fimgs.n2 { grid-template-columns: 1fr 1fr; } .fimgs.n3, .fimgs.n4 { grid-template-columns: 1fr 1fr; }
   #messages .bubble .fimgs img { margin: 0; width: 100%; max-width: none; border-radius: 0; object-fit: cover; aspect-ratio: auto; max-height: 340px; }
+  /* Tek resim: kendi oranında, kırpılmadan (dikey afişin üstü altı kesiliyordu) */
+  .fimgs.n1 { width: fit-content; max-width: min(440px, 100%); }
+  #messages .bubble .fimgs.n1 img { width: auto; max-width: 100%; max-height: 420px; object-fit: contain; background: var(--card); }
   #messages .bubble .fimgs:not(.n1) img { aspect-ratio: 1; height: 100%; max-height: 220px; }
   .fvid { margin: 6px 0 2px; max-width: 440px; } .fvid video { display: block; width: 100%; max-height: 320px; border-radius: 12px; background: #000; }
   .fvid .fname { display: inline-flex; align-items: center; gap: 6px; margin-top: 4px; font-size: 12px; color: var(--muted); text-decoration: none; } .fvid .fname .ic { width: 13px; height: 13px; }
@@ -6740,7 +6746,7 @@ html.native input, html.native textarea, html.native [contenteditable], html.nat
 <div id="modal"><div class="box" id="modal-box"></div></div>
 <div id="toasts"></div>
 <div id="updbar" role="status"><span class="ui"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg></span><span><b id="upd-t"></b><small id="upd-s"></small></span><button class="go" id="upd-go"></button><button class="later" id="upd-later">Sonra</button></div>
-<div id="viewer"><button type="button" class="vw-b vw-x" aria-label="Kapat" title="Kapat (Esc)"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button><button type="button" class="vw-b vw-nav vw-prev" aria-label="Önceki görsel" title="Önceki (←)"><svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg></button><img alt=""><button type="button" class="vw-b vw-nav vw-next" aria-label="Sonraki görsel" title="Sonraki (→)"><svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5l7 7-7 7"/></svg></button><div class="vw-cnt"></div></div>
+<div id="viewer"><button type="button" class="vw-b vw-x" aria-label="Kapat" title="Kapat (Esc)"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button><button type="button" class="vw-b vw-nav vw-prev" aria-label="Önceki görsel" title="Önceki (←)"><svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg></button><img alt=""><button type="button" class="vw-b vw-nav vw-next" aria-label="Sonraki görsel" title="Sonraki (→)"><svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5l7 7-7 7"/></svg></button><div class="vw-cnt"></div><div class="vw-tools"><a class="vw-b vw-t" id="vw-open" target="_blank" rel="noopener" aria-label="Orijinal boyutta aç" title="Orijinal boyutta aç"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 4h6v6M20 4l-8 8M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/></svg></a><a class="vw-b vw-t" id="vw-dl" download aria-label="İndir" title="İndir"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg></a></div></div>
 
 <script src="/socket.io/socket.io.js"></script>
 <!-- YouTube oynatıcı API'si sadece "Birlikte izle" açılınca yüklenir (açılışta Google'a bağlanılmaz) -->
@@ -13097,16 +13103,21 @@ $('#messages').onclick = e => {
 };
 // Görsel görüntüleyici: aynı mesajdaki görseller arasında ok tuşları / kaydırma ile geçiş
 const VW = { list: [], i: 0 };
-function vwShow() { const v = $('#viewer'), n = VW.list.length; v.querySelector('img').src = VW.list[VW.i] || ''; v.classList.toggle('multi', n > 1); v.querySelector('.vw-cnt').textContent = n > 1 ? `${VW.i + 1} / ${n}` : ''; }
+function vwShow() { const v = $('#viewer'), n = VW.list.length, u = VW.list[VW.i] || '', im = v.querySelector('img'); im.classList.remove('zoom'); im.style.transformOrigin = ''; im.removeAttribute('src'); im.src = u;
+  const ok = /^(https?:|\/)/.test(u); $('#vw-open').style.display = $('#vw-dl').style.display = ok ? '' : 'none'; if (ok) { $('#vw-open').href = u; $('#vw-dl').href = u; $('#vw-dl').download = (u.split('?')[0].split('/').pop() || 'resim').slice(0, 80); } v.classList.toggle('multi', n > 1); v.querySelector('.vw-cnt').textContent = n > 1 ? `${VW.i + 1} / ${n}` : ''; }
 function openViewer(list, i = 0) { VW.list = (list || []).filter(Boolean); if (!VW.list.length) return; VW.i = Math.max(0, Math.min(i, VW.list.length - 1)); vwShow(); $('#viewer').style.display = 'flex'; ovOpen('viewer', () => { $('#viewer').style.display = 'none'; }); }
 function vwStep(d) { const n = VW.list.length; if (n < 2) return; VW.i = (VW.i + d + n) % n; vwShow(); }
 const vwOpen = () => $('#viewer').style.display === 'flex';
 function closeViewer() { $('#viewer').style.display = 'none'; ovClosed('viewer'); }
-$('#viewer').onclick = e => { if (e.target.closest('.vw-prev')) return vwStep(-1); if (e.target.closest('.vw-next')) return vwStep(1); if (vwSwiped) { vwSwiped = false; return; } closeViewer(); };
+$('#viewer').onclick = e => { if (e.target.closest('.vw-prev')) return vwStep(-1); if (e.target.closest('.vw-next')) return vwStep(1); if (e.target.closest('.vw-tools')) return; if (vwSwiped) { vwSwiped = false; return; }
+  const im = e.target.closest('#viewer img'); if (im) { // resme tıklayınca tıklanan yere yakınlaş, tekrar tıklayınca geri
+    if (!im.classList.contains('zoom')) { const r = im.getBoundingClientRect(); im.style.transformOrigin = `${((e.clientX - r.left) / r.width) * 100}% ${((e.clientY - r.top) / r.height) * 100}%`; }
+    im.classList.toggle('zoom'); return; }
+  closeViewer(); };
 document.addEventListener('keydown', e => { if (!vwOpen()) return; if (e.key === 'ArrowLeft') { e.preventDefault(); vwStep(-1); } else if (e.key === 'ArrowRight') { e.preventDefault(); vwStep(1); } });
 let vwX = null, vwSwiped = false;
 $('#viewer').addEventListener('pointerdown', e => { vwX = e.clientX; vwSwiped = false; });
-$('#viewer').addEventListener('pointerup', e => { if (vwX == null) return; const dx = e.clientX - vwX; vwX = null; if (Math.abs(dx) > 50 && VW.list.length > 1) { vwSwiped = true; vwStep(dx < 0 ? 1 : -1); } });
+$('#viewer').addEventListener('pointerup', e => { if (vwX == null || $('#viewer img').classList.contains('zoom')) { vwX = null; return; } const dx = e.clientX - vwX; vwX = null; if (Math.abs(dx) > 50 && VW.list.length > 1) { vwSwiped = true; vwStep(dx < 0 ? 1 : -1); } });
 
 let msgQ = Promise.resolve();
 const viaE2E = fn => d => {
