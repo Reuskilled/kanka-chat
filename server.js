@@ -1877,7 +1877,7 @@ const serverView = (s, viewer) => (s.customRoles ||= [], s.memberRoles ||= {}, s
     .map(k => ({ id: k.id, name: k.name, ...(viewer && can(s, viewer, 'manageChannels') ? { perms: k.perms || {} } : {}) })), members: s.public ? Object.keys(db.users) : s.members,
   customRoles: s.customRoles, memberRoles: s.memberRoles, timeouts: Object.fromEntries(Object.entries(s.timeouts || {}).filter(([, t]) => t > Date.now())),
   bans: viewer && (s.owner === viewer || can(s, viewer, 'ban')) ? s.bans : {}, myPerms: viewer ? [...permsOf(s, viewer)] : [],
-  badges: srvBadges(s), createdAt: s.createdAt || null, siteAdmin: siteAdmin(viewer), lockChannels: !!s.lockChannels,
+  badges: srvBadges(s), createdAt: s.createdAt || null, siteAdmin: siteAdmin(viewer), partnerCamp: !!s.partnerCamp && (s.owner === viewer || siteAdmin(viewer)), lockChannels: !!s.lockChannels,
   discoverable: !!s.discoverable, description: s.description || '', category: s.category || null,
   setup: viewer && s.owner === viewer ? setupOf(s) : null,
   afk: s.afk || null,
@@ -2291,6 +2291,27 @@ function welcomeChannel(s, w) {
 function welcomeFill(s, t, name, count) {
   return String(t || '').replace(/\{(üye|uye|kullanıcı)\}/gi, '@' + name).replace(/\{sunucu\}/gi, s.name).replace(/\{(sayı|sayi)\}/gi, String(count));
 }
+// ---- Partner kampanyası: partnerin davetiyle gelen ve aktif kalan üyeler (ödeme hesabı için)
+// s.partnerCamp = { start, end, rate, bonusAt, bonus, minDays, onlyNew, by, at } · s.actDays[n] = ['2026-12-03', ...] (sadece kampanya sürerken tutulur)
+function partnerAct(s, n) {
+  const c = s.partnerCamp, now = Date.now(); if (!c || now < c.start || now > c.end + 864e5 || n === s.owner || db.users[n]?.bot) return;
+  const d = dayKeyTR(), a = ((s.actDays ||= {})[n] ||= []); if (a[a.length - 1] !== d) { a.push(d); if (a.length > 62) a.splice(0, a.length - 62); }
+}
+function partnerStats(s) {
+  const c = s.partnerCamp; if (!c) return null;
+  const from = dayKeyTR(c.start), to = dayKeyTR(c.end), now = Date.now();
+  // ayrılan da listede kalsın (ödemeye sayılmaz ama görünür): kampanya içindeki ilk katılış
+  const joins = { ...Object.fromEntries(Object.entries(s.joinedAt || {}).filter(([n, t]) => t >= c.start && t <= c.end)), ...(s.partnerJoins || {}) };
+  const rows = Object.entries(joins).filter(([n, t]) => t >= c.start && t <= c.end && n !== s.owner && db.users[n] && !db.users[n].bot).map(([n, t]) => {
+    const u = db.users[n], days = (s.actDays?.[n] || []).filter(d => d >= from && d <= to).length, isNew = (u.createdAt || 0) >= c.start - 6e5, still = s.members.includes(n);
+    return { name: n, joined: t, isNew, still, days, ok: still && days >= c.minDays && (!c.onlyNew || isNew) };
+  }).sort((a, b) => b.joined - a.joined);
+  const paid = rows.filter(r => r.ok).length, bonus = paid >= c.bonusAt ? c.bonus : 0;
+  const daily = {}; for (const r of rows) { const k = dayKeyTR(r.joined); daily[k] = (daily[k] || 0) + 1; }
+  return { camp: { start: c.start, end: c.end, rate: c.rate, bonusAt: c.bonusAt, bonus: c.bonus, minDays: c.minDays, onlyNew: c.onlyNew }, now, ended: now > c.end,
+    sum: { joined: rows.length, fresh: rows.filter(r => r.isNew).length, stayed: rows.filter(r => r.still).length, paid, bonus, total: paid * c.rate + bonus }, daily, rows: rows.slice(0, 500) };
+}
+
 // ---- İlgi alanı seçimi (Discord'daki "onboarding" gibi): üye katılınca ne ile ilgilendiğini seçer, seçeneğe bağlı roller verilir.
 // Odaların kimde görüneceğini rollerin oda izinleri belirler; burada sadece rol dağıtılır. Yetkisi olan roller seçeneğe bağlanamaz.
 const pickRole = (s, id) => (s.customRoles || []).find(r => r.id === id && !r.bot && !r.perms?.length);
@@ -3070,6 +3091,7 @@ setInterval(() => {
     for (const n of names) { if (STAT.off(n)) continue; STAT.add(n, 'vs'); if (f) { STAT.add(n, 'vch:' + ch); STAT.add(n, 'vsv:' + f.s.id); }
       if (names.length <= 16) for (const o of names) if (o !== n && !STAT.off(o)) STAT.add(n, 'vk:' + o); }
     if (f && !f.s.public) { const g = '#' + f.s.id; STAT.add(g, 'vs', names.length); STAT.add(g, 'vch:' + ch, names.length); for (const n of names) if (!STAT.off(n)) STAT.add(g, 'v:' + n); }
+    if (f && f.s.partnerCamp) for (const n of names) partnerAct(f.s, n);
   }
   for (const n of who) { const u = db.users[n]; if (!u) continue; u.firstVoiceAt ||= Date.now(); u.vtot = (u.vtot || 0) + 1; const v = (u.vmin ||= {}); v[d] = (v[d] || 0) + 1; for (const k of Object.keys(v)) if (k < cut) delete v[k]; }
   for (const [ch, m] of voice) { // sesli XP
@@ -3288,6 +3310,7 @@ function postMessage(me, chId, p = {}) {
     if (real && fresh && crowd && now - (u.xpAt || 0) >= 60e3) { u.xpAt = now; addXp(me, 3 + Math.floor(Math.random() * 4), 'mesaj', f0?.s || null, chId); }
     if (txt) u.xpLast = txt.slice(0, 200); }
   if (!p.scheduled && !p.xfrom) statMsg(me, chId, msg.text);
+  if (!chId.startsWith('dm:') && !chId.startsWith('g:')) { const pf = findChannel(chId); if (pf?.s.partnerCamp) partnerAct(pf.s, me); }
   u.msgs = (u.msgs || 0) + 1; u.firstMsgAt ||= Date.now();
   const hr = new Date().getHours(); if (hr >= 0 && hr < 5) u.night = true;
   save();
@@ -5706,7 +5729,7 @@ const EV_FREE = new Set(['arenaIn', 'instr', 'signal', 'vflags', 'typing', 'read
 const EV_HEAVY = { updateProfile: 30, setStatus: 30, setCustomStatus: 30, prefs: 120, statPrefs: 60, edit: 60, delete: 120, pin: 30,
   updateServer: 30, channelSave: 60, renameChannel: 30, createChannel: 30, chDuplicate: 20, channelMove: 60, chLayout: 30, catSave: 30, catDelete: 30,
   roleSave: 60, roleDelete: 30, roleMove: 60, roleOrder: 60, roleHoist: 30, setRole: 120, roleMembers: 60,
-  addEmoji: 30, editEmoji: 30, removeEmoji: 30, serverBadge: 30, welcomeSave: 20, picksSave: 20, picksSet: 30, discoverySave: 20, secSave: 20, levelsSave: 20,
+  addEmoji: 30, editEmoji: 30, removeEmoji: 30, serverBadge: 30, welcomeSave: 20, partnerCampSet: 20, partnerStats: 40, partnerList: 20, picksSave: 20, picksSet: 30, discoverySave: 20, secSave: 20, levelsSave: 20,
   groupUpdate: 30, createGroup: 10, createServer: 5, schedule: 20, sbEdit: 30, sbSettings: 20, tagCfgSet: 20, noteSet: 60, hideBadges: 20, matchShare: 20, appUpdate: 30 };
 io.on('connection', socket => {
   socket.on('usersPatchOk', () => socket.join('up2'));
@@ -7708,6 +7731,28 @@ io.on('connection', socket => {
     else io.to('user:' + s.owner).emit('toast', `${s.name} için ${label} başvurusu bu sefer olmadı${a.note ? ': ' + a.note : ''}. Sunucu ayarları › Rozetler'den tekrar başvurabilirsin`);
     save(); console.log(`[rozet-başvuru] ${me} -> ${s.name}: ${type} ${status}`); cb({ ok: true });
   });
+  socket.on('partnerCampSet', ({ serverId, camp } = {}, cb = () => {}) => {
+    if (!siteAdmin(me)) return cb({ error: 'Kampanyayı sadece Kanka Chat yönetimi ayarlar' });
+    const s = db.servers.find(x => x.id === serverId); if (!s || s.public) return cb({ error: 'Geçersiz' });
+    if (camp === null) { delete s.partnerCamp; delete s.actDays; delete s.partnerJoins; save(); pushServers(membersOf(s)); return cb({ ok: true }); }
+    const num = (v, a, b, d) => { const x = Math.round(Number(v)); return Number.isFinite(x) ? Math.min(b, Math.max(a, x)) : d; };
+    const start = Date.parse(camp?.start), end = Date.parse(camp?.end);
+    if (!Number.isFinite(start) || !Number.isFinite(end) || end <= start || end - start > 366 * 864e5) return cb({ error: 'Başlangıç ve bitiş tarihini kontrol et' });
+    s.partnerCamp = { start, end, rate: num(camp.rate, 0, 100000, 40), bonusAt: num(camp.bonusAt, 1, 100000, 50), bonus: num(camp.bonus, 0, 1000000, 700), minDays: num(camp.minDays, 1, 60, 3), onlyNew: camp.onlyNew !== false, by: me, at: Date.now() };
+    audit(s, me, 'Partner kampanyasını ayarladı', `${new Date(start).toLocaleDateString('tr-TR')} – ${new Date(end).toLocaleDateString('tr-TR')}`);
+    save(); pushServers(membersOf(s)); cb({ ok: true });
+  });
+  socket.on('partnerStats', ({ serverId } = {}, cb = () => {}) => {
+    const s = db.servers.find(x => x.id === serverId); if (!me || !s || s.public) return cb({ error: 'Geçersiz' });
+    if (s.owner !== me && !siteAdmin(me)) return cb({ error: 'Partner panelini sadece sunucu sahibi görür' });
+    if (limited('pstat|' + me, 30, 60e3)) return cb({ error: 'Biraz yavaş' });
+    cb({ ok: true, stats: partnerStats(s), partner: !!s.badges?.partner });
+  });
+  socket.on('partnerList', (_, cb = () => {}) => {
+    if (typeof _ === 'function') cb = _;
+    if (!siteAdmin(me)) return cb({ error: 'Yetkin yok' });
+    cb({ ok: true, list: db.servers.filter(x => x.partnerCamp || x.badges?.partner).map(x => { const st = partnerStats(x); return { id: x.id, name: x.name, owner: x.owner, members: x.members.length, camp: st?.camp || null, sum: st?.sum || null, ended: st?.ended || false }; }) });
+  });
   socket.on('serverBadge', ({ serverId, badge, on } = {}, cb = () => {}) => {
     if (!siteAdmin(me)) return cb({ error: 'Rozetleri sadece Kanka Chat yönetimi verebilir' });
     const s = db.servers.find(x => x.id === serverId);
@@ -8531,7 +8576,7 @@ io.on('connection', socket => {
     inviteGuard('u:' + me, !!s); inviteGuard('ip:' + ip, !!s);
     if (!s) return cb({ error: s === undefined && db.servers.some(x => x.invites?.some(i => i.code === code)) ? 'Bu davetin süresi dolmuş ya da kullanım sınırına ulaşmış' : 'Davet kodu geçersiz' });
     if (s.bans?.[me]) return cb({ error: 'Bu sunucudan yasaklandın' });
-    if (!s.public && !s.members.includes(me)) { wipeMember(s, me); s.members.push(me); (s.joinedAt ||= {})[me] = Date.now(); if (inv) { inv.uses = (inv.uses || 0) + 1; if (inv.temp) (s.temp ||= {})[me] = Date.now(); } (s.joinVia ||= {})[me] = inv ? inv.code : 'ana'; const ar = autoRoleOnJoin(s, me); if (s.id === db.devServer) devRoleSync(me); save(); pushServers(s.members); botWelcome(s, me, ar); botMember(s, me, 'join'); }
+    if (!s.public && !s.members.includes(me)) { wipeMember(s, me); s.members.push(me); (s.joinedAt ||= {})[me] = Date.now(); if (s.partnerCamp && Date.now() >= s.partnerCamp.start && Date.now() <= s.partnerCamp.end) (s.partnerJoins ||= {})[me] ||= Date.now(); if (inv) { inv.uses = (inv.uses || 0) + 1; if (inv.temp) (s.temp ||= {})[me] = Date.now(); } (s.joinVia ||= {})[me] = inv ? inv.code : 'ana'; const ar = autoRoleOnJoin(s, me); if (s.id === db.devServer) devRoleSync(me); save(); pushServers(s.members); botWelcome(s, me, ar); botMember(s, me, 'join'); }
     cb(serverView(s, me));
   });
 
