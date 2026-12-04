@@ -7731,7 +7731,7 @@ function showSettings(tab) {
   const norm = (k, v) => JSON.stringify(k === 'socials' ? Object.fromEntries(Object.entries(v || {}).filter(([, x]) => x)) : k === 'nameStyle' ? cleanNs(v) : v || (k in OBJ ? null : ''));
   const dirty = () => KEYS.some(k => norm(k, draft[k]) !== norm(k, u[k]));
   modal(`<nav class="st-nav"><h4>KULLANICI AYARLARI</h4>
-      <button data-tab="profile">${ic('user')}Profilim</button><button data-tab="account">${ic('lock')}Hesap</button><button data-tab="act">${ic('gamepad')}Etkinlik</button><button data-tab="look">${ic('palette')}Görünüm</button><button data-tab="notif">${ic('bell')}Bildirim ve uygulama</button><button data-tab="dev">${ic('code')}Bot geliştirici</button>${S.staff ? `<h4 style="margin-top:14px">KANKA EKİBİ</h4><button data-tab="admin">${ic('shield')}Yönetim paneli${S.rc?.site ? `<em class="cnt">${S.rc.site}</em>` : ''}</button>` : ''}
+      <button data-tab="profile">${ic('user')}Profilim</button><button data-tab="account">${ic('lock')}Hesap</button><button data-tab="act">${ic('gamepad')}Etkinlik</button><button data-tab="look">${ic('palette')}Görünüm</button><button data-tab="ses">${ic('headset')}Ses ve görüntü</button><button data-tab="notif">${ic('bell')}Bildirim ve uygulama</button><button data-tab="dev">${ic('code')}Bot geliştirici</button>${S.staff ? `<h4 style="margin-top:14px">KANKA EKİBİ</h4><button data-tab="admin">${ic('shield')}Yönetim paneli${S.rc?.site ? `<em class="cnt">${S.rc.site}</em>` : ''}</button>` : ''}
       <button id="st-acct">${ic('users')}Hesap değiştir</button><button class="out" id="st-out">${ic('logout')}Çıkış yap</button><div class="st-ver" id="st-ver">Kanka Chat</div><button id="mx">${ic('x')}Kapat</button></nav>
     <div class="st-main" id="st-main"></div>
     <aside class="st-prev"><div class="prev-head"><h4>ÖNİZLEME</h4><button class="st-close" id="st-x" aria-label="Ayarları kapat"><span>${ic('x')}</span>ESC</button></div><div class="mini-card" id="st-card"></div><div class="st-live-strip" id="st-live-strip"></div></aside>`, 'settings');
@@ -7824,14 +7824,15 @@ function showSettings(tab) {
       <label class="switch">Bildirim sesleri<input type="checkbox" id="p-snd" ${soundOn() ? 'checked' : ''}></label>
       <label class="switch">Animasyonları azalt (daha az işlemci, oyunda daha yüksek FPS)<input type="checkbox" id="p-lowfx" ${store.get('kanka-lowfx') === '1' ? 'checked' : ''}></label>
       <label class="switch">:) ;) :D gibi ifadeleri emojiye çevir<input type="checkbox" id="p-emo" ${emoOn() ? 'checked' : ''}></label>
-      <label class="switch">Bas-konuş (sesli odada tuşa basılı tutunca konuşursun)<input type="checkbox" id="p-ptt" ${store.get('kanka-ptt') === 'on' ? 'checked' : ''}></label>
-      <div class="st-row" style="display:flex;align-items:center;gap:10px;margin-top:6px"><span>Bas-konuş tuşu</span><button class="btns2" id="p-pttkey">${esc(pttKeyName())}</button><small class="muted">${window.kankaDesktop ? 'Uygulama arka plandayken (oyunda) da çalışır' : 'Tarayıcıda sadece Kanka sekmesi açıkken çalışır'}</small></div></div></div>`,
-    notif: () => `<div class="st-page"><h3>Bildirimler ve ses</h3><div class="st-field"><label>Ses cihazları</label><div class="devbox" id="st-dev"></div><button class="btns2" id="st-mic" style="margin-top:10px">${ic('mic')} Mikrofonu test et</button></div><div class="st-field"><label>Zil sesi</label><div class="seg" id="st-zil">${Object.entries(ZIL).map(([k, z]) => `<button data-zil="${k}" class="${zil() === z ? 'on' : ''}">${z.ad}</button>`).join('')}</div><p class="hint" style="margin-top:6px">Seçince çalar. Gelen aramada bu melodi çalar, ararken karşı taraf açana kadar da buna uygun bekleme sesi duyarsın.</p><button class="btns2" id="st-zilout" style="margin-top:4px">${ic('phoneCall')} Bekleme sesini dinle</button></div><div class="st-field"><label>Başlangıç rehberi</label><button class="btns2" id="st-onb">${ic('sprout')} Rehberi baştan göster</button></div>${window.kankaDesktop ? `<div class="st-field"><label>Uygulama</label>
+</div></div>`,
+    ses: () => `<div class="st-page"><h3>Ses ve görüntü</h3><div class="st-field"><label>Ses cihazları</label><div class="devbox" id="st-dev"></div><button class="btns2" id="st-mic" style="margin-top:10px">${ic('mic')} Mikrofonu test et</button></div><div class="st-field"><label>Gürültü engelleme (mikrofon)</label>
+        ${[['gt', 'Yapay zekâ (önerilen)', 'Alkış, klavye, köpek, fan, kapı gibi sesleri bastırır, sadece konuşman gider. Discord\'daki Krisp gibi.'], ['rnn', 'Hafif', 'Sadece fan ve uğultu gibi sabit gürültüleri azaltır. Eski bilgisayarlar için.'], ['std', 'Standart', 'Tarayıcının kendi hafif gürültü azaltması.'], ['off', 'Kapalı', 'Mikrofon sesi olduğu gibi gider (stüdyo mikrofonu için).']]
+          .map(([k, t, d]) => `<label class="chk"><input type="radio" name="ns" value="${k}" ${nsMode() === k ? 'checked' : ''}><span>${t}<small>${d}</small></span></label>`).join('')}</div><div class="st-field"><label>Bas-konuş</label><label class="switch">Bas-konuş (sesli odada tuşa basılı tutunca konuşursun)<input type="checkbox" id="p-ptt" ${store.get('kanka-ptt') === 'on' ? 'checked' : ''}></label>
+      <div class="st-row" style="display:flex;align-items:center;gap:10px;margin-top:6px"><span>Bas-konuş tuşu</span><button class="btns2" id="p-pttkey">${esc(pttKeyName())}</button><small class="muted">${window.kankaDesktop ? 'Uygulama arka plandayken (oyunda) da çalışır' : 'Tarayıcıda sadece Kanka sekmesi açıkken çalışır'}</small></div></div><div class="st-field"><label>Zil sesi</label><div class="seg" id="st-zil">${Object.entries(ZIL).map(([k, z]) => `<button data-zil="${k}" class="${zil() === z ? 'on' : ''}">${z.ad}</button>`).join('')}</div><p class="hint" style="margin-top:6px">Seçince çalar. Gelen aramada bu melodi çalar, ararken karşı taraf açana kadar da buna uygun bekleme sesi duyarsın.</p><button class="btns2" id="st-zilout" style="margin-top:4px">${ic('phoneCall')} Bekleme sesini dinle</button></div></div>`,
+    notif: () => `<div class="st-page"><h3>Bildirimler ve uygulama</h3><p class="hint">Mikrofon, hoparlör, gürültü engelleme ve bas-konuş ayarları <b>Ses ve görüntü</b> sekmesinde.</p><div class="st-field"><label>Başlangıç rehberi</label><button class="btns2" id="st-onb">${ic('sprout')} Rehberi baştan göster</button></div>${window.kankaDesktop ? `<div class="st-field"><label>Uygulama</label>
         <label class="switch">Bilgisayar açılınca Kanka Chat'i başlat<input type="checkbox" id="as-on"></label>
         <label class="switch">Açılışta simge durumunda başlasın (saatin yanında)<input type="checkbox" id="as-hid"></label>
-        <p class="hint" id="as-note">${window.kankaDesktop.autostart ? '' : 'Bu ayar Kanka Chat 1.0.6 ile geliyor. Şimdilik saatin yanındaki simgeye sağ tıklayıp "Bilgisayar açılınca başlat"ı işaretleyebilirsin.'}</p></div>` : ''}${overlaySettingsHTML()}<div class="st-field"><label>Gürültü engelleme (mikrofon)</label>
-        ${[['gt', 'Yapay zekâ (önerilen)', 'Alkış, klavye, köpek, fan, kapı gibi sesleri bastırır, sadece konuşman gider. Discord\'daki Krisp gibi.'], ['rnn', 'Hafif', 'Sadece fan ve uğultu gibi sabit gürültüleri azaltır. Eski bilgisayarlar için.'], ['std', 'Standart', 'Tarayıcının kendi hafif gürültü azaltması.'], ['off', 'Kapalı', 'Mikrofon sesi olduğu gibi gider (stüdyo mikrofonu için).']]
-          .map(([k, t, d]) => `<label class="chk"><input type="radio" name="ns" value="${k}" ${nsMode() === k ? 'checked' : ''}><span>${t}<small>${d}</small></span></label>`).join('')}</div>
+        <p class="hint" id="as-note">${window.kankaDesktop.autostart ? '' : 'Bu ayar Kanka Chat 1.0.6 ile geliyor. Şimdilik saatin yanındaki simgeye sağ tıklayıp "Bilgisayar açılınca başlat"ı işaretleyebilirsin.'}</p></div>` : ''}${overlaySettingsHTML()}
       <p class="hint">Neler için haber verelim?</p>
       <div class="pc-sec"><label class="switch">Etiketlendiğimde ve özel mesaj geldiğinde bildir<input type="checkbox" id="p-nt" ${notifOn() ? 'checked' : ''}></label><label class="switch">Botlar bana özel mesaj atabilsin<input type="checkbox" id="p-botdm" ${S.botDmOff ? '' : 'checked'}></label>
       </div>${pushSettingsHTML()}</div>`,
@@ -8068,18 +8069,7 @@ function showSettings(tab) {
         $('#as-hid').onchange = e => A({ hidden: e.target.checked }).then(() => toast(e.target.checked ? 'Açılışta saatin yanında, arka planda başlayacak' : 'Açılışta pencere açık başlayacak'));
       }
     }
-    if (t === 'notif') { devPanel($('#st-dev'), ['in', 'out']);
-      $('#st-zil')?.querySelectorAll('[data-zil]').forEach(b => b.onclick = () => { store.set('kanka-zil', b.dataset.zil === 'kanka' ? null : b.dataset.zil); $('#st-zil').querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b)); if (!soundOn()) return toast('Bildirim sesleri kapalı (Görünüm › Bildirim sesleri)'); playSound('ring'); });
-      if ($('#st-zilout')) $('#st-zilout').onclick = () => { if (!soundOn()) return toast('Bildirim sesleri kapalı (Görünüm › Bildirim sesleri)'); playSound('callOut'); }; $('#st-mic').onclick = () => micTest(null, () => showSettings('notif')); $('#st-onb').onclick = onbRestart; }
-    if (t === 'notif') $('#st-main').querySelectorAll('input[name=ns]').forEach(r => r.onchange = () => { setNS(r.value); toast('Gürültü engelleme ayarlandı'); });
-    if (t === 'act') wireActPage(); else window.onMyActivity = null;
-    if (t === 'look') {
-      $('#st-main').querySelectorAll('[data-theme]').forEach(b => b.onclick = () => { store.set('kanka-theme', b.dataset.theme); applyTheme(); open('look'); });
-      $('#st-main').querySelectorAll('[data-acc]').forEach(b => b.onclick = () => { store.set('kanka-accent', b.dataset.acc); applyTheme(); open('look'); preview(); });
-      $('#p-ui2').onchange = e => { store.set('kanka-ui', e.target.checked ? null : '1'); applyUI(); toast(e.target.checked ? 'Yeni arayüz açık. Beğenmezsen buradan kapatabilirsin.' : 'Eski arayüze dönüldü'); };
-      $('#p-emo').onchange = e => { store.set('kanka-emoticon', e.target.checked ? null : 'off'); toast(e.target.checked ? 'İfadeler emojiye çevrilecek 🙂' : 'İfadeler olduğu gibi gönderilecek :)'); };
-      $('#p-snd').onchange = e => { store.set('kanka-sound', e.target.checked ? null : 'off'); if (e.target.checked) playSound('mention'); };
-      $('#p-lowfx').onchange = e => { store.set('kanka-lowfx', e.target.checked ? '1' : null); document.body.classList.toggle('lowfx', lowFx()); };
+    if (t === 'ses') {
       $('#p-ptt').onchange = e => { store.set('kanka-ptt', e.target.checked ? 'on' : null); applyMute(); };
       $('#p-pttkey').onclick = e => { // sıradaki tuşa ya da farenin yan tuşuna basınca o tuş olur; Esc vazgeçer
         const b = e.currentTarget; b.textContent = 'Bir tuşa bas…'; pttPicking = true;
@@ -8089,7 +8079,21 @@ function showSettings(tab) {
         setTimeout(() => { document.addEventListener('keydown', kd, true); document.addEventListener('mousedown', md, true); }, 0);
       };
     }
+    if (t === 'ses') { devPanel($('#st-dev'), ['in', 'out']);
+      $('#st-zil')?.querySelectorAll('[data-zil]').forEach(b => b.onclick = () => { store.set('kanka-zil', b.dataset.zil === 'kanka' ? null : b.dataset.zil); $('#st-zil').querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b)); if (!soundOn()) return toast('Bildirim sesleri kapalı (Görünüm › Bildirim sesleri)'); playSound('ring'); });
+      if ($('#st-zilout')) $('#st-zilout').onclick = () => { if (!soundOn()) return toast('Bildirim sesleri kapalı (Görünüm › Bildirim sesleri)'); playSound('callOut'); }; $('#st-mic').onclick = () => micTest(null, () => showSettings('ses')); }
+    if (t === 'ses') $('#st-main').querySelectorAll('input[name=ns]').forEach(r => r.onchange = () => { setNS(r.value); toast('Gürültü engelleme ayarlandı'); });
+    if (t === 'act') wireActPage(); else window.onMyActivity = null;
+    if (t === 'look') {
+      $('#st-main').querySelectorAll('[data-theme]').forEach(b => b.onclick = () => { store.set('kanka-theme', b.dataset.theme); applyTheme(); open('look'); });
+      $('#st-main').querySelectorAll('[data-acc]').forEach(b => b.onclick = () => { store.set('kanka-accent', b.dataset.acc); applyTheme(); open('look'); preview(); });
+      $('#p-ui2').onchange = e => { store.set('kanka-ui', e.target.checked ? null : '1'); applyUI(); toast(e.target.checked ? 'Yeni arayüz açık. Beğenmezsen buradan kapatabilirsin.' : 'Eski arayüze dönüldü'); };
+      $('#p-emo').onchange = e => { store.set('kanka-emoticon', e.target.checked ? null : 'off'); toast(e.target.checked ? 'İfadeler emojiye çevrilecek 🙂' : 'İfadeler olduğu gibi gönderilecek :)'); };
+      $('#p-snd').onchange = e => { store.set('kanka-sound', e.target.checked ? null : 'off'); if (e.target.checked) playSound('mention'); };
+      $('#p-lowfx').onchange = e => { store.set('kanka-lowfx', e.target.checked ? '1' : null); document.body.classList.toggle('lowfx', lowFx()); };
+    }
     if (t === 'notif') {
+      if ($('#st-onb')) $('#st-onb').onclick = onbRestart;
       wireOverlaySettings();
       $('#p-nt').onchange = e => { store.set('kanka-notif', e.target.checked ? null : 'off'); syncPrefs(); };
       $('#p-botdm').onchange = e => socket.emit('setBotDm', e.target.checked, r => { S.botDmOff = !r?.on; toast(r?.on ? 'Botlar sana özel mesaj atabilir' : 'Botlardan özel mesaj almayacaksın'); });
@@ -15787,7 +15791,7 @@ async function devPanel(el, kinds, foot) {
     if (sp) { setSpk(sp.dataset.spk); toast(sp.dataset.spk ? 'Ses çıkışı değişti' : 'Ses çıkışı: sistem varsayılanı'); return devPanel(el, kinds, foot); }
     if (e.target.closest('[data-perm]')) { try { (await navigator.mediaDevices.getUserMedia({ audio: true })).getTracks().forEach(t => t.stop()); } catch {} return devPanel(el, kinds, foot); }
     if (e.target.closest('[data-ns]')) { $('#vns').click(); return devPanel(el, kinds, foot); }
-    if (e.target.closest('[data-more]')) { closeUMenu(); showSettings('notif'); }
+    if (e.target.closest('[data-more]')) { closeUMenu(); showSettings('ses'); }
   };
   el.querySelectorAll('input[data-r]').forEach(r => r.oninput = () => { const v = +r.value; el.querySelector(`[data-pv="${r.dataset.r}"]`).textContent = '%' + Math.round(v * 100); r.dataset.r === 'in' ? setInGain(v) : setOutVol(v); });
   const bar = el.querySelector('.dv-m i');
@@ -15983,7 +15987,7 @@ async function micRecover(msg) {
     for (const pc of Object.values(peers)) for (const sn of pc.getSenders()) if (sn.track && oldT.includes(sn.track)) await sn.replaceTrack(nt).catch(() => {});
     localStream = fresh; oldT.forEach(t => t.stop()); bgRaw = false;
     stopSpeakDetect(); startSpeakDetect(); applyMute(); watchMic(); if (document.hidden && isMobileDev) useRawMic(true); toast(msg);
-  } catch { toast('Mikrofon bulunamadı. Bir mikrofon tak ya da Ayarlar › Bildirim ve uygulama\'dan seç.', null, false, { type: 'err' }); }
+  } catch { toast('Mikrofon bulunamadı. Bir mikrofon tak ya da Ayarlar › Ses ve görüntü\'den seç.', null, false, { type: 'err' }); }
   micRecovering = false;
 }
 window.addEventListener('online', () => { Object.values(peers).forEach(pc => pc.restartIce?.()); setTimeout(vqTick, 1500); });
