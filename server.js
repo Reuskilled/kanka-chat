@@ -787,7 +787,7 @@ const MSG_DB_FILE = path.join(DATA_DIR, 'mesajlar.db');
 const MSG_SNAP_EVERY = 10 * 60e3, MSG_TOUCH_KEEP = 60e3;
 const msgRaw = db.messages; // gerçek nesne (Proxy'siz). Sadece OKUYAN toplu işler (okunmamış sayacı, DM listesi, istatistik, dışa aktarma) bunu kullanır; yazan kod db.messages kullanmalı ki değişiklik SQLite'a gitsin
 const msgTouched = new Map(), msgDeleted = new Set(); // kanal -> son erişim zamanı · silinen kanallar
-let msgDb = null, msgQ = null, msgSnapJson = null, msgSnapAt = 0, lastStamp = 0, bootSnapAt = 0, bootOurs = true;
+let msgDb = null, msgQ = null, msgSnapJson = null, msgSnapAt = 0, lastStamp = 0, bootSnapAt = 0, bootOurs = true, bootRowsValid = false;
 // Satır deposuna giren koleksiyonlar (her kayıt ayrı satır). Geri kalan küçük ayarlar tek satır ('_', 'rest').
 const ROW_DICTS = ['users', 'sessions', 'sessAt', 'sessMeta', 'files', 'e2e', 'groups', 'playlists', 'apps', 'codes', 'resets'];
 const ROW_SKIP = new Set(['messages', 'servers', 'msgSnapAt', 'msgWrittenAt', ...ROW_DICTS]);
@@ -825,6 +825,7 @@ const ROW_SKIP = new Set(['messages', 'servers', 'msgSnapAt', 'msgWrittenAt', ..
       // yazdıysa (geri dönüş) günlükteki eski satırlar o sürümün yaptığı değişikliklerin üstüne yazılmasın diye atılır.
       const base = (() => { try { return m.prepare("SELECT v FROM bilgi WHERE k = 'satirTaban'").get()?.v || null; } catch { return null; } })();
       const rowsValid = dbLoadedFrom && dbLoadedFrom !== DATA_FILE ? true : !!base && String(wrote) === base;
+      bootRowsValid = rowsValid;
       if (!rowsValid && (m.prepare('SELECT COUNT(*) n FROM satir').get().n || m.prepare('SELECT COUNT(*) n FROM silinen_satir').get().n)) {
         console.log('mesajlar.db: satır günlüğü bu data.json\'a ait değil (arada başka bir sürüm yazmış), atılıyor');
         m.exec('DELETE FROM satir; DELETE FROM silinen_satir;');
@@ -1425,7 +1426,8 @@ for (const sig of ['SIGINT', 'SIGTERM', 'SIGHUP', 'SIGBREAK']) { try { process.o
 process.on('exit', flushDb);
 if (dbRecovered) { try { fs.unlinkSync(DATA_FILE); } catch {} writeDbNow(); } // kurtarılan veriyi hemen sağlam dosyaya yaz (bozuk kopya .bozuk-… olarak saklandı)
 // data.json'u bu kopya yazmadıysa (ilk geçiş, elle kopyalama, eski sürümden dönüş) hemen tam görüntü al: sonraki açılışlar SQLite günlüğüne güvenebilsin
-if (rows.on && !bootOurs && !dbRecovered) { const t = Date.now(); writeDbNow(); console.log(`İlk tam görüntü yazıldı (${Date.now() - t} ms)`); }
+// Satır günlüğü de bu data.json'a bağlanmamışsa (ilk açılış, eski sürümden dönüş) aynı şekilde: yoksa bu oturumda yazılan satırlar bir sonraki açılışta "başkasının" sayılırdı
+if (rows.on && (!bootOurs || !bootRowsValid) && !dbRecovered) { const t = Date.now(); writeDbNow(); console.log(`İlk tam görüntü yazıldı (${Date.now() - t} ms)`); }
 setTimeout(() => backup(), 5000); setInterval(backup, 60 * 60e3);
 
 // ---------- Yardımcılar ----------
