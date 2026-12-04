@@ -28,3 +28,4 @@ ffmpeg -i out/yk2-v.mp4 -i out/yk2.wav -map 0:v -map 1:a -c:v copy -c:a aac -b:a
 
 - `dk.html` + `mixdk.py`: "Discord kapandı. Ama sunucun ölmedi." (23 sn; şablon aktar akışı). `node r.js v dk && python3 mixdk.py out/dk-marks.json out/dk.wav`
 - `dk2.html`: "Discord kapandı #2: ama guild'in dağılmadı" (ilgi alanı seçimi). Ses: `python3 mixdk.py out/dk2-marks.json out/dk2.wav`
+- `spo.html`: "Discord kapandı #3: 'Spotify dinliyor' geri geldi" (23 sn; Bağlantılar özelliği, Last.fm). Ses: `python3 mixdk.py out/spo-marks.json out/spo.wav`. Şarkı ve sanatçı adları uydurma (gerçek şarkı kullanma)
