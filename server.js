@@ -546,8 +546,48 @@ function activitiesOf(u) {
   if (u.presence === 'invisible') return null; // görünmez: oyun/müzik de "çevrimiçiyim" diye ele vermesin
   if (!isOnlineName(u.name)) return null; // çevrimdışıyken masaüstü uygulaması açık kalsa da "oynuyor" görünmesin
   const auto = u.auto && Date.now() - u.auto.at < 45e3 ? u.auto : null;
-  return auto && (auto.game || auto.music) ? { game: auto.game, music: auto.music, auto: true } : null;
+  const ext = u.conn?.lastfm && u.conn.lastfm.show !== false ? lfmNow.get(u.name) : null; // Last.fm (Spotify vb.): telefonda dinlenen de gelir
+  const music = auto?.music || (ext && Date.now() - ext.at < 90e3 ? ext.music : null), game = auto?.game || null;
+  return game || music ? { game, music, auto: true } : null;
 }
+// ----- Bağlantılar: Last.fm -----
+// Spotify kendi API'sini 5 kişiyle sınırladığı için dinleme durumu Last.fm'den okunur: Spotify'ın Last.fm bağlantısı
+// telefon dahil her cihazda çalınanı iletir. Anahtar: LASTFM_KEY ortam değişkeni ya da Yönetim › Mobil bildirimler.
+const lfmNow = new Map(), lfmTry = new Map(); // ad -> { at, music }, son deneme
+const lfmKey = () => String(process.env.LASTFM_KEY || npCfg.lastfm?.key || '').trim();
+async function lfmGet(params) {
+  const key = lfmKey(); if (!key) { const e = new Error('anahtar yok'); e.code = 'nokey'; throw e; }
+  const r = await fetch((process.env.LASTFM_API || 'https://ws.audioscrobbler.com/2.0/') + '?' + new URLSearchParams({ ...params, api_key: key, format: 'json' }), { signal: AbortSignal.timeout(6000), headers: { 'User-Agent': 'KankaChat/1.0 (+https://kankahq.com)' } });
+  const j = await r.json().catch(() => ({}));
+  if (j.error || !r.ok) { const e = new Error(j.message || 'Last.fm ' + r.status); e.code = j.error || r.status; throw e; }
+  return j;
+}
+async function lfmPoll(u) {
+  const c = u.conn?.lastfm; if (!c) return;
+  lfmTry.set(u.name, Date.now());
+  const j = await lfmGet({ method: 'user.getrecenttracks', user: c.user, limit: 1 });
+  const t = [].concat(j.recenttracks?.track || [])[0];
+  let mus = null;
+  if (t && t['@attr']?.nowplaying === 'true') {
+    const title = clean(t.name, 120), artist = clean(t.artist?.['#text'] ?? t.artist?.name, 120);
+    if (title) mus = { title, artist, album: clean(t.album?.['#text'], 120) || null, url: /^https:\/\/www\.last\.fm\//.test(t.url || '') ? String(t.url).slice(0, 300) : null, src: 'lastfm' };
+  }
+  const prev = lfmNow.get(u.name)?.music, same = !!(prev && mus && prev.title === mus.title && prev.artist === mus.artist);
+  if (mus) { mus.start = same ? prev.start : Date.now(); mus.art = same ? prev.art : null; }
+  lfmNow.set(u.name, { at: Date.now(), music: mus });
+  if (same || (!prev && !mus)) return;
+  pushActivity(u);
+  if (mus && !mus.art) albumArt(mus.title, mus.artist).then(a => { const cur = lfmNow.get(u.name)?.music; if (a && cur && cur.title === mus.title) { cur.art = a; pushActivity(u); } });
+}
+let lfmBusy = false;
+setInterval(async () => { // çevrimiçi, bağlı kişileri 20 sn'de bir yoklar; Last.fm'i saniyede ~4 istekle sınırlar
+  if (lfmBusy || !lfmKey()) return; lfmBusy = true;
+  try {
+    const now = Date.now();
+    const due = Object.values(db.users).filter(u => u.conn?.lastfm && u.conn.lastfm.show !== false && u.presence !== 'invisible' && now - (lfmTry.get(u.name) || 0) > 20e3 && isOnlineName(u.name)).slice(0, 16);
+    for (let i = 0; i < due.length; i += 4) { await Promise.all(due.slice(i, i + 4).map(u => lfmPoll(u).catch(() => {}))); if (i + 4 < due.length) await new Promise(r => setTimeout(r, 1000)); }
+  } finally { lfmBusy = false; }
+}, 4000);
 const pushActivity = u => isMinor(u) ? [u.name, ...(u.friends || []).filter(f => areFriends(u.name, f))].forEach(n => io.to('user:' + n).emit('activity', { name: u.name, activities: activitiesOf(u) })) : io.emit('activity', { name: u.name, activities: activitiesOf(u) });
 // Oyunun kendi servisinden gelen ayrıntılar (şampiyon, mod, derece, skor). Resimler sadece bilinen oyun kaynaklarından.
 const RICH_IMG = /^https:\/\/(ddragon\.leagueoflegends\.com|media\.valorant-api\.com|cdn\.communitydragon\.org)\//;
@@ -7013,10 +7053,12 @@ io.on('connection', socket => {
     save(); pushUsers(); pushServers(names.filter(n => onlineNames().includes(n)));
     cb({ ok: true, accounts: out, server: sv.name });
   });
-  socket.on('adminMobilPush', ({ fcm, apns, play, clear } = {}, cb = () => {}) => {
+  socket.on('adminMobilPush', ({ fcm, apns, play, lastfm, clear } = {}, cb = () => {}) => {
     if (!SA(cb)) return; if (staffRank(me) !== 'owner' && !siteAdmin(me)) return cb({ error: 'Yetkin yok' });
     if (clear === 'fcm') delete npCfg.fcm; if (clear === 'apns') delete npCfg.apns;
     if (clear === 'play') { delete npCfg.play; playTok = null; }
+    if (clear === 'lastfm') delete npCfg.lastfm;
+    if (lastfm) { const k = String(lastfm).trim(); if (!/^[0-9a-f]{32}$/i.test(k)) return cb({ error: 'Last.fm API anahtarı 32 karakterlik bir koddur' }); npCfg.lastfm = { key: k }; }
     if (play) { let j; try { j = typeof play === 'string' ? JSON.parse(play) : play; } catch { return cb({ error: 'Google Play hizmet hesabı JSON dosyası okunamadı' }); }
       if (j.type !== 'service_account' || !j.client_email || !/BEGIN PRIVATE KEY/.test(j.private_key || '')) return cb({ error: 'Bu bir Google Cloud hizmet hesabı anahtarı değil (client_email, private_key olmalı)' });
       npCfg.play = { client_email: j.client_email, private_key: j.private_key, token_uri: j.token_uri }; playTok = null; npCfg.playRtdnKey ||= crypto.randomBytes(18).toString('base64url'); }
@@ -7028,9 +7070,9 @@ io.on('connection', socket => {
       if (!/BEGIN PRIVATE KEY/.test(a.key)) return cb({ error: 'APNs anahtarı (.p8 dosyasının içeriği) gerekli' });
       try { crypto.createPrivateKey(a.key); } catch { return cb({ error: '.p8 anahtarı okunamadı' }); }
       npCfg.apns = a; apnsJwt = null; }
-    if (fcm || apns || play || clear) { try { fs.writeFileSync(NPUSH_FILE, JSON.stringify(npCfg), { mode: 0o600 }); } catch (e) { return cb({ error: 'Kaydedilemedi: ' + e.message }); } staffLog(me, 'Mobil bildirim ayarlarını değiştirdi', '-'); }
+    if (fcm || apns || play || lastfm || clear) { try { fs.writeFileSync(NPUSH_FILE, JSON.stringify(npCfg), { mode: 0o600 }); } catch (e) { return cb({ error: 'Kaydedilemedi: ' + e.message }); } staffLog(me, 'Mobil bildirim ayarlarını değiştirdi', '-'); }
     const cihaz = Object.values(db.users).reduce((a, u) => { for (const d of u.npush || []) a[d.p] = (a[d.p] || 0) + 1; return a; }, {});
-    cb({ ok: true, fcm: npCfg.fcm ? { project: npCfg.fcm.project_id, email: npCfg.fcm.client_email } : null, apns: npCfg.apns ? { keyId: npCfg.apns.keyId, teamId: npCfg.apns.teamId, bundle: npCfg.apns.bundle, prod: npCfg.apns.prod } : null, cihaz, stats: npStats,
+    cb({ ok: true, lastfm: lfmKey() ? { env: !!process.env.LASTFM_KEY, bagli: Object.values(db.users).filter(u => u.conn?.lastfm).length } : null, fcm: npCfg.fcm ? { project: npCfg.fcm.project_id, email: npCfg.fcm.client_email } : null, apns: npCfg.apns ? { keyId: npCfg.apns.keyId, teamId: npCfg.apns.teamId, bundle: npCfg.apns.bundle, prod: npCfg.apns.prod } : null, cihaz, stats: npStats,
       play: npCfg.play ? { email: npCfg.play.client_email, rtdn: `${baseUrl()}/play/rtdn?k=${npCfg.playRtdnKey}`, abone: Object.values(db.playSubs || {}).filter(r => PLAY_ON.includes(r.st) && r.exp > Date.now()).length } : null });
   });
   socket.on('logout', token => { sessDel(token); if (socket.data.npTok && db.users[me]?.npush) db.users[me].npush = db.users[me].npush.filter(d => d.t !== socket.data.npTok); save(); });
@@ -7684,6 +7726,29 @@ io.on('connection', socket => {
     if (!canAccess(me, cur)) return;
     watch.delete(cur);
     io.to(cur).emit('watch', { channelId: cur, state: null });
+  });
+
+  // ----- Bağlantılar (Last.fm üzerinden Spotify vb.) -----
+  const connOut = u => ({ ok: true, hazir: !!lfmKey(), lastfm: u.conn?.lastfm ? { user: u.conn.lastfm.user, show: u.conn.lastfm.show !== false } : null });
+  socket.on('connGet', (_, cb = () => {}) => { if (typeof cb !== 'function') return; const u = me && db.users[me]; cb(u ? connOut(u) : { error: 'Giriş yap' }); });
+  let connAt = 0;
+  socket.on('connSet', async ({ svc, user, show } = {}, cb = () => {}) => {
+    if (typeof cb !== 'function') cb = () => {};
+    const u = me && db.users[me]; if (!u || u.bot) return cb({ error: 'Giriş yap' });
+    if (svc !== 'lastfm') return cb({ error: 'Bilinmeyen bağlantı' });
+    if (user === null) { if (u.conn?.lastfm) delete u.conn.lastfm; lfmNow.delete(u.name); save(); pushActivity(u); return cb(connOut(u)); }
+    if (user === undefined) { if (!u.conn?.lastfm) return cb({ error: 'Last.fm bağlı değil' }); u.conn.lastfm.show = !!show; save(); pushActivity(u); return cb(connOut(u)); }
+    if (!lfmKey()) return cb({ error: 'Bağlantılar henüz açılmadı, biraz sonra dene' });
+    if (Date.now() - connAt < 1500) return cb({ error: 'Biraz yavaş kanka, birkaç saniye bekle' }); connAt = Date.now();
+    const ad = clean(user, 40).replace(/^@/, '').replace(/^https?:\/\/(www\.)?last\.fm\/user\//i, '').replace(/\/.*$/, '');
+    if (!/^[A-Za-z0-9_.-]{2,30}$/.test(ad)) return cb({ error: 'Last.fm kullanıcı adını yaz (ör. kankadinler)' });
+    try {
+      const j = await lfmGet({ method: 'user.getinfo', user: ad });
+      if (!db.users[me]) return cb({ error: 'Giriş yap' });
+      u.conn ||= {}; u.conn.lastfm = { user: clean(j.user?.name, 40) || ad, show: true, at: Date.now() };
+      save(); lfmTry.delete(u.name); lfmPoll(u).catch(() => {});
+      cb(connOut(u));
+    } catch (e) { cb({ error: e.code === 6 ? 'Bu kullanıcı adıyla bir Last.fm hesabı yok' : 'Last.fm şu an cevap vermiyor, biraz sonra dene' }); }
   });
 
   // ----- Profil -----

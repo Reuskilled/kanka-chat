@@ -22546,6 +22546,10 @@ function adminPanel(el, sub = 'overview') {
         <div class="st-field"><label>Gerçek zamanlı bildirim adresi (Pub/Sub push)</label><input class="field" readonly value="${esc(r.play.rtdn)}" onclick="this.select()"></div>` : `<p class="hint">Ayarlanana kadar uygulamada "Abone ol" düğmesi görünmez.</p>`}
       <ol class="steps"><li>console.cloud.google.com › Google Play Android Developer API'yi aç, bir <b>hizmet hesabı</b> oluştur, JSON anahtarını indir.</li><li>Play Console › Kullanıcılar ve izinler › hizmet hesabının e-postasını davet et: <b>Finansal verileri görüntüle</b> ve <b>Siparişleri ve abonelikleri yönet</b> izinleri.</li><li>JSON'u aşağıdan seç. Sonra çıkan bildirim adresini Pub/Sub push aboneliğine, konuyu da Play Console › Para kazanma kurulumu › Gerçek zamanlı geliştirici bildirimleri'ne gir.</li></ol>
       <div class="rowb" style="justify-content:flex-start"><label class="btns2" style="cursor:pointer">${ic('upload')} Play hizmet hesabı JSON'u seç<input type="file" id="mp-play" accept=".json,application/json" hidden></label></div>
+      <h5 class="ax-h" style="margin-top:18px">Last.fm (telefonda dinlenen Spotify)</h5>
+      ${r.lastfm ? `<p class="hint">Açık · bağlayan üye: <b>${r.lastfm.bagli}</b>${r.lastfm.env ? ' · anahtar ortam değişkeninden (LASTFM_KEY)' : ` <button class="btns2" id="mp-lfx" style="margin-left:8px">Kaldır</button>`}</p>` : `<p class="hint">Anahtar girilene kadar üyeler Etkinlik ayarında bağlantı seçeneğini görmez.</p>`}
+      <ol class="steps"><li>last.fm/api/account/create › uygulama adı "Kanka Chat", geri dönüş adresi boş kalabilir.</li><li>Çıkan <b>API key</b>'i (32 karakter) buraya yapıştır. Shared secret gerekmez.</li></ol>
+      <div class="rowb" style="justify-content:flex-start;gap:8px"><input class="field" id="mp-lfk" placeholder="API key" maxlength="32" style="max-width:320px" autocomplete="off"><button class="primary" id="mp-lfs" style="width:auto;padding:11px 20px">Kaydet</button></div>
       <h5 class="ax-h" style="margin-top:18px">Mağaza inceleme hesapları</h5>
       <p class="hint">App Store ve Google Play incelemesi için iki demo hesap (<b>appleinceleme</b>, <b>appleinceleme2</b>) kurar: arkadaşlar, ortak bir test sunucusu (yazılı + sesli oda), DM ve örnek mesajlarla. Şifreleri sistem üretir ve sadece burada bir kez gösterir; tekrar basarsan şifreler yenilenir (iki mağazadaki notları da güncelle).</p>
       <div class="rowb" style="justify-content:flex-start"><button class="primary" id="mp-review" style="width:auto">İnceleme hesaplarını hazırla</button></div><div id="mp-review-out"></div></div>`;
@@ -22558,6 +22562,8 @@ function adminPanel(el, sub = 'overview') {
     $('#mp-play').onchange = async e => { const f = e.target.files?.[0]; if (!f) return; socket.emit('adminMobilPush', { play: await f.text() }, done); };
     if ($('#mp-plx')) $('#mp-plx').onclick = () => socket.emit('adminMobilPush', { clear: 'play' }, done);
     if ($('#mp-apx')) $('#mp-apx').onclick = () => socket.emit('adminMobilPush', { clear: 'apns' }, done);
+    $('#mp-lfs').onclick = () => { const k = $('#mp-lfk').value.trim(); if (k) socket.emit('adminMobilPush', { lastfm: k }, done); };
+    if ($('#mp-lfx')) $('#mp-lfx').onclick = () => socket.emit('adminMobilPush', { clear: 'lastfm' }, done);
     $('#mp-review').onclick = () => confirmBox('İnceleme hesapları hazırlansın mı? Yoksa kurulur, varsa şifreleri yenilenir; şifreler sadece bir kez gösterilir.', () => socket.emit('adminReviewAccounts', {}, x => {
       if (x.error) return toast(x.error, null, false, { type: 'err' });
       const [a1, a2] = x.accounts, note = `DEMO ACCOUNTS (no 2FA)\n  Account 1: ${a1.name} / ${a1.password}\n  Account 2: ${a2.name} / ${a2.password}`;
@@ -22854,6 +22860,7 @@ function actPageHTML() {
       <span>${d ? 'Açık oyununu, maç bilgilerini ve Spotify şarkını kendiliğinden algılıyor.' : 'Tarayıcılar güvenlik nedeniyle bilgisayarındaki programları göremez. Uygulamayı kur; oyunun, maç detayların ve Spotify şarkın kendiliğinden görünsün.'}</span>
       <em id="ax-ver"></em></div><span class="st off" id="kd-st">…</span>${d ? '' : `<a class="primary" href="/indir/KankaChat-Kurulum.exe" download>${ic('download')}İndir (Windows)</a>`}</div>
     <div class="ax-mc" id="ax-mc"></div>
+    <div id="ax-lfm"></div>
     <h5 class="ax-h">Ayrıntılı gösterilenler</h5>
     <div class="ax-sup">${RICH_GAMES.map(([g, t]) => `<div>${gameArt(g, 'sm')}<span><b>${g}</b><small>${t}</small></span></div>`).join('')}
       <div><span class="gart sm" style="--gc:#1d3b2a"><em>${ic('spotify')}</em></span><span><b>Spotify</b><small>Şarkı, sanatçı, albüm kapağı ve ilerleme çubuğu</small></span></div>
@@ -22878,6 +22885,23 @@ function wireActPage() {
     $('#mc-to').onchange = e => { mc({ on: true, to: e.target.value }); toast('Maç kartları artık ' + (e.target.value === 'profile' ? 'sadece profilinde' : 'profilinde ve seçtiğin odada') + ' görünecek'); };
   });
   mc();
+  const lfm = r => { // Telefonda dinlenen Spotify: Last.fm bağlantısıyla
+    const el = $('#ax-lfm'); if (!el || !r) return; if (r.error) return toast(r.error, null, false, { type: 'err' });
+    if (!r.hazir && !r.lastfm) return el.innerHTML = '';
+    const b = r.lastfm;
+    el.innerHTML = `<div class="mc-set"><div class="mc-ic" style="background:rgba(30,215,96,.15);color:#1ed760">${ic('spotify')}</div><div class="mc-st"><b>Telefonda dinlediğin Spotify</b>
+      ${b ? `<span>Bağlı: <b>last.fm/${esc(b.user)}</b>. Telefonda, bilgisayarda ya da hoparlörde çaldığın şarkı birkaç saniye içinde profilinde görünür.</span>
+        <div class="rowb" style="justify-content:flex-start;margin-top:6px"><button class="btns2" id="lfm-x">Bağlantıyı kaldır</button></div>`
+      : `<span>Spotify yeni uygulamalara kendi bağlantısını kapattı, bu yüzden Last.fm üzerinden bağlanıyoruz (ücretsiz, bir kez yapılır):</span>
+        <ol class="steps" style="margin:6px 0"><li>last.fm'de hesap aç.</li><li>last.fm › Ayarlar › <b>Uygulamalar</b> › <b>Spotify Scrobbling</b> › Bağlan.</li><li>Last.fm kullanıcı adını aşağıya yaz.</li></ol>
+        <div class="rowb" style="justify-content:flex-start;gap:8px"><input class="field" id="lfm-u" placeholder="Last.fm kullanıcı adın" maxlength="40" style="max-width:240px"><button class="primary" id="lfm-ok" style="width:auto;padding:10px 18px">Bağla</button></div>`}</div>
+      ${b ? `<label class="tgl" title="Profilimde göster"><input type="checkbox" id="lfm-on" ${b.show ? 'checked' : ''}><i></i></label>` : ''}</div>`;
+    if ($('#lfm-ok')) { const go = () => { const v = $('#lfm-u').value.trim(); if (!v) return $('#lfm-u').focus(); $('#lfm-ok').disabled = true; socket.emit('connSet', { svc: 'lastfm', user: v }, x => { if (!x.error) toast('Last.fm bağlandı, bir şarkı aç', null, false, { type: 'ok' }); else if ($('#lfm-ok')) $('#lfm-ok').disabled = false; lfm(x.error ? { ...r, error: x.error } : x); }); };
+      $('#lfm-ok').onclick = go; $('#lfm-u').onkeydown = e => { if (e.key === 'Enter') go(); }; }
+    if ($('#lfm-x')) $('#lfm-x').onclick = () => confirmBox('Last.fm bağlantısı kaldırılsın mı?', () => socket.emit('connSet', { svc: 'lastfm', user: null }, lfm));
+    if ($('#lfm-on')) $('#lfm-on').onchange = e => socket.emit('connSet', { svc: 'lastfm', show: e.target.checked }, lfm);
+  };
+  socket.emit('connGet', {}, lfm);
   socket.emit('presenceKey', {}, r => { const e = $('#kd-st'); if (!e) return; e.textContent = r.connected ? 'Bağlı' : window.kankaDesktop ? 'Bağlanıyor…' : 'Kurulu değil'; e.className = 'st ' + (r.connected ? 'on' : 'off');
     if (r.connected && !window.kankaDesktop) { const h = e.closest('.ax-hero'); h.classList.add('on'); h.querySelector('.primary')?.remove(); h.querySelector('b').textContent = 'Masaüstü uygulaman açık'; h.querySelector('span').textContent = 'Bilgisayarındaki Kanka Chat oyununu ve şarkını algılıyor. Buradan da canlı görebilirsin.'; h.querySelector('.ax-ai').innerHTML = ic('activity'); } });
   window.kankaDesktop?.info?.().then(i => { const e = $('#ax-ver'); if (e && i) e.innerHTML = `Sürüm ${esc(i.version)}${verLt(i.version, '1.2.0') ? ' · <b style="color:var(--red)">maç sonu kartı için güncelle (uygulamayı kapatıp aç)</b>' : ''}`; }).catch(() => {});
