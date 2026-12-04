@@ -1343,7 +1343,7 @@ async function startTurn(attempt = 1) {
       try { execFileSync('netsh', ['advfirewall', 'firewall', 'show', 'rule', rn], { stdio: 'ignore' }); }
       catch { try { execFileSync('netsh', ['advfirewall', 'firewall', 'add', 'rule', rn, 'dir=in', 'action=allow', 'protocol=UDP', `localport=${TURN_MIN}-${TURN_MAX}`], { stdio: 'ignore' }); console.log('TURN: güvenlik duvarında', TURN_MIN + '-' + TURN_MAX, 'açıldı'); } catch (e) { console.error('TURN güvenlik duvarı kuralı eklenemedi:', e.message); } }
     }
-    const server = new Turn({ authMech: 'long-term', credentials: { [cfg.user]: cfg.pass }, realm: 'kanka', listeningPort: 3478, minPort: TURN_MIN, maxPort: TURN_MAX, externalIps: ip, debugLevel: 'OFF' });
+    const server = new Turn({ authMech: 'long-term', credentials: { [cfg.user]: cfg.pass }, realm: 'kanka', listeningPort: 3478, minPort: TURN_MIN, maxPort: TURN_MAX, externalIps: ip, debugLevel: process.env.TURN_DEBUG || 'OFF' });
     // node-turn 0.0.6 hatası: yenileme (Refresh) isteği tanımsız ayar adlarını (defaultLifetime, maxAllocateTimeout) okuyor,
     // süre NaN çıkıyor ve ayrılan röle 1 ms sonra siliniyor. Sonuç: TURN üzerinden giden sesli görüşme ilk yenilemede
     // (birkaç dakika sonra) kopuyordu. Günlükteki "TimeoutNaNWarning" bundandı.
@@ -1374,6 +1374,42 @@ async function startTurn(attempt = 1) {
       AllocM.prototype.allocateUdp = function (msg) { return pick(this.getRelayIp(msg), false); };
       AllocM.prototype.allocateUdpEven = function (msg) { return pick(this.getRelayIp(msg), true); }; // R bitiyle port ayırma (rezervasyon) desteklenmez, tek port verilir
     } catch (e) { console.error('TURN port ayırıcı yaması uygulanamadı:', e.message); }
+    // node-turn 0.0.6 hatası: istemciden gelen ChannelData (kanal biçimli veri) hiç işlenmiyor. WebRTC, ChannelBind'dan sonra
+    // sesi bu biçimle göndermeye geçiyor; sunucu paketi tanımayıp attığı için TURN üzerinden giden ses birkaç saniye ile birkaç dakika
+    // arasında kesiliyordu ("telefonda seste 5 dakika sonra ses kesiliyor": mobil veride bağlantı hep TURN üzerinden).
+    // Çözüm: ChannelData'yı (ilk iki bit 01) yakala, kanala bağlı karşı tarafa röle soketinden gönder.
+    try {
+      const Msg = require('node-turn/lib/message'), ChanMsg = require('node-turn/lib/channelMessage'), rd = Msg.prototype.read;
+      if (!rd.kankaFix) {
+        Msg.prototype.read = function (buf) {
+          if (Buffer.isBuffer(buf) && buf.length >= 4 && (buf[0] & 0xC0) === 0x40) {
+            try {
+              const cm = new ChanMsg();
+              if (cm.read(buf)) {
+                const a = this.server.allocations[this.transport.get5Tuple()], peer = a?.channelBindings?.[cm.channelNumber];
+                if (peer && a.permissions[peer.address] >= Date.now() && !a.kankaFreed) a.sockets[0].send(cm.data, peer.port, peer.address, () => {});
+              }
+            } catch {}
+            return false;
+          }
+          return rd.call(this, buf);
+        };
+        Msg.prototype.read.kankaFix = true;
+      }
+    } catch (e) { console.error('TURN kanal yaması uygulanamadı:', e.message); }
+    // node-turn 0.0.6 hatası: ChannelBind başarı cevabına MESSAGE-INTEGRITY eklemiyor. WebRTC imzasız cevabı kabul etmeyip isteği
+    // tekrar tekrar gönderiyor, sonunda zaman aşımıyla TURN bağlantısını düşürüyordu (yerel denemede ~45 sn'de "failed").
+    try {
+      const CB = require('node-turn/lib/methods/channelBind'), cb0 = CB.prototype.channelBind;
+      if (!cb0.kankaFix) {
+        CB.prototype.channelBind = function (msg, reply) {
+          const res = reply.resolve, srv = this.server;
+          reply.resolve = function (...a) { try { this.addAttribute('software', srv.software); this.addAttribute('message-integrity'); } catch {} return res.apply(this, a); };
+          return cb0.call(this, msg, reply);
+        };
+        CB.prototype.channelBind.kankaFix = true;
+      }
+    } catch (e) { console.error('TURN kanal bağlama yaması uygulanamadı:', e.message); }
     // node-turn 0.0.6 hatası: bir röle (allocation) silindiğinde (süre doldu, istemci kapattı ya da aynı adresten yenisi geldi)
     // açtığı UDP soketini kapatmıyor. 50000-50200 arasındaki 201 port, sunucu açıldıktan sonraki 201. bağlantıda doluyor ve
     // her yeni istek 508 Insufficient Capacity alıyordu: farklı ağdaki kullanıcılar ve genel IP'si olmayan botlar sese bağlanamıyordu.
