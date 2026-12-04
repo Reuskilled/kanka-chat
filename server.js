@@ -2197,7 +2197,17 @@ function srvBadges(s) {
   if (s.id !== 's1' && !isStar(s) && membersOf(s).length >= PT.yukselen.members && meets(srvStats(s), PT.yukselen)) b.push({ id: 'yukselen' });
   return b;
 }
-const serverView = (s, viewer) => (s.customRoles ||= [], s.memberRoles ||= {}, s.bans ||= {}, s.timeouts ||= {}, {
+// Aynı kimlikli oda / kategori / rol tekrarlarını yerinde temizler (4 Aralık hatasından kalanlar; görünüm her hazırlandığında ucuz kontrol)
+function dedupeSrv(s) {
+  for (const key of ['channels', 'categories', 'customRoles']) {
+    const l = s[key]; if (!Array.isArray(l) || l.length < 2) continue;
+    const ids = new Set(); let dup = false; for (const x of l) { if (ids.has(x?.id)) { dup = true; break; } ids.add(x?.id); }
+    if (!dup) continue;
+    const seen = new Set(); s[key] = l.filter(x => x && !seen.has(x.id) && seen.add(x.id));
+    console.log(`Onarım: "${s.name}" sunucusunda tekrarlanan ${key} temizlendi (${l.length} → ${s[key].length})`); save();
+  }
+}
+const serverView = (s, viewer) => (dedupeSrv(s), s.customRoles ||= [], s.memberRoles ||= {}, s.bans ||= {}, s.timeouts ||= {}, {
   id: s.id, name: s.name, icon: s.icon, iconImg: s.iconImg || null, banner: s.banner || null, bannerColor: s.bannerColor || null, owner: s.owner || null, invite: s.invite, vanity: vanityOk(s) ? s.vanity || null : null, energy: { total: energyTotal(s), level: energyLevel(s) }, public: s.public, roles: s.roles,
   emojis: s.emojis || {}, emojiMeta: s.emojiMeta || {}, sounds: s.sounds || [], tag: s.tag || null, tagAllowed: TAG.allowedServer(s), chIconAllowed: CHICON.allowed(s), perks: perksOf(s), perkLv: PERK_LV,
   theme: s.theme || null, chatBg: s.chatBg || null, chatBgDim: s.chatBgDim ?? 0.6, sbAll: s.sbAll !== false, filter: !!s.filter, slow: s.slow || 0,
