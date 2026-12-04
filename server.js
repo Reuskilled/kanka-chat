@@ -975,6 +975,7 @@ for (const u of Object.values(db.users)) delete u.manual; // elle etkinlik kald�
 // Takipten kaçan bir değişiklik olsa bile (Proxy'siz bir yoldan yazılan nesne) 10 dakikalık tam görüntü onu yakalar ve SQLite'a da yazar.
 // Kapatmak için: KANKA_SQLITE=0 (her kayıtta tam data.json, eski yöntem).
 const SNAP_EVERY = +process.env.KANKA_SNAP_MS || 10 * 60e3;
+const pubDirty = new Set(); // kaydı değişen kullanıcılar: herkese açık profil listesi (usersPatch) sadece bunlar için yeniden hesaplanır
 const rows = { on: false, dirty: new Map(), del: new Map(), cache: new Map(), restDirty: false, orderDirty: false, restJson: null, orderJson: null, snapAt: 0, snapBusy: null, caught: 0, lastSnapMs: 0, lastSnapMB: 0 };
 let dbRaw = db;
 const PRX = new WeakMap(), RAW = new WeakMap(); // nesne -> proxy · proxy -> nesne
@@ -983,10 +984,11 @@ const unwrap = v => (v !== null && typeof v === 'object' && RAW.get(v)) || v;
 const rowCache = t => { let c = rows.cache.get(t); if (!c) rows.cache.set(t, c = new Map()); return c; };
 function rowMark(t, k) {
   if (t === '_rest') { rows.restDirty = true; return; }
+  if (t === 'users') pubDirty.add(k);
   let st = rows.dirty.get(t); if (!st) rows.dirty.set(t, st = new Set()); st.add(k);
   rows.del.get(t)?.delete(k);
 }
-function rowGone(t, k) { let st = rows.del.get(t); if (!st) rows.del.set(t, st = new Set()); st.add(k); rows.dirty.get(t)?.delete(k); }
+function rowGone(t, k) { if (t === 'users') pubDirty.add(k); let st = rows.del.get(t); if (!st) rows.del.set(t, st = new Set()); st.add(k); rows.dirty.get(t)?.delete(k); }
 // İç içe nesneler: içlerinde bir şey değişince ait oldukları satır "değişti" olarak işaretlenir
 function deep(obj, t, k) {
   if (RAW.has(obj)) return obj;
@@ -3443,17 +3445,59 @@ const pushPresence = () => { if (presT) return; presT = setTimeout(() => { presT
   if (set.length || del.length) io.to('up2').emit('presenceDiff', { set, del });
   if (io.sockets.sockets.size > (io.sockets.adapter.rooms.get('up2')?.size || 0)) io.except('up2').emit('presence', l); }, 400); };
 // Kullanıcı bilgileri: herkese tüm liste yerine sadece değişen kişiler gider (1,5 sn'de bir toplanır). Eski istemciler tüm listeyi almaya devam eder.
-const usersCache = new Map(); let usersT = null;
-function pushUsers() { if (!usersT) usersT = setTimeout(flushUsers, 1500); }
-function flushUsers() {
-  usersT = null; const upd = [], seen = new Set();
-  for (const u of Object.values(db.users)) { const p = pubUser(u), j = JSON.stringify(p); seen.add(p.name); if (usersCache.get(p.name) !== j) { usersCache.set(p.name, j); upd.push(p); } }
-  const del = [...usersCache.keys()].filter(n => !seen.has(n)); for (const n of del) usersCache.delete(n);
+const usersCache = new Map(), usersPub = new Map(); let usersT = null; // isim → JSON (karşılaştırma) · isim → nesne (girişte hazır liste)
+// Herkese açık profil listesi değişiklikleri istemcilere fark olarak gider.
+// Hızlı yol (1,5 sn): sadece kaydı değişen kişiler (satır deposu takip eder). Tam tarama: profil başka verilerden de türediği için
+// (rozetler, etiketler, sunucu sahipliği…) pushUsers() çağrılınca en fazla 10 sn'de bir, olay döngüsünü kilitlemeden parça parça.
+// pushUsers(true): değişiklik sadece kişinin kendi kaydında (XP, profil, durum); tam taramaya gerek yok.
+let usersFullWant = false, usersFullAt = 0, usersFullT = null;
+function pushUsers(selfOnly = false) {
+  if (!selfOnly || !rows.on) usersFullWant = true;
+  if (!usersT) usersT = setTimeout(flushUsers, 1500);
+}
+function emitUsersPatch(upd, del) {
   if (!upd.length && !del.length) return;
   io.to('up2').emit('usersPatch', { upd, del });
-  if (io.sockets.sockets.size > (io.sockets.adapter.rooms.get('up2')?.size || 0)) io.except('up2').emit('users', allUsers());
+  if (io.sockets.sockets.size > (io.sockets.adapter.rooms.get('up2')?.size || 0)) io.except('up2').emit('users', allUsersFast());
 }
-setTimeout(() => { for (const u of Object.values(db.users)) { const p = pubUser(u); usersCache.set(p.name, JSON.stringify(p)); } }, 0);
+function pubCheck(n, upd, del) {
+  const u = db.users[n];
+  if (!u) { usersPub.delete(n); if (usersCache.delete(n)) del.push(n); return; }
+  const p = pubUser(u), j = JSON.stringify(p);
+  if (usersCache.get(n) !== j) { usersCache.set(n, j); usersPub.set(n, p); upd.push(p); }
+}
+function flushUsers() {
+  usersT = null; const t0 = performance.now();
+  if (!rows.on || pubDirty.size > 3000) { pubDirty.clear(); usersFullWant = false; return flushUsersFull(); }
+  const upd = [], del = [];
+  for (const n of pubDirty) pubCheck(n, upd, del);
+  pubDirty.clear();
+  if (process.env.KANKA_TEST_DUMP === '1') console.log('flushUsers hızlı', Math.round(performance.now() - t0), 'ms', upd.length, 'değişen');
+  emitUsersPatch(upd, del);
+  if (usersFullWant && !usersFullT) usersFullT = setTimeout(() => { usersFullT = null; usersFullWant = false; flushUsersFull(); }, Math.max(0, usersFullAt + 10e3 - Date.now()));
+}
+async function flushUsersFull() {
+  usersFullAt = Date.now(); const t0 = performance.now(); let work = 0;
+  const upd = [], del = [], names = Object.keys(db.users), seen = new Set(names);
+  let slice = performance.now();
+  for (const n of names) {
+    pubCheck(n, upd, del);
+    if (performance.now() - slice > 8) { work += performance.now() - slice; await new Promise(r => setImmediate(r)); slice = performance.now(); }
+  }
+  work += performance.now() - slice;
+  for (const n of [...usersCache.keys()]) if (!seen.has(n) && !db.users[n]) { usersCache.delete(n); usersPub.delete(n); del.push(n); }
+  if (process.env.KANKA_TEST_DUMP === '1') console.log('flushUsers tam', Math.round(work), 'ms iş,', Math.round(performance.now() - t0), 'ms süre,', upd.length, 'değişen');
+  emitUsersPatch(upd, del);
+}
+setTimeout(() => { for (const u of Object.values(db.users)) { const p = pubUser(u); usersCache.set(p.name, JSON.stringify(p)); usersPub.set(p.name, p); } }, 0);
+// Girişteki tam liste: hazır nesnelerden (10 bin kişiyi her girişte yeniden hesaplamak ~200 ms+ sürüyordu).
+// Kaydı değişip henüz yayınlanmamış kişiler (pubDirty) ve listede olmayanlar taze hesaplanır.
+function allUsersFast() {
+  if (!usersPub.size) return allUsers();
+  const out = [];
+  for (const n of Object.keys(db.users)) { const p = pubDirty.has(n) || !usersPub.has(n) ? pubUser(db.users[n]) : usersPub.get(n); out.push(p); }
+  return out;
+}
 const voiceMedia = new Map();       // socket.id -> { cam, screen } (yayın rozetleri için)
 const liveMeta = new Map();         // socket.id -> { since, q, viewers, audio, thumb, thumbAt } (yayın önizleme kartı)
 const liveState = () => { const o = {}; for (const [ch, m] of voice) { if (ch.startsWith('call:')) continue; const l = [...m].filter(([sid]) => voiceMedia.get(sid)?.screen).sort((a, b) => (liveMeta.get(a[0])?.since || 0) - (liveMeta.get(b[0])?.since || 0)).map(([, n]) => n); if (l.length) o[ch] = l; } return o; };
@@ -3640,9 +3684,9 @@ function postMessage(me, chId, p = {}) {
   const hr = new Date().getHours(); if (hr >= 0 && hr < 5) u.night = true;
   save();
   io.to(chId).emit('message', { channelId: chId, msg });
-  pushUsers(); // XP değişti: sadece değişen kişiler gider (eskiden her mesajda bütün kullanıcı listesi gönderiliyordu; 10 bin kişide mesaj başına onlarca MB)
+  pushUsers(true); // XP değişti: sadece değişen kişiler gider (eskiden her mesajda bütün kullanıcı listesi gönderiliyordu; 10 bin kişide mesaj başına onlarca MB)
 
-  if (level(u.xp) > before) pushUsers();
+  if (level(u.xp) > before) pushUsers(true);
 
   // Bildirimler
   const where = chId.startsWith('dm:') ? 'özel mesaj' : chId.startsWith('g:') ? groupTitle(groupOf(chId)) : (() => { const f = findChannel(chId); return `${f.s.name} › ${f.c.name}`; })();
@@ -5671,7 +5715,7 @@ function botSetPresence(a, b) {
   let prof = false;
   if (st) u.presence = st;
   if (yazi !== undefined && yazi !== null) { const t = noPing(clean(yazi, 80)); if (t !== (u.status || '')) { u.status = t; prof = true; } }
-  save(); pushPresence(); if (prof) pushUsers();
+  save(); pushPresence(); if (prof) pushUsers(true);
   return { durum: { online: 'cevrimici', idle: 'bosta', dnd: 'rahatsizetme', invisible: 'gorunmez' }[u.presence || 'online'], yazi: u.status || '' };
 }
 api.patch('/ben/durum', R((a, req) => botSetPresence(a, req.body)));
@@ -6135,7 +6179,7 @@ io.on('connection', socket => {
     socket.data.sid = meta.id;
     const token = sessNew(name, meta); save();
     return { reward, social: social(name), badgeInfo: BADGES, ice: iceServers(),
-      token, user: pubUser(db.users[name]), users: allUsers(), online: presenceList(), voiceFlags: seenBy(flagsState(), name), myStatus: db.users[name].presence || 'online', myStatusUntil: db.users[name].presenceUntil || null, customUntil: db.users[name].statusUntil || null,
+      token, user: pubUser(db.users[name]), users: allUsersFast(), online: presenceList(), voiceFlags: seenBy(flagsState(), name), myStatus: db.users[name].presence || 'online', myStatusUntil: db.users[name].presenceUntil || null, customUntil: db.users[name].statusUntil || null,
       servers: serversFor(name).map(s => serverView(s, name)), dms: dmsFor(name), voice: seenBy(voiceState(), name), voiceAge: seenBy(voiceAges(), name), calls: callsFor(name), live: seenBy(liveState(), name), lastMsg: lastMsgTimes(name), prefs: db.users[name].prefs || null,
       onb: onbOf(db.users[name]), presets: PRESET_AV,
       needVeli: needVeli(db.users[name]), inboxUnseen: inboxUnseen(db.users[name]), minor: isMinor(db.users[name]), magaza: { play: playReady(), apple: appleReady() }, myEmail: db.users[name].email || null, siteAdmin: siteAdmin(name), staff: staffRank(name), warns: (db.users[name].siteWarns || []).filter(w => !w.seen).map(w => ({ id: w.id, at: w.at, reason: w.reason })), reportCounts: reportCounts(name), beta: db.beta.on, tfa: !!db.users[name].tfa?.on, botDmOff: !!db.users[name].botDmOff, wrapOff: !!db.users[name].wrapOff, tagDefs: TAG.defs(), tagCan: TAG.canList(name), npReady: { fcm: !!npCfg.fcm, apns: !!npCfg.apns }, tagCfg: siteAdmin(name) ? TAG.cfg() : null, arenaRooms: arenaRoomsFor(name), entrySound: db.users[name].entrySound || null, matchOff: !!db.users[name].matchOff, ageGate: needAge(db.users[name]) ? (db.users[name].ageLock ? 'locked' : u15Closed(db.users[name]) ? 'u15' : 'need') : null, u15: under15(db.users[name]) && !u15Closed(db.users[name]) ? { son: '31 Mart 2027', acilis: u15OpenDate(db.users[name]) } : u15Closed(db.users[name]) ? { acilis: u15OpenDate(db.users[name]) } : null, gif: gifReady(), gifHosts: [...gifHosts].slice(0, 40)
@@ -6930,7 +6974,7 @@ io.on('connection', socket => {
     u.status = clean(text, 60); const t = +until;
     u.statusUntil = u.status && t > Date.now() && t < Date.now() + 31 * 864e5 ? t : null;
     if (u.status) onbFlag(me, 'profile');
-    save(); pushUsers(); cb({ ok: true, until: u.statusUntil });
+    save(); pushUsers(true); cb({ ok: true, until: u.statusUntil });
   });
   socket.on('prefs', (p, cb = () => {}) => {
     const u = db.users[me]; if (!u) return cb({});
@@ -7576,7 +7620,7 @@ io.on('connection', socket => {
     if (nameStyle !== undefined) { if (nameStyle && staffRank(u.name) !== 'owner') return cb({ error: 'Görünen ad stili sadece Kurucu rütbesine özeldir' }); u.nameStyle = staffRank(u.name) === 'owner' ? cleanNameStyle(nameStyle) : null; }
     if (socials !== undefined) { const o = {}; for (const k of SOCIALS) { const v = clean(socials?.[k], 60).replace(/^https?:\/\/\S+\//, '').replace(/^@/, ''); if (v && /^[\w.\-]{1,40}$/.test(v)) o[k] = v; } u.socials = o; }
     if (u.bio || u.status) onbFlag(me, 'profile');
-    save(); pushUsers(); cb({ ok: true });
+    save(); pushUsers(true); cb({ ok: true });
   });
   // Kendi rozet ilerlemen (kazanılmamışlar için)
   socket.on('matchShare', (p, cb = () => {}) => {
@@ -9377,7 +9421,7 @@ setInterval(() => {
     if (u.presenceUntil && u.presenceUntil <= now) { u.presence = 'online'; u.presenceUntil = null; pres = true; pushActivity(u); io.to('user:' + u.name).emit('myStatus', { st: 'online', until: null, expired: true }); }
     if (u.statusUntil && u.statusUntil <= now) { u.status = ''; u.statusUntil = null; prof = true; io.to('user:' + u.name).emit('customStatus', { text: '', until: null, expired: true }); }
   }
-  if (pres) pushPresence(); if (prof) pushUsers(); if (pres || prof) save();
+  if (pres) pushPresence(); if (prof) pushUsers(true); if (pres || prof) save();
 }, 15e3);
 setInterval(() => {
   const now = Date.now(), due = (db.scheduled || []).filter(x => x.at <= now);
