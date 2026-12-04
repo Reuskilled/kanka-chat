@@ -2252,11 +2252,12 @@ function unActivity(chId, gone) {
   const to = isPrivateChat(chId) ? chatMembers(chId) : (() => { const f = findChannel(chId); return f ? membersOf(f.s).filter(n => canAccess(n, chId)) : []; })();
   for (const n of to) io.to('user:' + n).emit('chanUnact', { channelId: chId, last, times });
 }
-// Sohbet listesindeki son mesaj önizlemesi (telefon uygulaması). Şifreli mesajın içeriği sunucuda yok: sadece "şifreli" denir.
+// Sohbet listesindeki son mesaj önizlemesi (telefon uygulaması).
 function dmPrev(m) {
   if (!m) return null;
   const t = m.enc ? null : m.kind === 'call' ? (m.call?.state === 'missed' ? 'Cevapsız arama' : 'Arama') : m.kind === 'system' ? m.text : m.text || m.embeds?.[0]?.baslik || m.bot?.title || m.bot?.text || m.plan?.title || m.poll?.question || m.song?.title || (m.gif ? 'GIF' : m.audio ? 'Sesli mesaj' : m.files?.length || m.image ? 'Dosya' : m.game ? 'Oyun' : '');
-  return { a: m.author || null, t: t ? String(t).slice(0, 90) : null, e: m.enc ? 1 : 0 };
+  // Şifreli mesaj: içeriği sunucu bilmez; şifreli hali gider, telefon kendi anahtarıyla açıp önizlemeyi kendisi yazar
+  return { a: m.author || null, t: t ? String(t).slice(0, 90) : null, e: m.enc ? 1 : 0, ...(m.enc ? { em: { id: m.id, author: m.author, enc: m.enc, fc: m.fc } } : {}) };
 }
 function dmsFor(name) {
   const dms = Object.keys(msgRaw)
