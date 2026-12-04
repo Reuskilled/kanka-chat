@@ -15654,15 +15654,20 @@ async function nodeFor(mode) {
   const n = new AudioWorkletNode(nsCtx, NS_AI[mode][2], { processorOptions: { maxChannels: 1, wasmBinary: nsWasm[mode].slice(0) } });
   n.connect(nsDest); return nsNodes[mode] = n;
 }
+// Tarayıcının kendi gürültü engellemesi: yapay zekâ modeli çalışırken KAPALI. İkisi üst üste binince ses iki kez süzülüyor,
+// konuşmanın içinden kelimeler kırpılıyordu (üye geri bildirimi). Model yüklenemezse tarayıcınınki devreye girer.
+const browserNS = (m, aiOn) => m === 'std' || (!!NS_AI[m] && !aiOn);
+function micConstraints(m, aiOn) { rawStream?.getAudioTracks().forEach(t => t.applyConstraints({ echoCancellation: true, noiseSuppression: browserNS(m, aiOn), autoGainControl: true }).catch(() => {})); }
 async function routeNS() {
   if (!nsSrc || !nsGain) return;
   const m = nsMode(); let target = nsDest;
   if (NS_AI[m]) try { target = await nodeFor(m); } catch (e) { console.warn(e); }
   for (const n of [nsDest, ...Object.values(nsNodes)]) try { nsGain.disconnect(n); } catch {}
   nsGain.connect(target); nsNode = target === nsDest ? null : target;
+  micConstraints(m, !!nsNode);
 }
 async function getMic() {
-  const base = { echoCancellation: true, noiseSuppression: nsMode() !== 'off', autoGainControl: true }, dev = store.get('kanka-mic');
+  const base = { echoCancellation: true, noiseSuppression: nsMode() === 'std', autoGainControl: true }, dev = store.get('kanka-mic'); // yapay zekâ modu: tarayıcınınki kapalı başlar (routeNS ayarlar)
   try { rawStream = await navigator.mediaDevices.getUserMedia({ audio: dev ? { ...base, deviceId: { exact: dev } } : base }); }
   catch (e) { if (!dev) throw e; store.set('kanka-mic', null); rawStream = await navigator.mediaDevices.getUserMedia({ audio: base }); }
   try {
@@ -15672,7 +15677,7 @@ async function getMic() {
     nsGain = nsCtx.createGain(); nsGain.gain.value = inGain(); nsSrc.connect(nsGain);
     await routeNS(); nsWatch();
     return nsDest.stream;
-  } catch (e) { console.warn('Gürültü engelleme açılamadı', e); return rawStream; }
+  } catch (e) { console.warn('Gürültü engelleme açılamadı', e); micConstraints(nsMode(), false); return rawStream; }
 }
 // Güvenlik: mikrofona ses geliyor ama işlenmiş çıkış sessizse, işlemeyi atla (sesin hiç gitmemesindense gürültülü gitsin)
 function nsWatch() {
@@ -15705,6 +15710,7 @@ function useRawMic(on) {
   const raw = rawTrack(), proc = procTrack();
   if (!myVoice || !raw || !proc || raw === proc || raw.readyState === 'ended' || bgRaw === on) return;
   bgRaw = on;
+  micConstraints(nsMode(), !on && !!nsNode); // ham ses giderken tarayıcının gürültü engellemesi devrede
   if (on) { raw.enabled = micLive(); setSendAudio(raw); }
   else { raw.enabled = true; proc.enabled = micLive(); setSendAudio(proc); }
 }
@@ -15735,10 +15741,13 @@ function voiceMediaSession(title) {
   } catch {}
 }
 function setNS(mode) {
+  const had = rawStream?.getAudioTracks()[0]?.getSettings?.().noiseSuppression;
   store.set('kanka-ns', mode === nsDefault() ? null : mode);
-  routeNS();
-  rawStream?.getAudioTracks().forEach(t => t.applyConstraints({ echoCancellation: true, noiseSuppression: mode !== 'off', autoGainControl: true }).catch(() => {}));
   renderNSBtn();
+  // Chrome tarayıcının gürültü engellemesini mikrofon açıkken değiştirmiyor: gerekiyorsa sesli odada mikrofonu yeni ayarla yeniden aç
+  const want = browserNS(nsMode(), !!NS_AI[nsMode()]);
+  if (myVoice && rawStream && typeof had === 'boolean' && had !== want) return micRecover('Gürültü engelleme ayarlandı');
+  routeNS();
 }
 function renderNSBtn() { const b = $('#vns'); if (!b) return; const on = !!NS_AI[nsMode()]; $('#mute')?.classList.toggle('ns-on', on); b.classList.toggle('off', !on); b.title = on ? 'Gürültü engelleme: açık' : 'Gürültü engelleme: kapalı'; }
 
