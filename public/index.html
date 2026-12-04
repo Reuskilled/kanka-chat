@@ -20546,17 +20546,29 @@ function micTest(chId, back) {
       <div class="mlabel">Ses seviyesi</div><div class="mbar" id="mt-bar">${'<i></i>'.repeat(30)}</div>
       <div class="mstat" id="mt-st"><span class="dotw"></span>Bir şeyler söyle, çubuk hareket etsin…</div>
       <div class="mtog" id="mt-ns" role="switch"><span><b>Gürültü engelleme</b><small>Klavye, alkış, fan gibi sesleri siler</small></span><i class="ksw"></i></div>
-      <div class="mtog" id="mt-loop" role="switch"><span><b>Kendini dinle</b><small>Arkadaşlarının seni nasıl duyduğunu dinle · kulaklık tak</small></span><i class="ksw"></i></div>
+      <div class="mtog" id="mt-loop" role="button"><span><b>Kaydet ve dinle</b><small>5 saniye konuş, sonra arkadaşlarının duyacağı gibi dinle</small></span><i class="ksw"></i></div>
       <div class="mhelp" id="mt-help" hidden><b>Sesin gelmiyorsa şunlara bak:</b><ol><li>Adres çubuğundaki kilit simgesinden <b style="display:inline">mikrofon iznini</b> aç.</li><li>Yukarıdan doğru mikrofonu seç (kulaklık mikrofonu ya da bilgisayarınki).</li><li>Windows: Ayarlar → Sistem → Ses → Giriş'te mikrofonun açık ve sesinin yüksek olduğundan emin ol.</li><li>Mikrofonda donanım tuşu varsa kapalı olmasın.</li></ol></div>
       <div class="mfoot"><button class="lnk" id="mt-hb">Sesim gelmiyor</button><button class="btns2" id="mt-x">${join ? 'Vazgeç' : 'Kapat'}</button>${join ? `<button class="btnp" id="mt-ok">${ic('volume')} Odaya katıl</button>` : ''}</div>`, 'mict');
     mt = { resolve, chId, back, join, live, raf: 0, ctx: null, src: null, an: null, heard: 0, ok: false, loop: null, t: performance.now() };
     const sw = (id, on) => $(id + ' .ksw').classList.toggle('on', on);
     sw('#mt-ns', !!NS_AI[nsMode()]);
     $('#mt-ns').onclick = () => { const on = !NS_AI[nsMode()]; setNS(on ? 'gt' : 'off'); sw('#mt-ns', on); };
+    // Canlı dinletmek yerine kaydet-dinlet: hoparlörden çıkan ses mikrofona geri girince yankı engelleme kelimelerin başını ve sonunu
+    // kırpıyordu (testte bozuk, arkadaşında temiz). Kayıt bitince çalındığı için yankı karışmaz, giden sesin aynısı duyulur.
     $('#mt-loop').onclick = () => {
-      if (mt.loop) { mt.loop.pause(); mt.loop.srcObject = null; mt.loop = null; sw('#mt-loop', false); return; }
-      if (!localStream) return;
-      mt.loop = new Audio(); mt.loop.srcObject = localStream; mt.loop.play().catch(() => {}); sw('#mt-loop', true);
+      if (!localStream || mt.rec || mt.loop) return;
+      const sm = $('#mt-loop small'), orig = sm.textContent, say = x => { const e = $('#mt-loop small'); if (e) e.textContent = x; };
+      let rec; try { rec = new MediaRecorder(localStream); } catch { return toast('Bu tarayıcı kayıt yapamıyor'); }
+      const chunks = [], m0 = mt; let left = 5; mt.rec = rec; sw('#mt-loop', true); say(`Konuş… ${left}`);
+      rec.ondataavailable = e => { if (e.data.size) chunks.push(e.data); };
+      rec.onstop = () => {
+        if (mt !== m0) return;
+        const url = URL.createObjectURL(new Blob(chunks, { type: rec.mimeType || 'audio/webm' })), a = new Audio(url);
+        const done = () => { URL.revokeObjectURL(url); if (mt === m0) { mt.loop = null; mt.rec = null; say(orig); sw('#mt-loop', false); } };
+        mt.loop = a; applySink(a); a.onended = a.onerror = done; say('Dinliyorsun…'); a.play().catch(done);
+      };
+      rec.start();
+      const tk = setInterval(() => { left--; if (mt !== m0 || left <= 0) { clearInterval(tk); if (rec.state !== 'inactive') rec.stop(); return; } say(`Konuş… ${left}`); }, 1000);
     };
     $('#mt-hb').onclick = () => { const h = $('#mt-help'); h.hidden = !h.hidden; };
     $('#mt-dev').onchange = e => { if (myVoice) return switchMic(e.target.value); store.set('kanka-mic', e.target.value || null); mt.ok = false; mt.heard = 0; mtStart(); };
@@ -20569,11 +20581,10 @@ async function mtStart() {
   if (!mt) return;
   mtMeterOff();
   const stat = (cls, html) => { const s = $('#mt-st'); if (s) { s.className = 'mstat ' + cls; s.innerHTML = html; } };
-  if (!mt.live) { mt.loop && (mt.loop.srcObject = null); stopMic(); localStream = null; }
+  if (!mt.live) { if (mt.loop) { mt.loop.pause(); mt.loop = null; } if (mt.rec?.state === 'recording') mt.rec.stop(); mt.rec = null; stopMic(); localStream = null; }
   try { if (!localStream) localStream = await getMic(); }
   catch { stat('err', `${ic('x')} Mikrofona erişilemedi. İzin vermen gerekiyor.`); $('#mt-help') && ($('#mt-help').hidden = false); return; }
   if (!mt || !$('#mt-bar')) return;
-  if (mt.loop) mt.loop.srcObject = localStream;
   try {
     const devs = (await navigator.mediaDevices.enumerateDevices()).filter(d => d.kind === 'audioinput' && d.deviceId);
     const curId = rawStream?.getAudioTracks()[0]?.getSettings().deviceId || store.get('kanka-mic');
@@ -20601,7 +20612,7 @@ async function mtStart() {
 function mtMeterOff() { if (!mt) return; cancelAnimationFrame(mt.raf); try { mt.src?.disconnect(); } catch {} mt.src = mt.an = null; }
 function mtEnd(keepStream, joined) {
   if (!mt) return;
-  mtMeterOff(); if (mt.loop) { mt.loop.pause(); mt.loop.srcObject = null; }
+  mtMeterOff(); if (mt.loop) mt.loop.pause(); if (mt.rec?.state === 'recording') mt.rec.stop();
   mt.ctx?.close().catch(() => {});
   if (!keepStream && !mt.live && !myVoice) { stopMic(); localStream = null; }
   if (!joined) mt.resolve(false);
