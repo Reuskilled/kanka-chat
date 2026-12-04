@@ -1203,14 +1203,33 @@ function backup(force) {
   })();
   return backupBusy;
 }
-// Her gün yedeğin bir kopyası yöneticinin e-postasına gider (e-posta çalışıyorsa); 20 MB üstü gönderilmez
+// Her gün yedeğin bir kopyası yöneticinin e-postasına gider (e-posta çalışıyorsa).
+// E-posta sağlayıcıları ~25 MB sınırı koyar ve ek base64 ile %33 büyür: 18 MB'tan büyük yedek parçalara bölünüp ayrı e-postalarla gider
+// (en fazla 10 parça). Parçalar birleştirilince aynı .gz dosyası olur. Gönderilemezse nedeni yönetim panelinde görünür.
+const MAIL_PART = 18 * 1024 * 1024, MAIL_MAX_PARTS = 10;
 async function mailBackup(f, name) {
   if (db.backupCfg?.mail === false || !mailCfg?.ok) return false;
-  const size = fs.statSync(f).size; if (size > 20 * 1024 * 1024) return false;
-  const owner = db.servers.find(x => x.id === 's1')?.owner, to = db.users[owner]?.email || mailCfg.user;
-  const ok = await sendMail(to, `Kanka yedeği · ${name.slice(5, 15)}`, mailHtml('Günlük yedek', `Kanka Chat'in ${name.slice(5, 15)} tarihli veritabanı yedeği ekte (${Math.round(size / 1024)} KB). Sunucuya bir şey olursa bu dosyadan geri yüklenebilir. Bu e-postayı silme.`, null, null, null), [{ filename: 'kanka-' + name, path: f }]);
-  db.backupLog = { ...(db.backupLog || {}), mail: { at: Date.now(), ok, to } }; save();
-  return ok;
+  const size = fs.statSync(f).size, owner = db.servers.find(x => x.id === 's1')?.owner, to = db.users[owner]?.email || mailCfg.user;
+  const day = name.slice(5, 15), parts = Math.max(1, Math.ceil(size / MAIL_PART)), log = r => { db.backupLog = { ...(db.backupLog || {}), mail: { at: Date.now(), to, ...r } }; save(); return r.ok; };
+  if (parts > MAIL_MAX_PARTS) return log({ ok: false, note: `yedek çok büyük (${Math.round(size / 1048576)} MB): e-postayla gönderilmedi, Yönetim paneli › Yedekler'den indir` });
+  if (parts === 1) {
+    const ok = await sendMail(to, `Kanka yedeği · ${day}`, mailHtml('Günlük yedek', `Kanka Chat'in ${day} tarihli veritabanı yedeği ekte (${Math.round(size / 1024)} KB). Sunucuya bir şey olursa bu dosyadan geri yüklenebilir. Bu e-postayı silme.`, null, null, null), [{ filename: 'kanka-' + name, path: f }]);
+    return log({ ok });
+  }
+  let sent = 0;
+  const fh = await fs.promises.open(f, 'r');
+  try {
+    for (let i = 0; i < parts; i++) {
+      const len = Math.min(MAIL_PART, size - i * MAIL_PART), buf = Buffer.alloc(len);
+      await fh.read(buf, 0, len, i * MAIL_PART);
+      const fn = `kanka-${name}.parca${i + 1}`;
+      const how = `Yedek ${Math.round(size / 1048576)} MB olduğu için ${parts} parçaya bölündü, bu ${i + 1}. parça. Hepsini aynı klasöre indirip birleştir:<br>`
+        + `<b>Windows:</b> <code>copy /b ${Array.from({ length: parts }, (_, k) => `kanka-${name}.parca${k + 1}`).join('+')} kanka-${name}</code><br>`
+        + `<b>Mac/Linux:</b> <code>cat kanka-${name}.parca* &gt; kanka-${name}</code>`;
+      if (await sendMail(to, `Kanka yedeği · ${day} · parça ${i + 1}/${parts}`, mailHtml('Günlük yedek', `Kanka Chat'in ${day} tarihli veritabanı yedeği. ${how}<br>Bu e-postaları silme.`, null, null, null), [{ filename: fn, content: buf }])) sent++;
+    }
+  } finally { await fh.close(); }
+  return log({ ok: sent === parts, parts, sent, ...(sent === parts ? {} : { note: `${parts} parçadan ${sent} tanesi gönderilebildi` }) });
 }
 const backupList = () => fs.existsSync(BACKUPS) ? fs.readdirSync(BACKUPS).filter(n => BACKUP_RE.test(n)).sort().reverse().map(n => ({ name: n, size: fs.statSync(path.join(BACKUPS, n)).size, at: fs.statSync(path.join(BACKUPS, n)).mtimeMs })) : [];
 
