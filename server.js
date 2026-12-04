@@ -1436,7 +1436,32 @@ async function startTurn(attempt = 1) {
 startTurn();
 // Kendi TURN sunucumuz STUN'u da cevaplar (bağlanma isteği kimlik istemez): çalışıyorsa IP adresleri Google'a hiç gitmez.
 // Sadece TURN açılamadıysa Google STUN'a düşülür (yoksa farklı ağlardaki kişiler birbirini duyamaz).
-const iceServers = () => turnInfo ? [{ urls: [turnInfo.urls[0].replace(/^turn:/, 'stun:').replace(/\?transport=udp$/, '')] }, turnInfo] : [{ urls: ['stun:stun.l.google.com:19302', 'stun:stun1.l.google.com:19302'] }];
+// Ayrı ses sunucusu (coturn, use-auth-secret): Yönetim › Mobil bildirimler › Ses sunucusu. Her istemciye 2 günlük şifre üretilir
+// (kullanıcı adı = bitiş zamanı, şifre = HMAC-SHA1(gizli, kullanıcı adı)); dış sunucu varsa önce o, yanında yedek olarak iç TURN.
+const extIce = () => {
+  let t; try { t = npCfg.turnExt; } catch { return null; }
+  if (!t?.host || !t?.secret) return null;
+  const username = Math.floor(Date.now() / 1000 + 2 * 86400) + ':kanka';
+  const credential = crypto.createHmac('sha1', t.secret).update(username).digest('base64');
+  return [{ urls: [`stun:${t.host}:3478`] }, { urls: [`turn:${t.host}:3478?transport=udp`, `turn:${t.host}:3478?transport=tcp`], username, credential }];
+};
+const iceServers = () => {
+  const e = extIce(); if (e) return turnInfo ? [...e, turnInfo] : e;
+  return turnInfo ? [{ urls: [turnInfo.urls[0].replace(/^turn:/, 'stun:').replace(/\?transport=udp$/, '')] }, turnInfo] : [{ urls: ['stun:stun.l.google.com:19302', 'stun:stun1.l.google.com:19302'] }];
+};
+setInterval(() => { if (extIce()) try { io.emit('ice', iceServers()); } catch {} }, 12 * 3600e3).unref(); // 2 günlük şifreler eskimeden yenilensin
+// Dış ses sunucusu ayakta mı: STUN bağlanma isteği gönderip cevap bekler (UDP 3478)
+function stunPing(host, ms = 3000) {
+  return new Promise(res => {
+    const dgram = require('dgram'), sock = dgram.createSocket('udp4'), tid = crypto.randomBytes(12), t0 = Date.now();
+    const done = r => { clearTimeout(tm); try { sock.close(); } catch {} res(r); };
+    const tm = setTimeout(() => done({ ok: false, error: 'Cevap yok (UDP 3478 kapalı ya da coturn çalışmıyor)' }), ms);
+    sock.on('error', e => done({ ok: false, error: e.message }));
+    sock.on('message', m => { if (m.length >= 20 && m.readUInt16BE(0) === 0x0101 && m.subarray(8, 20).equals(tid)) done({ ok: true, ms: Date.now() - t0 }); });
+    const req = Buffer.alloc(20); req.writeUInt16BE(0x0001, 0); req.writeUInt16BE(0, 2); req.writeUInt32BE(0x2112A442, 4); tid.copy(req, 8);
+    sock.send(req, 3478, host, e => { if (e) done({ ok: false, error: e.message }); });
+  });
+}
 
 let saveTimer = null, saveFails = 0, syncGen = 0, dbDirty = false, dbWriting = false;
 // Atomik yazım: yarım kalan bir yazım asla data.json'u bozamaz
@@ -7089,11 +7114,20 @@ io.on('connection', socket => {
     save(); pushUsers(); pushServers(names.filter(n => onlineNames().includes(n)));
     cb({ ok: true, accounts: out, server: sv.name });
   });
-  socket.on('adminMobilPush', ({ fcm, apns, play, lastfm, clear } = {}, cb = () => {}) => {
+  socket.on('adminMobilPush', async ({ fcm, apns, play, lastfm, turnExt, clear } = {}, cb = () => {}) => {
     if (!SA(cb)) return; if (staffRank(me) !== 'owner' && !siteAdmin(me)) return cb({ error: 'Yetkin yok' });
     if (clear === 'fcm') delete npCfg.fcm; if (clear === 'apns') delete npCfg.apns;
     if (clear === 'play') { delete npCfg.play; playTok = null; }
     if (clear === 'lastfm') delete npCfg.lastfm;
+    if (clear === 'turnExt') delete npCfg.turnExt;
+    if (turnExt) {
+      const host = String(turnExt.host || '').trim(), secret = String(turnExt.secret || '').trim();
+      if (!/^(\d{1,3}\.){3}\d{1,3}$|^[a-z0-9.-]+\.[a-z]{2,}$/i.test(host)) return cb({ error: 'Ses sunucusunun IP adresini ya da alan adını yaz' });
+      if (secret.length < 16) return cb({ error: 'Gizli anahtar en az 16 karakter olmalı (kurulum betiğinin verdiğini yapıştır)' });
+      const p = await stunPing(host);
+      if (!p.ok) return cb({ error: 'Ses sunucusuna ulaşılamadı: ' + p.error });
+      npCfg.turnExt = { host, secret, at: Date.now() };
+    }
     if (lastfm) { const k = String(lastfm).trim(); if (!/^[0-9a-f]{32}$/i.test(k)) return cb({ error: 'Last.fm API anahtarı 32 karakterlik bir koddur' }); npCfg.lastfm = { key: k }; }
     if (play) { let j; try { j = typeof play === 'string' ? JSON.parse(play) : play; } catch { return cb({ error: 'Google Play hizmet hesabı JSON dosyası okunamadı' }); }
       if (j.type !== 'service_account' || !j.client_email || !/BEGIN PRIVATE KEY/.test(j.private_key || '')) return cb({ error: 'Bu bir Google Cloud hizmet hesabı anahtarı değil (client_email, private_key olmalı)' });
@@ -7106,9 +7140,10 @@ io.on('connection', socket => {
       if (!/BEGIN PRIVATE KEY/.test(a.key)) return cb({ error: 'APNs anahtarı (.p8 dosyasının içeriği) gerekli' });
       try { crypto.createPrivateKey(a.key); } catch { return cb({ error: '.p8 anahtarı okunamadı' }); }
       npCfg.apns = a; apnsJwt = null; }
-    if (fcm || apns || play || lastfm || clear) { try { fs.writeFileSync(NPUSH_FILE, JSON.stringify(npCfg), { mode: 0o600 }); } catch (e) { return cb({ error: 'Kaydedilemedi: ' + e.message }); } staffLog(me, 'Mobil bildirim ayarlarını değiştirdi', '-'); }
+    if (fcm || apns || play || lastfm || turnExt || clear) { try { fs.writeFileSync(NPUSH_FILE, JSON.stringify(npCfg), { mode: 0o600 }); } catch (e) { return cb({ error: 'Kaydedilemedi: ' + e.message }); } staffLog(me, 'Mobil bildirim ayarlarını değiştirdi', '-'); }
     const cihaz = Object.values(db.users).reduce((a, u) => { for (const d of u.npush || []) a[d.p] = (a[d.p] || 0) + 1; return a; }, {});
-    cb({ ok: true, lastfm: lfmKey() ? { env: !!process.env.LASTFM_KEY, bagli: Object.values(db.users).filter(u => u.conn?.lastfm).length } : null, fcm: npCfg.fcm ? { project: npCfg.fcm.project_id, email: npCfg.fcm.client_email } : null, apns: npCfg.apns ? { keyId: npCfg.apns.keyId, teamId: npCfg.apns.teamId, bundle: npCfg.apns.bundle, prod: npCfg.apns.prod } : null, cihaz, stats: npStats,
+    if (turnExt || clear === 'turnExt') try { io.emit('ice', iceServers()); } catch {} // bağlı olanlar yeni sunucuyu hemen alsın
+    cb({ ok: true, turnExt: npCfg.turnExt ? { host: npCfg.turnExt.host, ping: (await stunPing(npCfg.turnExt.host)) } : null, lastfm: lfmKey() ? { env: !!process.env.LASTFM_KEY, bagli: Object.values(db.users).filter(u => u.conn?.lastfm).length } : null, fcm: npCfg.fcm ? { project: npCfg.fcm.project_id, email: npCfg.fcm.client_email } : null, apns: npCfg.apns ? { keyId: npCfg.apns.keyId, teamId: npCfg.apns.teamId, bundle: npCfg.apns.bundle, prod: npCfg.apns.prod } : null, cihaz, stats: npStats,
       play: npCfg.play ? { email: npCfg.play.client_email, rtdn: `${baseUrl()}/play/rtdn?k=${npCfg.playRtdnKey}`, abone: Object.values(db.playSubs || {}).filter(r => PLAY_ON.includes(r.st) && r.exp > Date.now()).length } : null });
   });
   socket.on('logout', token => { sessDel(token); if (socket.data.npTok && db.users[me]?.npush) db.users[me].npush = db.users[me].npush.filter(d => d.t !== socket.data.npTok); save(); });
