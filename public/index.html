@@ -62,8 +62,8 @@
   body.ui2 .srv .upill { left: -10px; width: 6px; height: 14px; margin-top: -7px; } body.ui2 .srv:hover .upill { height: 24px; margin-top: -12px; } body.ui2 .srv.active .upill { height: 40px; margin-top: -20px; }
   body.ui2 .srv .rvc { display: flex; position: absolute; right: -4px; bottom: -4px; height: 18px; min-width: 18px; padding: 0 4px; justify-content: center; align-items: center; gap: 1px; border-radius: 9px; background: #3ddc97; color: #07261a; font-size: 10px; line-height: 1; font-weight: 900; border: 2.5px solid var(--rail-bg, #09090b); z-index: 2; box-sizing: content-box; }
   body.ui2 .srv .rvc .ic { width: 10px; height: 10px; stroke-width: 2.8; flex-shrink: 0; }
-  body.ui2 .srv.rfold-btn .rvc { min-width: 0; width: 16px; height: 16px; padding: 0; right: -6px; bottom: -6px; } /* klasörde sadece küçük hoparlör: iç simgeleri kapatmasın */
-  body.ui2 .srv.rfold-btn .rvc .ic { width: 9px; height: 9px; }
+  body.ui2 .srv.rfold-btn .rvc { min-width: 0; width: 14px; height: 14px; padding: 0; right: -6px; bottom: -6px; border-width: 2px; } /* klasörde sadece küçük hoparlör: iç simgeleri kapatmasın */
+  body.ui2 .srv.rfold-btn .rvc .ic { width: 8px; height: 8px; }
   body.ui2 #side { width: 280px; }
   body.ui2 .room { border-radius: 12px; margin: 1px 10px; padding: 7px 9px; }
   body.ui2 .room .ico { width: 28px; height: 28px; border-radius: 9px; background: rgba(255,255,255,.05); }
@@ -191,14 +191,16 @@
   .srv .dot { position: absolute; right: -2px; top: -2px; width: 14px; height: 14px; border-radius: 50%; background: var(--red); border: 3px solid var(--panel); }
   .rsep { width: 30px; height: 2px; background: var(--line); border-radius: 2px; flex-shrink: 0; }
   /* sunucu klasörleri */
+  /* Sunucu klasörü (Discord düzeni): kapalıyken klasör renginde zemin + 2x2 sabit boy minik simge; açıkken renkli kapsül */
   .rfold { display: flex; flex-direction: column; align-items: center; gap: inherit; flex-shrink: 0; width: 100%; border-radius: 18px; }
   #rail .rfold { gap: 10px; }
-  .rfold.open { width: 64px; padding-bottom: 6px; background: color-mix(in srgb, var(--fc) 16%, transparent); }
-  .srv.rfold-btn { background: color-mix(in srgb, var(--fc) 26%, var(--card)) !important; color: var(--fc); }
-  .rfold.open > .srv.rfold-btn { background: transparent !important; }
-  .rf-ic { display: grid; place-items: center; color: var(--fc); } .rf-ic svg { width: 26px; height: 26px; }
-  .rf-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 3px; width: 36px; height: 36px; }
-  .rf-grid i { display: grid; place-items: center; overflow: hidden; border-radius: 6px; background: var(--hover); color: var(--ink); font-style: normal; font-size: 9px; font-weight: 800; line-height: 1; }
+  .rfold.open { width: 62px; padding: 0 0 8px; border-radius: 20px; background: color-mix(in srgb, var(--fc) 14%, transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--fc) 22%, transparent); }
+  .srv.rfold-btn { background: color-mix(in srgb, var(--fc) 20%, #141419) !important; color: var(--fc); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--fc) 32%, transparent); }
+  .srv.rfold-btn:hover { background: color-mix(in srgb, var(--fc) 30%, #141419) !important; }
+  .rfold.open > .srv.rfold-btn { background: transparent !important; box-shadow: none; }
+  .rf-ic { display: grid; place-items: center; color: var(--fc); } .rf-ic svg { width: 24px; height: 24px; }
+  .rf-grid { display: grid; grid-template-columns: repeat(2, 17px); grid-template-rows: repeat(2, 17px); gap: 4px; width: 38px; height: 38px; margin: auto; }
+  .rf-grid i { display: grid; place-items: center; overflow: hidden; border-radius: 6px; background: #26262e; color: #e4e4e7; font-style: normal; font-size: 8.5px; font-weight: 900; line-height: 1; box-shadow: 0 1px 3px rgba(0,0,0,.45); }
   .rf-grid i img { width: 100%; height: 100%; object-fit: cover; }
   .srv.rmerge { outline: 3px solid var(--accent); outline-offset: 3px; transform: scale(1.08); }
   .ff-cols { display: flex; gap: 8px; flex-wrap: wrap; } .ff-cols button { width: 30px; height: 30px; border-radius: 50%; background: var(--c); border: 2px solid transparent; padding: 0; }
