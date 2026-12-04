@@ -6677,6 +6677,7 @@ html.native input, html.native textarea, html.native [contenteditable], html.nat
 .acct-add{display:flex;align-items:center;gap:10px;width:100%;padding:12px;border-radius:12px;background:none;border:1px dashed rgba(255,255,255,.2);color:inherit;cursor:pointer;font:inherit;font-weight:700}.acct-add .ic{width:18px;height:18px}
 .acct-saved{margin:4px 0 14px}.acct-saved small{display:block;opacity:.6;font-size:12px}.acct-saved>small:last-child{text-align:center}
 .ta-own{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0 4px}.ta-pick{display:flex;align-items:center;gap:8px;padding:7px 12px 7px 7px;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--ink);font:inherit;font-weight:800;font-size:13px;cursor:pointer}.ta-pick span{width:26px;height:26px;border-radius:8px;display:grid;place-items:center}.ta-pick .ic{width:15px;height:15px}.ta-pick:hover{border-color:var(--muted)}.ta-pick.on{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent)}
+.pk-sub{margin:10px 0 2px;font-size:12px;font-weight:800;color:var(--muted)}.pk-sub small{font-weight:600;opacity:.8}
 </style>
 </head>
 <body>
@@ -10246,18 +10247,19 @@ function showServerSettings(s, tab, focus) {
     picks: () => {
       const cur = s.picksCfg || s.picks || null;
       const roles = (s.customRoles || []).filter(r => !r.bot && !(r.perms || []).length);
-      const d = { enabled: !!cur?.enabled || !!s.picks, title: cur?.title || 'Neyle ilgileniyorsun?', multi: cur ? cur.multi : true, options: (cur?.options || []).map(o => ({ ...o, roles: [...o.roles] })) };
+      const d = { enabled: !!cur?.enabled || !!s.picks, title: cur?.title || 'Neyle ilgileniyorsun?', multi: cur ? cur.multi : true, options: (cur?.options || []).map(o => ({ ...o, roles: [...o.roles], cats: [...(o.cats || [])] })) };
+      const cats = s.categories || [];
       const draw = () => {
-        main.innerHTML = `<div class="st-page"><h3>İlgi alanları</h3><p class="hint">Yeni gelen üye sunucuya girince neyle ilgilendiğini seçer, seçtiği seçeneğe bağlı roller ona verilir. Hangi odaları göreceğini o rollerin oda izinleri belirler: örneğin "Albion" odalarını sadece Albion rolüne açarsan, Albion'u seçmeyen o odaları görmez. Üye seçimini sonra sunucu menüsünden değiştirebilir.</p><p class="hint" style="color:var(--warn,#f5a524)">Bağladığın rolü her üye kendine verebilir. Kayıtla ya da yetkiliyle verilmesi gereken rolleri (örn. guild üyeliği) seçeneğe bağlama.</p>
+        main.innerHTML = `<div class="st-page"><h3>İlgi alanları</h3><p class="hint">Yeni gelen üye sunucuya girince neyle ilgilendiğini seçer, seçtiği seçeneğe bağlı roller ona verilir. Her seçeneğe <b>göreceği kategorileri</b> işaretle: o kategoriler sadece o seçeneği seçenlere görünür, gereken rol ve izinler kendiliğinden kurulur. Örneğin "Albion" seçeneğine Albion kategorilerini bağlarsan Albion'u seçmeyen onları görmez. Yöneticiler her şeyi görmeye devam eder. Üye seçimini sonra sunucu menüsünden değiştirebilir.</p><p class="hint" style="color:var(--warn,#f5a524)">Bağladığın rolü her üye kendine verebilir. Kayıtla ya da yetkiliyle verilmesi gereken rolleri (örn. guild üyeliği) seçeneğe bağlama.</p>
           <div class="st-field"><label class="switch">İlgi alanı seçimini aç<input type="checkbox" id="pk-on" ${d.enabled ? 'checked' : ''}></label></div>
           <div class="st-field"><label>Başlık</label><input class="field" id="pk-title" maxlength="80" value="${esc(d.title)}"></div>
           <div class="st-field"><label class="switch">Birden fazla seçilebilsin<input type="checkbox" id="pk-multi" ${d.multi ? 'checked' : ''}></label></div>
           <div class="st-field"><label>Seçenekler (${d.options.length}/10)</label>
-            ${roles.length ? '' : '<p class="hint">Önce Roller sekmesinden yetkisi olmayan bir rol oluştur (örn. "Rob Run"). Yetkili roller seçeneğe bağlanamaz.</p>'}
             ${d.options.map((o, i) => `<div class="pk-ed"><div class="pk-row"><input class="field" data-pe="${i}" maxlength="8" placeholder="🎮" value="${esc(o.emoji || '')}"><input class="field" data-pl="${i}" maxlength="40" placeholder="Seçenek adı (örn. Albion Online)" value="${esc(o.label || '')}"><button type="button" class="lrow" data-px="${i}" style="margin:0;flex:0 0 auto" aria-label="Seçeneği sil">${ic('x')}</button></div>
               <input class="field" data-pd="${i}" maxlength="80" placeholder="Kısa açıklama (isteğe bağlı)" value="${esc(o.desc || '')}" style="margin-top:8px">
-              <div class="pk-roles">${roles.map(r => `<label class="${o.roles.includes(r.id) ? 'on' : ''}"><input type="checkbox" data-pr="${i}" value="${esc(r.id)}" ${o.roles.includes(r.id) ? 'checked' : ''}><span style="color:${esc(r.color || 'inherit')}">●</span>${esc(r.name)}</label>`).join('')}</div></div>`).join('')}
-            ${d.options.length < 10 && roles.length ? `<button class="lrow" id="pk-add" style="margin:0">${ic('plus')}Seçenek ekle</button>` : ''}</div>
+              ${cats.length ? `<div class="pk-sub">Seçen kişinin göreceği kategoriler <small>(seçmeyen görmez)</small></div><div class="pk-roles">${cats.map(k => `<label class="${o.cats.includes(k.id) ? 'on' : ''}"><input type="checkbox" data-pc="${i}" value="${esc(k.id)}" ${o.cats.includes(k.id) ? 'checked' : ''}>📁 ${esc(k.name)}</label>`).join('')}</div>` : ''}
+              ${roles.length ? `<div class="pk-sub">Verilecek roller <small>(boş bırakırsan seçenek adıyla otomatik açılır)</small></div><div class="pk-roles">${roles.map(r => `<label class="${o.roles.includes(r.id) ? 'on' : ''}"><input type="checkbox" data-pr="${i}" value="${esc(r.id)}" ${o.roles.includes(r.id) ? 'checked' : ''}><span style="color:${esc(r.color || 'inherit')}">●</span>${esc(r.name)}</label>`).join('')}</div>` : ''}</div>`).join('')}
+            ${d.options.length < 10 ? `<button class="lrow" id="pk-add" style="margin:0">${ic('plus')}Seçenek ekle</button>` : ''}</div>
           <div class="st-field" style="display:flex;gap:8px"><button class="primary" id="pk-save" style="width:auto;padding:11px 22px">Kaydet</button>${d.options.length ? `<button class="lrow" id="pk-prev" style="margin:0">${ic('eye')}Önizle</button>` : ''}</div></div>`;
         const sync = () => {
           d.enabled = $('#pk-on').checked; d.title = $('#pk-title').value; d.multi = $('#pk-multi').checked;
@@ -10265,9 +10267,10 @@ function showServerSettings(s, tab, focus) {
           main.querySelectorAll('[data-pl]').forEach(x => d.options[+x.dataset.pl].label = x.value);
           main.querySelectorAll('[data-pd]').forEach(x => d.options[+x.dataset.pd].desc = x.value);
           d.options.forEach((o, i) => o.roles = [...main.querySelectorAll(`[data-pr="${i}"]:checked`)].map(x => x.value));
+          d.options.forEach((o, i) => o.cats = [...main.querySelectorAll(`[data-pc="${i}"]:checked`)].map(x => x.value));
         };
-        main.querySelectorAll('[data-pr]').forEach(x => x.onchange = () => x.closest('label').classList.toggle('on', x.checked));
-        if ($('#pk-add')) $('#pk-add').onclick = () => { sync(); d.options.push({ emoji: '', label: '', desc: '', roles: [] }); draw(); main.querySelector(`[data-pl="${d.options.length - 1}"]`)?.focus(); };
+        main.querySelectorAll('[data-pr],[data-pc]').forEach(x => x.onchange = () => x.closest('label').classList.toggle('on', x.checked));
+        if ($('#pk-add')) $('#pk-add').onclick = () => { sync(); d.options.push({ emoji: '', label: '', desc: '', roles: [], cats: [] }); draw(); main.querySelector(`[data-pl="${d.options.length - 1}"]`)?.focus(); };
         main.querySelectorAll('[data-px]').forEach(b => b.onclick = () => { sync(); d.options.splice(+b.dataset.px, 1); draw(); });
         $('#pk-save').onclick = () => { sync(); socket.emit('picksSave', { serverId: s.id, ...d }, done('İlgi alanları kaydedildi')); };
         if ($('#pk-prev')) $('#pk-prev').onclick = () => { sync(); showPicks({ ...s, myPicks: [], picks: { title: d.title || 'Neyle ilgileniyorsun?', multi: d.multi, options: d.options.filter(o => o.label.trim()).map((o, i) => ({ ...o, id: o.id || 'p' + i })) } }, true); picksShown.delete(s.id); $('#pk-ok').onclick = closeModal; };

@@ -2645,6 +2645,19 @@ function partnerStats(s) {
 
 // ---- İlgi alanı seçimi (Discord'daki "onboarding" gibi): üye katılınca ne ile ilgilendiğini seçer, seçeneğe bağlı roller verilir.
 // Odaların kimde görüneceğini rollerin oda izinleri belirler; burada sadece rol dağıtılır. Yetkisi olan roller seçeneğe bağlanamaz.
+// İlgi alanı → kategori bağlantısı izinlere yazılır: bağlı kategoride @everyone görmez, seçeneğin rolleri görür.
+// Kendi izni olan (kategoriyle eşitlenmemiş) odalara da aynısı yazılır. Bağlantı kalkınca sadece bizim eklediğimiz izinler geri alınır.
+function picksCatPerms(s, oldOpts, newOpts) {
+  const grants = opts => { const m = new Map(); for (const o of opts) for (const k of o.cats || []) { const st = m.get(k) || new Set(); for (const r of o.roles) st.add(r); m.set(k, st); } return m; };
+  const before = grants(oldOpts), after = grants(newOpts);
+  const targets = k => [(s.categories || []).find(c => c.id === k), ...(s.channels || []).filter(ch => ch.cat === k && !ch.sync)].filter(Boolean);
+  const setView = (x, who, v) => { x.perms ||= {}; const o = { ...(x.perms[who] || {}) }; if (v === undefined) delete o.view; else o.view = v; if (Object.keys(o).length) x.perms[who] = o; else delete x.perms[who]; };
+  for (const [k, rs] of before) for (const x of targets(k)) {
+    for (const r of rs) if (!after.get(k)?.has(r)) setView(x, r, undefined);
+    if (!after.has(k)) setView(x, '@everyone', undefined);
+  }
+  for (const [k, rs] of after) for (const x of targets(k)) { setView(x, '@everyone', false); for (const r of rs) setView(x, r, true); }
+}
 const pickRole = (s, id) => (s.customRoles || []).find(r => r.id === id && !r.bot && !r.perms?.length);
 const picksOut = s => s.picks?.enabled && s.picks.options?.length ? { title: s.picks.title || 'Neyle ilgileniyorsun?', multi: s.picks.multi !== false,
   options: s.picks.options.map(o => ({ id: o.id, emoji: o.emoji || '', label: o.label, desc: o.desc || '', roles: o.roles.filter(r => pickRole(s, r)) })) } : null;
@@ -8972,9 +8985,18 @@ io.on('connection', socket => {
       const roles = [...new Set((Array.isArray(o.roles) ? o.roles : []).map(String))].slice(0, 5);
       for (const rid of roles) { const r = pickRole(s, rid); if (!r) return cb({ error: `"${label}" seçeneğindeki rol bulunamadı ya da yetkili bir rol. Seçeneklere sadece yetkisi olmayan roller bağlanabilir.` });
         if (s.owner !== me && !(rankOf(s, me) > 1000 - s.customRoles.indexOf(r))) return cb({ error: `"${r.name}" rolü senin rolünden yukarıda, onu bağlayamazsın` }); }
-      if (!roles.length) return cb({ error: `"${label}" seçeneğine en az bir rol bağla` });
-      opts.push({ id: old.has(o.id) ? o.id : id(), emoji: clean(o.emoji, 8), label, desc: clean(o.desc, 80), roles });
+      // Bağlı kategoriler: seçeneği seçen bu kategorileri görür, seçmeyen görmez (rol yoksa seçenek adıyla otomatik açılır)
+      const cats = [...new Set((Array.isArray(o.cats) ? o.cats : []).map(String))].filter(k => (s.categories || []).some(c => c.id === k)).slice(0, 10);
+      if (!roles.length && cats.length) {
+        const ex = (s.customRoles || []).find(r => !r.bot && !r.perms?.length && tplKey(r.name) === tplKey(label));
+        if (ex) roles.push(ex.id);
+        else { if ((s.customRoles || []).length >= MAX_ROLES) return cb({ error: 'Rol sınırına ulaşıldı, yeni rol açılamadı' });
+          const r = { id: id(), name: label, color: '#99aab5', perms: [], hoist: false }; (s.customRoles ||= []).push(r); roles.push(r.id); }
+      }
+      if (!roles.length) return cb({ error: `"${label}" seçeneğine bir rol ya da en az bir kategori bağla` });
+      opts.push({ id: old.has(o.id) ? o.id : id(), emoji: clean(o.emoji, 8), label, desc: clean(o.desc, 80), roles, ...(cats.length ? { cats } : {}) });
     }
+    picksCatPerms(s, [...old.values()], opts);
     if (enabled && !opts.length) return cb({ error: 'En az bir seçenek ekle' });
     s.picks = { enabled: !!enabled, title: clean(title, 80) || 'Neyle ilgileniyorsun?', multi: multi !== false, options: opts };
     audit(s, me, 'İlgi alanı seçimini düzenledi', `${opts.length} seçenek${enabled ? '' : ' (kapalı)'}`); save(); pushServers(membersOf(s)); cb({ ok: true });
