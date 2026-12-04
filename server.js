@@ -1849,6 +1849,20 @@ const TEMPLATES = {
     welcome: { message: 'Topluluğumuza hoş geldin! Kuralları kabul ettikten sonra #kendini-tanıt odasında selam ver.', rules: ['Herkese saygılı ol, ayrımcılık ve nefret söylemi yok.', 'Spam, izinsiz reklam ve davet linki paylaşma.', 'Konuya uygun odayı kullan.', 'Moderatörlerin uyarılarına uy.'],
       channels: [['kendini-tanıt', 'Kendinden bahset'], ['genel', 'Ana sohbet'], ['öneriler', 'Fikirlerini paylaş']] } },
 };
+// Kanka'nın kendi şablonları mevcut sunucuya da uygulanabilir: Discord şablonuyla aynı biçime çevrilir (dcMerge kullanır)
+const TPL_NAMES = { arkadas: 'Arkadaş grubu', oyun: 'Oyun ekibi', robrun: 'Rob Run ailesi', albion: 'Albion guild\'i', okul: 'Okul / sınıf', topluluk: 'Topluluk' };
+function builtinConvert(key) {
+  const tpl = Object.hasOwn(TPL_NAMES, key) && TEMPLATES[key]; if (!tpl) return null;
+  const s = { customRoles: (tpl.roles || []).map(r => ({ id: id(), ...r, perms: [...(r.perms || [])] })), channels: [] };
+  for (const c of tpl.channels) {
+    const ch = { id: id(), name: c.n, type: c.v ? 'voice' : 'text' };
+    if (c.cat) ch.category = c.cat; if (c.ro) ch.readonly = true;
+    if (c.priv) { ch.private = true; ch.allow = s.customRoles.filter(r => c.priv.includes(r.name)).map(r => r.id); }
+    s.channels.push(ch);
+  }
+  migrateCats(s);
+  return { name: TPL_NAMES[key], roles: s.customRoles, categories: s.categories, channels: s.channels, afk: null, skipped: [], lockChannels: false, welcome: tpl.welcome || null };
+}
 const CATS = ['Oyun', 'Sohbet', 'Müzik', 'Eğitim', 'Yazılım', 'Anime', 'Film ve dizi', 'Spor', 'Sanat', 'Diğer'];
 // ---------- Discord şablonundan sunucu kurma ----------
 // discord.new/KOD linkindeki şablonu Discord'un açık API'sinden okur; odalar, kategoriler, roller ve izinler Kanka modeline çevrilir
@@ -2192,7 +2206,7 @@ const serverView = (s, viewer) => (s.customRoles ||= [], s.memberRoles ||= {}, s
   discoverable: !!s.discoverable, description: s.description || '', category: s.category || null,
   setup: viewer && s.owner === viewer ? setupOf(s) : null,
   afk: s.afk || null,
-  tplUndo: viewer && s.owner === viewer && s.tplUndo && Date.now() - s.tplUndo.t < TPL_UNDO_MS ? { t: s.tplUndo.t, channels: s.tplUndo.added.channels.length, categories: s.tplUndo.added.categories.length, roles: s.tplUndo.added.roles.length } : null,
+  tplUndo: viewer && (s.owner === viewer || can(s, viewer, 'administrator')) && s.tplUndo && Date.now() - s.tplUndo.t < TPL_UNDO_MS ? { t: s.tplUndo.t, channels: s.tplUndo.added.channels.length, categories: s.tplUndo.added.categories.length, roles: s.tplUndo.added.roles.length } : null,
   bot: viewer && can(s, viewer, 'manageServer') ? botCfg(s) : { added: !!s.bot?.added, mod: { on: botOn(s, 'mod') }, welcome: { on: botOn(s, 'welcome') }, ticket: { on: botOn(s, 'ticket'), askReason: s.bot?.ticket?.askReason !== false } },
   myTicketStaff: viewer ? isTicketStaff(s, viewer) : false, appCmds: cmdsFor(s, viewer),
   welcome: s.welcome || null, accepted: !s.welcome?.enabled || !!s.accepted?.[viewer] || s.owner === viewer,
@@ -8768,9 +8782,15 @@ io.on('connection', socket => {
     catch (e) { console.error('Şablon okunamadı', e); cb({ error: 'Şablon okunamadı, biraz sonra tekrar dene' }); }
   });
   // ----- Mevcut sunucuya şablon uygulama (sadece sahip) -----
-  const ownedServer = serverId => { const s = me && db.servers.find(x => x.id === serverId); return s && s.owner === me ? s : null; };
-  const tplLoad = async (serverId, link) => {
-    if (!ownedServer(serverId)) return { error: 'Şablonu sadece sunucu sahibi uygulayabilir' };
+  // Şablon uygulama / geri alma: sahip ya da "Yönetici" yetkisi olanlar
+  const ownedServer = serverId => { const s = me && db.servers.find(x => x.id === serverId); return s && (s.owner === me || can(s, me, 'administrator')) ? s : null; };
+  const tplLoad = async (serverId, link, builtin) => {
+    if (!ownedServer(serverId)) return { error: 'Şablonu sadece sunucu sahibi ve yöneticiler uygulayabilir' };
+    if (builtin) {
+      const c = builtinConvert(String(builtin)); if (!c) return { error: 'Şablon bulunamadı' };
+      const s = ownedServer(serverId); s.categories ||= []; s.customRoles ||= []; s.memberRoles ||= {};
+      return { s, code: 'kanka:' + builtin, c };
+    }
     const code = dcCode(link); if (!code) return { error: 'Geçerli bir şablon linki ya da kodu yaz' };
     if (limited('dctpl|' + me, 20, 600e3)) return { error: 'Çok fazla deneme, biraz bekle' };
     const t = await dcFetch(code); if (t.error) return t;
@@ -8778,16 +8798,19 @@ io.on('connection', socket => {
     s.categories ||= []; s.customRoles ||= []; s.memberRoles ||= {};
     return { s, code, c: dcConvert(t) };
   };
-  socket.on('tplPreview', async ({ serverId, link } = {}, cb = () => {}) => {
-    try { const r = await tplLoad(serverId, link); if (r.error) return cb(r); const m = dcMerge(r.s, r.c); cb({ name: r.c.name, ...m.diff, skipped: m.skipped }); }
+  socket.on('tplPreview', async ({ serverId, link, builtin } = {}, cb = () => {}) => {
+    try { const r = await tplLoad(serverId, link, builtin); if (r.error) return cb(r); const m = dcMerge(r.s, r.c); cb({ name: r.c.name, ...m.diff, skipped: m.skipped }); }
     catch (e) { console.error('Şablon önizlenemedi', e); cb({ error: 'Şablon okunamadı, biraz sonra tekrar dene' }); }
   });
-  socket.on('tplApply', async ({ serverId, link } = {}, cb = () => {}) => {
+  socket.on('tplApply', async ({ serverId, link, builtin } = {}, cb = () => {}) => {
     try {
-      const r = await tplLoad(serverId, link); if (r.error) return cb(r);
+      const r = await tplLoad(serverId, link, builtin); if (r.error) return cb(r);
       const { s, code, c } = r, m = dcMerge(s, c);
-      s.tplUndo = { t: Date.now(), code, customRoles: s.customRoles, categories: s.categories, channels: s.channels, afk: s.afk || null, lockChannels: !!s.lockChannels, added: m.added };
+      s.tplUndo = { t: Date.now(), code, customRoles: s.customRoles, categories: s.categories, channels: s.channels, afk: s.afk || null, lockChannels: !!s.lockChannels, added: m.added, welcome: s.welcome ? JSON.parse(JSON.stringify(s.welcome)) : null };
       Object.assign(s, { customRoles: m.roles, categories: m.categories, channels: m.channels, afk: m.afk });
+      // Kanka şablonunun karşılama ekranı: sunucuda açık bir karşılama yoksa kurulur
+      if (c.welcome && !s.welcome?.enabled) s.welcome = { enabled: true, message: c.welcome.message, rules: [...c.welcome.rules],
+        channels: c.welcome.channels.map(([n, d]) => ({ id: s.channels.find(ch => ch.name === n)?.id, desc: d })).filter(x => x.id) };
       if (m.lockChannels) s.lockChannels = true;
       audit(s, me, 'Şablon uyguladı', `${c.name} · ${m.added.channels.length} oda, ${m.added.categories.length} kategori, ${m.added.roles.length} rol eklendi`);
       pushSrv(s); cb({ ok: true });
@@ -8795,7 +8818,7 @@ io.on('connection', socket => {
   });
   socket.on('tplUndo', ({ serverId } = {}, cb = () => {}) => {
     const s = ownedServer(serverId), u = s?.tplUndo;
-    if (!s) return cb({ error: 'Sadece sunucu sahibi geri alabilir' });
+    if (!s) return cb({ error: 'Sadece sunucu sahibi ve yöneticiler geri alabilir' });
     if (!u || Date.now() - u.t > TPL_UNDO_MS) return cb({ error: 'Geri alınacak şablon yok' });
     const addedCh = new Set(u.added.channels), addedK = new Set(u.added.categories), addedR = new Set(u.added.roles);
     const now = new Set(s.channels.map(ch => ch.id)), oldIds = new Set(u.channels.map(ch => ch.id));
@@ -8817,6 +8840,7 @@ io.on('connection', socket => {
     for (const x of [...s.channels, ...s.categories]) for (const t in x.perms || {}) if (addedR.has(t)) delete x.perms[t];
     s.afk = u.afk && s.channels.some(ch => ch.id === u.afk.ch) ? u.afk : null;
     if (u.lockChannels) s.lockChannels = true; else delete s.lockChannels;
+    if ('welcome' in u) { if (u.welcome) s.welcome = u.welcome; else delete s.welcome; }
     for (const ch of gone) { delete db.messages[ch.id]; delete db.playlists[ch.id]; }
     if (gone.length) voiceKick(gone.map(ch => ch.id), null, 'Bulunduğun ses odası kaldırıldı');
     delete s.tplUndo;

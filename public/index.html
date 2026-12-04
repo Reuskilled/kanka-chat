@@ -6676,6 +6676,7 @@ html.native input, html.native textarea, html.native [contenteditable], html.nat
 .acct-x{background:none;border:0;color:inherit;opacity:.5;cursor:pointer;padding:6px;display:grid}.acct-x:hover{opacity:1}.acct-x .ic,.acct-ok .ic{width:16px;height:16px}.acct-ok{color:var(--accent,#d4ff00);display:grid}
 .acct-add{display:flex;align-items:center;gap:10px;width:100%;padding:12px;border-radius:12px;background:none;border:1px dashed rgba(255,255,255,.2);color:inherit;cursor:pointer;font:inherit;font-weight:700}.acct-add .ic{width:18px;height:18px}
 .acct-saved{margin:4px 0 14px}.acct-saved small{display:block;opacity:.6;font-size:12px}.acct-saved>small:last-child{text-align:center}
+.ta-own{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0 4px}.ta-pick{display:flex;align-items:center;gap:8px;padding:7px 12px 7px 7px;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--ink);font:inherit;font-weight:800;font-size:13px;cursor:pointer}.ta-pick span{width:26px;height:26px;border-radius:8px;display:grid;place-items:center}.ta-pick .ic{width:15px;height:15px}.ta-pick:hover{border-color:var(--muted)}.ta-pick.on{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent)}
 </style>
 </head>
 <body>
@@ -8306,29 +8307,42 @@ const taPreview = r => {
     <div class="dt-skip">${ic('info')}<span>Hiçbir şey silinmez, mesajlar ve üyelerin rolleri korunur. Güncellenecek oda ve rollerin izin ve ayarları şablondakiyle değişir.${r.skipped.length ? ' Aktarılmayacaklar: ' + r.skipped.map(esc).join(', ') + '.' : ''}</span></div></div>`;
 };
 function openTplApply(s) {
+  // Kanka'nın kendi şablonları (Albion guild'i, Rob Run ailesi…) ya da başka sunucunun şablon linki
+  const own = TPL_UI.filter(([k]) => !['bos', 'discord'].includes(k));
   modal(`<h3>Şablon uygula</h3><p class="hint">Şablondaki kategori, oda ve roller bu sunucuya eklenir. Adı aynı olanlar yeniden açılmaz, izin ve ayarları güncellenir.</p>
-    <input class="field" id="ta-link" maxlength="120" placeholder="Şablon linki ya da kodu" autocomplete="off" style="margin-top:10px"><div id="ta-prev"></div>
+    <div class="st-sec" style="margin-top:12px">Kanka şablonları</div>
+    <div class="ta-own">${own.map(([k, t, , icn, col]) => `<button type="button" class="ta-pick" data-k="${k}"><span style="background:${col}22;color:${col}">${ic(icn)}</span>${esc(t)}</button>`).join('')}</div>
+    <div class="st-sec">ya da şablon linki</div>
+    <input class="field" id="ta-link" maxlength="120" placeholder="Şablon linki ya da kodu" autocomplete="off" style="margin-top:6px"><div id="ta-prev"></div>
     <div class="rowb"><button id="mx">Vazgeç</button><button class="primary" id="ta-go" style="width:auto;padding:11px 22px" disabled>Uygula</button></div>`);
   $('#mx').onclick = () => showServerSettings(s, 'template');
-  let last = '', ok = '', tm;
+  let last = '', ok = null, tm;
+  const show = (key, arg) => {
+    last = key; ok = null; $('#ta-go').disabled = true;
+    $('#ta-prev').innerHTML = '<div class="dt-wait">Şablon okunuyor…</div>';
+    socket.emit('tplPreview', { serverId: s.id, ...arg }, r => {
+      if (!$('#ta-prev') || last !== key) return;
+      if (r.error) { last = ''; $('#ta-prev').innerHTML = `<div class="dt-err">${ic('alert')}${esc(r.error)}</div>`; return; }
+      $('#ta-prev').innerHTML = taPreview(r); ok = arg; $('#ta-go').disabled = !taCount(r.add) && !taCount(r.update);
+    });
+  };
   const load = () => {
     const inp = $('#ta-link'); if (!inp) return;
     const v = inp.value.trim();
-    if (!v) { last = ok = ''; $('#ta-prev').innerHTML = ''; $('#ta-go').disabled = true; return; }
-    if (v === last) return; last = v; ok = ''; $('#ta-go').disabled = true;
-    $('#ta-prev').innerHTML = '<div class="dt-wait">Şablon okunuyor…</div>';
-    socket.emit('tplPreview', { serverId: s.id, link: v }, r => {
-      if (!$('#ta-prev') || $('#ta-link').value.trim() !== v) return;
-      if (r.error) { last = ''; $('#ta-prev').innerHTML = `<div class="dt-err">${ic('alert')}${esc(r.error)}</div>`; return; }
-      $('#ta-prev').innerHTML = taPreview(r); ok = v; $('#ta-go').disabled = !taCount(r.add) && !taCount(r.update);
-    });
+    if (!v) { if (!last.startsWith('k:')) { last = ''; ok = null; $('#ta-prev').innerHTML = ''; $('#ta-go').disabled = true; } return; }
+    if ('l:' + v === last) return;
+    document.querySelectorAll('.ta-pick').forEach(b => b.classList.remove('on'));
+    show('l:' + v, { link: v });
   };
+  document.querySelectorAll('.ta-pick').forEach(b => b.onclick = () => {
+    document.querySelectorAll('.ta-pick').forEach(x => x.classList.toggle('on', x === b)); $('#ta-link').value = '';
+    show('k:' + b.dataset.k, { builtin: b.dataset.k });
+  });
   $('#ta-link').oninput = () => { clearTimeout(tm); tm = setTimeout(load, 500); };
   $('#ta-link').onblur = load;
-  $('#ta-go').onclick = () => { const v = ok; if (!v) return; confirmBox('Şablon bu sunucuya uygulansın mı? 24 saat içinde Sunucu ayarları → Şablon\'dan geri alabilirsin.', () => socket.emit('tplApply', { serverId: s.id, link: v }, r => {
+  $('#ta-go').onclick = () => { const arg = ok; if (!arg) return; confirmBox('Şablon bu sunucuya uygulansın mı? 24 saat içinde Sunucu ayarları → Şablon\'dan geri alabilirsin.', () => socket.emit('tplApply', { serverId: s.id, ...arg }, r => {
     if (r.error) return toast(r.error); toast('Şablon uygulandı. 24 saat içinde geri alabilirsin.'); setTimeout(() => showServerSettings(s, 'template'), 300);
   })); };
-  setTimeout(() => $('#ta-link')?.focus(), 30);
 }
 // ================= Keşfet 2.0 =================
 let discCat = null, discQ = '', discSort = 'rec', discOnlyNew = false, discBadged = false;
@@ -9649,7 +9663,7 @@ function showServerSettings(s, tab, focus) {
   const P = p => perm(s, p), mod = isMod(s, S.me);
   const tabs = [['general', 'Genel', 'gear', P('manageServer')], ['roles', 'Roller', 'tag', P('manageRoles')], ['channels', 'Odalar', 'hash', mod], ['members', 'Üyeler', 'users', !s.public && (P('manageRoles') || P('kick') || P('ban') || P('timeout'))],
     ['bot', 'Kanka Bot', 'shield', P('manageServer')], ['welcome', 'Hoş geldin', 'sparkle', P('manageServer')], ['picks', 'İlgi alanları', 'check', !s.public && P('manageServer') && P('manageRoles')], ['partner', 'Partner paneli', 'star', !s.public && !!s.partnerCamp], ['invites', 'Davetler', 'link', !s.public && P('manageServer')], ['security', 'Katılım güvenliği', 'lock', !s.public && P('manageServer')], ['apps', `Başvurular${s.appsWaiting ? ` · ${s.appsWaiting}` : ''}`, 'users', !s.public && mod && (!!s.gate?.approval || s.appsWaiting > 0)], ['discovery', 'Keşif', 'compass', !s.public && P('manageServer')],
-    ['template', 'Şablon', 'file', s.owner === S.me && P('manageServer')],
+    ['template', 'Şablon', 'file', s.owner === S.me || P('administrator')],
     ['badges', 'Rozetler', 'check', s.owner === S.me && !s.public && s.id !== 's1'],
     ['tag', 'Sunucu etiketi', 'tag', !!s.tagAllowed && (P('manageServer') || (s.public && S.siteAdmin))],
     ['levels', 'Seviyeler', 'trophy', !s.public && P('manageServer')],
@@ -10038,7 +10052,7 @@ function showServerSettings(s, tab, focus) {
     },
     template: () => {
       main.innerHTML = `<div class="st-page"><h3>Şablon</h3><p class="hint">Bir sunucunun kategori, oda, rol ve izin düzenini bu sunucuya taşırsın. Uygularken hiçbir şey silinmez; mesajlar ve üyelerin rolleri korunur.</p>
-        <div class="acc-tpl"><span><b>Şablon uygula</b>Şablon linkini ya da kodunu yapıştır; kategori, oda, rol ve izinler bu sunucuya eklenir. Adı aynı olanlar yeniden açılmaz, izin ve ayarları şablondakiyle güncellenir.</span><button class="btns2" id="sv-tpl">Şablon uygula</button></div>
+        <div class="acc-tpl"><span><b>Şablon uygula</b>Kanka şablonlarından birini (Albion guild'i, Rob Run ailesi…) seç ya da şablon linkini yapıştır; kategori, oda, rol ve izinler bu sunucuya eklenir. Adı aynı olanlar yeniden açılmaz, izin ve ayarları şablondakiyle güncellenir.</span><button class="btns2" id="sv-tpl">Şablon uygula</button></div>
         ${s.tplUndo ? `<div class="acc-tpl"><span><b>Son şablonu geri al</b>Şablonla eklenen ${s.tplUndo.channels} oda, ${s.tplUndo.categories} kategori ve ${s.tplUndo.roles} rol kaldırılır, güncellenenlerin eski hali geri gelir. ${new Date(s.tplUndo.t + 864e5).toLocaleString('tr', { weekday: 'long', hour: '2-digit', minute: '2-digit' })} saatine kadar.</span><button class="btns2" id="sv-tplu">Geri al</button></div>` : ''}
         <div class="st-sec">Nasıl çalışır?</div>
         <p class="hint" style="margin:0">Şablon uygulanınca odalar ve roller sunucuya eklenir; aynı adlı olanların izin ve ayarları güncellenir. Uygulamadan sonra 24 saat içinde geri alabilirsin; içine mesaj yazılmış odalar silinmez.</p></div>`;
