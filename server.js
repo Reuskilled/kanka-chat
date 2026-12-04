@@ -406,12 +406,12 @@ app.post('/eposta-iptal', (req, res) => {
   u.mailOff = Date.now(); save();
   res.send(secPage('Tamam, çıktın', 'Kanka Chat duyuru e-postalarını artık almayacaksın. Fikrini değiştirirsen <b>kankahq1@gmail.com</b> adresine yazman yeterli.'));
 });
-app.get('/api/yedek/:name', (req, res) => {
+app.get('/api/yedek/:name', async (req, res) => {
   const tok = String(req.headers.authorization || '').replace(/^Bearer\s+/i, ''), who = sessGet(tok);
   if (!who || !siteAdmin(who)) return res.status(403).json({ error: 'Yetkin yok' });
   if (limited('yedek|' + who, 30, 3600e3)) return res.status(429).json({ error: 'Çok fazla istek' });
   let name = req.params.name;
-  if (name === 'son') { backup(); name = backupList()[0]?.name; }
+  if (name === 'son') { await backup(); name = backupList()[0]?.name; }
   if (!name || !BACKUP_RE.test(name)) return res.status(404).json({ error: 'Yedek yok' });
   const f = path.join(BACKUPS, name); if (!fs.existsSync(f)) return res.status(404).json({ error: 'Yedek yok' });
   db.backupLog = { ...(db.backupLog || {}), download: { at: Date.now(), by: who, name, via: String(req.headers['x-kanka-via'] || 'web').slice(0, 20) } }; save();
@@ -528,7 +528,7 @@ const SQLITE_OK = (() => { try { require('node:sqlite'); return true; } catch { 
 app.get('/api/surum', (req, res) => {
   let sha = null;
   try { sha = JSON.parse(fs.readFileSync(path.join(DATA_DIR, 'guncelleme.json'), 'utf8')).sha; } catch {}
-  res.json({ surum: sha ? sha.slice(0, 7) : 'yerel', baslama: STARTED, bildirim: pushStats, node: process.version, sqlite: SQLITE_OK, kayit: saveSummary(), masaustu: { sunulan: (() => { try { return fs.readFileSync(path.join(__dirname, 'indir', '.surum'), 'utf8').trim(); } catch { return null; } })(), kullanilan48s: deskVersions() } });
+  res.json({ surum: sha ? sha.slice(0, 7) : 'yerel', baslama: STARTED, bildirim: pushStats, node: process.version, sqlite: SQLITE_OK, kayit: saveSummary(), satirDeposu: typeof rows === 'object' && rows.on ? { goruntuMs: rows.lastSnapMs, goruntuMB: rows.lastSnapMB, yakalanan: rows.caught, sonGoruntu: rows.snapAt } : null, masaustu: { sunulan: (() => { try { return fs.readFileSync(path.join(__dirname, 'indir', '.surum'), 'utf8').trim(); } catch { return null; } })(), kullanilan48s: deskVersions() } });
 });
 const artCache = new Map();
 async function albumArt(title, artist) {
@@ -787,7 +787,10 @@ const MSG_DB_FILE = path.join(DATA_DIR, 'mesajlar.db');
 const MSG_SNAP_EVERY = 10 * 60e3, MSG_TOUCH_KEEP = 60e3;
 const msgRaw = db.messages; // gerçek nesne (Proxy'siz). Sadece OKUYAN toplu işler (okunmamış sayacı, DM listesi, istatistik, dışa aktarma) bunu kullanır; yazan kod db.messages kullanmalı ki değişiklik SQLite'a gitsin
 const msgTouched = new Map(), msgDeleted = new Set(); // kanal -> son erişim zamanı · silinen kanallar
-let msgDb = null, msgQ = null, msgSnapJson = null, msgSnapAt = 0, lastStamp = 0;
+let msgDb = null, msgQ = null, msgSnapJson = null, msgSnapAt = 0, lastStamp = 0, bootSnapAt = 0, bootOurs = true;
+// Satır deposuna giren koleksiyonlar (her kayıt ayrı satır). Geri kalan küçük ayarlar tek satır ('_', 'rest').
+const ROW_DICTS = ['users', 'sessions', 'sessAt', 'sessMeta', 'files', 'e2e', 'groups', 'playlists', 'apps', 'codes', 'resets'];
+const ROW_SKIP = new Set(['messages', 'servers', 'msgSnapAt', 'msgWrittenAt', ...ROW_DICTS]);
 {
   const snapAt = +db.msgSnapAt || 0, wrote = +db.msgWrittenAt || 0;
   delete db.msgSnapAt; delete db.msgWrittenAt;
@@ -797,7 +800,9 @@ let msgDb = null, msgQ = null, msgSnapJson = null, msgSnapAt = 0, lastStamp = 0;
     m.exec('PRAGMA journal_mode=WAL; PRAGMA synchronous=NORMAL; PRAGMA busy_timeout=2000;'
       + 'CREATE TABLE IF NOT EXISTS kanal (ch TEXT PRIMARY KEY, data TEXT NOT NULL, at INTEGER NOT NULL);'
       + 'CREATE TABLE IF NOT EXISTS silinen (ch TEXT PRIMARY KEY, at INTEGER NOT NULL);'
-      + 'CREATE TABLE IF NOT EXISTS bilgi (k TEXT PRIMARY KEY, v TEXT NOT NULL);');
+      + 'CREATE TABLE IF NOT EXISTS bilgi (k TEXT PRIMARY KEY, v TEXT NOT NULL);'
+      + 'CREATE TABLE IF NOT EXISTS satir (t TEXT NOT NULL, k TEXT NOT NULL, v TEXT NOT NULL, at INTEGER NOT NULL, PRIMARY KEY (t, k)) WITHOUT ROWID;'
+      + 'CREATE TABLE IF NOT EXISTS silinen_satir (t TEXT NOT NULL, k TEXT NOT NULL, at INTEGER NOT NULL, PRIMARY KEY (t, k)) WITHOUT ROWID;');
     // data.json'u en son bu sürüm mü yazdı? Her yazımdan sonra dosyanın boyutu ve zamanı SQLite'a not edilir.
     // Eski bir sürüm (geri dönüş yapılmış) sonradan yazdıysa bunlar tutmaz: data.json daha yenidir, SQLite'taki kopyalar atılır.
     let st = null; try { st = fs.statSync(dbLoadedFrom || DATA_FILE); } catch {}
@@ -806,15 +811,41 @@ let msgDb = null, msgQ = null, msgSnapJson = null, msgSnapAt = 0, lastStamp = 0;
     // data.json bozulup .bak/yedekten kurtarıldıysa SQLite'taki daha yeni kopyalar tam tersine çok değerli: hepsi üstüne konur.
     // Yazımla not arasında kapanılmışsa dosyadaki damga nottakinden yenidir (eski sürüm damgaya dokunmaz, olduğu gibi bırakır).
     const ours = dbLoadedFrom && dbLoadedFrom !== DATA_FILE ? true : same || (!!wrote && !!mark && wrote > (mark.stamp || 0));
-    if (!ours && (m.prepare('SELECT COUNT(*) n FROM kanal').get().n || m.prepare('SELECT COUNT(*) n FROM silinen').get().n)) {
+    bootOurs = ours;
+    if (!ours && (m.prepare('SELECT COUNT(*) n FROM kanal').get().n || m.prepare('SELECT COUNT(*) n FROM silinen').get().n || m.prepare('SELECT COUNT(*) n FROM satir').get().n || m.prepare('SELECT COUNT(*) n FROM silinen_satir').get().n)) {
       console.log('mesajlar.db: data.json başka bir sürümce yazılmış, SQLite kopyası yenileniyor');
-      m.exec('DELETE FROM kanal; DELETE FROM silinen;');
+      m.exec('DELETE FROM kanal; DELETE FROM silinen; DELETE FROM satir; DELETE FROM silinen_satir;');
     } else if (ours) {
       let n = 0, d = 0;
       for (const r of m.prepare('SELECT ch, data FROM kanal WHERE at > ?').all(snapAt)) { try { msgRaw[r.ch] = JSON.parse(r.data); n++; } catch (e) { console.error('mesajlar.db okunamadı:', r.ch, e.message); } }
       for (const r of m.prepare('SELECT ch FROM silinen WHERE at > ?').all(snapAt)) { delete msgRaw[r.ch]; d++; }
       if (n || d) console.log(`mesajlar.db: ${n} kanal güncellendi, ${d} kanal silindi (data.json görüntüsünden sonraki değişiklikler)`);
+      // Üyeler, sunucular, oturumlar…: data.json görüntüsünden sonra değişen satırlar (aşağıdaki "Satır deposu").
+      // Günlük, sadece data.json'u en son satır deposunu bilen sürüm yazdıysa geçerlidir: arada eski bir sürüm çalışıp data.json'u
+      // yazdıysa (geri dönüş) günlükteki eski satırlar o sürümün yaptığı değişikliklerin üstüne yazılmasın diye atılır.
+      const base = (() => { try { return m.prepare("SELECT v FROM bilgi WHERE k = 'satirTaban'").get()?.v || null; } catch { return null; } })();
+      const rowsValid = dbLoadedFrom && dbLoadedFrom !== DATA_FILE ? true : !!base && String(wrote) === base;
+      if (!rowsValid && (m.prepare('SELECT COUNT(*) n FROM satir').get().n || m.prepare('SELECT COUNT(*) n FROM silinen_satir').get().n)) {
+        console.log('mesajlar.db: satır günlüğü bu data.json\'a ait değil (arada başka bir sürüm yazmış), atılıyor');
+        m.exec('DELETE FROM satir; DELETE FROM silinen_satir;');
+      }
+      let rn = 0, rd = 0, order = null;
+      if (rowsValid) for (const r of m.prepare('SELECT t, k, v FROM satir WHERE at > ?').all(snapAt)) {
+        try {
+          const v = JSON.parse(r.v); rn++;
+          if (r.t === '_' && r.k === 'rest') { for (const key of Object.keys(db)) if (!ROW_SKIP.has(key)) delete db[key]; Object.assign(db, v); }
+          else if (r.t === '_' && r.k === 'servers.order') order = v;
+          else if (r.t === 'servers') { const i = db.servers.findIndex(x => x.id === r.k); if (i >= 0) db.servers[i] = v; else db.servers.push(v); }
+          else (db[r.t] ||= {})[r.k] = v;
+        } catch (e) { console.error('mesajlar.db satırı okunamadı:', r.t, r.k, e.message); }
+      }
+      if (rowsValid) for (const r of m.prepare('SELECT t, k FROM silinen_satir WHERE at > ?').all(snapAt)) {
+        rd++; if (r.t === 'servers') db.servers = db.servers.filter(x => x.id !== r.k); else if (db[r.t]) delete db[r.t][r.k];
+      }
+      if (Array.isArray(order)) { const by = new Map(db.servers.map(x => [x.id, x])); db.servers = [...order.map(i => by.get(i)).filter(Boolean), ...db.servers.filter(x => !order.includes(x.id))]; }
+      if (rn || rd) console.log(`mesajlar.db: ${rn} satır güncellendi, ${rd} satır silindi (üyeler, sunucular, oturumlar)`);
     }
+    bootSnapAt = snapAt;
     if (process.env.KANKA_SQLITE !== '0') {
       msgDb = m;
       msgQ = {
@@ -823,6 +854,13 @@ let msgDb = null, msgQ = null, msgSnapJson = null, msgSnapAt = 0, lastStamp = 0;
         del: m.prepare('DELETE FROM kanal WHERE ch = ?'),
         tomb: m.prepare('INSERT INTO silinen (ch, at) VALUES (?, ?) ON CONFLICT(ch) DO UPDATE SET at = excluded.at'),
         mark: m.prepare("INSERT INTO bilgi (k, v) VALUES ('json', ?) ON CONFLICT(k) DO UPDATE SET v = excluded.v"),
+        rowUp: m.prepare('INSERT INTO satir (t, k, v, at) VALUES (?, ?, ?, ?) ON CONFLICT(t, k) DO UPDATE SET v = excluded.v, at = excluded.at'),
+        rowUnTomb: m.prepare('DELETE FROM silinen_satir WHERE t = ? AND k = ?'),
+        rowDel: m.prepare('DELETE FROM satir WHERE t = ? AND k = ?'),
+        rowTomb: m.prepare('INSERT INTO silinen_satir (t, k, at) VALUES (?, ?, ?) ON CONFLICT(t, k) DO UPDATE SET at = excluded.at'),
+        rowPrune: m.prepare('DELETE FROM satir WHERE at < ?'),
+        rowTombPrune: m.prepare('DELETE FROM silinen_satir WHERE at < ?'),
+        rowBase: m.prepare("INSERT INTO bilgi (k, v) VALUES ('satirTaban', ?) ON CONFLICT(k) DO UPDATE SET v = excluded.v"),
       };
       // Eski kayıtları temizle: tam görüntüye girmiş silme işaretleri artık gereksiz
       m.prepare('DELETE FROM silinen WHERE at < ?').run(Date.now() - 7 * 864e5);
@@ -927,26 +965,240 @@ function ensureOwners() {
 ensureOwners();
 for (const u of Object.values(db.users)) delete u.manual; // elle etkinlik kaldırıldı
 
-// ---------- Günlük yedek: sıkıştırılmış kopya, son 14 gün saklanır ----------
-let lastBackup = null;
-function backup(force) {
+
+// ---------- Satır deposu (SQLite): üyeler, sunucular, oturumlar, dosyalar, gruplar… ----------
+// Eskiden her kayıtta bütün veri JSON'a çevrilip data.json'a yazılıyordu: 10 bin üyede 100+ MB, her kayıtta yarım saniyeden fazla donma.
+// Şimdi değişen her şey Proxy ile takip edilir; kayıtta sadece değişen satırlar mesajlar.db'ye yazılır (milisaniyeler).
+// data.json yine her zaman eksiksiz bir kopyadır: 10 dakikada bir parça parça (sunucuyu dondurmadan) ve kapanırken baştan yazılır.
+// Açılışta data.json okunur, üstüne ondan sonra değişen satırlar SQLite'tan uygulanır (yukarıdaki mesaj deposu bloğu).
+// Takipten kaçan bir değişiklik olsa bile (Proxy'siz bir yoldan yazılan nesne) 10 dakikalık tam görüntü onu yakalar ve SQLite'a da yazar.
+// Kapatmak için: KANKA_SQLITE=0 (her kayıtta tam data.json, eski yöntem).
+const SNAP_EVERY = +process.env.KANKA_SNAP_MS || 10 * 60e3;
+const rows = { on: false, dirty: new Map(), del: new Map(), cache: new Map(), restDirty: false, orderDirty: false, restJson: null, orderJson: null, snapAt: 0, snapBusy: null, caught: 0, lastSnapMs: 0, lastSnapMB: 0 };
+let dbRaw = db;
+const PRX = new WeakMap(), RAW = new WeakMap(); // nesne -> proxy · proxy -> nesne
+const isPlain = v => v !== null && typeof v === 'object' && (Array.isArray(v) || Object.getPrototypeOf(v) === Object.prototype || Object.getPrototypeOf(v) === null);
+const unwrap = v => (v !== null && typeof v === 'object' && RAW.get(v)) || v;
+const rowCache = t => { let c = rows.cache.get(t); if (!c) rows.cache.set(t, c = new Map()); return c; };
+function rowMark(t, k) {
+  if (t === '_rest') { rows.restDirty = true; return; }
+  let st = rows.dirty.get(t); if (!st) rows.dirty.set(t, st = new Set()); st.add(k);
+  rows.del.get(t)?.delete(k);
+}
+function rowGone(t, k) { let st = rows.del.get(t); if (!st) rows.del.set(t, st = new Set()); st.add(k); rows.dirty.get(t)?.delete(k); }
+// İç içe nesneler: içlerinde bir şey değişince ait oldukları satır "değişti" olarak işaretlenir
+function deep(obj, t, k) {
+  if (RAW.has(obj)) return obj;
+  let p = PRX.get(obj); if (p) return p;
+  p = new Proxy(obj, {
+    get(o, key, r) { const v = Reflect.get(o, key, r); return isPlain(v) ? deep(v, t, k) : v; },
+    set(o, key, v) { o[key] = unwrap(v); rowMark(t, k); return true; },
+    deleteProperty(o, key) { delete o[key]; rowMark(t, k); return true; },
+    defineProperty(o, key, d) { const ok = Reflect.defineProperty(o, key, 'value' in d ? { ...d, value: unwrap(d.value) } : d); rowMark(t, k); return ok; },
+  });
+  PRX.set(obj, p); RAW.set(p, obj); return p;
+}
+function dictProxy(obj, t) {
+  const p = new Proxy(obj, {
+    get(o, key, r) { const v = Reflect.get(o, key, r); return typeof key === 'string' && isPlain(v) ? deep(v, t, key) : v; },
+    set(o, key, v) { o[key] = unwrap(v); if (typeof key === 'string') rowMark(t, key); return true; },
+    deleteProperty(o, key) { const had = Object.hasOwn(o, key); delete o[key]; if (had && typeof key === 'string') rowGone(t, key); return true; },
+    defineProperty(o, key, d) { const ok = Reflect.defineProperty(o, key, 'value' in d ? { ...d, value: unwrap(d.value) } : d); if (typeof key === 'string') rowMark(t, key); return ok; },
+  });
+  RAW.set(p, obj); return p;
+}
+function serversProxy(arr) {
+  const p = new Proxy(arr, {
+    get(o, key, r) { const v = Reflect.get(o, key, r); return isPlain(v) && typeof v.id === 'string' ? deep(v, 'servers', v.id) : v; },
+    set(o, key, v) { const x = unwrap(v); o[key] = x; rows.orderDirty = true; if (x && typeof x === 'object' && typeof x.id === 'string') rowMark('servers', x.id); return true; },
+    deleteProperty(o, key) { delete o[key]; rows.orderDirty = true; return true; },
+  });
+  RAW.set(p, arr); return p;
+}
+const restKeys = () => Object.keys(dbRaw).filter(k => !ROW_SKIP.has(k));
+const restObj = () => { const o = {}; for (const k of restKeys()) o[k] = dbRaw[k]; return o; };
+function installRows() {
+  dbRaw = db;
+  for (const t of ROW_DICTS) if (dbRaw[t] && typeof dbRaw[t] === 'object' && !Array.isArray(dbRaw[t])) dbRaw[t] = dictProxy(unwrap(dbRaw[t]), t);
+  dbRaw.servers = serversProxy(unwrap(dbRaw.servers || []).map(unwrap));
+  db = new Proxy(dbRaw, {
+    get(o, key, r) { const v = Reflect.get(o, key, r); return typeof key === 'string' && !ROW_SKIP.has(key) && isPlain(v) ? deep(v, '_rest', '') : v; },
+    set(o, key, v) {
+      const x = unwrap(v);
+      if (key === 'servers') { o.servers = serversProxy((Array.isArray(x) ? x : []).map(unwrap)); rows.orderDirty = true; for (const sv of o.servers) if (sv?.id) rowMark('servers', sv.id); return true; }
+      if (ROW_DICTS.includes(key)) {
+        const plainObj = x && typeof x === 'object' ? x : {};
+        const old = o[key] ? Object.keys(o[key]) : [];
+        o[key] = dictProxy(plainObj, key);
+        for (const k of old) if (!Object.hasOwn(plainObj, k)) rowGone(key, k);
+        for (const k of Object.keys(plainObj)) rowMark(key, k);
+        return true;
+      }
+      if (key === 'messages') { o[key] = v; return true; }
+      o[key] = x; rows.restDirty = true; return true;
+    },
+    deleteProperty(o, key) { delete o[key]; if (ROW_DICTS.includes(key)) rowCache(key).forEach((_, k) => rowGone(key, k)); else rows.restDirty = true; return true; },
+  });
+  rows.on = true; rows.snapAt = Date.now();
+}
+// Bekleyen değişen satırları SQLite'a yaz (tek işlem). Döndürür: yazılan satır sayısı
+function rowsPersist() {
+  if (!rows.on || !msgDb) return 0;
+  if (!rows.dirty.size && !rows.del.size && !rows.restDirty && !rows.orderDirty) return 0;
+  const now = Date.now(), Q = msgQ; let n = 0;
+  if (process.env.KANKA_TEST_DUMP === '1') { const tot = [...rows.dirty.values()].reduce((p, x) => p + x.size, 0); if (tot > 300) console.log('çok satır:', [...rows.dirty].map(([t, x]) => t + '=' + x.size).join(' '), new Error().stack.split('\n').slice(2, 4).join(' | ')); }
+  let byId = null; const srv = id => (byId ||= new Map(unwrap(dbRaw.servers).map(x => [x.id, x]))).get(id);
+  msgDb.exec('BEGIN');
   try {
-    if (!fs.existsSync(DATA_FILE)) return null;
-    fs.mkdirSync(BACKUPS, { recursive: true });
-    const name = `data-${new Date().toISOString().slice(0, 10)}.json.gz`, f = path.join(BACKUPS, name);
-    if (force || !fs.existsSync(f)) {
-      if (saveTimer || dbDirty || dbWriting || msgDb) { writeDbNow(); dbDirty = false; }
-      const gz = zlib.gzipSync(fs.readFileSync(DATA_FILE), { level: 9 });
-      readDbFile(DATA_FILE); // bozuk veriyi yedeğe koyma
-      fs.writeFileSync(f + '.tmp', gz); fs.renameSync(f + '.tmp', f);
-      console.log('Yedek alındı:', name, Math.round(gz.length / 1024) + ' KB');
-      if (!force) mailBackup(f, name).catch(() => {});
+    for (const [t, st] of rows.dirty) {
+      const c = rowCache(t), src = t === 'servers' ? null : unwrap(dbRaw[t]);
+      for (const k of st) {
+        const v = t === 'servers' ? srv(k) : src?.[k];
+        if (v === undefined) { if (c.has(k) || t !== 'servers') { Q.rowDel.run(t, k); Q.rowTomb.run(t, k, now); c.delete(k); } continue; }
+        const j = JSON.stringify(v); if (j === undefined || c.get(k) === j) continue;
+        Q.rowUp.run(t, k, j, now); Q.rowUnTomb.run(t, k); c.set(k, j); n++;
+      }
+      st.clear();
     }
-    const all = fs.readdirSync(BACKUPS).filter(n => BACKUP_RE.test(n)).sort();
-    for (const old of all.slice(0, Math.max(0, all.length - 14))) fs.unlinkSync(path.join(BACKUPS, old));
-    lastBackup = { name, at: Date.now() };
-    return name;
-  } catch (e) { console.error('Yedek alınamadı', e.message); return null; }
+    for (const [t, st] of rows.del) { for (const k of st) { Q.rowDel.run(t, k); Q.rowTomb.run(t, k, now); rowCache(t).delete(k); n++; } st.clear(); }
+    if (rows.orderDirty) {
+      rows.orderDirty = false;
+      const ids = unwrap(dbRaw.servers).filter(x => x && typeof x.id === 'string').map(x => x.id), oj = JSON.stringify(ids);
+      if (oj !== rows.orderJson) {
+        rows.orderJson = oj; Q.rowUp.run('_', 'servers.order', oj, now); n++;
+        const live = new Set(ids), c = rowCache('servers');
+        for (const id of ids) if (!c.has(id)) { const j = JSON.stringify(srv(id)); Q.rowUp.run('servers', id, j, now); Q.rowUnTomb.run('servers', id); c.set(id, j); n++; }
+        for (const id of [...c.keys()]) if (!live.has(id)) { Q.rowDel.run('servers', id); Q.rowTomb.run('servers', id, now); c.delete(id); n++; }
+      }
+    }
+    if (rows.restDirty) { rows.restDirty = false; const j = JSON.stringify(restObj()); if (j !== rows.restJson) { rows.restJson = j; Q.rowUp.run('_', 'rest', j, now); n++; } }
+    msgDb.exec('COMMIT');
+  } catch (e) { try { msgDb.exec('ROLLBACK'); } catch {} throw e; }
+  return n;
+}
+// data.json tam görüntüsü. Her satır taze olarak JSON'a çevrilir ve önbellekle karşılaştırılır: takipten kaçan bir değişiklik varsa
+// SQLite'a da yazılır (güvenlik ağı). Eşzamansız sürüm ~8 ms'lik parçalarla çalışır, arada sunucu diğer işlere bakar.
+function* snapPieces(snapAt, stamp, caught) {
+  const rest = restObj();
+  const head = JSON.stringify({ ...rest, msgSnapAt: snapAt, msgWrittenAt: stamp });
+  yield head.slice(0, -1) + (head.length > 2 ? ',' : '');
+  for (const t of ROW_DICTS) {
+    const src = unwrap(dbRaw[t]); if (!src || typeof src !== 'object') continue;
+    const c = rowCache(t); let first = true;
+    yield JSON.stringify(t) + ':{';
+    for (const k of Object.keys(src)) {
+      const j = JSON.stringify(src[k]); if (j === undefined) continue;
+      if (c.has(k) && c.get(k) !== j) { caught.n++; caught.keys.push(t + '/' + k); caught.rows.push([t, k, j]); }
+      c.set(k, j);
+      yield (first ? '' : ',') + JSON.stringify(k) + ':' + j; first = false;
+    }
+    yield '},';
+  }
+  { const c = rowCache('servers'); let first = true; yield '"servers":[';
+    for (const sv of unwrap(dbRaw.servers)) { const j = JSON.stringify(sv); if (j === undefined) continue;
+      if (sv && typeof sv.id === 'string') { if (c.has(sv.id) && c.get(sv.id) !== j) { caught.n++; caught.keys.push('servers/' + sv.id); caught.rows.push(['servers', sv.id, j]); } c.set(sv.id, j); }
+      yield (first ? '' : ',') + j; first = false; }
+    yield '],'; }
+  { let first = true; yield '"messages":{';
+    for (const ch of Object.keys(msgRaw)) { const j = JSON.stringify(msgRaw[ch]); if (j === undefined) continue; yield (first ? '' : ',') + JSON.stringify(ch) + ':' + j; first = false; }
+    yield '}}'; }
+}
+// Tam görüntü sırasında takipten kaçmış bulunan satırlar: SQLite günlüğüne de yaz (tek işlem)
+function caughtSave(caught) {
+  if (!msgDb || !caught.rows.length) return;
+  const now = Date.now();
+  msgDb.exec('BEGIN');
+  try { for (const [t, k, j] of caught.rows) { msgQ.rowUp.run(t, k, j, now); msgQ.rowUnTomb.run(t, k); } msgDb.exec('COMMIT'); }
+  catch (e) { try { msgDb.exec('ROLLBACK'); } catch {} console.error('yakalanan satırlar yazılamadı:', e.message); }
+}
+async function snapshotAsync() {
+  if (!rows.on) return;
+  if (rows.snapBusy) return rows.snapBusy;
+  rows.snapBusy = (async () => {
+    const t0 = performance.now(); let work = 0;
+    try {
+      try { msgPersist(); } catch (e) { console.error('mesajlar.db yazılamadı:', e.message); }
+      rowsPersist();
+      const snapAt = Date.now(); lastStamp = Math.max(Date.now(), lastStamp + 1); const stamp = lastStamp, gen = syncGen;
+      const caught = { n: 0, keys: [], rows: [] };
+      const fh = await fs.promises.open(TMP_ASYNC, 'w'); let size = 0;
+      try {
+        let buf = [], bl = 0, slice = performance.now();
+        for (const piece of snapPieces(snapAt, stamp, caught)) {
+          buf.push(piece); bl += piece.length;
+          if (bl > 4 << 20) { const b = buf.join(''); buf = []; bl = 0; size += b.length; await fh.write(b); }
+          if (performance.now() - slice > 8) { work += performance.now() - slice; await new Promise(r => setImmediate(r)); slice = performance.now(); if (gen !== syncGen) throw new Error('vazgeçildi'); }
+        }
+        work += performance.now() - slice;
+        caughtSave(caught);
+        const b = buf.join(''); size += b.length; await fh.write(b); await fh.sync();
+      } finally { await fh.close(); }
+      if (gen !== syncGen) return; // bu arada senkron bir tam yazım oldu
+      try { await fs.promises.copyFile(DATA_FILE, BAK_FILE); } catch {}
+      for (let tries = 0; ; tries++) { try { await fs.promises.rename(TMP_ASYNC, DATA_FILE); break; } catch (e) { if (tries >= 5) throw e; await new Promise(r => setTimeout(r, 40)); } }
+      msgSnapAt = snapAt; msgMarkJson(stamp); rows.snapAt = snapAt;
+      if (msgDb) { msgQ.rowBase.run(String(stamp)); msgQ.rowPrune.run(snapAt); msgQ.rowTombPrune.run(snapAt); } // görüntüye giren satırlar artık gereksiz
+      rows.caught += caught.n; rows.lastSnapMs = Math.round(work); rows.lastSnapMB = Math.round(size / 1e5) / 10;
+      if (caught.n) console.warn(`Tam görüntü: takipten kaçan ${caught.n} değişiklik yakalandı ve kaydedildi (${caught.keys.slice(0, 5).join(', ')})`);
+    } catch (e) { if (e.message !== 'vazgeçildi') console.error('Tam görüntü yazılamadı:', e.message); }
+    finally { rows.snapBusy = null; }
+  })();
+  return rows.snapBusy;
+}
+// Senkron tam görüntü: kapanırken ve kurtarmadan sonra (her şey diske inmeden süreç bitmesin)
+function snapshotSync() {
+  try { msgPersist(); } catch (e) { console.error('mesajlar.db yazılamadı:', e.message); }
+  try { rowsPersist(); } catch (e) { console.error('satırlar yazılamadı:', e.message); }
+  const snapAt = Date.now(); lastStamp = Math.max(Date.now(), lastStamp + 1); const stamp = lastStamp;
+  syncGen++; const caught = { n: 0, keys: [], rows: [] };
+  const fd = fs.openSync(TMP_FILE, 'w');
+  try {
+    let buf = [], bl = 0;
+    for (const piece of snapPieces(snapAt, stamp, caught)) { buf.push(piece); bl += piece.length; if (bl > 4 << 20) { fs.writeSync(fd, buf.join('')); buf = []; bl = 0; } }
+    fs.writeSync(fd, buf.join('')); fs.fsyncSync(fd);
+  } finally { fs.closeSync(fd); }
+  caughtSave(caught);
+  if (fs.existsSync(DATA_FILE)) { try { fs.copyFileSync(DATA_FILE, BAK_FILE); } catch {} }
+  let tries = 0;
+  for (;;) { try { fs.renameSync(TMP_FILE, DATA_FILE); break; } catch (e) { if (++tries > 5) throw e; const t = Date.now() + 40; while (Date.now() < t); } }
+  msgSnapAt = snapAt; msgMarkJson(stamp); rows.snapAt = snapAt;
+  if (msgDb) { msgQ.rowBase.run(String(stamp)); msgQ.rowPrune.run(snapAt); msgQ.rowTombPrune.run(snapAt); }
+  rows.caught += caught.n;
+}
+if (msgDb && process.env.KANKA_SATIR !== '0') {
+  installRows(); console.log('Satır deposu açık: kayıtta sadece değişenler yazılır, data.json 10 dakikada bir');
+}
+setInterval(() => { if (rows.on && Date.now() - rows.snapAt > SNAP_EVERY) snapshotAsync(); }, 30e3).unref();
+// Sadece testte: SIGUSR2 → bellekteki her şeyi data.dump.json'a yaz (SQLite günlüğünün eksiksizliğini doğrulamak için)
+if (process.env.KANKA_TEST_DUMP === '1') process.on('SIGUSR2', () => { try { fs.writeFileSync(path.join(DATA_DIR, 'data.dump.json'), JSON.stringify(db)); console.log('dump yazıldı'); } catch (e) { console.error('dump', e.message); } });
+setInterval(() => { if (rows.on && (rows.dirty.size || rows.del.size || rows.restDirty || rows.orderDirty)) save(); }, 20e3).unref(); // save() çağrılmayan bir değişiklik de en geç 20 sn'de yazılsın
+
+// ---------- Günlük yedek: sıkıştırılmış kopya, son 14 gün saklanır ----------
+let lastBackup = null, backupBusy = null;
+// Yedek akışla sıkıştırılır: büyük veride sunucuyu dondurmaz. Satır deposu açıksa önce taze bir tam görüntü yazılır.
+function backup(force) {
+  if (backupBusy) return backupBusy;
+  backupBusy = (async () => {
+    try {
+      if (!fs.existsSync(DATA_FILE)) return null;
+      fs.mkdirSync(BACKUPS, { recursive: true });
+      const name = `data-${new Date().toISOString().slice(0, 10)}.json.gz`, f = path.join(BACKUPS, name);
+      if (force || !fs.existsSync(f)) {
+        if (rows.on) await snapshotAsync();
+        else { if (saveTimer || dbDirty || dbWriting || msgDb) { writeDbNow(); dbDirty = false; } readDbFile(DATA_FILE); } // bozuk veriyi yedeğe koyma
+        await require('stream/promises').pipeline(fs.createReadStream(DATA_FILE), zlib.createGzip({ level: 6 }), fs.createWriteStream(f + '.tmp'));
+        await fs.promises.rename(f + '.tmp', f);
+        console.log('Yedek alındı:', name, Math.round(fs.statSync(f).size / 1024) + ' KB');
+        if (!force) mailBackup(f, name).catch(() => {});
+      }
+      const all = fs.readdirSync(BACKUPS).filter(n => BACKUP_RE.test(n)).sort();
+      for (const old of all.slice(0, Math.max(0, all.length - 14))) fs.unlinkSync(path.join(BACKUPS, old));
+      lastBackup = { name, at: Date.now() };
+      return name;
+    } catch (e) { console.error('Yedek alınamadı', e.message); return null; }
+    finally { backupBusy = null; }
+  })();
+  return backupBusy;
 }
 // Her gün yedeğin bir kopyası yöneticinin e-postasına gider (e-posta çalışıyorsa); 20 MB üstü gönderilmez
 async function mailBackup(f, name) {
@@ -1088,6 +1340,7 @@ let saveTimer = null, saveFails = 0, syncGen = 0, dbDirty = false, dbWriting = f
 // Atomik yazım: yarım kalan bir yazım asla data.json'u bozamaz
 function writeDbNow() {
   clearTimeout(saveTimer); saveTimer = null;
+  if (rows.on) { try { snapshotSync(); saveFails = 0; } catch (e) { saveFails++; console.error('Kayıt yazılamadı (' + saveFails + '):', e.message); setTimeout(save, Math.min(30e3, 1000 * saveFails)); } return; }
   try {
     try { msgPersist(); } catch (e) { console.error('mesajlar.db yazılamadı:', e.message); }
     const txt = dbJson(true), stamp = lastStamp;
@@ -1123,6 +1376,17 @@ const loopLag = { ort: 0, max: 0 };
 const saveDelay = () => lastSaveCost > 60 ? 3000 : lastSaveCost > 25 ? 1500 : 300;
 async function writeDbAsync() {
   saveTimer = null;
+  if (rows.on) { // satır deposu: sadece değişen satırlar SQLite'a (data.json 10 dakikada bir, parça parça)
+    dbDirty = false;
+    const t0 = performance.now(), nCh = msgTouched.size;
+    try { msgPersist(); } catch (e) { console.error('mesajlar.db yazılamadı:', e.message); }
+    const t1 = performance.now(); let n = 0;
+    try { n = rowsPersist(); saveFails = 0; } catch (e) { saveFails++; dbDirty = true; console.error('Kayıt yazılamadı (' + saveFails + '):', e.message); }
+    saveStat({ sqlite: t1 - t0, json: performance.now() - t1, kanal: nCh, satir: n, mb: rows.lastSnapMB, tam: false }); lastSaveCost = performance.now() - t0;
+    if (Date.now() - rows.snapAt > SNAP_EVERY) snapshotAsync();
+    if (dbDirty && !saveTimer) saveTimer = setTimeout(writeDbAsync, Math.min(30e3, 1000 * saveFails));
+    return;
+  }
   if (dbWriting) { dbDirty = true; return; }
   dbWriting = true; dbDirty = false;
   const gen = syncGen;
@@ -1149,10 +1413,19 @@ function save() {
   saveTimer = setTimeout(writeDbAsync, saveDelay());
 }
 // Kapanırken bekleyen değişiklikleri senkron yaz (süren asenkron yazım yarım kalsa da data.json hep sağlam kalır)
-const flushDb = () => { if (saveTimer || dbDirty || dbWriting) { writeDbNow(); dbDirty = false; } };
+let finalFlushed = false;
+const flushDb = () => {
+  if (rows.on) { // kapanış: data.json eksiksiz yazılsın (eski bir sürüme dönülse bile hiçbir şey eksik kalmasın)
+    if (finalFlushed && !rows.dirty.size && !rows.del.size && !rows.restDirty && !rows.orderDirty && !msgTouched.size && !msgDeleted.size) return;
+    writeDbNow(); dbDirty = false; finalFlushed = true; return;
+  }
+  if (saveTimer || dbDirty || dbWriting) { writeDbNow(); dbDirty = false; }
+};
 for (const sig of ['SIGINT', 'SIGTERM', 'SIGHUP', 'SIGBREAK']) { try { process.on(sig, () => { if (typeof gracefulShutdown === 'function') gracefulShutdown(sig); else { flushDb(); process.exit(0); } }); } catch {} }
 process.on('exit', flushDb);
 if (dbRecovered) { try { fs.unlinkSync(DATA_FILE); } catch {} writeDbNow(); } // kurtarılan veriyi hemen sağlam dosyaya yaz (bozuk kopya .bozuk-… olarak saklandı)
+// data.json'u bu kopya yazmadıysa (ilk geçiş, elle kopyalama, eski sürümden dönüş) hemen tam görüntü al: sonraki açılışlar SQLite günlüğüne güvenebilsin
+if (rows.on && !bootOurs && !dbRecovered) { const t = Date.now(); writeDbNow(); console.log(`İlk tam görüntü yazıldı (${Date.now() - t} ms)`); }
 setTimeout(() => backup(), 5000); setInterval(backup, 60 * 60e3);
 
 // ---------- Yardımcılar ----------
@@ -1208,7 +1481,7 @@ const PEFFECTS_PISAGO = ['cat_midnight', 'kitsune_cyber', 'sakura_moon', 'ghost_
 const NAME_BANNERS = ['cyberlime', 'embers', 'magma', 'frostbite', 'deepsea', 'thunder', 'nebula', 'eclipse', 'prism', 'sakura', 'goldsilk'];
 const NAME_BANNERS_SOON = ['gecekedi', 'kitsune', 'sakuramoon', 'minikhayalet', 'kankaasit', 'ikizkoi', 'altinas', 'kozmik', 'korcelik', 'yinyang', 'gunesay', 'buzalev', 'isikgolge', 'zamancark']; // şimdilik sadece pisago'da aktif (yakında mağazada)
 const SOCIALS = ['instagram', 'tiktok', 'youtube', 'x', 'twitch', 'steam', 'spotify'];
-const kurucuOk = u => Object.values(db.users).filter(x => (x.createdAt || 0) < (u.createdAt || 0)).length < 100;
+const kurucuOk = u => earlierCount(u.createdAt || 0) < 100;
 const frameOk = (u, f) => f === 'none' || (FRAMES_SOON.includes(f) ? isPisago(u.name) : (f in FRAMES && (f === 'kurucu' ? kurucuOk(u) : level(u.xp) >= FRAMES[f])));
 const effectOk = (u, ef) => !ef || ef === 'none' || PEFFECTS.includes(ef) || (PEFFECTS_PISAGO.includes(ef) ? isPisago(u.name) : (PEFFECTS_OWNER.includes(ef) && staffRank(u.name) === 'owner'));
 const nameBannerOk = (u, nb) => !nb || nb === 'none' || NAME_BANNERS.includes(nb) || (NAME_BANNERS_SOON.includes(nb) && isPisago(u.name));
@@ -2743,16 +3016,40 @@ const AWARDS = ['avci'];
 // Katılım sırası: Claude ve bot hesapları sayılmaz; kayıt tarihi olmayan eski hesaplar en başta, kendi kayıt sıralarıyla
 const joinOrder = () => Object.values(db.users).filter(x => x.name !== 'Claude' && x.name !== BOT_NAME && !x.bot).map((x, i) => [x, i]).sort((a, b) => (a[0].createdAt || 0) - (b[0].createdAt || 0) || a[1] - b[1]).map(([x]) => x.name);
 // Beta Tester sıra numarası (1-300): kayıt sırası, gizlenmişse gönderilmez
-let betaOrderCache = { n: -1, list: [] }, badgeStatsCache = null;
+let badgeStatsCache = null;
+// Katılım sırası önbelleği. Eskiden her kullanıcının rozeti için bütün liste yeniden sıralanıyordu (kullanıcı sayısının karesi kadar iş):
+// 10 bin kişide kullanıcı listesini hazırlamak sunucuyu dakikalarca kilitliyordu. Sıra en fazla 15 sn'de bir, kişi sayısı değişince yeniden hesaplanır;
+// yeni kayıtta hemen yenilenir (joinReset).
+let joinCache = { at: 0, n: -1, rank: new Map(), cAt: [] };
+function joinInfo() {
+  const now = Date.now();
+  if (now - joinCache.at > 15e3) {
+    const n = Object.keys(db.users).length;
+    if (n !== joinCache.n || now - joinCache.at > 600e3) {
+      const order = joinOrder();
+      joinCache = { at: now, n, rank: new Map(order.map((x, i) => [x, i])), cAt: Object.values(db.users).map(x => x.createdAt || 0).sort((a, b) => a - b) };
+    } else joinCache.at = now;
+  }
+  return joinCache;
+}
+const joinReset = () => { joinCache.at = 0; joinCache.n = -1; };
+// Kendisinden önce kayıt olmuş kişi sayısı (ikili arama)
+function earlierCount(t) { const a = joinInfo().cAt; let lo = 0, hi = a.length; while (lo < hi) { const m = (lo + hi) >> 1; if (a[m] < t) lo = m + 1; else hi = m; } return lo; }
 function betaNoOf(u) {
   if ((u.hideBadges || []).includes('beta')) return undefined;
-  const cnt = Object.keys(db.users).length;
-  if (betaOrderCache.n !== cnt) betaOrderCache = { n: cnt, list: joinOrder() };
-  const i = betaOrderCache.list.indexOf(u.name); return i >= 0 && i < 300 ? i + 1 : undefined;
+  const i = joinInfo().rank.get(u.name) ?? -1; return i >= 0 && i < 300 ? i + 1 : undefined;
+}
+// Sunucu sahipliğinden gelen rozetler: her kullanıcı için bütün sunucuları taramak yerine (kullanıcı × sunucu) 2 sn'lik önbellek
+let ownerFlagsC = { at: 0, m: new Map() };
+function ownerFlags() {
+  if (Date.now() - ownerFlagsC.at < 2000) return ownerFlagsC.m;
+  const m = new Map();
+  for (const s of (typeof unwrap === 'function' ? unwrap(db.servers) : db.servers)) { if (!s?.owner) continue; const f = (s.public ? 0 : 1) | (s.badges?.partner ? 2 : 0) | (s.badges?.yildiz ? 4 : 0); if (f) m.set(s.owner, (m.get(s.owner) || 0) | f); }
+  ownerFlagsC = { at: Date.now(), m }; return m;
 }
 function badgesOf(u) {
   if (u.bot) return AWARDS.filter(k => u.awards?.[k]); // botlar otomatik rozet almaz, sadece ekibin elle verdikleri
-  const order = joinOrder(), idx = order.indexOf(u.name);
+  const idx = joinInfo().rank.get(u.name) ?? -1;
   const b = [];
   if (idx >= 0 && idx < 100) b.push('erken');
   if (idx >= 0 && idx < 300) b.push('beta');
@@ -2761,10 +3058,11 @@ function badgesOf(u) {
   if ((u.msgs || u.xp || 0) >= 1000) b.push('efsane');
   if ((u.xoxWins || 0) >= 3) b.push('xox');
   if ((u.streak?.best || 0) >= 7) b.push('seri7');
-  if (db.servers.some(s => s.owner === u.name && !s.public)) b.push('kurucu');
+  const own = ownerFlags().get(u.name) || 0;
+  if (own & 1) b.push('kurucu');
   if (u.mobilOncu) b.push('mobil');
-  if (db.servers.some(s => s.owner === u.name && s.badges?.partner)) b.push('partner');
-  if (db.servers.some(s => s.owner === u.name && s.badges?.yildiz)) b.push('yildiz');
+  if (own & 2) b.push('partner');
+  if (own & 4) b.push('yildiz');
   if ((u.friends || []).length >= 5) b.push('sosyal');
   if (u.onb?.rewarded) b.push('caylak');
   if (staffRank(u.name)) b.unshift('ekip');
@@ -3337,7 +3635,7 @@ function postMessage(me, chId, p = {}) {
   const hr = new Date().getHours(); if (hr >= 0 && hr < 5) u.night = true;
   save();
   io.to(chId).emit('message', { channelId: chId, msg });
-  io.to('user:' + me).emit('users', allUsers());
+  pushUsers(); // XP değişti: sadece değişen kişiler gider (eskiden her mesajda bütün kullanıcı listesi gönderiliyordu; 10 bin kişide mesaj başına onlarca MB)
 
   if (level(u.xp) > before) pushUsers();
 
@@ -4822,7 +5120,7 @@ function arenaFinish(L) {
   for (const n of rank) { addXp(n, n === rank[0] && !o.draw ? 30 : 10, 'arena', null, null); STAT.me(n, 'ar:' + E.ad + ':o'); if (n === rank[0] && !o.draw) STAT.me(n, 'ar:' + E.ad + ':w'); }
   L.state = 'end'; L.res = { rank, draw: !!o.draw, delta, forfeit: o.forfeit || null, why: o.why || null }; L.rematch = []; L.endAt = Date.now();
   save(); arenaPush(L); arenaPushCh(L.ch); arenaCardUpdate(L);
-  for (const n of rank) io.to('user:' + n).emit('users', allUsers());
+  pushUsers();
 }
 function arenaStart(L) {
   const E = ARENA_GAMES[L.game];
@@ -5793,7 +6091,7 @@ io.on('connection', socket => {
   socket.emit('build', build); if (buildParts) socket.emit('buildParts', buildParts);
   // Eski sayfa (büyük güncellemeden önce açılmış) yenile uyarısını bilmiyor: ona birkaç kez yazılı haber ver.
   // Yeni sayfalar bağlanınca 'yeniIstemci' der; demeyenler eski sayfadır.
-  socket.on('yeniIstemci', () => { socket.data.yeni = true; });
+  socket.on('yeniIstemci', () => { socket.data.yeni = true; socket.join('up2'); }); // telefon uygulaması da (ilk sürümünden beri) fark güncellemelerini işliyor: bütün listeyi tekrar tekrar indirmesin
   for (const ms of [6e3, 4 * 60e3, 12 * 60e3]) setTimeout(() => { if (socket.connected && online.has(socket.id) && !socket.data.yeni && buildParts?.major) socket.emit('toast', '🎉 Büyük güncelleme geldi: Kanka Arena (sesli odada oyunlar), ses paneli ve yıl özeti! Görmek için sayfayı yenile. Telefonda uygulamayı kapatıp yeniden aç.'); }, ms);
   const ip = clientIp(socket.handshake.address, socket.handshake.headers['x-forwarded-for'], socket.handshake.headers['cf-connecting-ip']);
   const devRaw = socket.handshake.auth?.d, dH = typeof devRaw === 'string' && /^[a-z0-9-]{16,64}$/i.test(devRaw) ? idH('d|' + devRaw) : null, iH = ip && ip !== 'bilinmiyor' ? idH('i|' + ip) : null;
@@ -5856,7 +6154,7 @@ io.on('connection', socket => {
     const w = limited('reg|' + ip, 5, 3600e3);
     if (w) return cb({ error: `Bu bağlantıdan çok fazla hesap açıldı. ${Math.ceil(w / 60)} dakika sonra tekrar dene.` });
     const salt = crypto.randomBytes(16).toString('hex');
-    db.users[name] = { name, email, terms: { v: 1, at: Date.now() }, color: COLORS[Object.keys(db.users).length % COLORS.length], salt, hash: hashPw(password, salt), xp: 0, createdAt: Date.now(), avatar: pickPresetAv(), onb: {} }; uidOf(db.users[name]);
+    joinReset(); db.users[name] = { name, email, terms: { v: 1, at: Date.now() }, color: COLORS[Object.keys(db.users).length % COLORS.length], salt, hash: hashPw(password, salt), xp: 0, createdAt: Date.now(), avatar: pickPresetAv(), onb: {} }; uidOf(db.users[name]);
     const sr = cleanSrc(src); if (sr) db.users[name].src = sr;
     db.users[name].dob = String(dob); db.users[name].birthday = String(dob).slice(5); if (age < 18) db.users[name].guardian = { at: Date.now(), v: 1, where: 'kayit' }; // tam tarih gizli tutulur; profilde sadece gün-ay (istersen kaldırabilirsin)
     { const iv = clean(invite, 40).split(/[=/]/).pop(), sv = iv && findInvite(iv)?.s; if (sv) db.users[name].via = { srv: sv.id, name: clean(sv.name, 40) }; else if (gate.code) db.users[name].via = { code: 1 }; } // hangi reklamdan / kelimeden geldi (ilk ziyaret)
@@ -6246,10 +6544,10 @@ io.on('connection', socket => {
     save(); cb({ ok: true, sent: out });
   });
   socket.on('adminSec', (cb = () => {}) => { if (!SA(cb)) return; cb({ log: (db.secLog || []).slice(0, 100) }); });
-  socket.on('adminBackup', ({ now, mail, pulled } = {}, cb = () => {}) => {
+  socket.on('adminBackup', async ({ now, mail, pulled } = {}, cb = () => {}) => {
     if (pulled) { if (siteAdmin(me)) { db.backupLog = { ...(db.backupLog || {}), desktop: { at: Date.now(), by: me, dir: clean(pulled.dir, 200), name: clean(pulled.name, 80) } }; save(); } return cb({ ok: true }); }
     if (!SA(cb)) return;
-    if (now) backup(true);
+    if (now) await backup(true);
     if (typeof mail === 'boolean') { db.backupCfg = { ...(db.backupCfg || {}), mail }; save(); }
     cb({ list: backupList().slice(0, 14), recovered: dbRecovered, log: db.backupLog || {}, mailOn: db.backupCfg?.mail !== false, mailReady: !!mailCfg?.ok });
   });

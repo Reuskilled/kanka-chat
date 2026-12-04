@@ -65,7 +65,8 @@ const ok = (cond, msg) => { console.log((cond ? 'GEÇTİ  ' : 'HATALI ') + msg);
   await stop('SIGKILL');
   await start(); t = await texts();
   ok(t.includes('eski-surumde-yazildi'), 'D: geri dönüşte eski sürümde yazılan mesaj kaybolmadı');
-  ok(/başka bir sürümce yazılmış/.test(proc.out), 'D: eski SQLite kopyası algılanıp yenilendi');
+  // Eski sürüm mesaj deposunu bilmiyorsa SQLite kopyası yenilenir; biliyorsa (işaretini kendisi günceller) günlüğü zaten doğrudur
+  if (!fs.readFileSync(path.join(OLD, 'server.js'), 'utf8').includes('mesajlar.db')) ok(/başka bir sürümce yazılmış/.test(proc.out), 'D: eski SQLite kopyası algılanıp yenilendi');
   await stop();
 
   // E: KANKA_SQLITE=0
@@ -73,6 +74,34 @@ const ok = (cond, msg) => { console.log((cond ? 'GEÇTİ  ' : 'HATALI ') + msg);
   j = JSON.parse(fs.readFileSync(path.join(D, 'data.json'), 'utf8'));
   ok(j.messages.c1.some(m => m.text === 'json-modu') && !j.msgSnapAt, 'E: KANKA_SQLITE=0 iken data.json her kayıtta tam yazılıyor');
   await start(); t = await texts(); ok(t.includes('json-modu'), 'E: tekrar SQLite moduna geçince veri yerinde'); await stop();
+  // F: satır deposu (üyeler): profil değişikliği zorla kapatmadan sonra SQLite günlüğünden geri gelmeli
+  const meOf = r => r.user?.name === 'testci' ? r.user : (Array.isArray(r.users) ? r.users : Object.values(r.users || {})).find(u => u.name === 'testci');
+  const login = async () => { const so = await conn(); const r = await emit(so, 'login', { name: 'testci', password: 'gizli123' }); return { so, r }; };
+  await start();
+  ok(/Satır deposu açık/.test(proc.out), 'F: satır deposu açık');
+  let L = await login(); ok(!!meOf(L.r), 'F: (kontrol) girişte kendi bilgimiz geliyor');
+  await emit(L.so, 'updateProfile', { bio: 'satir-1' }); const sv = await emit(L.so, 'createServer', { name: 'Satir Sunucu' }); await sleep(900); L.so.close();
+  await stop('SIGKILL');
+  j = JSON.parse(fs.readFileSync(path.join(D, 'data.json'), 'utf8'));
+  ok(j.users.testci.bio !== 'satir-1', 'F: (kontrol) data.json görüntüsünde son değişiklik yok — 10 dk aralık');
+  await start(); L = await login();
+  ok(meOf(L.r)?.bio === 'satir-1', 'F: zorla kapatmadan sonra profil SQLite günlüğünden geri geldi');
+  ok((L.r.servers || []).some(x => x.name === 'Satir Sunucu'), 'F: zorla kapatmadan sonra yeni sunucu geri geldi');
+  ok(/satır güncellendi/.test(proc.out), 'F: açılışta satırlar uygulandı (günlük)');
+  L.so.close();
+
+  // G: yeni → eski → yeni: eski sürümde yapılan profil değişikliği, günlükteki daha eski satırla ezilmemeli
+  L = await login(); await emit(L.so, 'updateProfile', { bio: 'yeni-surumde' }); await sleep(900); L.so.close(); await stop('SIGKILL');
+  await start(OLD); L = await login(); await emit(L.so, 'updateProfile', { bio: 'eski-surumde' }); await sleep(1200); L.so.close(); await stop('SIGKILL');
+  await start(); L = await login();
+  ok(meOf(L.r)?.bio === 'eski-surumde', 'G: geri dönüşte eski sürümdeki değişiklik korunmuş (günlük eski satırla ezmedi)');
+  L.so.close(); await stop();
+
+  // H: KANKA_SQLITE=0 ile geri dönüş: zorla kapatmadan sonra günlük yine uygulanmalı
+  await start(); L = await login(); await emit(L.so, 'updateProfile', { bio: 'json-donus' }); await sleep(900); L.so.close(); await stop('SIGKILL');
+  await start(APP, { KANKA_SQLITE: '0' }); L = await login();
+  ok(meOf(L.r)?.bio === 'json-donus', 'H: KANKA_SQLITE=0 açılışında günlükteki son değişiklik uygulandı');
+  L.so.close(); await stop();
   console.log('veri klasörü:', D);
   process.exit();
 })().catch(async e => { console.error('TEST ÇÖKTÜ', e); try { console.log(proc.out.slice(-1500)); await stop('SIGKILL'); } catch {} process.exit(1); });
