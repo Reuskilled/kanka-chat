@@ -6678,6 +6678,7 @@ html.native input, html.native textarea, html.native [contenteditable], html.nat
 .acct-saved{margin:4px 0 14px}.acct-saved small{display:block;opacity:.6;font-size:12px}.acct-saved>small:last-child{text-align:center}
 .ta-own{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0 4px}.ta-pick{display:flex;align-items:center;gap:8px;padding:7px 12px 7px 7px;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--ink);font:inherit;font-weight:800;font-size:13px;cursor:pointer}.ta-pick span{width:26px;height:26px;border-radius:8px;display:grid;place-items:center}.ta-pick .ic{width:15px;height:15px}.ta-pick:hover{border-color:var(--muted)}.ta-pick.on{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent)}
 .pk-sub{margin:10px 0 2px;font-size:12px;font-weight:800;color:var(--muted)}.pk-sub small{font-weight:600;opacity:.8}
+#members .label .ricon{margin:0 3px 0 0;font-size:12px;vertical-align:-1px}#members .label .ricon img{width:14px;height:14px;vertical-align:-2px}.msg .ricon img,.wname+.ricon img{width:16px;height:16px;vertical-align:-3px}
 </style>
 </head>
 <body>
@@ -7053,7 +7054,8 @@ function roleNameHTML(s, n, txt) {
   const fx = s && roleFxOf(s, n); if (!fx || (!fx.c2 && !fx.font)) return esc(txt);
   return `<span class="rfx${fx.font ? ' nsf-' + fx.font : ''}${fx.c2 ? ' rgrad' : ''}"${fx.c2 ? ` style="--r1:${fx.c1};--r2:${fx.c2}"` : ''}>${esc(txt)}</span>`;
 }
-const roleIconHTML = (s, n) => { const v = roleIconOf(s, n); if (!v) return ''; const m = /^:([a-z0-9_]+):$/.exec(v);
+const roleIconHTML = (s, n) => roleIconValHTML(s, roleIconOf(s, n));
+const roleIconValHTML = (s, v) => { if (!v) return ''; const m = /^:([a-z0-9_]+):$/.exec(v);
   if (m) return s?.emojis?.[m[1]] && pk(s, 'roleEmoji') ? `<span class="ricon"><img src="${esc(s.emojis[m[1]])}" alt="${esc(v)}"></span>` : '';
   return `<span class="ricon">${esc(v)}</span>`; };
 const hexMix = (a, b, t) => '#' + [1, 3, 5].map(i => Math.round(parseInt(a.slice(i, i + 2), 16) * (1 - t) + parseInt(b.slice(i, i + 2), 16) * t).toString(16).padStart(2, '0')).join('');
@@ -12823,7 +12825,7 @@ function msgHTML(m, prev) {
   const reacts = Object.entries(m.reactions || {}).filter(([e]) => m.kind !== 'match' || !['👏', '🔥', '💀', '😂'].includes(e)).map(([e, us]) => reactionHTML(e, m.id, us)).join('');
   const tools = `<div class="tools"><button data-emo="${m.id}" title="Tepki ver" aria-label="Tepki ver">${ic('smile')}</button><button data-reply="${m.id}" title="Yanıtla" aria-label="Yanıtla">${ic('reply')}</button><button data-more="${m.id}" title="Diğer" aria-label="Diğer">${ic('more')}</button></div>`;
   return day + `<div class="row ${mine ? 'own' : ''} ${cont ? 'cont' : ''} ${m.replyTo ? 'reply' : ''}" data-id="${m.id}" data-au="${esc(m.author || '')}">${av(m.author)}<span class="gtime">${hm(m.time)}</span>
-    <div class="col">${m.inter ? interTag(m) : ''}${m.pinned ? `<div class="pinned-tag">${ic('pin')} Sabitlendi</div>` : ''}${m.fwd ? `<div class="fwd-tag">${ic('forward')}<span><b>${esc(m.fwd.author || 'Bilinmeyen')}</b> tarafından iletildi</span></div>` : ''}${m.replyTo ? `<div class="rref" data-jump="${m.replyTo.id}" title="Mesaja git"><span class="mini" style="background:${userColor(m.replyTo.author)}">${avInner(m.replyTo.author)}</span><b style="color:${(S.view === 'server' && roleColor(S.server, m.replyTo.author)) || userColor(m.replyTo.author)}">@${esc(dn(m.replyTo.author))}</b><span class="txt">${esc(mdPlain(m.replyTo.text))}</span></div>` : ''}${!cont ? `<div class="who" style="color:${(S.view === 'server' && roleColor(S.server, m.author)) || userColor(m.author)}"><span class="wname">${S.view === 'server' ? roleNameHTML(S.server, m.author, dn(m.author)) : styledNameHTML(dn(m.author), S.users[m.author]?.nameStyle)}</span>${botTag(m.author)}${srvTag(m.author)}${S.view === 'server' ? badge(roleOf(S.server, m.author)) : ''}${lvl}${m.xfrom ? `<span class="xfrom" title="Takip edilen duyuru">${ic('megaphone')}${esc(m.xfrom.server)} · #${esc(m.xfrom.channel)}</span>` : ''}<span class="t">${m.scheduled ? ic('clock') + ' ' : ''}${whenTxt(m.time)}</span></div>` : ''}${body}${reacts ? `<div class="reacts">${reacts}</div>` : ''}</div>${tools}</div>`;
+    <div class="col">${m.inter ? interTag(m) : ''}${m.pinned ? `<div class="pinned-tag">${ic('pin')} Sabitlendi</div>` : ''}${m.fwd ? `<div class="fwd-tag">${ic('forward')}<span><b>${esc(m.fwd.author || 'Bilinmeyen')}</b> tarafından iletildi</span></div>` : ''}${m.replyTo ? `<div class="rref" data-jump="${m.replyTo.id}" title="Mesaja git"><span class="mini" style="background:${userColor(m.replyTo.author)}">${avInner(m.replyTo.author)}</span><b style="color:${(S.view === 'server' && roleColor(S.server, m.replyTo.author)) || userColor(m.replyTo.author)}">@${esc(dn(m.replyTo.author))}</b><span class="txt">${esc(mdPlain(m.replyTo.text))}</span></div>` : ''}${!cont ? `<div class="who" style="color:${(S.view === 'server' && roleColor(S.server, m.author)) || userColor(m.author)}"><span class="wname">${S.view === 'server' ? roleNameHTML(S.server, m.author, dn(m.author)) : styledNameHTML(dn(m.author), S.users[m.author]?.nameStyle)}</span>${S.view === 'server' ? roleIconHTML(S.server, m.author) : ''}${botTag(m.author)}${srvTag(m.author)}${S.view === 'server' ? badge(roleOf(S.server, m.author)) : ''}${lvl}${m.xfrom ? `<span class="xfrom" title="Takip edilen duyuru">${ic('megaphone')}${esc(m.xfrom.server)} · #${esc(m.xfrom.channel)}</span>` : ''}<span class="t">${m.scheduled ? ic('clock') + ' ' : ''}${whenTxt(m.time)}</span></div>` : ''}${body}${reacts ? `<div class="reacts">${reacts}</div>` : ''}</div>${tools}</div>`;
 }
 
 // ================= Uçtan uca şifreleme (DM ve grup DM) =================
@@ -13571,12 +13573,12 @@ function renderMembers() {
     }
     const o = S.online.has(n), r = roleOf(srv, n), u = S.users[n];
     const rc = roleColor(srv, n), nb = nbOf(u);
-    return `<div class="mem ${o ? '' : 'off'}${nb ? ' has-nb nb-' + nb : ''}" data-n="${esc(n)}">${nb ? nbLayers(nb) : ''}${av(n, o)}<div class="info"><span class="${r !== 'member' ? 'role-' + r : ''}" ${rc ? `style="color:${rc}"` : ''}><span class="mem-nm">${roleNameHTML(srv, n, dn(n))}</span><span class="mem-ic">${srvTag(n)}${srv?.owner === n ? ownerCrown() : ''}${roleIconHTML(srv, n)}${timedOutLeft(srv, n) ? ic('hourglass', 'lockic') : ''}${topBadge(u) && !u?.bot ? `<span class="mchip memb" data-badge="${topBadge(u)}" data-pn="${esc(n)}">${medal(topBadge(u), 16)}</span>` : ''}${u?.bot ? botTag(n) : u ? lvTag(u.level) : ''}</span></span>${actLine(n) || (u?.status ? `<span class="st">${esc(u.status)}</span>` : '')}<span class="mtyp"><span class="typing-dots"><i></i><i></i><i></i></span>yazıyor</span></div></div>`;
+    return `<div class="mem ${o ? '' : 'off'}${nb ? ' has-nb nb-' + nb : ''}" data-n="${esc(n)}">${nb ? nbLayers(nb) : ''}${av(n, o)}<div class="info"><span class="${r !== 'member' ? 'role-' + r : ''}" ${rc ? `style="color:${rc}"` : ''}><span class="mem-nm">${roleNameHTML(srv, n, dn(n))}</span><span class="mem-ic">${srvTag(n)}${srv?.owner === n ? ownerCrown() : ''}${timedOutLeft(srv, n) ? ic('hourglass', 'lockic') : ''}${topBadge(u) && !u?.bot ? `<span class="mchip memb" data-badge="${topBadge(u)}" data-pn="${esc(n)}">${medal(topBadge(u), 16)}</span>` : ''}${u?.bot ? botTag(n) : u ? lvTag(u.level) : ''}</span></span>${actLine(n) || (u?.status ? `<span class="st">${esc(u.status)}</span>` : '')}<span class="mtyp"><span class="typing-dots"><i></i><i></i><i></i></span>yazıyor</span></div></div>`;
   };
   const hoist = (srv?.customRoles || []).filter(r => r.hoist);
   const topHoist = n => roleOf(srv, n) === 'admin' ? null : hoist.find(r => (srv.memberRoles?.[n] || []).includes(r.id));
   // Botlar ayrı bir bölümde değil: diğer üyeler gibi rolüne ve çevrimiçi durumuna göre listelenir (adının yanında BOT etiketi)
-  const groups = [['Yönetici', n => roleOf(srv, n) === 'admin' && isOn(n)], ...hoist.map(r => [r.name, n => isOn(n) && topHoist(n) === r]),
+  const groups = [['Yönetici', n => roleOf(srv, n) === 'admin' && isOn(n)], ...hoist.map(r => [r.name, n => isOn(n) && topHoist(n) === r, r.icon]),
     ['Moderatörler', n => roleOf(srv, n) === 'mod' && !topHoist(n) && isOn(n)],
     ['Çevrimiçi', n => roleOf(srv, n) === 'member' && !topHoist(n) && isOn(n)], ['Çevrimdışı', n => !isOn(n)]];
   const onl = names.filter(isOn).length;
@@ -13587,7 +13589,7 @@ function renderMembers() {
   dmpClear();
   const botStatus = srv?.bot?.added ? [...[srv.bot.mod?.on && 'Moderasyon', srv.bot.welcome?.on && 'Karşılama', srv.bot.ticket?.on && 'Destek'].filter(Boolean), ...rolesOf(srv, BOT_NAME).map(r => r.name)].join(' · ') || '/yardım yaz' : '';
   memSet(mdrH +
-    groups.map(([t, f]) => { const g = names.filter(f); return g.length ? `<div class="label" style="padding:14px 8px 6px">${t} — ${g.length}</div>` + g.map(n => item(n, botStatus)).join('') : ''; }).join(''));
+    groups.map(([t, f, icn]) => { const g = names.filter(f); return g.length ? `<div class="label" style="padding:14px 8px 6px">${icn ? roleIconValHTML(srv, icn) + ' ' : ''}${t} — ${g.length}</div>` + g.map(n => item(n, botStatus)).join('') : ''; }).join(''));
   $('#members').querySelectorAll('.mem[data-n]').forEach(m => m.onclick = e => { e.stopPropagation(); miniProfile(m.dataset.n, m); });
   $('#members').querySelector('.mem.botmem')?.addEventListener('click', e => { e.stopPropagation(); botPop(e.currentTarget); });
   $('#mdr-x').onclick = e => { e.stopPropagation(); closeMembers(); };
