@@ -21081,10 +21081,13 @@ function showCreateChannel(s, catId = null, type = 'text', back) {
   $('#cc-name').oninput = e => { const p = e.target.selectionStart; e.target.value = fmt(e.target.value); e.target.setSelectionRange(p, p); };
   $('#cc-priv').onclick = () => { priv = !priv; $('#cc-priv .ksw').classList.toggle('on', priv); };
   $('#cc-x').onclick = () => { closeModal(); back && setTimeout(back, 230); };
+  let busy = false; // çift tıklama / Enter + tıklama aynı odayı iki kez açıyordu
   const go = () => {
+    if (busy) return;
     const name = $('#cc-name').value.trim(); if (!name) { $('#cc-name').focus(); $('.cname').classList.add('err'); return; }
+    busy = true; $('#cc-ok').disabled = true;
     socket.emit('createChannel', { serverId: s.id, name, type: t, cat: $('#cc-cat').value || null, private: priv }, c => {
-      if (c?.error) return toast(c.error);
+      if (c?.error) { busy = false; if ($('#cc-ok')) $('#cc-ok').disabled = false; return toast(c.error); }
       closeModal(); toast(`${{ voice: 'Sesli oda', stage: 'Sahne', forum: 'Forum' }[t] || 'Oda'} oluşturuldu`);
       setTimeout(() => { if (priv) showChSettings(S.servers.find(x => x.id === s.id) || s, 'ch', c.id, 'perms', back); else if (back) back(); else if ((t === 'text' || t === 'forum') && S.server?.id === s.id) selectChannel(c.id); }, 260);
     });
@@ -21100,9 +21103,12 @@ function showCreateCategory(s, back) {
   let priv = false;
   $('#cc-priv').onclick = () => { priv = !priv; $('#cc-priv .ksw').classList.toggle('on', priv); };
   $('#cc-x').onclick = () => { closeModal(); back && setTimeout(back, 230); };
+  let busy = false;
   const go = () => {
+    if (busy) return;
     const name = $('#cc-name').value.trim(); if (!name) { $('#cc-name').focus(); $('.cname').classList.add('err'); return; }
-    socket.emit('catSave', { serverId: s.id, name, perms: priv ? { '@everyone': { view: false } } : undefined }, r => {
+    busy = true; $('#cc-ok').disabled = true;
+    socket.emit('catSave', { serverId: s.id, name, perms: priv ? { '@everyone': { view: false } } : undefined }, r => { if (r?.error) { busy = false; if ($('#cc-ok')) $('#cc-ok').disabled = false; }
       if (r?.error) return toast(r.error);
       closeModal(); toast('Kategori oluşturuldu');
       setTimeout(() => priv ? showChSettings(S.servers.find(x => x.id === s.id) || s, 'cat', r.id, 'perms', back) : back?.(), 260);

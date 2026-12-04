@@ -981,6 +981,10 @@ let dbRaw = db;
 const PRX = new WeakMap(), RAW = new WeakMap(); // nesne -> proxy · proxy -> nesne
 const isPlain = v => v !== null && typeof v === 'object' && (Array.isArray(v) || Object.getPrototypeOf(v) === Object.prototype || Object.getPrototypeOf(v) === null);
 const unwrap = v => (v !== null && typeof v === 'object' && RAW.get(v)) || v;
+// Satır deposu açıkken diziden okunan nesne bir Proxy'dir; yeni oluşturulan (ham) nesneyle === karşılaştırması tutmaz.
+// Nesne kimliğiyle karşılaştırırken her zaman bunları kullan (aksi halde ör. oda listeden çıkmadan tekrar eklenip çift görünüyordu).
+const sameObj = (a, b) => unwrap(a) === unwrap(b);
+const idxOf = (arr, o) => arr.findIndex(x => sameObj(x, o));
 const rowCache = t => { let c = rows.cache.get(t); if (!c) rows.cache.set(t, c = new Map()); return c; };
 function rowMark(t, k) {
   if (t === '_rest') { rows.restDirty = true; return; }
@@ -1961,7 +1965,7 @@ function dcConvert(t) {
     if (c.rate_limit_per_user) ch.slow = nearest(SLOW_STEPS, c.rate_limit_per_user);
     if (voiceLike(type)) { if (c.user_limit) ch.limit = Math.min(99, c.user_limit); if ((c.bitrate || 0) > 64000) ch.bitrate = 'high'; }
     if (c.type === 5) ch.news = true;
-    items.push({ ch, src: c, ci: k ? categories.indexOf(k) : -1 });
+    items.push({ ch, src: c, ci: k ? idxOf(categories, k) : -1 });
   }
   for (const [nm, n] of Object.entries(unsupported)) skipped.push(`${n} ${nm}`);
   if (over) skipped.push(`${over} oda (en fazla 200 oda olabilir)`);
@@ -2670,7 +2674,7 @@ function picksApply(s, name, ids) {
 }
 // ---- Oto-rol: yeni gelene (hemen / kuralları kabul edince / X dakika sonra) roller ver ----
 const autoRoleList = s => (s.bot?.autorole?.roles || []).map(id => (s.customRoles || []).find(r => r.id === id && !r.bot)).filter(Boolean);
-const botCanGive = (s, r) => { const br = botRole(s); return !br || s.customRoles.indexOf(r) > s.customRoles.indexOf(br); };
+const botCanGive = (s, r) => { const br = botRole(s); return !br || idxOf(s.customRoles, r) > idxOf(s.customRoles, br); };
 function autoRoleGive(s, name, { log = true, push = true } = {}) {
   if (!botOn(s, 'autorole') || s.public || name === BOT_NAME || !s.members.includes(name) || s.bans?.[name]) return [];
   const gave = [], blocked = [];
@@ -2768,7 +2772,7 @@ function botCfg(s) {
 const botOn = (s, mod) => !!s?.bot?.added && !!s.bot[mod]?.on;
 const botRole = s => (s.customRoles || []).find(r => r.bot);
 // Kanka Bot otomatik işlemi bu kişiye uygulayabilir mi? (rol sırası: botun rolü kişinin en yüksek rolünden üstte olmalı)
-const botOutranks = (s, n) => { if (s.owner === n) return false; const r = botRole(s); const br = r ? 1000 - s.customRoles.indexOf(r) : 600; return br > rankOf(s, n); };
+const botOutranks = (s, n) => { if (s.owner === n) return false; const r = botRole(s); const br = r ? 1000 - idxOf(s.customRoles, r) : 600; return br > rankOf(s, n); };
 function botAddTo(s, by, withMod = true) {
   const b = botCfg(s); if (b.added) return false;
   b.added = true; b.addedBy = by; b.addedAt = Date.now(); if (withMod) b.mod.on = true;
@@ -2916,7 +2920,7 @@ function closeTicket(s, c, by) {
   c.perms['@everyone'] = { ...(c.perms['@everyone'] || {}), view: false, send: false };
   const { arch } = ticketCats(s);
   c.cat = arch.id;
-  s.channels = s.channels.filter(x => x !== c);
+  s.channels = s.channels.filter(x => !sameObj(x, c));
   const idx = s.channels.map(x => x.cat || null).lastIndexOf(arch.id);
   if (idx >= 0) s.channels.splice(idx + 1, 0, c); else s.channels.push(c);
   const mins = Math.max(1, Math.round((Date.now() - c.ticket.at) / 60e3));
@@ -3550,6 +3554,18 @@ async function flushUsersFull() {
   if (process.env.KANKA_TEST_DUMP === '1') console.log('flushUsers tam', Math.round(work), 'ms iş,', Math.round(performance.now() - t0), 'ms süre,', upd.length, 'değişen');
   emitUsersPatch(upd, del);
 }
+// Onarım (4 Aralık 2026): satır deposu açıldıktan sonra kategoriye açılan odalar listeye iki kez (aynı kimlikle) ekleniyordu.
+// Açılışta aynı kimlikli oda / kategori / rol tekrarları atılır; ilki (doğru yerdeki) kalır.
+setTimeout(() => {
+  let fixed = 0;
+  for (const s of db.servers) for (const key of ['channels', 'categories', 'customRoles']) {
+    const list = s[key]; if (!Array.isArray(list) || !list.length) continue;
+    if (new Set(list.map(x => x?.id)).size === list.length) continue;
+    const seen = new Set(); s[key] = list.filter(x => x && !seen.has(x.id) && seen.add(x.id)); fixed++;
+    console.log(`Onarım: "${s.name}" sunucusunda tekrarlanan ${key} temizlendi (${list.length} → ${s[key].length})`);
+  }
+  if (fixed) save();
+}, 0);
 setTimeout(() => { for (const u of Object.values(db.users)) { const p = pubUser(u); usersCache.set(p.name, JSON.stringify(p)); usersPub.set(p.name, p); } }, 0);
 // Girişteki tam liste: hazır nesnelerden (10 bin kişiyi her girişte yeniden hesaplamak ~200 ms+ sürüyordu).
 // Kaydı değişip henüz yayınlanmamış kişiler (pubDirty) ve listede olmayanlar taze hesaplanır.
@@ -4337,7 +4353,7 @@ function pickVals(kind, raw, s, chId, me, { min = 1, max = 1, odaTuru = null } =
     return { vals: names, coz: { kullanicilar: names.map(n => s ? memberView(s, n) : { id: uidOf(db.users[n] || {}), ad: n, gorunenAd: db.users[n]?.displayName || n }) } };
   }
   if (!s) return { error: 'Bu seçici sadece sunucuda çalışır' };
-  if (kind === 'rol') { const rs = vals.map(v => s.customRoles.find(r => r.id === v)); if (rs.some(r => !r)) return { error: 'Rol bulunamadı' }; return { vals, coz: { roller: rs.map(r => roleView(r, s.customRoles.indexOf(r))) } }; }
+  if (kind === 'rol') { const rs = vals.map(v => s.customRoles.find(r => r.id === v)); if (rs.some(r => !r)) return { error: 'Rol bulunamadı' }; return { vals, coz: { roller: rs.map(r => roleView(r, idxOf(s.customRoles, r))) } }; }
   const cs = vals.map(v => s.channels.find(c => c.id === v)); if (cs.some(c => !c || !seesChannel(s, c, me) || (odaTuru && (c.type || 'text') !== odaTuru))) return { error: 'Oda bulunamadı' };
   return { vals, coz: { odalar: cs.map(c => chBotView(s, c)) } };
 }
@@ -5341,12 +5357,13 @@ function chEvent(s, t, c) { // botlara oda olayları: ODA_OLUSTU / ODA_GUNCELLEN
     if (t === 'ODA_SILINDI') gwDispatch(a.id, t, { id: c.id, sunucu: s.id }); else if (seesChannel(s, c, a.bot)) gwDispatch(a.id, t, chBotView(s, c, a.bot)); }
 }
 function placeInCat(s, c, k) { // odayı kategorinin (ya da kategorisizlerin) sonuna taşı
-  s.channels = s.channels.filter(x => x !== c);
+  s.channels = s.channels.filter(x => !sameObj(x, c));
   const last = s.channels.map(x => x.cat || null).lastIndexOf(k?.id || null);
   if (last >= 0) s.channels.splice(last + 1, 0, c);
-  else if (k) { const ord = s.categories.indexOf(k); const after = s.channels.findIndex(x => x.cat && s.categories.findIndex(y => y.id === x.cat) > ord); s.channels.splice(after < 0 ? s.channels.length : after, 0, c); }
+  else if (k) { const ord = idxOf(s.categories, k); const after = s.channels.findIndex(x => x.cat && s.categories.findIndex(y => y.id === x.cat) > ord); s.channels.splice(after < 0 ? s.channels.length : after, 0, c); }
   else s.channels.unshift(c);
 }
+const recentCreate = new Map(); // çift oda/kategori açılmasın diye son 4 sn'nin istekleri
 function addChannel(s, by, { name, type, cat, priv, topic } = {}) {
   if (s.channels.length >= 200) return { error: 'En fazla 200 oda olabilir' };
   type = CH_TYPE_IN[String(type || 'text').toLocaleLowerCase('tr')]; if (!type) return { error: 'Oda türü text, voice, stage ya da forum olmalı' };
@@ -5397,7 +5414,7 @@ function voiceModDo(s, me, name, action, to) { // kullanıcı arayüzü ve Bot A
 function removeChannel(s, by, c) {
   if (c.type === 'text' && s.channels.filter(x => x.type === 'text').length < 2) return { error: 'En az bir yazılı oda kalmalı' };
   if (nukeCheck(s, by, 'oda silme')) return { error: 'Kanka Bot: Kısa sürede çok fazla oda silindi, işlem durduruldu.' };
-  s.channels = s.channels.filter(x => x !== c); delete db.messages[c.id]; delete db.playlists[c.id];
+  s.channels = s.channels.filter(x => !sameObj(x, c)); delete db.messages[c.id]; delete db.playlists[c.id];
   for (const x of db.ozel?.[c.id] || []) ozelIdx.delete(x.msg.id); if (db.ozel) delete db.ozel[c.id];
   if (s.afk?.ch === c.id) s.afk = null;
   voiceKick([c.id], null, 'Bulunduğun ses odası silindi');
@@ -5832,7 +5849,7 @@ api.delete('/odalar/:cid/mesajlar/:mid', R((a, req) => {
   const list = db.messages[cid] || [], m = list.find(x => x.id === req.params.mid); if (!m) return { error: 'Mesaj yok', code: 404 };
   if (m.author !== a.bot && (f.dm || !can(f.s, a.bot, 'manageMessages'))) return { error: 'Başkasının mesajını silmek için "Mesajları yönet" izni gerekli', code: 403 };
   if (m.author !== a.bot && !f.dm && m.author === f.s.owner) return { error: 'Sunucu sahibinin mesajı bot tarafından silinemez', code: 403 };
-  db.messages[cid] = list.filter(x => x !== m); if (m.author !== a.bot && !f.dm) audit(f.s, a.bot, 'Mesaj sildi (bot)', m.author || '');
+  db.messages[cid] = list.filter(x => !sameObj(x, m)); if (m.author !== a.bot && !f.dm) audit(f.s, a.bot, 'Mesaj sildi (bot)', m.author || '');
   save(); io.to(cid).emit('remove', { channelId: cid, msgId: m.id }); unActivity(cid, [m]); return { ok: true };
 }));
 api.put('/odalar/:cid/mesajlar/:mid/tepkiler/:emoji', R((a, req) => {
@@ -5889,7 +5906,7 @@ function botRoleFields(a, s, b, r) {
   const sm = b.simge ?? b.icon; if (sm !== undefined) out.icon = sm ? [...clean(String(sm), 16)].slice(0, 2).join('') || null : null;
   return out;
 }
-function roleEvent(s, t, r) { for (const n of s.members.filter(isBotUser)) { const a = appOf(n); if (a && !a.killed) gwDispatch(a.id, t, t === 'ROL_SILINDI' ? { id: r.id, sunucu: s.id } : { ...roleView(r, s.customRoles.indexOf(r)), sunucu: s.id }); } }
+function roleEvent(s, t, r) { for (const n of s.members.filter(isBotUser)) { const a = appOf(n); if (a && !a.killed) gwDispatch(a.id, t, t === 'ROL_SILINDI' ? { id: r.id, sunucu: s.id } : { ...roleView(r, idxOf(s.customRoles, r)), sunucu: s.id }); } }
 api.post('/sunucular/:sid/roller', R((a, req) => {
   const s = botSrv(a, req.params.sid); if (!s) return { error: 'Sunucu bulunamadı', code: 404 };
   if (!can(s, a.bot, 'manageRoles')) return { error: 'Botun bu sunucuda "manageRoles" (rolleri yönet) izni yok', code: 403 };
@@ -5900,7 +5917,7 @@ api.post('/sunucular/:sid/roller', R((a, req) => {
   const r = { id: id(), name: f.name, color: f.color || '#99aab5', perms: f.perms || [], hoist: !!f.hoist, icon: f.icon || null, mentionable: f.mentionable ?? true };
   s.customRoles.splice(top + 1, 0, r); // botun rolünün hemen altına
   audit(s, a.bot, 'Rol oluşturdu (bot)', r.name); save(); pushServers(membersOf(s)); roleEvent(s, 'ROL_OLUSTU', r);
-  return roleView(r, s.customRoles.indexOf(r));
+  return roleView(r, idxOf(s.customRoles, r));
 }));
 const botRoleTarget = (a, s, rid) => { const i = s.customRoles.findIndex(r => r.id === rid); if (i < 0) return { error: 'Rol yok', code: 404 };
   const r = s.customRoles[i]; if (r.managed || r.bot) return { error: 'Bot rolleri düzenlenemez', code: 403 };
@@ -5919,7 +5936,7 @@ api.delete('/sunucular/:sid/roller/:rid', R((a, req) => {
   if (!can(s, a.bot, 'manageRoles')) return { error: 'Botun bu sunucuda "manageRoles" (rolleri yönet) izni yok', code: 403 };
   if (limited('botrol|' + a.id, 20, 60e3)) return { error: 'Çok hızlı: dakikada en fazla 20 rol işlemi', code: 429 };
   const x = botRoleTarget(a, s, req.params.rid); if (x.error) return x; const r = x.r;
-  s.customRoles = s.customRoles.filter(y => y !== r);
+  s.customRoles = s.customRoles.filter(y => !sameObj(y, r));
   for (const n in s.memberRoles) { s.memberRoles[n] = s.memberRoles[n].filter(y => y !== r.id); if (!s.memberRoles[n].length) delete s.memberRoles[n]; }
   for (const c of [...s.channels, ...(s.categories || [])]) if (c.perms?.[r.id]) delete c.perms[r.id];
   audit(s, a.bot, 'Rolü sildi (bot)', r.name); save(); pushServers(membersOf(s)); roleEvent(s, 'ROL_SILINDI', r); return { ok: true };
@@ -6111,7 +6128,7 @@ api.delete('/sunucular/:sid/kategoriler/:kid', R((a, req) => {
   if (!botChMgr(a, s)) return { error: 'Botun bu sunucuda "manageChannels" (odaları yönet) izni yok', code: 403 };
   const k = s.categories.find(x => x.id === req.params.kid); if (!k) return { error: 'Kategori bulunamadı', code: 404 };
   for (const c of s.channels) if (c.cat === k.id) { if (c.sync) { c.perms = { ...(k.perms || {}) }; c.sync = false; } delete c.cat; }
-  s.categories = s.categories.filter(x => x !== k); s.channels = [...s.channels.filter(c => !c.cat), ...s.channels.filter(c => c.cat)];
+  s.categories = s.categories.filter(x => !sameObj(x, k)); s.channels = [...s.channels.filter(c => !c.cat), ...s.channels.filter(c => c.cat)];
   audit(s, a.bot, 'Kategoriyi sildi', k.name); save(); pushServers(membersOf(s)); return { ok: true };
 }));
 api.get('/sunucular/:sid/komutlar', R((a, req) => { const s = botSrv(a, req.params.sid); if (!s) return { error: 'Sunucu bulunamadı', code: 404 }; return { komutlar: a.srvCmds?.[s.id] || [] }; }));
@@ -7401,7 +7418,7 @@ io.on('connection', socket => {
     const s = permServer(serverId, 'manageServer'); if (!s) return cb({ error: 'Yetkin yok' });
     const b = botCfg(s); if (!b.added) return cb({ ok: true });
     b.added = false; for (const k of Object.keys(BOT_MODS)) b[k].on = false;
-    const r = botRole(s); if (r) s.customRoles = s.customRoles.filter(x => x !== r);
+    const r = botRole(s); if (r) s.customRoles = s.customRoles.filter(x => !sameObj(x, r));
     if (s.memberRoles) delete s.memberRoles[BOT_NAME];
     audit(s, me, 'Kanka Bot\'u sunucudan attı');
     pushSrv(s); cb({ ok: true });
@@ -8289,13 +8306,13 @@ io.on('connection', socket => {
     else { if (s.customRoles.length >= MAX_ROLES) return cb({ error: `En fazla ${MAX_ROLES} rol` }); r = { id: id(), name, color, perms, hoist: !!role.hoist, icon, mentionable, ...fx }; s.customRoles.push(r); audit(s, me, 'Rol oluşturdu', name); }
     pushSrv(s); cb({ ok: true, id: r.id });
   });
-  const outranksRole = (s, r) => s.owner === me || rankOf(s, me) > 1000 - s.customRoles.indexOf(r);
+  const outranksRole = (s, r) => s.owner === me || rankOf(s, me) > 1000 - idxOf(s.customRoles, r);
   socket.on('roleDelete', ({ serverId, roleId } = {}, cb = () => {}) => {
     const s = permServer(serverId, 'manageRoles'); if (!s) return cb({ error: 'Yetkin yok' });
     const r = s.customRoles.find(x => x.id === roleId); if (!r || !outranksRole(s, r)) return cb({ error: 'Bu rolü silemezsin' });
     if (r.bot) return cb({ error: 'Bu rol Kanka Bot\'a ait. Kaldırmak için botu sunucudan at.' });
     if (nukeCheck(s, me, 'rol silme')) return cb({ error: 'Kanka Bot: Kısa sürede çok fazla rol sildin, işlem durduruldu.' });
-    s.customRoles = s.customRoles.filter(x => x !== r);
+    s.customRoles = s.customRoles.filter(x => !sameObj(x, r));
     for (const n in s.memberRoles) s.memberRoles[n] = s.memberRoles[n].filter(x => x !== roleId);
     for (const c of [...s.channels, ...(s.categories || [])]) if (c.perms?.[roleId]) delete c.perms[roleId];
     audit(s, me, 'Rolü sildi', r.name); pushSrv(s); cb({ ok: true });
@@ -8388,7 +8405,7 @@ io.on('connection', socket => {
     const c = s.channels.find(x => x.id === channelId); if (!c) return cb({ error: 'Oda bulunamadı' });
     if (s.channels.length >= 200) return cb({ error: 'En fazla 200 oda olabilir' });
     const n = { ...JSON.parse(JSON.stringify(c)), id: id(), name: clean(c.name + (c.type === 'text' || c.type === 'forum' ? '-kopya' : ' kopya'), 30), followers: [] };
-    s.channels.splice(s.channels.indexOf(c) + 1, 0, n);
+    s.channels.splice(idxOf(s.channels, c) + 1, 0, n);
     audit(s, me, 'Odayı çoğalttı', c.name); save(); pushSrv(s); cb({ ok: true, id: n.id });
   });
   socket.on('stageHand', (on, cb = () => {}) => {
@@ -8418,7 +8435,9 @@ io.on('connection', socket => {
     let k = catId && s.categories.find(x => x.id === catId);
     if (catId && !k) return cb({ error: 'Kategori bulunamadı' });
     if (name !== undefined) { name = clean(name, 30); if (!name) return cb({ error: 'Kategori adı gerekli' }); }
-    if (!k) { if (s.categories.length >= 50) return cb({ error: 'En fazla 50 kategori olabilir' }); k = { id: id(), name: name || 'Yeni kategori', perms: {} }; s.categories.push(k); audit(s, me, 'Kategori oluşturdu', k.name); }
+    const dk = 'mkcat|' + s.id + '|' + me + '|' + clean(name, 30).toLocaleLowerCase('tr'), dup = !k && recentCreate.get(dk); // çift tıklama: ikinci kategori açılmasın
+    if (dup && Date.now() - dup.at < 4000 && s.categories.some(c => c.id === dup.id)) return cb({ ok: true, id: dup.id, dup: true });
+    if (!k) { if (s.categories.length >= 50) return cb({ error: 'En fazla 50 kategori olabilir' }); k = { id: id(), name: name || 'Yeni kategori', perms: {} }; s.categories.push(k); audit(s, me, 'Kategori oluşturdu', k.name); recentCreate.set(dk, { at: Date.now(), id: k.id }); }
     else if (name) k.name = name;
     if (perms !== undefined) { const np = cleanPerms(s, perms), g = ovGuard(s, k.perms || {}, np); if (g) return cb({ error: g }); const d = permDiff(s, k.perms || {}, np); if (d) audit(s, me, 'Kategori izinlerini değiştirdi', `${k.name}: ${d}`); k.perms = np; }
     if (s.owner === me) setupOf(s).channels = true;
@@ -8428,7 +8447,7 @@ io.on('connection', socket => {
     const s = permServer(serverId, 'manageChannels'); if (!s) return cb({ error: 'Kategori yönetme yetkin yok' });
     const k = s.categories.find(x => x.id === catId); if (!k) return cb({ error: 'Kategori bulunamadı' });
     for (const c of s.channels) if (c.cat === k.id) { if (c.sync) { c.perms = { ...(k.perms || {}) }; c.sync = false; } delete c.cat; }
-    s.categories = s.categories.filter(x => x !== k);
+    s.categories = s.categories.filter(x => !sameObj(x, k));
     s.channels = [...s.channels.filter(c => !c.cat), ...s.channels.filter(c => c.cat)];
     audit(s, me, 'Kategoriyi sildi', k.name); save(); pushSrv(s); cb({ ok: true });
   });
@@ -8867,7 +8886,11 @@ io.on('connection', socket => {
     if ((s.customRoles?.length || s.lockChannels) && !can(s, me, 'manageChannels')) return cb({ error: 'Oda açma yetkin yok' });
     if (!can(s, me, 'manageChannels')) { if (priv) return cb({ error: 'Gizli oda açmak için oda yönetme yetkin olmalı' }); if (limited('mkch|' + s.id + '|' + me, 5, 600e3)) return cb({ error: 'Çok hızlı oda açıyorsun, biraz bekle' }); }
     if (s.owner === me) setupOf(s).channels = true;
+    // Çift istek (çift tıklama, ağ tekrarı): aynı kişi aynı adı aynı yere 4 sn içinde ikinci kez açamaz, ilki döner
+    const dk = 'mkch2|' + s.id + '|' + me + '|' + (cat || '') + '|' + clean(name, 30).toLocaleLowerCase('tr') + '|' + type, dup = recentCreate.get(dk);
+    if (dup && Date.now() - dup.at < 4000) { const c0 = s.channels.find(c => c.id === dup.id); if (c0) return cb(chView(s, c0, me, true)); }
     const r = addChannel(s, me, { name, type: ['voice', 'stage', 'forum'].includes(type) ? type : 'text', cat, priv }); if (r.error) return cb(r);
+    recentCreate.set(dk, { at: Date.now(), id: r.c.id }); if (recentCreate.size > 500) for (const [k, v] of recentCreate) if (Date.now() - v.at > 4000) recentCreate.delete(k);
     cb(chView(s, r.c, me, true));
   });
   socket.on('discover', ({ q, cat } = {}, cb = () => {}) => {
@@ -8984,7 +9007,7 @@ io.on('connection', socket => {
       const label = clean(o?.label, 40); if (!label) continue;
       const roles = [...new Set((Array.isArray(o.roles) ? o.roles : []).map(String))].slice(0, 5);
       for (const rid of roles) { const r = pickRole(s, rid); if (!r) return cb({ error: `"${label}" seçeneğindeki rol bulunamadı ya da yetkili bir rol. Seçeneklere sadece yetkisi olmayan roller bağlanabilir.` });
-        if (s.owner !== me && !(rankOf(s, me) > 1000 - s.customRoles.indexOf(r))) return cb({ error: `"${r.name}" rolü senin rolünden yukarıda, onu bağlayamazsın` }); }
+        if (s.owner !== me && !(rankOf(s, me) > 1000 - idxOf(s.customRoles, r))) return cb({ error: `"${r.name}" rolü senin rolünden yukarıda, onu bağlayamazsın` }); }
       // Bağlı kategoriler: seçeneği seçen bu kategorileri görür, seçmeyen görmez (rol yoksa seçenek adıyla otomatik açılır)
       const cats = [...new Set((Array.isArray(o.cats) ? o.cats : []).map(String))].filter(k => (s.categories || []).some(c => c.id === k)).slice(0, 10);
       if (!roles.length && cats.length) {
