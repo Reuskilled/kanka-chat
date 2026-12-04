@@ -6678,7 +6678,7 @@ html.native input, html.native textarea, html.native [contenteditable], html.nat
 .acct-saved{margin:4px 0 14px}.acct-saved small{display:block;opacity:.6;font-size:12px}.acct-saved>small:last-child{text-align:center}
 .ta-own{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0 4px}.ta-pick{display:flex;align-items:center;gap:8px;padding:7px 12px 7px 7px;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--ink);font:inherit;font-weight:800;font-size:13px;cursor:pointer}.ta-pick span{width:26px;height:26px;border-radius:8px;display:grid;place-items:center}.ta-pick .ic{width:15px;height:15px}.ta-pick:hover{border-color:var(--muted)}.ta-pick.on{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent)}
 .pk-sub{margin:10px 0 2px;font-size:12px;font-weight:800;color:var(--muted)}.pk-sub small{font-weight:600;opacity:.8}
-#members .label .ricon{margin:0 3px 0 0;font-size:12px;vertical-align:-1px}#members .label .ricon img{width:14px;height:14px;vertical-align:-2px}.msg .ricon img,.wname+.ricon img{width:16px;height:16px;vertical-align:-3px}
+#members .label .lbl-in{display:inline-flex;align-items:center;gap:5px}#members .label .ricon{margin:0;font-size:12px;vertical-align:-1px}#members .label .ricon img{width:14px;height:14px;vertical-align:-2px}.msg .ricon img,.wname+.ricon img{width:16px;height:16px;vertical-align:-3px}
 </style>
 </head>
 <body>
@@ -13589,7 +13589,7 @@ function renderMembers() {
   dmpClear();
   const botStatus = srv?.bot?.added ? [...[srv.bot.mod?.on && 'Moderasyon', srv.bot.welcome?.on && 'Karşılama', srv.bot.ticket?.on && 'Destek'].filter(Boolean), ...rolesOf(srv, BOT_NAME).map(r => r.name)].join(' · ') || '/yardım yaz' : '';
   memSet(mdrH +
-    groups.map(([t, f, icn]) => { const g = names.filter(f); return g.length ? `<div class="label" style="padding:14px 8px 6px">${icn ? roleIconValHTML(srv, icn) + ' ' : ''}${t} — ${g.length}</div>` + g.map(n => item(n, botStatus)).join('') : ''; }).join(''));
+    groups.map(([t, f, icn]) => { const g = names.filter(f); return g.length ? `<div class="label" style="padding:14px 8px 6px"><span class="lbl-in">${icn ? roleIconValHTML(srv, icn) : ''}${t} — ${g.length}</span></div>` + g.map(n => item(n, botStatus)).join('') : ''; }).join(''));
   $('#members').querySelectorAll('.mem[data-n]').forEach(m => m.onclick = e => { e.stopPropagation(); miniProfile(m.dataset.n, m); });
   $('#members').querySelector('.mem.botmem')?.addEventListener('click', e => { e.stopPropagation(); botPop(e.currentTarget); });
   $('#mdr-x').onclick = e => { e.stopPropagation(); closeMembers(); };
