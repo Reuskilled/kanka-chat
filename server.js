@@ -3206,7 +3206,7 @@ async function fcmAccess() {
   const j = await r.json(); if (!j.access_token) throw new Error('FCM giriş: ' + (j.error_description || j.error || r.status));
   fcmTok = { t: j.access_token, exp: Date.now() + (j.expires_in || 3600) * 1000 }; return fcmTok.t;
 }
-const npData = p => { const d = { ch: p.ch || '', from: p.from || '', dm: p.dm ? '1' : '', friend: p.friend ? '1' : '', tag: p.tag || 'kanka', call: p.call ? '1' : '', mid: p.mid || '' }; for (const k in d) if (!d[k]) delete d[k]; return d; };
+const npData = p => { const d = { ch: p.ch || '', from: p.from || '', dm: p.dm ? '1' : '', friend: p.friend ? '1' : '', tag: p.tag || 'kanka', call: p.call ? '1' : '', mid: p.mid || '', acct: p.acct || '' }; for (const k in d) if (!d[k]) delete d[k]; return d; };
 async function fcmSend(token, p) {
   const at = await fcmAccess(), chan = p.call ? 'aramalar' : p.friend ? 'sosyal' : 'mesajlar';
   const r = await fetch(`https://fcm.googleapis.com/v1/projects/${npCfg.fcm.project_id}/messages:send`, { method: 'POST', headers: { Authorization: 'Bearer ' + at, 'Content-Type': 'application/json' },
@@ -3245,11 +3245,14 @@ async function nativePush(u, p) {
   // VoIP jetonuna arama dışında hiçbir şey gönderilmez (Apple kuralı: her VoIP bildirimi bir arama olmalı).
   const voipOn = p.call && (u.npush || []).some(d => d.voip);
   for (const d of [...(u.npush || [])]) {
-    if (d.voip ? !p.call : (voipOn && d.p === 'ios')) continue;
+    if (d.voip ? !p.call : (voipOn && d.p === 'ios' && !d.alt)) continue;
+    // Telefonda bu hesap kayıtlı ama şu an açık olan değil (hesap değiştirme): hangi hesaba geldiği yazsın, basınca o hesaba geçsin.
+    // Şifreli içerik o hesabın anahtarıyla açılır; telefon şu an başka hesapta olduğu için göndermeyiz.
+    const q = d.alt ? { ...p, acct: u.name, title: `@${u.name} · ${p.title || 'Kanka Chat'}`, e: undefined, badge: undefined, tag: 'h:' + u.name + ':' + (p.tag || 'kanka') } : p;
     let r;
-    try { r = d.p === 'ios' ? (npCfg.apns ? await apnsSend(d.t, p, d.sandbox ?? !npCfg.apns.prod, !!d.voip) : { ok: false, msg: 'APNs ayarlı değil' }) : (npCfg.fcm ? await fcmSend(d.t, p) : { ok: false, msg: 'FCM ayarlı değil' }); }
+    try { r = d.p === 'ios' ? (npCfg.apns ? await apnsSend(d.t, q, d.sandbox ?? !npCfg.apns.prod, !!d.voip) : { ok: false, msg: 'APNs ayarlı değil' }) : (npCfg.fcm ? await fcmSend(d.t, q) : { ok: false, msg: 'FCM ayarlı değil' }); }
     catch (e) { r = { ok: false, msg: e.message }; }
-    if (!r.ok && d.p === 'ios' && r.wrongEnv && d.sandbox === undefined) { d.sandbox = !(npCfg.apns.prod === false); r = await apnsSend(d.t, p, d.sandbox, !!d.voip); } // geliştirme / yayın ortamı farkı: bir kez diğerini dene
+    if (!r.ok && d.p === 'ios' && r.wrongEnv && d.sandbox === undefined) { d.sandbox = !(npCfg.apns.prod === false); r = await apnsSend(d.t, q, d.sandbox, !!d.voip); } // geliştirme / yayın ortamı farkı: bir kez diğerini dene
     if (r.ok) continue;
     if (r.dead) { u.npush = u.npush.filter(x => x.t !== d.t); save(); continue; }
     npStats.hata++; npStats.sonHata = { at: Date.now(), p: d.p, msg: String(r.msg || '').slice(0, 160) };
@@ -6823,12 +6826,18 @@ io.on('connection', socket => {
     onbOf(u)[k] = true; save(); cb({ ok: true, onb: u.onb });
   });
   // Telefon uygulaması bildirim jetonu (Android FCM / iOS APNs). Aynı jeton başka hesaptaysa oradan alınır (telefonda hesap değiştirme).
-  socket.on('pushNative', ({ token, platform, sandbox, voip } = {}, cb = () => {}) => {
+  socket.on('pushNative', ({ token, platform, sandbox, voip, alts } = {}, cb = () => {}) => {
     if (!me) return cb({ error: 'Giriş yap' }); token = String(token || '').trim();
     if (!/^[\w:.\-]{20,4096}$/.test(token) || !['android', 'ios'].includes(platform)) return cb({ error: 'Geçersiz jeton' });
-    { const had = db.users[me]?.npush?.find(d => d.t === token); if (had && Date.now() - had.at < 600e3) { socket.data.npTok = token; return cb({ ok: true, hazir: platform === 'ios' ? !!npCfg.apns : !!npCfg.fcm }); } } // aynı jeton az önce kaydedildi: diske yazma
+    // Hesap değiştirme: telefonda kayıtlı diğer hesapların oturum anahtarları gelir; bildirimleri o hesaplara da yan hesap olarak bağlanır
+    const altNames = voip ? [] : [...new Set((Array.isArray(alts) ? alts.slice(0, 5) : []).map(sessGet).filter(n => n && n !== me && db.users[n] && !db.users[n].bot))];
+    const altKey = altNames.slice().sort().join(',');
+    { const had = db.users[me]?.npush?.find(d => d.t === token); if (had && !had.alt && Date.now() - had.at < 600e3 && (socket.data.npAlts ?? '') === altKey) { socket.data.npTok = token; return cb({ ok: true, hazir: platform === 'ios' ? !!npCfg.apns : !!npCfg.fcm }); } } // aynı jeton az önce kaydedildi: diske yazma
     if (limited('npush|' + me, 20, 3600e3)) return cb({ error: 'Biraz bekle' });
-    for (const u of Object.values(db.users)) if (u.npush?.some(d => d.t === token) && u.name !== me) u.npush = u.npush.filter(d => d.t !== token);
+    const keep = new Set([me, ...altNames]);
+    for (const u of Object.values(db.users)) if (u.npush?.some(d => d.t === token) && !keep.has(u.name)) u.npush = u.npush.filter(d => d.t !== token);
+    for (const n of altNames) { const a = db.users[n]; a.npush = [...(a.npush || []).filter(d => d.t !== token), { t: token, p: platform, at: Date.now(), alt: true, ...(platform === 'ios' && typeof sandbox === 'boolean' ? { sandbox } : {}) }].slice(-10); }
+    socket.data.npAlts = altKey;
     const u = db.users[me]; u.npush = (u.npush || []).filter(d => d.t !== token);
     u.npush.push({ t: token, p: platform, at: Date.now(), ...(platform === 'ios' && typeof sandbox === 'boolean' ? { sandbox } : {}), ...(platform === 'ios' && voip === true ? { voip: true } : {}) }); u.npush = u.npush.slice(-10);
     socket.data.npTok = token; save(); cb({ ok: true, hazir: platform === 'ios' ? !!npCfg.apns : !!npCfg.fcm });
