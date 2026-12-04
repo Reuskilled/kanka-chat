@@ -1827,6 +1827,21 @@ const TEMPLATES = {
       { n: 'soygun-planı', cat: 'Aile içi', priv: ['Patron', 'Sağ Kol', 'Tetikçi', 'Şoför', 'Hacker'] }, { n: 'Sığınak', cat: 'Sesli', v: 1 }, { n: 'Soygun', cat: 'Sesli', v: 1 }, { n: 'Kaçış Aracı', cat: 'Sesli', v: 1 }, { n: 'Nezarethane', cat: 'Sesli', v: 1 }],
     welcome: { message: 'Aileye hoş geldin. Çaylak olarak başlarsın; sadakatini gösteren yükselir. Önce kuralları oku.', rules: ['Aile içinde konuşulan aile içinde kalır.', 'Ganimet adil bölünür, kimse kimseyi satmaz.', 'Soygun sırasında seste sadece plan konuşulur.', 'Hile ve hile satışı yapan aileden atılır.'],
       channels: [['genel', 'Sokağın nabzı'], ['ganimet', 'Vurgunları paylaş'], ['klipler', 'En iyi kaçışlar']] } },
+  // Albion Online guild'i (Farchas'ın isteğiyle): rütbeler, ZvZ / gank / dungeon / toplama odaları, loot bölüşümü, başvuru
+  albion: {
+    roles: [{ name: 'Guild Master', color: '#f5c542', perms: [...MOD, 'manageRoles', 'ban', 'voiceMute', 'voiceMove', 'pinMessages'], hoist: true, icon: '👑' },
+      { name: 'Right Hand', color: '#ff6b3d', perms: [...MOD, 'voiceMute', 'voiceMove', 'pinMessages'], hoist: true, icon: '🗡️' },
+      { name: 'Left Hand', color: '#ff9f43', perms: [...MOD, 'voiceMute', 'voiceMove', 'pinMessages'], hoist: true, icon: '🛡️' },
+      { name: 'Recruiter', color: '#4aa8ff', perms: ['manageMessages', 'kick', 'mentionEveryone'], hoist: true, icon: '📜' },
+      { name: 'Sentinel', color: '#4cc38a', perms: [], hoist: true, icon: '⚔️' },
+      { name: 'Çaylak', color: '#a7a3b8', perms: [], hoist: true, icon: '🐣' }],
+    channels: [{ n: 'duyurular', cat: 'Guild', ro: 1 }, { n: 'kurallar', cat: 'Guild', ro: 1 }, { n: 'etkinlik-takvimi', cat: 'Guild', ro: 1 },
+      { n: 'genel', cat: 'Sohbet' }, { n: 'build-paylaşım', cat: 'Sohbet' }, { n: 'market-ve-fiyatlar', cat: 'Sohbet' }, { n: 'loot-ve-split', cat: 'Sohbet' }, { n: 'klipler', cat: 'Sohbet' },
+      { n: 'başvuru', cat: 'Katıl' }, { n: 'zvz-çağrı', cat: 'Savaş', priv: ['Guild Master', 'Right Hand', 'Left Hand', 'Recruiter', 'Sentinel'] },
+      { n: 'yönetim', cat: 'Yönetim', priv: ['Guild Master', 'Right Hand', 'Left Hand'] },
+      { n: 'Lobi', cat: 'Sesli', v: 1 }, { n: 'ZvZ', cat: 'Sesli', v: 1 }, { n: 'Gank', cat: 'Sesli', v: 1 }, { n: 'Dungeon', cat: 'Sesli', v: 1 }, { n: 'Toplama', cat: 'Sesli', v: 1 }, { n: 'AFK', cat: 'Sesli', v: 1 }],
+    welcome: { message: 'Guild\'e hoş geldin! Çaylak olarak başlarsın. Kuralları oku, katılmak için #başvuru odasına karakter adını ve oynadığın rolü yaz.', rules: ['Guild üyelerine ve diğer oyunculara saygılı ol.', 'Loot adil bölünür, split kurallarına uy.', 'ZvZ çağrısında seste sadece çağrıyı yapan konuşur.', 'Hile, bot ve hesap paylaşımı yasak.'],
+      channels: [['başvuru', 'Karakter adın ve rolün'], ['build-paylaşım', 'Build ve setler'], ['loot-ve-split', 'Ganimet bölüşümü']] } },
   topluluk: {
     roles: [{ name: 'Moderatör', color: '#4cc38a', perms: MOD, hoist: true }, { name: 'Destekçi', color: '#ff6b9a', perms: [], hoist: true }],
     channels: [{ n: 'duyurular', cat: 'Başla', ro: 1 }, { n: 'kurallar', cat: 'Başla', ro: 1 }, { n: 'kendini-tanıt', cat: 'Başla' }, { n: 'genel', cat: 'Topluluk' }, { n: 'öneriler', cat: 'Topluluk' }, { n: 'paylaşımlar', cat: 'Topluluk' },
