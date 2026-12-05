@@ -542,12 +542,21 @@ async function albumArt(title, artist) {
   if (artCache.size > 500) artCache.clear();
   artCache.set(k, url); return url;
 }
+// Etkinlik gizliliği: kişi neyi, kime göstereceğini seçer (Ayarlar › Etkinlik). Varsayılan: her şey açık, herkes görür.
+const ACT_DEF = { on: true, game: true, music: true, detail: true, time: true, kim: 'herkes', gizli: [] };
+const actCfgOf = u => ({ ...ACT_DEF, ...(u.actCfg || {}) });
+const actFriendsOnly = u => !u.bot && actCfgOf(u).kim === 'arkadas';
+const gameHidden = (u, name) => { const c = actCfgOf(u), k = String(name || '').toLocaleLowerCase('tr'); return !c.on || !c.game || c.gizli.some(g => g.toLocaleLowerCase('tr') === k); };
 function activitiesOf(u) {
   if (u.presence === 'invisible') return null; // görünmez: oyun/müzik de "çevrimiçiyim" diye ele vermesin
   if (!isOnlineName(u.name)) return null; // çevrimdışıyken masaüstü uygulaması açık kalsa da "oynuyor" görünmesin
+  const c = actCfgOf(u); if (!c.on) return null;
   const auto = u.auto && Date.now() - u.auto.at < 45e3 ? u.auto : null;
   const ext = u.conn?.lastfm && u.conn.lastfm.show !== false ? lfmNow.get(u.name) : null; // Last.fm (Spotify vb.): telefonda dinlenen de gelir
-  const music = auto?.music || (ext && Date.now() - ext.at < 90e3 ? ext.music : null), game = auto?.game || null;
+  let music = c.music ? auto?.music || (ext && Date.now() - ext.at < 90e3 ? ext.music : null) : null, game = auto?.game || null;
+  if (game && gameHidden(u, game.name)) game = null;
+  if (game && (!c.detail || !c.time)) { game = { ...game }; if (!c.detail) { delete game.rich; game.detail = ''; } else if (game.rich?.start) game.rich = { ...game.rich, start: undefined }; if (!c.time) delete game.start; }
+  if (music && !c.time) { music = { ...music }; delete music.start; delete music.dur; }
   return game || music ? { game, music, auto: true } : null;
 }
 // ----- Bağlantılar: Last.fm -----
@@ -588,7 +597,7 @@ setInterval(async () => { // çevrimiçi, bağlı kişileri 20 sn'de bir yoklar;
     for (let i = 0; i < due.length; i += 4) { await Promise.all(due.slice(i, i + 4).map(u => lfmPoll(u).catch(() => {}))); if (i + 4 < due.length) await new Promise(r => setTimeout(r, 1000)); }
   } finally { lfmBusy = false; }
 }, 4000);
-const pushActivity = u => isMinor(u) ? [u.name, ...(u.friends || []).filter(f => areFriends(u.name, f))].forEach(n => io.to('user:' + n).emit('activity', { name: u.name, activities: activitiesOf(u) })) : io.emit('activity', { name: u.name, activities: activitiesOf(u) });
+const pushActivity = u => isMinor(u) || actFriendsOnly(u) ? [u.name, ...(u.friends || []).filter(f => areFriends(u.name, f))].forEach(n => io.to('user:' + n).emit('activity', { name: u.name, activities: activitiesOf(u) })) : io.emit('activity', { name: u.name, activities: activitiesOf(u) });
 // Oyunun kendi servisinden gelen ayrıntılar (şampiyon, mod, derece, skor). Resimler sadece bilinen oyun kaynaklarından.
 const RICH_IMG = /^https:\/\/(ddragon\.leagueoflegends\.com|media\.valorant-api\.com|cdn\.communitydragon\.org)\//;
 function cleanRich(r) {
@@ -695,7 +704,7 @@ app.post('/api/presence', express.json({ limit: '64kb' }), async (req, res) => {
   if (Array.isArray(req.body.matches) && u.matchShare?.on !== false) {
     const seen = (u.matchKeys ||= []);
     for (const raw of req.body.matches.slice(0, 5)) {
-      const m = cleanMatch(raw); if (!m || seen.includes(m.key)) continue;
+      const m = cleanMatch(raw); if (!m || seen.includes(m.key) || gameHidden(u, m.game)) continue;
       seen.push(m.key); if (seen.length > 30) seen.shift();
       try { deliverMatch(u, m); } catch (e) { console.error('maç kartı', e); }
     }
@@ -733,6 +742,7 @@ app.post('/api/presence', express.json({ limit: '64kb' }), async (req, res) => {
   const sig = x => JSON.stringify([x.game?.name, x.game?.detail, x.game?.rich && { ...x.game.rich }, x.music?.title, x.music?.artist, x.music?.start]);
   const changed = sig(prev) !== sig(next) || !prev.at || !!u.auto?.gone;
   u.auto = next;
+  if (gg && (u.gamesSeen || [])[0] !== gg.name) u.gamesSeen = [gg.name, ...(u.gamesSeen || []).filter(x => x !== gg.name)].slice(0, 30); // Etkinlik ayarındaki "son oynadıkların" listesi (sadece kişinin kendisi görür)
   if (changed) {
     pushActivity(u);
     if (next.music && !next.music.art) albumArt(next.music.title, next.music.artist).then(a => { if (a && u.auto?.music?.title === next.music.title) { u.auto.music.art = a; pushActivity(u); } });
@@ -1689,7 +1699,7 @@ const TAG = {
   push() { const d = TAG.defs(); io.emit('tagDefs', d); for (const [sid, n] of online) io.to(sid).emit('tagCan', TAG.canList(n)); pushUsers(); },
 };
 const pubUser0 = u => ({ sp: sparkOn(u) ? u.spark.since : null, id: uidOf(u), displayName: u.displayName || '', pronouns: u.pronouns || '', theme: u.theme && (sparkOn(u) || staffRank(u.name) === 'owner') ? u.theme : null, intro: u.intro && (sparkOn(u) || staffRank(u.name) === 'owner') ? u.intro : null, bannerImg: u.bannerImg || null, frame: u.frame && (!FRAMES_SOON.includes(u.frame) || isPisago(u.name)) ? u.frame : null, effect: u.effect && (PEFFECTS_PISAGO.includes(u.effect) ? isPisago(u.name) : (!PEFFECTS_OWNER.includes(u.effect) || staffRank(u.name) === 'owner')) ? u.effect : null, nameBanner: u.nameBanner && (!NAME_BANNERS_SOON.includes(u.nameBanner) || isPisago(u.name)) ? u.nameBanner : null, nameStyle: staffRank(u.name) === 'owner' ? (u.nameStyle || null) : null, socials: u.socials || {}, kurucu: kurucuOk(u), name: u.name, color: u.color, xp: u.xp || 0, level: level(u.xp), avatar: u.avatar || null, status: u.status || '', bio: u.bio || '', banner: u.banner || null, createdAt: u.createdAt || null,
-  birthday: u.birthday || null, music: u.music || null, ...(u.bot ? { bot: { app: u.bot.app, dogrulandi: !!db.apps?.[u.bot.app]?.verified, sahip: db.apps?.[u.bot.app]?.owner || null } } : {}), activities: activitiesOf(u), tg: u.bot ? null : TAG.of(u), badges: shownBadges(u), ach: u.bot ? undefined : achOf(u), betaNo: betaNoOf(u), streak: u.streak?.count || 0, friendCount: (u.friends || []).length });
+  birthday: u.birthday || null, music: u.music || null, ...(u.bot ? { bot: { app: u.bot.app, dogrulandi: !!db.apps?.[u.bot.app]?.verified, sahip: db.apps?.[u.bot.app]?.owner || null } } : {}), activities: actFriendsOnly(u) ? null : activitiesOf(u), ...(actFriendsOnly(u) ? { aktArk: true } : {}), tg: u.bot ? null : TAG.of(u), badges: shownBadges(u), ach: u.bot ? undefined : achOf(u), betaNo: betaNoOf(u), streak: u.streak?.count || 0, friendCount: (u.friends || []).length });
 // 18 altı gizli hesap: kişisel profil alanları herkese gitmez; sadece kendisi ve arkadaşları 'privProfiles' ile alır
 const PRIV_KEYS = ['pronouns', 'socials', 'bio', 'birthday', 'music', 'activities', 'friendCount'];
 const privOf = u => ({ pronouns: u.pronouns || '', socials: u.socials || {}, bio: u.bio || '', birthday: u.birthday || null, music: u.music || null, activities: activitiesOf(u), friendCount: (u.friends || []).length });
@@ -7803,6 +7813,25 @@ io.on('connection', socket => {
   const connOut = u => ({ ok: true, hazir: !!lfmKey(), lastfm: u.conn?.lastfm ? { user: u.conn.lastfm.user, show: u.conn.lastfm.show !== false } : null });
   socket.on('connGet', (_, cb = () => {}) => { if (typeof cb !== 'function') return; const u = me && db.users[me]; cb(u ? connOut(u) : { error: 'Giriş yap' }); });
   let connAt = 0;
+  // Etkinlik gizliliği: { on, game, music, detail, time, kim: 'herkes'|'arkadas', gizli: [oyun adları] }
+  const actOut = u => ({ cfg: actCfgOf(u), son: (u.gamesSeen || []).slice(0, 20) });
+  socket.on('actCfgGet', (_, cb = () => {}) => { const u = me && db.users[me]; if (typeof cb === 'function' && u && !u.bot) cb(actOut(u)); });
+  let actAt = 0;
+  socket.on('actCfgSet', (p = {}, cb = () => {}) => {
+    if (typeof cb !== 'function') cb = () => {};
+    const u = me && db.users[me]; if (!u || u.bot || !p || typeof p !== 'object') return cb({ error: 'Giriş yap' });
+    if (Date.now() - actAt < 250) return cb({ error: 'Biraz yavaş kanka' }); actAt = Date.now();
+    const c = actCfgOf(u), wasFr = actFriendsOnly(u);
+    for (const k of ['on', 'game', 'music', 'detail', 'time']) if (typeof p[k] === 'boolean') c[k] = p[k];
+    if (['herkes', 'arkadas'].includes(p.kim)) c.kim = p.kim;
+    if (Array.isArray(p.gizli)) c.gizli = [...new Set(p.gizli.filter(x => typeof x === 'string').map(x => clean(x, 60)).filter(Boolean))].slice(0, 50);
+    const d = {}; for (const k of Object.keys(ACT_DEF)) if (JSON.stringify(c[k]) !== JSON.stringify(ACT_DEF[k])) d[k] = c[k];
+    if (Object.keys(d).length) u.actCfg = d; else delete u.actCfg;
+    save();
+    if (actFriendsOnly(u) && !wasFr) io.emit('activity', { name: u.name, activities: null }); // artık sadece arkadaşlar: diğerlerinde kalan kart silinsin
+    pushActivity(u); pushUsers(true);
+    cb(actOut(u));
+  });
   socket.on('connSet', async ({ svc, user, show } = {}, cb = () => {}) => {
     if (typeof cb !== 'function') cb = () => {};
     const u = me && db.users[me]; if (!u || u.bot) return cb({ error: 'Giriş yap' });
@@ -7881,7 +7910,7 @@ io.on('connection', socket => {
   });
   socket.on('privProfiles', (names, cb = () => {}) => {
     if (typeof cb !== 'function' || !me || !Array.isArray(names)) return; const out = {};
-    for (const n of names.slice(0, 300)) { const u = db.users[n]; if (u && isMinor(u) && (n === me || areFriends(me, n))) out[n] = privOf(u); }
+    for (const n of names.slice(0, 300)) { const u = db.users[n]; if (u && (isMinor(u) || actFriendsOnly(u)) && (n === me || areFriends(me, n))) out[n] = isMinor(u) ? privOf(u) : { activities: activitiesOf(u) }; }
     cb(out);
   });
   socket.on('mutuals', (n, cb = () => {}) => {

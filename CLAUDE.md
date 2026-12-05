@@ -57,6 +57,7 @@ Testler Playwright ile, sayfa içinden `socket.emit(...)` çağırarak yazılıy
 - TestFlight'tan sonra: iOS CallKit/PushKit ve iOS ekran paylaşımı (broadcast extension).
 - `wip/masaustu-oyun-algilama` dalı: masaüstü oyun algılama, yarım kaldı. Kullanıcı istemeden dokunma.
 - **Yayıncı köşesi (5 Aralık 2026):** `/yayinci` (`public/yayinci.html`), dosyalar `public/yayinci/`. OBS canlı filigranı `/yayinci/filigran.html?davet=KOD&yazi=…&stil=sade` (Tarayıcı kaynağı 480x150, şeffaf). Sunucu Davetler panelinde ve ana sayfa altlığında bağlantı var.
+- **Etkinlik gizliliği (5 Aralık 2026):** `u.actCfg` (`ACT_DEF`'ten farklı olanlar): `on, game, music, detail, time, kim: 'herkes'|'arkadas', gizli: [oyun]`. `activitiesOf` süzer; gizli oyunda maç kartı da oluşmaz. `kim: 'arkadas'`: herkese açık listede `activities: null, aktArk: true`, `pushActivity` sadece kendine + arkadaşlara, `privProfiles` arkadaşlara etkinliği verir (18 altı mekanizmasıyla aynı). `u.gamesSeen`: son 30 oyun (sadece kendisi görür). Web: Ayarlar › Etkinlik `#ax-priv`.
 
 ## Tanıtım videoları
 Kaynaklar `tanitim/` klasöründe; nasıl render edildiği `tanitim/README.md`'de. Seri: **Yorumlarla Kanka** (bir üyenin yorumu → "Tamam kanka. YAPTIK." → özellik → "sıradaki bölüm senin yorumun"). #1 Rob Run, #2 telefon uygulaması. Bir sonraki bölüm için gerçek bir yorum kullan, uydurma yorum koyma.

@@ -3874,10 +3874,24 @@
     color: var(--ink); font: inherit; font-size: 14px; font-weight: 600; appearance: none; cursor: pointer; }
   .mc-set select:focus { outline: none; border-color: var(--accent); } .mc-set select:disabled { opacity: .45; cursor: default; }
   .ml .gart { width: 34px; height: 34px; border-radius: 8px; flex-shrink: 0; }
-  .mc-set .tgl { position: relative; flex-shrink: 0; } .mc-set .tgl input { position: absolute; opacity: 0; }
-  .mc-set .tgl i { display: block; width: 42px; height: 24px; border-radius: 99px; background: rgba(255,255,255,.15); position: relative; transition: background .2s; cursor: pointer; }
-  .mc-set .tgl i::after { content: ''; position: absolute; top: 3px; left: 3px; width: 18px; height: 18px; border-radius: 50%; background: #fff; transition: transform .2s; }
-  .mc-set .tgl input:checked + i { background: #3fcf8e; } .mc-set .tgl input:checked + i::after { transform: translateX(18px); }
+  .axp { padding: 16px; border-radius: 16px; background: var(--card); border: 1px solid var(--line); margin: 6px 0 18px; display: grid; gap: 4px; }
+  .axp .mc-set { margin: 0; padding: 0; border: 0; background: none; }
+  .axp-body { display: grid; gap: 2px; margin-top: 10px; padding-top: 12px; border-top: 1px solid var(--line); }
+  .axp-body.off { opacity: .45; pointer-events: none; }
+  .axp-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 8px 0; }
+  .axp-row > span { display: flex; flex-direction: column; gap: 2px; min-width: 0; } .axp-row b { font-size: 14px; } .axp-row small { color: var(--muted); font-size: 12.5px; line-height: 1.4; }
+  .axp-row .ov-seg button.on { color: #09090b; }
+  .axp-gz { margin-top: 8px; padding-top: 12px; border-top: 1px solid var(--line); display: grid; gap: 8px; }
+  .axp-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+  .axp-chips button { display: inline-flex; align-items: center; gap: 6px; padding: 6px 10px; border-radius: 999px; font-size: 12.5px; font-weight: 800; background: var(--hover); color: var(--ink); border: 1px solid var(--line); }
+  .axp-chips button.hid { background: rgba(255,90,90,.12); border-color: rgba(255,90,90,.35); color: #ff8a8a; }
+  .axp-chips button svg { width: 13px; height: 13px; }
+  .axp-add { display: flex; gap: 8px; } .axp-add .field { margin: 0; flex: 1; min-width: 0; }
+  .mc-set .tgl, .axp .tgl { position: relative; flex-shrink: 0; } .mc-set .tgl input, .axp .tgl input { position: absolute; opacity: 0; }
+  .mc-set .tgl i, .axp .tgl i { display: block; width: 42px; height: 24px; border-radius: 99px; background: rgba(255,255,255,.15); position: relative; transition: background .2s; cursor: pointer; }
+  .mc-set .tgl i::after, .axp .tgl i::after { content: ''; position: absolute; top: 3px; left: 3px; width: 18px; height: 18px; border-radius: 50%; background: #fff; transition: transform .2s; }
+  .mc-set .tgl input:checked + i, .axp .tgl input:checked + i { background: #3fcf8e; } .mc-set .tgl input:checked + i::after, .axp .tgl input:checked + i::after { transform: translateX(18px); }
+  .axp .tgl input:focus-visible + i { outline: 2px solid var(--accent); outline-offset: 2px; }
   /* ---------- Sohbet 2.0: herkes solda, baloncuksuz ---------- */
   #messages { padding: 8px 0 18px; gap: 0; } #messages .skel { padding: 8px 14px 14px; }
   #messages .row { justify-content: flex-start; padding: 2px 56px 2px 76px; margin-top: 0; border-radius: 0; transition: background .1s; }
@@ -15345,15 +15359,15 @@ const voiceUsersSig = () => {
 };
 // 18 altı gizli hesaplar: kişisel alanlar herkese boş gelir; kendin ve arkadaşların için ayrıca istenip birleştirilir
 const privCache = {};
-const privMerge = () => { for (const [n, p] of Object.entries(privCache)) if (S.users[n]?.gizli) Object.assign(S.users[n], p); };
-const privEligible = u => u?.gizli && (u.name === S.me || S.social?.friends?.includes(u.name));
+const privMerge = () => { for (const [n, p] of Object.entries(privCache)) if (S.users[n]?.gizli || S.users[n]?.aktArk) Object.assign(S.users[n], p); };
+const privEligible = u => (u?.gizli || u?.aktArk) && (u.name === S.me || S.social?.friends?.includes(u.name)); // aktArk: etkinliğini sadece arkadaşlarına gösteriyor
 function privFetch(names) {
   names = [...new Set(names)].filter(n => privEligible(S.users[n])); if (!names.length || !S.me) return;
   socket.emit('privProfiles', names, r => { if (!r || typeof r !== 'object') return; for (const n of names) if (r[n]) privCache[n] = r[n]; else delete privCache[n]; privMerge(); usersChanged(); });
 }
 socket.on('users', list => { S.users = Object.fromEntries(list.map(u => [u.name, u])); privMerge(); usersChanged(); privFetch(Object.keys(S.users)); });
 // Sunucu artık sadece değişen kişileri gönderiyor (tüm liste yerine)
-socket.on('usersPatch', ({ upd = [], del = [] } = {}) => { for (const u of upd) S.users[u.name] = u; for (const n of del) delete S.users[n]; privMerge(); usersChanged(); privFetch(upd.filter(u => u.gizli).map(u => u.name)); });
+socket.on('usersPatch', ({ upd = [], del = [] } = {}) => { for (const u of upd) S.users[u.name] = u; for (const n of del) delete S.users[n]; privMerge(); usersChanged(); privFetch(upd.filter(u => u.gizli || (u.aktArk && !privCache[u.name])).map(u => u.name)); });
 function usersChanged() {
   if (!S.me || !S.users[S.me]) return;
   renderMe(); renderMembers(); if (S.view === 'dm') renderDMSide();
@@ -22877,6 +22891,7 @@ function actPageHTML() {
   const d = !!window.kankaDesktop;
   return `<div class="st-page act2"><h3>Etkinlik</h3><p class="hint">Bilgisayarında gerçekten ne yapıyorsan o görünür. Oyunu kapatınca ya da şarkıyı durdurunca kendiliğinden kalkar.</p>
     <div class="ax-now" id="ax-now"></div>
+    <div id="ax-priv"></div>
     <div class="ax-hero ${d ? 'on' : ''}"><div class="ax-ai">${ic(d ? 'activity' : 'download')}</div><div><b>${d ? 'Kanka Chat masaüstü' : 'Masaüstü uygulamasıyla otomatik'}</b>
       <span>${d ? 'Açık oyununu, maç bilgilerini ve Spotify şarkını kendiliğinden algılıyor.' : 'Tarayıcılar güvenlik nedeniyle bilgisayarındaki programları göremez. Uygulamayı kur; oyunun, maç detayların ve Spotify şarkın kendiliğinden görünsün.'}</span>
       <em id="ax-ver"></em></div><span class="st off" id="kd-st">…</span>${d ? '' : `<a class="primary" href="/indir/KankaChat-Kurulum.exe" download>${ic('download')}İndir (Windows)</a>`}</div>
@@ -22892,10 +22907,38 @@ function wireActPage() {
   const now = () => {
     const el = $('#ax-now'); if (!el) return;
     const c = actCards(S.users[S.me]);
-    el.innerHTML = `<h5>Şu an herkes bunu görüyor</h5>` + (c ? `<div class="ax-cards">${c.replace(/^<div class="pc-sec"><h5>Şu an<\/h5>/, '').replace(/<\/div>$/, '')}</div>`
+    el.innerHTML = `<h5>${!window._actCfg?.on ? 'Etkinliğin gizli, kimse görmüyor' : window._actCfg?.kim === 'arkadas' ? 'Şu an arkadaşların bunu görüyor' : 'Şu an herkes bunu görüyor'}</h5>` + (c ? `<div class="ax-cards">${c.replace(/^<div class="pc-sec"><h5>Şu an<\/h5>/, '').replace(/<\/div>$/, '')}</div>`
       : `<div class="ax-empty">${ic('sparkle')}<span><b>Şu an bir şey algılanmadı</b>${window.kankaDesktop ? 'Bir oyun aç ya da Spotify\'da şarkı çal, birkaç saniye içinde burada belirir.' : 'Masaüstü uygulaması açıkken oyunların ve şarkıların burada belirir.'}</span></div>`);
   };
   window.onMyActivity = now; now();
+  // Gizlilik: neyi, kime göstereceğini seç
+  const priv = r => {
+    const el = $('#ax-priv'); if (!el || !r || r.error) { if (r?.error) toast(r.error, null, false, { type: 'err' }); return; }
+    const c = r.cfg; window._actCfg = c; now();
+    const sw = (k, t, d) => `<label class="axp-row"><span><b>${t}</b><small>${d}</small></span><span class="tgl"><input type="checkbox" data-k="${k}" ${c[k] ? 'checked' : ''}><i></i></span></label>`;
+    const low = x => x.toLocaleLowerCase('tr'), isHid = g => c.gizli.some(x => low(x) === low(g));
+    const son = r.son.filter(g => !isHid(g));
+    el.innerHTML = `<div class="axp"><div class="mc-set"><div class="mc-ic" style="background:rgba(124,92,255,.15);color:#a48bff">${ic(c.on ? 'eye' : 'eyeOff')}</div><div class="mc-st"><b>Etkinliğimi göster</b><span>Kapatırsan oynadığın oyun ve dinlediğin şarkı kimseye görünmez, maç kartları da oluşmaz.</span></div><label class="tgl"><input type="checkbox" data-k="on" ${c.on ? 'checked' : ''}><i></i></label></div>
+      <div class="axp-body ${c.on ? '' : 'off'}">
+        <div class="axp-row"><span><b>Kim görsün</b><small>${c.kim === 'arkadas' ? 'Sadece arkadaş listendekiler görür.' : 'Seni gören herkes görür.'}</small></span><div class="ov-seg">${[['herkes', 'Herkes'], ['arkadas', 'Arkadaşlarım']].map(([v, t]) => `<button type="button" data-kim="${v}" class="${c.kim === v ? 'on' : ''}">${t}</button>`).join('')}</div></div>
+        ${sw('game', 'Oynadığım oyunu göster', 'Kapalıyken sadece müzik görünür.')}
+        ${sw('detail', 'Oyun ayrıntılarını göster', 'Şampiyon, mod, harita, derece, skor ve KDA. Kapalıyken sadece oyunun adı görünür.')}
+        ${sw('time', 'Süreyi göster', 'Ne kadar süredir oynadığın ve şarkının ilerleme çubuğu.')}
+        ${sw('music', 'Dinlediğim şarkıyı göster', 'Spotify ve diğer müzik uygulamaları.')}
+        <div class="axp-gz"><div class="axp-row" style="padding:0"><span><b>Gizli oyunlar</b><small>Bu oyunları oynarken hiçbir şey görünmez, maç kartı da oluşmaz.</small></span></div>
+          ${c.gizli.length ? `<div class="axp-chips">${c.gizli.map(g => `<button type="button" class="hid" data-show="${esc(g)}" title="Tekrar göster">${ic('eyeOff')}${esc(g)}${ic('x')}</button>`).join('')}</div>` : ''}
+          ${son.length ? `<small class="hint" style="margin:2px 0 0">Son oynadıkların, gizlemek için dokun:</small><div class="axp-chips">${son.map(g => `<button type="button" data-hide="${esc(g)}">${ic('plus')}${esc(g)}</button>`).join('')}</div>` : ''}
+          <div class="axp-add"><input class="field" id="axp-in" maxlength="60" placeholder="Oyun adı yaz (ör. Roblox)"><button type="button" class="btns2" id="axp-ok">Gizle</button></div></div>
+      </div></div>`;
+    const set = p => socket.emit('actCfgSet', p, priv);
+    el.querySelectorAll('input[data-k]').forEach(i => i.onchange = () => set({ [i.dataset.k]: i.checked }));
+    el.querySelectorAll('[data-kim]').forEach(b => b.onclick = () => b.dataset.kim !== c.kim && set({ kim: b.dataset.kim }));
+    el.querySelectorAll('[data-hide]').forEach(b => b.onclick = () => set({ gizli: [...c.gizli, b.dataset.hide] }));
+    el.querySelectorAll('[data-show]').forEach(b => b.onclick = () => set({ gizli: c.gizli.filter(x => x !== b.dataset.show) }));
+    const add = () => { const v = $('#axp-in').value.trim(); if (!v) return $('#axp-in').focus(); if (isHid(v)) return toast('Bu oyun zaten gizli'); set({ gizli: [...c.gizli, v] }); };
+    $('#axp-ok').onclick = add; $('#axp-in').onkeydown = e => { if (e.key === 'Enter') add(); };
+  };
+  socket.emit('actCfgGet', {}, priv);
   const mc = (set) => socket.emit('matchShare', set || null, r => {
     const el = $('#ax-mc'); if (!el || !r) return;
     const opt = (v, t) => `<option value="${esc(v)}" ${r.to === v ? 'selected' : ''}>${esc(t)}</option>`;
