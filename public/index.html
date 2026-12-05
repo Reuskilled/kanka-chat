@@ -9170,7 +9170,7 @@ function showServerInfo(s) {
   modal(`${s.banner || s.bannerColor ? `<div class="bn-prev" style="margin:-8px -8px 14px;background-image:${s.banner ? `url('${esc(s.banner)}')` : `linear-gradient(135deg, ${s.bannerColor}, ${s.bannerColor}99)`}"></div>` : ''}<div style="text-align:center"><div class="srv active" style="width:72px;height:72px;margin:0 auto 10px;font-size:28px;cursor:default">${s.iconImg ? `<img src="${esc(s.iconImg)}" alt="">` : esc(s.icon)}</div>
     <h3 style="display:flex;align-items:center;justify-content:center;gap:8px">${badgeRow(s, 22)}${esc(s.name)}</h3><p class="hint">${s.public ? 'Herkese açık sunucu' : `Kurucu: <b>${esc(s.owner || '—')}</b>`}</p></div>
     ${(s.badges || []).length ? `<div class="sect" style="margin-top:6px"><h4>Rozetler</h4>${s.badges.map(b => `<div class="lrow" style="align-items:flex-start;gap:12px">${badgeSvg(b.id, 28)}<span><b>${SRV_BADGES[b.id].t}</b><br><small style="color:var(--muted)">${SRV_BADGES[b.id].d}</small></span></div>`).join('')}</div>` : ''}
-    ${s.siteAdmin ? `<div class="sect"><h4>Kanka Chat yönetimi</h4><div class="adm-badges">${['dogrulanmis', 'yildiz', 'partner'].map(id => `<button data-adm="${id}" class="${(s.badges || []).some(b => b.id === id) ? 'on' : ''}">${badgeSvg(id, 20)}${(s.badges || []).some(b => b.id === id) ? SRV_BADGES[id].t + ' rozetini kaldır' : SRV_BADGES[id].t + ' yap'}</button>`).join('')}<button id="adm-onb">${ic('trophy')}Rehber istatistikleri</button></div></div>` : ''}
+    ${s.siteAdmin ? `<div class="sect"><h4>Kanka Chat yönetimi</h4><div class="adm-badges">${['dogrulanmis', 'yildiz', 'partner'].map(id => `<button data-adm="${id}" class="${(s.badges || []).some(b => b.id === id) ? 'on' : ''}">${badgeSvg(id, 20)}${(s.badges || []).some(b => b.id === id) ? SRV_BADGES[id].t + ' rozetini kaldır' : SRV_BADGES[id].t + ' yap'}</button>`).join('')}<button id="adm-onb">${ic('trophy')}Rehber istatistikleri</button><button id="adm-4k" class="${s.go4k ? 'on' : ''}">🎬 4K yayın ${s.go4k ? 'açık' : 'kapalı'}</button></div></div>` : ''}
     <div class="srvinfo"><div><b>${members.length}</b><span>Üye</span></div><div><b style="color:var(--green)">${on}</b><span>Çevrimiçi</span></div><div><b>${text}+${voice}</b><span>Oda</span></div></div>
     <div class="lrow"><span>Senin rolün</span>${s.owner === S.me ? '<span class="badge admin" style="flex:0">Kurucu</span>' : (badge(roleOf(s, S.me)) || '<span style="flex:0;color:var(--muted)">Üye</span>')}</div>
     <div class="lrow"><span>Özel emoji</span><span style="flex:0">${Object.keys(s.emojis || {}).length}</span></div>
@@ -9179,6 +9179,7 @@ function showServerInfo(s) {
   $('#mx').onclick = closeModal;
   if (!s.public) $('#si-inv').onclick = () => showInvite(s);
   if ($('#adm-onb')) $('#adm-onb').onclick = showOnbStats;
+  if ($('#adm-4k')) $('#adm-4k').onclick = () => { const on = !s.go4k; socket.emit('serverGo4k', { serverId: s.id, on }, x => { if (x.error) return toast(x.error); toast(on ? '4K yayın açıldı' : '4K yayın kapatıldı'); closeModal(); }); };
   $('#modal-box').querySelectorAll('[data-adm]').forEach(b => b.onclick = () => { const on = !b.classList.contains('on'); socket.emit('serverBadge', { serverId: s.id, badge: b.dataset.adm, on }, x => { if (x.error) return toast(x.error); toast(on ? 'Rozet verildi' : 'Rozet kaldırıldı'); setTimeout(() => showServerInfo(S.servers.find(y => y.id === s.id) || s), 250); }); });
 }
 function askTimeout(srv, n, after) {
@@ -18738,9 +18739,12 @@ socket.on('callDecline', ({ from, chatId }) => { if (outgoing?.chatId === chatId
 // --- Kamera ve canlı yayın (Discord'daki "Yayın Başlat" gibi) ---
 // Kalite: [genişlik, yükseklik, FPS, kbps]. Yayın sadece "İzle"ye basanlara gönderilir; izlemeyenin internetini yemez.
 // Discord'daki gibi: çözünürlük (720p / 1080p / Kaynak) × kare hızı (15 / 30 / 60). [genişlik, yükseklik, FPS, kbps, etiket, FPS etiketi]
-const GO_RES = { '720p': [1280, 720, '720p', { 15: 1500, 30: 2500, 60: 4000 }], '1080p': [1920, 1080, '1080p', { 15: 2500, 30: 4500, 60: 8000 }], src: [2560, 1440, 'Kaynak', { 15: 4000, 30: 7000, 60: 12000 }] };
+const GO_RES = { '720p': [1280, 720, '720p', { 15: 1500, 30: 2500, 60: 4000 }], '1080p': [1920, 1080, '1080p', { 15: 2500, 30: 4500, 60: 8000 }], src: [2560, 1440, 'Kaynak', { 15: 4000, 30: 7000, 60: 12000 }], '4k': [3840, 2160, '4K', { 15: 10000, 30: 16000, 60: 25000 }] };
+// 4K sadece Kanka Chat yönetiminin açtığı sunucularda (sunucu bilgisi › Kanka Chat yönetimi › 4K yayın)
+const go4kOk = () => !!vch()?.s?.go4k;
+const goQOk = q => !!GO_Q[q] && (!q.startsWith('4k') || go4kOk());
 const GO_Q = {}; for (const [rk, [w, h, lb, br]] of Object.entries(GO_RES)) for (const f of [15, 30, 60]) GO_Q[rk + f] = [w, h, f, br[f], lb, f + ' FPS'];
-const goSplit = q => { const m = /^(720p|1080p|src)(15|30|60)$/.exec(q || '') || [, '1080p', '30']; return [m[1], +m[2]]; };
+const goSplit = q => { const m = /^(720p|1080p|src|4k)(15|30|60)$/.exec(q || '') || [, '1080p', '30']; return [m[1], +m[2]]; };
 let goOpts = { q: '1080p30', audio: true, motion: true }; try { goOpts = { ...goOpts, ...JSON.parse(store.get('kanka-golive') || '{}') }; } catch {} if (!GO_Q[goOpts.q]) goOpts.q = '1080p30';
 let sendStats = null, goCur = null, screenAudio = null, watching = null, autoWatch = null;
 const watchers = new Set();
@@ -18853,11 +18857,12 @@ async function showGoLive() {
     return `<div class="gl-web">${ic('screen')}<b>Neyi paylaşacağını tarayıcın soracak</b><p class="hint">Bir sekmeyi, pencereyi ya da tüm ekranı seçebilirsin. Ses için "Sistem sesini paylaş" kutusunu işaretle.</p><button class="primary" id="gl-go">${ic('live')}Yayına başla</button></div>`;
   };
   const draw = () => {
+    if (!goQOk(o.q)) o.q = '1080p' + goSplit(o.q)[1];
     const q = GO_Q[o.q];
     modal(`<div class="gl-tabs">${tabs.map(([k, t, i]) => `<button data-tab="${k}" class="${tab === k ? 'on' : ''}">${ic(i)}${t}</button>`).join('')}</div>
       <div class="gl-body">${body()}</div>
       <div class="gl-set" ${gear ? '' : 'hidden'}>
-        <div><h4>ÇÖZÜNÜRLÜK</h4><div class="pills" id="gl-r">${Object.entries(GO_RES).map(([k, v]) => `<button data-r="${k}" class="${goSplit(o.q)[0] === k ? 'on' : ''}">${v[2]}<small>${k === 'src' ? 'en fazla 1440p' : k === '1080p' ? 'Full HD' : 'HD'}</small></button>`).join('')}</div>
+        <div><h4>ÇÖZÜNÜRLÜK</h4><div class="pills" id="gl-r">${Object.entries(GO_RES).filter(([k]) => k !== '4k' || go4kOk()).map(([k, v]) => `<button data-r="${k}" class="${goSplit(o.q)[0] === k ? 'on' : ''}">${v[2]}<small>${k === 'src' ? 'en fazla 1440p' : k === '4k' ? 'Ultra HD' : k === '1080p' ? 'Full HD' : 'HD'}</small></button>`).join('')}</div>
           <h4 style="margin-top:12px">KARE HIZI</h4><div class="pills" id="gl-f">${[15, 30, 60].map(f => `<button data-f="${f}" class="${goSplit(o.q)[1] === f ? 'on' : ''}">${f} FPS<small>${f === 15 ? 'sunum, kod' : f === 30 ? 'genel' : 'oyun, video'}</small></button>`).join('')}</div>
           <p class="hint" style="margin-top:6px">Her izleyici için ~${(q[3] / 1000).toFixed(1)} Mbps yükleme gerekir. İnternetin yavaşsa 720p seç.</p></div>
         <div><h4>İÇERİK</h4><div class="pills" id="gl-m"><button data-m="1" class="${o.motion ? 'on' : ''}">Oyun / video<small>Akıcılık öncelikli</small></button><button data-m="0" class="${o.motion ? '' : 'on'}">Metin / kod<small>Netlik öncelikli</small></button></div>
@@ -18880,6 +18885,7 @@ async function showGoLive() {
   draw();
 }
 async function goLive(o, sourceId) {
+  if (!goQOk(o.q)) o = { ...o, q: '1080p' + goSplit(o.q)[1] };
   const [w, h, fps] = GO_Q[o.q];
   let stream;
   try {
