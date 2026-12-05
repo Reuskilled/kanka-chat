@@ -23,6 +23,7 @@ ffmpeg -i out/yk2-v.mp4 -i out/yk2.wav -map 0:v -map 1:a -c:v copy -c:a aac -b:a
 - `yayinci.html` + `mixyay.py`: "Yayıncı mısın?": canlı yayın sohbetine yağan "discord linki?" mesajlarıyla kanca → DISCORD KAPANDI → şablon aktar, VPN'siz, sesli odada yayın, Arena, Kanka Partner → yayıncı iş birliği e-postası (22 sn)
   - Üç kanca seçeneği aynı dosyada: `yayinci1.html` (bildirim yağmuru), `yayinci2.html` (sesli odadan takipçiler çıkıyor), `yayinci3.html` (POV) bu dosyaya bağlantı; kanca dosya adındaki rakamdan seçilir. `node r.js v yayinci2`
   - Seslendirmeli sürüm `yayinci1s.html` (kanca 1, 29,4 sn): sahne ve yazı zamanları ElevenLabs sesindeki cümlelere göre. Ses: `mixyay.py` müziği + seslendirme `loudnorm`, müzik `sidechaincompress` ile konuşmanın altında kısılır
+- `cumartesi.html` + `mixcmt.py`: "Cumartesi Masası" (21 sn): grup sohbeti kancası ("okey?" "taş da yok masa da yok") → sesli odada 2.5D okey masası (dağıtma, soldan taş alma, ıstakayı dizme, okey, BİTTİ) → özellikler → kankahq.com. Bitiş eli geçerli: kırmızı 3-6, sarı 9-12, üç 8, siyah 1-2 + okey (gösterge mavi 6)
 - `k/` logo, `e2/` telefon uygulaması ekran görüntüleri, `f2/` eski web ekranları
 - #1'in `rr/` ekran görüntüleri büyük olduğu için repoda yok.
 
