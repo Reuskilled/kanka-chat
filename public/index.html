@@ -8303,8 +8303,9 @@ const inviteHTML = p => `<div class="invite-prev ${p.banner || p.bannerColor ? '
   $('#auth-form > p').textContent = 'Hesap aç ya da giriş yap, sunucuya kendiliğinden katılırsın.';
 })();
 async function joinInvite(code) {
-  const p = await invitePreview(code);
+  const p = await invitePreview(String(code || '').trim());
   if (p.error) return toast(p.error);
+  code = p.code || code; // yapıştırılan link / özel link / büyük harfle yazılmış kod → asıl davet kodu
   const have = S.servers.find(x => x.invite === code);
   if (have) return selectServer(have.id);
   modal(`${inviteHTML(p)}<div class="rowb"><button id="mx">Vazgeç</button><button class="primary" id="inv-join">Sunucuya katıl</button></div>`);
