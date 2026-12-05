@@ -40,7 +40,7 @@ Testler Playwright ile, sayfa içinden `socket.emit(...)` çağırarak yazılıy
 
 ## Bekleyen işler
 **Kullanıcıda olanlar**
-- Last.fm API anahtarı (last.fm/api/account/create, ücretsiz): Yönetim › Mobil bildirimler › Last.fm. Girilene kadar üyeler Bağlantılar'da "yakında" görür. Spotify dinleme durumu buradan gelir (`lfmPoll`, çevrimiçi bağlı üyeler 20 sn'de bir, saniyede ~4 istek).
+- ~~Last.fm API anahtarı~~ **İptal (5 Aralık 2026):** Last.fm 1 Aralık 2026'dan beri API anahtarı için Pro abonelik ($4.99/ay) istiyor; kullanıcı istemedi. Kod duruyor, anahtar girilmediği için Bağlantılar'da "yakında" görünür. Bedava seçenek (Android'de çalan müziği bildirim erişimiyle okumak) önerildi, şimdilik yapılmayacak.
 - GitHub secrets: Android (`ANDROID_KEYSTORE_B64`, `ANDROID_KEYSTORE_PASS`, `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASS`, `GOOGLE_SERVICES_JSON`) ve iOS (`APPLE_TEAM_ID`, `ASC_KEY_ID`, `ASC_ISSUER_ID`, `ASC_KEY`, `IOS_DIST_KEY`).
 - Firebase `google-services.json`: gelmeden Android'de telefon bildirimi çalışmaz.
 - Apple Developer üyeliği ve App Store Connect kaydı. APNs anahtarı sunucu ayarına: `"apns": {key, keyId, teamId, bundle, prod: true}`.
