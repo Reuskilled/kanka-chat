@@ -6,7 +6,7 @@
 //   bot.komut('zar', { aciklama: 'Zar at' }, k => k.cevapla(`🎲 ${1 + Math.floor(Math.random() * 6)}`));
 //   bot.baglan();
 'use strict';
-const SURUM = '1.9.0';
+const SURUM = '1.10.0';
 const EventEmitter = require('events');
 
 class KankaHata extends Error { constructor(mesaj, durum, veri) { super(mesaj); this.name = 'KankaHata'; this.durum = durum; this.veri = veri; } }
@@ -28,6 +28,7 @@ class Kanka extends EventEmitter {
     if (!token) throw new KankaHata('token gerekli (Geliştirici Portalı › botun › Token)');
     this.token = String(token).replace(/^Bot\s+/i, ''); this.niyetler = niyetler; this.adres = adres.replace(/\/$/, ''); this.kayit = kayit;
     this.komutlar = new Map(); this.sunucuKomutlari = new Map(); this.butonlar = []; this.secimler = []; this.formlar = [];
+    this._sesler = new Map(); this._sesBekle = new Map(); // sunucu id → SesBaglantisi · oda id → bekleyen katılma
     this.ben = null; this.sunucular = new Map(); this._oturum = null; this._sira = 0; this._ws = null; this._kapat = false; this._deneme = 0;
     this._durum = durum; this._hd = !!hataAyikla; this._bekleyenler = new Set();
   }
@@ -188,16 +189,33 @@ class Kanka extends EventEmitter {
   sesliOdayaKatil(oda) {
     if (!this._gonder || !this.ben) return Promise.reject(new KankaHata('Önce bağlan: sesliOdayaKatil "hazir" olayından sonra kullanılabilir'));
     werift(); // kurulu değilse hemen anlaşılır hata ver
-    this._ses ||= new SesBaglantisi(this);
-    const ses = this._ses; ses._istenen = oda;
+    oda = String(oda);
     return new Promise((ok, no) => {
-      const t = setTimeout(() => { this._sesBekle = null; no(new KankaHata('Sese girilemedi: zaman aşımı', 408)); }, 10000);
-      this._sesBekle = { ok: x => { clearTimeout(t); ok(x); }, no: e => { clearTimeout(t); no(e); } };
+      const onceki = this._sesBekle.get(oda); if (onceki) onceki.no(new KankaHata('Aynı odaya yeniden katılma istendi', 409));
+      const t = setTimeout(() => { this._sesBekle.delete(oda); no(new KankaHata('Sese girilemedi: zaman aşımı', 408)); }, 10000);
+      this._sesBekle.set(oda, { ok: x => { clearTimeout(t); ok(x); }, no: e => { clearTimeout(t); no(e); } });
       this._gonder({ op: 4, d: { oda } });
     });
   }
-  /** Sesten çık (çalan şarkı durur) */
-  sestenAyril() { if (this._ses) { this._ses.durdur(); this._ses._hepsiniKapat(); this._ses._istenen = null; this._ses.oda = null; } this._gonder && this._gonder({ op: 4, d: { oda: null } }); }
+  /**
+   * Sesten çık (çalan şarkı durur). Bot her sunucuda ayrı bir sesli odada olabilir:
+   *   bot.sestenAyril(sunucuId)  // sadece o sunucudaki sesten (oda id ya da SesBaglantisi de verilebilir)
+   *   bot.sestenAyril()          // bütün seslerden
+   */
+  sestenAyril(hangi) {
+    const L = hangi == null ? [...this._sesler.values()] : [hangi instanceof SesBaglantisi ? hangi : this._sesler.get(String(hangi)) || [...this._sesler.values()].find(c => c.oda === String(hangi))].filter(Boolean);
+    for (const c of L) { c.durdur(); c._hepsiniKapat(); c._istenen = null; const sv = c.sunucu; c.oda = null; if (hangi != null && sv) this._gonder && this._gonder({ op: 4, d: { oda: null, sunucu: sv } }); }
+    if (hangi == null) this._gonder && this._gonder({ op: 4, d: { oda: null } });
+  }
+  /** Bu sunucudaki ses bağlantısı (yoksa null) */
+  sesBaglantisi(sunucu) { return this._sesler.get(String(sunucu)) || null; }
+  /** Bütün ses bağlantıları (sunucu id → SesBaglantisi) */
+  get sesBaglantilari() { return this._sesler; }
+  get _ses() { return [...this._sesler.values()][0] || null; } // eski sürümlerle uyum
+  _sesBul(d) {
+    const L = [...this._sesler.values()];
+    return (d && ((d.botSid && L.find(c => c.sid === d.botSid)) || (d.sid && L.find(c => c.sid === d.sid)) || (d.sunucu && this._sesler.get(d.sunucu)))) || (L.length === 1 ? L[0] : null);
+  }
   // ---------- Yardımcılar ----------
   /**
    * Bir süre "yazıyor…" göster. İkinci değer: iş fonksiyonu, bir Promise ya da milisaniye.
@@ -255,7 +273,7 @@ class Kanka extends EventEmitter {
     if (this.kayit && (this.komutlar.size)) await this.komutlariKaydet().catch(e => this.emit('hata', e));
     this._ac(); return this;
   }
-  kapat() { this._kapat = true; clearInterval(this._nabiz); if (this._ses) { this._ses.yokEt(); this._ses = null; } try { this._ws && this._ws.close(); } catch {} }
+  kapat() { this._kapat = true; clearInterval(this._nabiz); for (const c of this._sesler.values()) c.yokEt(); this._sesler.clear(); try { this._ws && this._ws.close(); } catch {} }
   _ac() {
     const WS = globalThis.WebSocket || require('ws');
     const ws = this._ws = new WS(this.adres.replace(/^http/, 'ws') + '/bot/gateway');
@@ -264,8 +282,8 @@ class Kanka extends EventEmitter {
       let m; try { m = JSON.parse(typeof veri === 'string' ? veri : veri.data !== undefined ? veri.data : String(veri)); } catch { return; }
       if (m.op === 10) {
         clearInterval(this._nabiz); this._nabiz = setInterval(() => gonder({ op: 1, d: this._sira }), m.d.nabizAraligi || 30000);
-        if (this._oturum) gonder({ op: 6, d: { token: this.token, oturum: this._oturum, sira: this._sira, niyetler: this.niyetler, ...(this._durum ? { durum: this._durum } : {}) } });
-        else gonder({ op: 2, d: { token: this.token, niyetler: this.niyetler, ...(this._durum ? { durum: this._durum } : {}) } });
+        if (this._oturum) gonder({ op: 6, d: { token: this.token, oturum: this._oturum, sira: this._sira, niyetler: this.niyetler, cokluSes: true, ...(this._durum ? { durum: this._durum } : {}) } });
+        else gonder({ op: 2, d: { token: this.token, niyetler: this.niyetler, cokluSes: true, ...(this._durum ? { durum: this._durum } : {}) } });
         this._log('bağlandı, kimlik gönderildi');
       }
       if (m.op === 0) { if (m.s) this._sira = m.s; if (m.t === 'DEVAM_EDILDI') this._deneme = 0; this._log('olay', m.t); this._olay(m.t, m.d).catch(e => this.emit('hata', e)); }
@@ -283,11 +301,15 @@ class Kanka extends EventEmitter {
     else { ws.onmessage = al; ws.onclose = e => kapandi(e.code, e.reason); ws.onerror = () => {}; }
   }
   async _olay(t, d) {
-    if (t === 'HAZIR' && this._ses && this._ses.oda) setTimeout(() => this._gonder({ op: 4, d: { oda: this._ses.oda } }), 500); // yeniden bağlanınca sese geri dön
+    if (t === 'HAZIR') setTimeout(() => { for (const c of this._sesler.values()) if (c.oda) this._gonder({ op: 4, d: { oda: c.oda } }); }, 500); // yeniden bağlanınca seslere geri dön
     if (t === 'HAZIR') { this._oturum = d.oturum; this._deneme = 0; this.ben = d.bot; for (const s of d.sunucular) this.sunucular.set(s.id, s); if (!d.icerikIzni && this.niyetler.includes('icerik')) this.emit('uyari', 'Mesaj içeriği izni yok: sadece komutlar ve botun etiketlendiği mesajların içeriği gelir. Doğrulanan botlar için Kanka ekibi bu izni ayrıca verir.'); return this.emit('hazir', this); }
-    if (t === 'DEVAM_EDILDI') { this._deneme = 0; if (this._ses && this._ses.oda) this._gonder({ op: 4, d: { oda: this._ses.oda } }); return this.emit('devam'); }
-    if (t.startsWith('SES_') && t !== 'SES_DURUMU') return this._ses && this._ses._olay(t, d);
-    if (t === 'HATA' && d && d.islem === 'ses' && this._sesBekle) { const b = this._sesBekle; this._sesBekle = null; return b.no(new KankaHata(d.hata || 'Sese girilemedi', 400, d)); }
+    if (t === 'DEVAM_EDILDI') { this._deneme = 0; for (const c of this._sesler.values()) if (c.oda) this._gonder({ op: 4, d: { oda: c.oda } }); return this.emit('devam'); }
+    if (t === 'SES_BAGLANDI') { // her sunucuya bir bağlantı; aynı sunucuda oda değişince aynı nesne kullanılır (dinleyiciler ve sıra korunur)
+      let c = this._sesler.get(d.sunucu); if (!c) { c = new SesBaglantisi(this); this._sesler.set(d.sunucu, c); }
+      await c._olay(t, d); const b = this._sesBekle.get(String(d.oda)); if (b) { this._sesBekle.delete(String(d.oda)); b.ok(c); } return;
+    }
+    if (t.startsWith('SES_') && t !== 'SES_DURUMU') { const c = this._sesBul(d); return c && c._olay(t, d); }
+    if (t === 'HATA' && d && d.islem === 'ses' && this._sesBekle.size) { const k = d.oda != null && this._sesBekle.has(String(d.oda)) ? String(d.oda) : [...this._sesBekle.keys()][0]; const b = this._sesBekle.get(k); this._sesBekle.delete(k); return b.no(new KankaHata(d.hata || 'Sese girilemedi', 400, d)); }
     if (t === 'MESAJ_GELDI') { const m = this._mesaj(d); if (m.yazar && this.ben && m.yazar.ad === this.ben.ad) return; if (this._bekleyeneVer('mesaj', m)) return; return this.emit('mesaj', m); }
     if (t === 'DURUM_GUNCELLENDI') return this.emit('durum', d);
     if (t === 'HATA') return this.emit('hata', new KankaHata(d.hata || 'Sunucu hatası', 400, d));
@@ -409,7 +431,7 @@ class SesBaglantisi extends EventEmitter {
   get kisiSayisi() { return this.esler.size; }
   /** Anlık durum: { kisi, kuyruk, gonderilen, eksik, atlanan, bellekMB } (uzun süre açık kalan botlarda takip için) */
   get durum() { return { kisi: this.esler.size, kuyruk: this.kuyruk.length, ...this.sayac, bellekMB: Math.round(process.memoryUsage().rss / 1048576) }; }
-  _sinyal(kime, veri) { this.bot._gonder && this.bot._gonder({ op: 5, d: { kime, veri } }); }
+  _sinyal(kime, veri) { this.bot._gonder && this.bot._gonder({ op: 5, d: { kime, veri, oda: this.oda } }); }
   _iz() { if (!this._track) { const { MediaStreamTrack } = werift(); this._track = new MediaStreamTrack({ kind: 'audio' }); } return this._track; }
   _es(sid) {
     if (this.esler.has(sid)) return this.esler.get(sid);
@@ -454,7 +476,6 @@ class SesBaglantisi extends EventEmitter {
       this._hepsiniKapat(); this.oda = d.oda; this.sunucu = d.sunucu; this.sid = d.sid; this.ice = d.ice || [];
       this._kisiler = new Set((d.kisiler || []).map(k => k.sid));
       for (const k of d.kisiler || []) this._teklif(k.sid);
-      const b = this.bot._sesBekle; if (b) { this.bot._sesBekle = null; b.ok(this); }
       return this.emit(d.tasindi ? 'tasindi' : 'baglandi', d);
     }
     if (t === 'SES_SINYAL') {
@@ -551,7 +572,7 @@ class SesBaglantisi extends EventEmitter {
   devam() { this.duraklatildi = false; }
   /** Çalanı durdur (sıra da temizlenir) */
   durdur(siraKalsin) { const c = this.caliyor; if (c) { c.durduruldu = true; this._bitir(c, true); } if (!siraKalsin) this.sira = []; this.duraklatildi = false; }
-  ayril() { this.bot.sestenAyril(); }
+  ayril() { this.bot.sestenAyril(this); }
   /** Botu tamamen kapatırken: bağlantıları ve zamanlayıcıları serbest bırak */
   yokEt() { this.durdur(); this._hepsiniKapat(); clearInterval(this._bakim); this.removeAllListeners(); }
 }

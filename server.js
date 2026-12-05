@@ -3727,7 +3727,7 @@ function voiceKick(chIds, onlyName, reason) {
     for (const [sid, n] of [...room]) {
       if (onlyName && n !== onlyName) continue;
       any = true; room.delete(sid); voiceMedia.delete(sid); voiceFlags.delete(sid); liveMeta.delete(sid);
-      if (botVoice.has(sid)) { const bv = botVoice.get(sid); botVoice.delete(sid); gwSend(bv.conn, { op: 0, t: 'SES_AYRILDI', d: { oda: ch, sebep: reason || 'sesten çıkarıldı' } }); }
+      if (botVoice.has(sid)) { const bv = botVoice.get(sid); botVoice.delete(sid); gwSend(bv.conn, { op: 0, t: 'SES_AYRILDI', d: { oda: ch, sunucu: bv.srv, sid, sebep: reason || 'sesten çıkarıldı' } }); }
       io.to(sid).emit('voiceKicked', { ch, reason });
       io.sockets.sockets.get(sid)?.leave('v:' + ch);
       io.to('v:' + ch).emit('voiceLeft', sid);
@@ -4655,7 +4655,7 @@ function gwConnection(ws, req) {
       if (!a) return ws.close(4004, 'Token geçersiz');
       if (a.killed) return ws.close(4014, 'Bu bot Kanka ekibi tarafından durduruldu');
       if (botConnsOf(a.id).length >= 2) return ws.close(4005, 'Bu bot zaten 2 bağlantıyla bağlı');
-      conn.app = a; conn.alive = Date.now();
+      conn.app = a; conn.alive = Date.now(); conn.cokluSes = !!(d.cokluSes ?? d.coklu_ses ?? d.multiVoice); // yeni SDK: her sunucuda ayrı sesli oda
       const want = Array.isArray(d.niyetler ?? d.intents) ? (d.niyetler ?? d.intents) : ['mesajlar', 'uyeler', 'tepkiler', 'dm'];
       conn.intents = new Set(want.filter(x => BOT_INTENTS.includes(x)));
       if (conn.intents.has('icerik') && !contentOk(a)) { conn.intents.delete('icerik'); }
@@ -4676,15 +4676,16 @@ function gwConnection(ws, req) {
       if (!conn.ready || !conn.app) return ws.close(4003, 'Önce kimlik doğrula (op 2)');
       if (limited('gwses|' + conn.app.id, 20, 60e3)) return gwSend(conn, { op: 0, t: 'HATA', d: { islem: 'ses', hata: 'Çok sık sese girip çıkıyorsun' } });
       const oda = m.d?.oda ?? m.d?.channel ?? null;
-      if (!oda) { botVoiceLeave(conn.app.id, 'bot ayrıldı'); return; }
+      if (!oda) { const sv = m.d?.sunucu ?? m.d?.guild ?? null; botVoiceLeave(conn.app.id, 'bot ayrıldı', { srv: sv ? String(sv) : null }); return; }
       const r = botVoiceJoin(conn.app, String(oda), conn);
       if (r.error) gwSend(conn, { op: 0, t: 'HATA', d: { islem: 'ses', oda, hata: r.error } });
       return;
     }
     if (m.op === 5) {
       if (!conn.ready || !conn.app) return;
-      const bv = botVoiceOfApp(conn.app.id), to = String(m.d?.kime ?? m.d?.to ?? '');
-      if (!bv || !voice.get(bv.ch)?.has(to) || to === bv.sid) return;
+      const to = String(m.d?.kime ?? m.d?.to ?? ''), oda = m.d?.oda ? String(m.d.oda) : null;
+      const bv = botVoicesOfApp(conn.app.id).find(v => (!oda || v.ch === oda) && voice.get(v.ch)?.has(to)); // kişi hangi odadaysa o bağlantı
+      if (!bv || to === bv.sid) return;
       const data = m.d?.veri ?? m.d?.data; if (!data || typeof data !== 'object' || JSON.stringify(data).length > 20000) return;
       if (botVoice.has(to)) return; // bot ↔ bot ses bağlantısı yok
       io.to(to).emit('signal', { from: bv.sid, data: data.sdp ? { sdp: { type: String(data.sdp.type), sdp: String(data.sdp.sdp) } } : data.ice ? { ice: data.ice } : {} });
@@ -4696,7 +4697,7 @@ function gwConnection(ws, req) {
       return gwSend(conn, r.error ? { op: 0, t: 'HATA', d: { islem: 'durum', hata: r.error } } : { op: 0, t: 'DURUM_GUNCELLENDI', d: r });
     }
   });
-  ws.on('close', () => { clearTimeout(kill); clearInterval(hb); if (conn.app) { const bv = botVoiceOfApp(conn.app.id); if (bv?.conn === conn) botVoiceLeave(conn.app.id, 'bağlantı koptu'); botConns.get(conn.app.id)?.delete(conn); if (conn.ready) setTimeout(pushPresence, 0); const s = botSessions.get(conn.session); if (s) s.closedAt = Date.now(); } });
+  ws.on('close', () => { clearTimeout(kill); clearInterval(hb); if (conn.app) { botVoiceLeave(conn.app.id, 'bağlantı koptu', { conn }); botConns.get(conn.app.id)?.delete(conn); if (conn.ready) setTimeout(pushPresence, 0); const s = botSessions.get(conn.session); if (s) s.closedAt = Date.now(); } });
   ws.on('error', () => {});
 }
 setInterval(() => { for (const [k, s] of botSessions) if (s.closedAt && Date.now() - s.closedAt > 120e3) botSessions.delete(k); }, 60e3);
@@ -5580,7 +5581,7 @@ function voiceModDo(s, me, name, action, to) { // kullanıcı arayüzü ve Bot A
   if (action === 'mute' || action === 'unmute') {
     const on = action === 'mute';
     on ? srvMuted.add(s.id + '|' + name) : srvMuted.delete(s.id + '|' + name);
-    for (const [sid, n] of voice.get(cur) || []) if (n === name && botVoice.has(sid)) gwSend(botVoice.get(sid).conn, { op: 0, t: 'SES_SUSTURMA', d: { susturuldu: on, kim: me } });
+    for (const [sid, n] of voice.get(cur) || []) if (n === name && botVoice.has(sid)) gwSend(botVoice.get(sid).conn, { op: 0, t: 'SES_SUSTURMA', d: { susturuldu: on, kim: me, oda: cur, sunucu: s.id, sid } });
     for (const [sid, n] of voice.get(cur) || []) if (n === name) { io.to(sid).emit('srvMute', { on, by: me }); if (on) { voiceFlags.set(sid, { ...(voiceFlags.get(sid) || {}), m: true }); } }
     pushFlags();
     audit(s, me, on ? 'Seste susturdu' : 'Ses susturmasını kaldırdı', name);
@@ -5635,8 +5636,12 @@ function botVoiceView(a, s) {
 }
 // ---- Botlar sesli odada (müzik vb.): bot sanal bir katılımcı olur. Ses bottan kullanıcılara doğrudan (WebRTC) gider,
 // Kanka sunucusu sadece bağlantı bilgisini (sinyal) taşır; ses verisi sunucudan geçmez. sid '~' ile başlar ki tarayıcı her zaman "kibar" taraf olsun.
-const botVoice = new Map(); // sid -> { appId, ch, conn, name }
-const botVoiceOfApp = appId => { for (const [sid, v] of botVoice) if (v.appId === appId) return { sid, ...v }; return null; };
+const botVoice = new Map(); // sid -> { appId, ch, srv, conn, name }
+// Yeni SDK (kimlikte cokluSes) her sunucuda ayrı bir sesli odada olabilir (Discord gibi; müzik botu aynı anda birçok sunucuda çalar).
+// Eski SDK'lar tek bağlantı bekliyor: onlar için eskisi gibi başka odaya girince öncekinden çıkar.
+const BOT_VOICE_MAX = 50;
+const botVoicesOfApp = appId => { const o = []; for (const [sid, v] of botVoice) if (v.appId === appId) o.push({ sid, ...v }); return o; };
+const botVoiceOfApp = appId => botVoicesOfApp(appId)[0] || null;
 function botVoiceJoin(a, chId, conn, moved) {
   const f = findChannel(chId); if (!f || f.s.public || !f.s.members.includes(a.bot)) return { error: 'Oda bulunamadı' };
   const { s, c } = f; if (c.type !== 'voice') return { error: 'Bot sadece sesli odalara (voice) girebilir' };
@@ -5644,29 +5649,35 @@ function botVoiceJoin(a, chId, conn, moved) {
   if (!moved && !chPerm(s, c, a.bot, 'connect')) return { error: 'Botun bu odaya bağlanma izni yok' };
   if (!chPerm(s, c, a.bot, 'speak')) return { error: 'Botun bu odada konuşma izni yok' };
   if (timedOut(s, a.bot)) return { error: 'Bot bu sunucuda susturulmuş' };
-  const old = botVoiceOfApp(a.id);
+  const mine = botVoicesOfApp(a.id), old = conn?.cokluSes ? mine.find(v => v.srv === s.id) : mine[0];
   if (old?.ch === chId) return { ok: true };
+  if (conn?.cokluSes && !old && mine.length >= BOT_VOICE_MAX) return { error: `Bot aynı anda en fazla ${BOT_VOICE_MAX} sesli odada olabilir` };
   if (!moved && c.limit && (voice.get(chId)?.size || 0) >= c.limit && !can(s, a.bot, 'manageChannels')) return { error: `Oda dolu (${c.limit}/${c.limit})` };
-  if (old) botVoiceLeave(a.id, moved ? 'taşındı' : 'başka odaya geçti', true);
+  if (old) botVoiceLeaveSid(old.sid, moved ? 'taşındı' : 'başka odaya geçti');
+  if (!conn?.cokluSes) for (const v of botVoicesOfApp(a.id)) botVoiceLeaveSid(v.sid, 'başka odaya geçti'); // eski SDK: tek oda
   const sid = '~' + a.id + crypto.randomBytes(4).toString('hex'), room = voice.get(chId) || new Map();
   const peers = [...room].filter(([x]) => !botVoice.has(x)).map(([x, name]) => ({ sid: x, ad: name }));
-  room.set(sid, a.bot); voice.set(chId, room); botVoice.set(sid, { appId: a.id, ch: chId, conn, name: a.bot });
+  room.set(sid, a.bot); voice.set(chId, room); botVoice.set(sid, { appId: a.id, ch: chId, srv: s.id, conn, name: a.bot });
   io.to('v:' + chId).emit('voiceJoined', { sid, name: a.bot });
   pushVoice();
   gwSend(conn, { op: 0, t: 'SES_BAGLANDI', d: { oda: chId, sunucu: s.id, sid, ice: iceServers(), kisiler: peers, tasindi: !!moved } });
-  if (srvMuted.has(s.id + '|' + a.bot)) gwSend(conn, { op: 0, t: 'SES_SUSTURMA', d: { susturuldu: true } });
+  if (srvMuted.has(s.id + '|' + a.bot)) gwSend(conn, { op: 0, t: 'SES_SUSTURMA', d: { susturuldu: true, oda: chId, sunucu: s.id, sid } });
   return { ok: true };
 }
-function botVoiceLeave(appId, why, quiet) {
-  const bv = botVoiceOfApp(appId); if (!bv) return;
-  botVoice.delete(bv.sid); const room = voice.get(bv.ch); if (room) { room.delete(bv.sid); if (!room.size) voice.delete(bv.ch); }
-  io.to('v:' + bv.ch).emit('voiceLeft', bv.sid); pushVoice();
-  if (!quiet || why) gwSend(bv.conn, { op: 0, t: 'SES_AYRILDI', d: { oda: bv.ch, sebep: why || '' } });
+function botVoiceLeaveSid(sid, why) {
+  const bv = botVoice.get(sid); if (!bv) return;
+  botVoice.delete(sid); const room = voice.get(bv.ch); if (room) { room.delete(sid); if (!room.size) voice.delete(bv.ch); }
+  io.to('v:' + bv.ch).emit('voiceLeft', sid); pushVoice();
+  gwSend(bv.conn, { op: 0, t: 'SES_AYRILDI', d: { oda: bv.ch, sunucu: bv.srv, sid, sebep: why || '' } });
+}
+// Botun ses bağlantılarından çık: srv verilirse o sunucudaki, conn verilirse o bağlantınınkiler, hiçbiri yoksa hepsi
+function botVoiceLeave(appId, why, { srv = null, conn = null } = {}) {
+  for (const v of botVoicesOfApp(appId)) if ((!srv || v.srv === srv) && (!conn || v.conn === conn)) botVoiceLeaveSid(v.sid, why);
 }
 function botVoiceTapPeers(ch, ev, d, except) { // odaya giren/çıkan kullanıcıyı sesteki bota bildir
   for (const [sid, bv] of botVoice) { if (bv.ch !== ch) continue;
-    if (ev === 'voiceLeft') { if (d !== sid) gwSend(bv.conn, { op: 0, t: 'SES_KISI_AYRILDI', d: { sid: d } }); }
-    else if (d?.sid && d.sid !== sid && !botVoice.has(d.sid)) gwSend(bv.conn, { op: 0, t: ev === 'voiceRekey' ? 'SES_KISI_YENILENDI' : 'SES_KISI_KATILDI', d: { sid: d.sid, ad: d.name, eski: d.old || null } }); }
+    if (ev === 'voiceLeft') { if (d !== sid) gwSend(bv.conn, { op: 0, t: 'SES_KISI_AYRILDI', d: { sid: d, oda: ch, sunucu: bv.srv, botSid: sid } }); }
+    else if (d?.sid && d.sid !== sid && !botVoice.has(d.sid)) gwSend(bv.conn, { op: 0, t: ev === 'voiceRekey' ? 'SES_KISI_YENILENDI' : 'SES_KISI_KATILDI', d: { sid: d.sid, ad: d.name, eski: d.old || null, oda: ch, sunucu: bv.srv, botSid: sid } }); }
 }
 const voiceSig = new Map();
 function botVoiceTap() { // ses durumu değişince "ses" niyetiyle bağlı botlara SES_DURUMU (sadece değişen sunucular)
@@ -5681,7 +5692,7 @@ function botEnergy(s, name, delta) { // Energy (boost) gönderildi / geri çekil
   for (const n of (s.members || []).filter(isBotUser)) { const a = appOf(n); if (!a || a.killed) continue;
     gwDispatch(a.id, delta > 0 ? 'ENERGY_GONDERILDI' : 'ENERGY_GERI_CEKILDI', { sunucu: s.id, uye: { id: u ? uidOf(u) : null, ad: name }, adet: Math.abs(delta), uyeninToplami: s.energy?.[name] || 0, toplam: energyTotal(s), seviye: energyLevel(s) }, c => c.intents.has('uyeler')); }
 }
-const memberView = (s, n) => { const u = db.users[n] || {}, vc = voiceRoomOf(n); return { id: db.users[n] ? uidOf(u) : null, ad: n, gorunenAd: u.displayName || n, bot: !!u.bot, avatar: u.avatar || null, roller: s.memberRoles?.[n] || [], izinler: [...permsOf(s, n)], sahip: s.owner === n, yonetici: permsOf(s, n).has('administrator') || s.owner === n, energy: s.energy?.[n] || 0, sesOdasi: vc && s.channels.some(c => c.id === vc) ? vc : null, katildi: s.joinedAt?.[n] || null, susturulduBitis: (s.timeouts?.[n] || 0) > Date.now() ? s.timeouts[n] : null }; };
+const memberView = (s, n) => { const u = db.users[n] || {}, vc = s.channels.find(c => voiceLike(c.type) && [...(voice.get(c.id)?.values() || [])].includes(n))?.id || null; return { id: db.users[n] ? uidOf(u) : null, ad: n, gorunenAd: u.displayName || n, bot: !!u.bot, avatar: u.avatar || null, roller: s.memberRoles?.[n] || [], izinler: [...permsOf(s, n)], sahip: s.owner === n, yonetici: permsOf(s, n).has('administrator') || s.owner === n, energy: s.energy?.[n] || 0, sesOdasi: vc && s.channels.some(c => c.id === vc) ? vc : null, katildi: s.joinedAt?.[n] || null, susturulduBitis: (s.timeouts?.[n] || 0) > Date.now() ? s.timeouts[n] : null }; };
 // Mesaj olaylarını botlara ilet: socket.io yayınlarına kanca (her yerden atılan mesaj, düzenleme ve silme yakalanır)
 const lastBotText = new Map();
 {
@@ -9809,7 +9820,7 @@ io.on('connection', socket => {
     const pv = voiceFlags.get(socket.id) || {}; voiceFlags.set(socket.id, { m: !!m, d: !!d }); if (!!pv.m !== !!m || !!pv.d !== !!d) pushFlags(); });
   socket.on('signal', ({ to, data } = {}) => {
     if (!myVoice || !voice.get(myVoice)?.has(to)) return;
-    if (botVoice.has(to)) { const bv = botVoice.get(to); if (data && typeof data === 'object' && JSON.stringify(data).length < 20000) gwSend(bv.conn, { op: 0, t: 'SES_SINYAL', d: { kimden: socket.id, veri: data } }); return; }
+    if (botVoice.has(to)) { const bv = botVoice.get(to); if (data && typeof data === 'object' && JSON.stringify(data).length < 20000) gwSend(bv.conn, { op: 0, t: 'SES_SINYAL', d: { kimden: socket.id, veri: data, oda: bv.ch, sunucu: bv.srv, sid: to } }); return; }
     io.to(to).emit('signal', { from: socket.id, data });
   });
 

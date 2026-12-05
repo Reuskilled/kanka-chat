@@ -15,7 +15,7 @@ import asyncio, time, random, hashlib, hmac, json, re, os
 from urllib.parse import quote
 import aiohttp
 
-SURUM = "1.9.0"
+SURUM = "1.10.0"
 
 
 class KankaHata(Exception):
@@ -172,7 +172,7 @@ class Bot:
         self._durum = dict(durum) if durum else None; self._hd = hata_ayikla; self._bekleyenler = []
         self.komutlar = {}; self.sunucu_komutlari = {}; self._butonlar = []; self._secimler = []; self._formlar = []; self._olaylar = {}
         self.ben = None; self.sunucular = {}; self._oturum = None; self._oturum_id = None; self._sira = 0
-        self._ws = None; self._ses = None; self._ses_bekle = None
+        self._ws = None; self._sesler = {}; self._ses_bekle = {}  # sunucu id → SesBaglantisi · oda id → bekleyen katılma
 
     # ---------- REST ----------
     async def api(self, yontem, yol, veri=None):
@@ -356,21 +356,43 @@ class Bot:
             ses = await bot.sesli_odaya_katil(oda_id)
             await ses.cal("sarki.mp3")            # dosya, https adresi; şarkı bitince döner
             ses.siraya("a.mp3"); ses.siraya("b.mp3"); ses.gec()
-        Bir bot aynı anda bir sesli odada olur. Bağlantı koparsa yeniden bağlanınca odaya kendiliğinden döner."""
+        Bot her sunucuda ayrı bir sesli odada olabilir (aynı sunucuda başka odaya girince eskisinden çıkar).
+        Bağlantı koparsa yeniden bağlanınca odalara kendiliğinden döner."""
         if self._ws is None or not self.ben: raise KankaHata('Önce bağlan: sesli_odaya_katil "hazir" olayından sonra kullanılabilir')
         _aiortc()  # kurulu değilse hemen anlaşılır hata ver
-        if self._ses is None: self._ses = SesBaglantisi(self)
-        ses = self._ses; ses._istenen = oda
-        f = asyncio.get_running_loop().create_future(); self._ses_bekle = f
+        oda = str(oda)
+        onceki = self._ses_bekle.get(oda)
+        if onceki and not onceki.done(): onceki.set_exception(KankaHata("Aynı odaya yeniden katılma istendi", 409))
+        f = asyncio.get_running_loop().create_future(); self._ses_bekle[oda] = f
         await self._gonder({"op": 4, "d": {"oda": oda}})
         try: return await asyncio.wait_for(f, 15)
         except asyncio.TimeoutError: raise KankaHata("Sese girilemedi: zaman aşımı", 408)
         finally:
-            if self._ses_bekle is f: self._ses_bekle = None
-    async def sesten_ayril(self):
-        """Sesten çık (çalan şarkı durur)"""
-        if self._ses: self._ses.durdur(); await self._ses._hepsini_kapat(); self._ses._istenen = None; self._ses.oda = None
-        await self._gonder({"op": 4, "d": {"oda": None}})
+            if self._ses_bekle.get(oda) is f: self._ses_bekle.pop(oda, None)
+    async def sesten_ayril(self, hangi=None):
+        """Sesten çık (çalan şarkı durur). sesten_ayril(sunucu_id) sadece o sunucudakinden (oda id ya da SesBaglantisi de olur), sesten_ayril() hepsinden."""
+        if hangi is None: L = list(self._sesler.values())
+        elif isinstance(hangi, SesBaglantisi): L = [hangi]
+        else: L = [c for c in [self._sesler.get(str(hangi)) or next((c for c in self._sesler.values() if c.oda == str(hangi)), None)] if c]
+        for c in L:
+            c.durdur(); await c._hepsini_kapat(); c._istenen = None; sv = c.sunucu; c.oda = None
+            if hangi is not None and sv: await self._gonder({"op": 4, "d": {"oda": None, "sunucu": sv}})
+        if hangi is None: await self._gonder({"op": 4, "d": {"oda": None}})
+    def ses_baglantisi(self, sunucu):
+        """Bu sunucudaki ses bağlantısı (yoksa None)"""
+        return self._sesler.get(str(sunucu))
+    @property
+    def ses_baglantilari(self): return self._sesler
+    @property
+    def _ses(self): return next(iter(self._sesler.values()), None)  # eski sürümlerle uyum
+    def _ses_bul(self, d):
+        L = list(self._sesler.values()); d = d or {}
+        for k in ("botSid", "sid"):
+            if d.get(k):
+                c = next((c for c in L if c.sid == d[k]), None)
+                if c: return c
+        if d.get("sunucu") in self._sesler: return self._sesler[d["sunucu"]]
+        return L[0] if len(L) == 1 else None
 
     # ---------- Yardımcılar ----------
     def yaziyor_ken(self, oda, sure=None):
@@ -476,8 +498,8 @@ class Bot:
                         while True: await asyncio.sleep(araligi); await ws.send_json({"op": 1, "d": self._sira})
                     nabiz = asyncio.create_task(nabiz_at())
                     ek = {"durum": self._durum} if self._durum else {}
-                    if self._oturum_id: await ws.send_json({"op": 6, "d": {"token": self.token, "oturum": self._oturum_id, "sira": self._sira, "niyetler": self.niyetler, **ek}})
-                    else: await ws.send_json({"op": 2, "d": {"token": self.token, "niyetler": self.niyetler, **ek}})
+                    if self._oturum_id: await ws.send_json({"op": 6, "d": {"token": self.token, "oturum": self._oturum_id, "sira": self._sira, "niyetler": self.niyetler, "cokluSes": True, **ek}})
+                    else: await ws.send_json({"op": 2, "d": {"token": self.token, "niyetler": self.niyetler, "cokluSes": True, **ek}})
                     self._log("bağlandı, kimlik gönderildi")
                 elif p["op"] == 7:
                     self._ilk_bekle = (p.get("d") or {}).get("bekle", 4000) / 1000
@@ -493,14 +515,30 @@ class Bot:
     async def _olay(self, t, d):
         if t == "HAZIR":
             self._oturum_id = d["oturum"]; self.ben = d["bot"]; self.sunucular = {s["id"]: s for s in d["sunucular"]}
-            if self._ses and self._ses.oda: asyncio.get_running_loop().call_later(0.5, lambda: asyncio.ensure_future(self._gonder({"op": 4, "d": {"oda": self._ses.oda}})))  # yeniden bağlanınca sese dön
+            async def seslere_don():
+                for c in list(self._sesler.values()):
+                    if c.oda: await self._gonder({"op": 4, "d": {"oda": c.oda}})
+            asyncio.get_running_loop().call_later(0.5, lambda: asyncio.ensure_future(seslere_don()))  # yeniden bağlanınca seslere dön
             return await self._yay("hazir")
         if t.startswith("SES_") and t != "SES_DURUMU":
-            if self._ses: await self._ses._olay(t, d)
+            if t == "SES_BAGLANDI":  # her sunucuya bir bağlantı; aynı sunucuda oda değişince aynı nesne (dinleyiciler, sıra korunur)
+                c = self._sesler.get(d.get("sunucu"))
+                if c is None: c = SesBaglantisi(self); self._sesler[d.get("sunucu")] = c
+                await c._olay(t, d)
+                f = self._ses_bekle.pop(str(d.get("oda")), None)
+                if f and not f.done(): f.set_result(c)
+                return
+            c = self._ses_bul(d)
+            if c: await c._olay(t, d)
             return
-        if t == "HATA" and isinstance(d, dict) and d.get("islem") == "ses" and self._ses_bekle and not self._ses_bekle.done():
-            self._ses_bekle.set_exception(KankaHata(d.get("hata") or "Sese girilemedi", 400, d)); return
-        if t == "DEVAM_EDILDI" and self._ses and self._ses.oda: await self._gonder({"op": 4, "d": {"oda": self._ses.oda}})
+        if t == "HATA" and isinstance(d, dict) and d.get("islem") == "ses" and self._ses_bekle:
+            k = str(d.get("oda")) if d.get("oda") is not None and str(d.get("oda")) in self._ses_bekle else next(iter(self._ses_bekle))
+            f = self._ses_bekle.pop(k)
+            if not f.done(): f.set_exception(KankaHata(d.get("hata") or "Sese girilemedi", 400, d))
+            return
+        if t == "DEVAM_EDILDI":
+            for c in list(self._sesler.values()):
+                if c.oda: await self._gonder({"op": 4, "d": {"oda": c.oda}})
         adlar = {"MESAJ_DUZENLENDI": "mesaj_duzenlendi", "MESAJ_SILINDI": "mesaj_silindi", "TEPKI_EKLENDI": "tepki", "TEPKI_KALDIRILDI": "tepki_kaldirildi", "SUNUCUYA_EKLENDI": "sunucuya_eklendi", "SUNUCUDAN_CIKARILDI": "sunucudan_cikarildi", "ODA_OLUSTU": "oda_olustu", "ODA_GUNCELLENDI": "oda_guncellendi", "ODA_SILINDI": "oda_silindi", "ROL_OLUSTU": "rol_olustu", "ROL_GUNCELLENDI": "rol_guncellendi", "ROL_SILINDI": "rol_silindi", "SES_DURUMU": "ses_durumu", "ENERGY_GONDERILDI": "energy_gonderildi", "ENERGY_GERI_CEKILDI": "energy_geri_cekildi"}
         if t == "MESAJ_GELDI":
             if d.get("yazar") and self.ben and d["yazar"]["ad"] == self.ben["ad"]: return
@@ -599,7 +637,7 @@ class SesBaglantisi:
         return {"kisi": len(self.esler), "kuyruk": len(self.caliyor["kuyruk"]) if self.caliyor else 0, **self.sayac}
 
     # ---- eşler ----
-    async def _sinyal(self, kime, veri): await self.bot._gonder({"op": 5, "d": {"kime": kime, "veri": veri}})
+    async def _sinyal(self, kime, veri): await self.bot._gonder({"op": 5, "d": {"kime": kime, "veri": veri, "oda": self.oda}})
     def _es(self, sid):
         if sid in self.esler: return self.esler[sid]
         aiortc = _aiortc()[0]
@@ -650,8 +688,6 @@ class SesBaglantisi:
             if self._pompa is None or self._pompa.done(): self._pompa = asyncio.ensure_future(self._pompala())
             if self._bakim is None or self._bakim.done(): self._bakim = asyncio.ensure_future(self._temizle())
             for k in d.get("kisiler") or []: asyncio.ensure_future(self._teklif(k["sid"]))
-            f = self.bot._ses_bekle
-            if f and not f.done(): f.set_result(self)
             return self._yay("tasindi" if d.get("tasindi") else "baglandi", d)
         if t == "SES_SINYAL":
             kimden, veri = d.get("kimden"), d.get("veri")
@@ -778,4 +814,4 @@ class SesBaglantisi:
         if c: c["durduruldu"] = True; asyncio.ensure_future(self._bitir(c, True)); self.caliyor = None
         if not sira_kalsin: self.sira = []
         self.duraklatildi = False
-    async def ayril(self): await self.bot.sesten_ayril()
+    async def ayril(self): await self.bot.sesten_ayril(self)
