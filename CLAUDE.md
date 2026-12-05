@@ -56,6 +56,7 @@ Testler Playwright ile, sayfa içinden `socket.emit(...)` çağırarak yazılıy
 - **TURN düzeltmesi (5 Aralık 2026):** node-turn 0.0.6 istemciden gelen ChannelData'yı hiç işlemiyordu ve ChannelBind cevabına MESSAGE-INTEGRITY koymuyordu; WebRTC kanal bağlamayı deneyip TURN bağlantısını düşürüyordu ("telefonda seste birkaç dakika sonra ses kesiliyor": mobil veride hep TURN). İkisi de `startTurn` içinde yamalı. Yerel deneme: `TURN=on PUBLIC_IP=127.0.0.1 PORT=3314 node server.js` + iki Chrome bağlantısı `iceTransportPolicy: 'relay'`, 7 dk kesintisiz. Ayrıntılı kayıt: `TURN_DEBUG=TRACE`.
 - TestFlight'tan sonra: iOS CallKit/PushKit ve iOS ekran paylaşımı (broadcast extension).
 - `wip/masaustu-oyun-algilama` dalı: masaüstü oyun algılama, yarım kaldı. Kullanıcı istemeden dokunma.
+- **Yayıncı köşesi (5 Aralık 2026):** `/yayinci` (`public/yayinci.html`), dosyalar `public/yayinci/`. OBS canlı filigranı `/yayinci/filigran.html?davet=KOD&yazi=…&stil=sade` (Tarayıcı kaynağı 480x150, şeffaf). Sunucu Davetler panelinde ve ana sayfa altlığında bağlantı var.
 
 ## Tanıtım videoları
 Kaynaklar `tanitim/` klasöründe; nasıl render edildiği `tanitim/README.md`'de. Seri: **Yorumlarla Kanka** (bir üyenin yorumu → "Tamam kanka. YAPTIK." → özellik → "sıradaki bölüm senin yorumun"). #1 Rob Run, #2 telefon uygulaması. Bir sonraki bölüm için gerçek bir yorum kullan, uydurma yorum koyma.
