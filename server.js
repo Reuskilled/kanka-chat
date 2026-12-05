@@ -148,6 +148,22 @@ function findInvite(code) {
   }
   return null;
 }
+// Kullanıcının yazdığı/yapıştırdığı her biçimi çözer: kod, kankahq.com/davet/kod, ?davet=kod, özel link (kankahq.com/isim ya da s:isim),
+// sondaki / ? # ve boşluklar, telefon klavyesinin baş harfi büyütmesi (kodda büyük-küçük farkı tek eşleşme varsa tolere edilir).
+// Dönüş: { s, inv, code, vanity } ya da { expired: true } ya da null. code: katılırken kullanılacak asıl kod.
+function resolveInvite(raw) {
+  if (typeof raw !== 'string') return null;
+  let t = raw.trim().slice(0, 300).replace(/^https?:\/\//i, '').replace(/[?#].*$/, m => { const d = /[?&]davet=([^&#]+)/.exec(m); return d ? '/' + d[1] : ''; }).replace(/\/+$/, '');
+  const vs = /^s:([a-z0-9-]{2,40})$/i.exec(t); if (vs) { const sv = vanityOf(vs[1]); return sv ? { s: sv, inv: null, code: sv.invite, vanity: true } : null; }
+  const parts = t.split(/[=/]/).filter(Boolean), code = parts.pop() || ''; if (!/^[A-Za-z0-9_-]{2,40}$/.test(code)) return null;
+  const fi = findInvite(code); if (fi) return { ...fi, code };
+  if (db.servers.some(x => x.invites?.some(i => i.code === code))) return { expired: true };
+  // özel link: sadece alan adıyla ya da tek başına yazılmış isim (davet/ yolundaki kodlar özel link sayılmaz)
+  if (parts.at(-1) !== 'davet') { const sv = vanityOf(code); if (sv) return { s: sv, inv: null, code: sv.invite, vanity: true }; }
+  const lc = code.toLowerCase(), hits = [];
+  for (const x of db.servers) { if (x.invite?.toLowerCase() === lc) hits.push({ s: x, inv: null, code: x.invite }); for (const i of x.invites || []) if (i.code.toLowerCase() === lc && invValid(i)) hits.push({ s: x, inv: i, code: i.code }); }
+  return hits.length === 1 ? hits[0] : null;
+}
 const invOut = i => ({ code: i.code, by: i.by, at: i.at, exp: i.exp || null, max: i.max || 0, uses: i.uses || 0, temp: !!i.temp, ok: invValid(i) });
 // ---------- Güvenlik seviyesi: sunucuda yazmak / sese girmek için hesap şartları ----------
 const SEC_LEVELS = ['Yok', 'Düşük', 'Orta', 'Yüksek', 'En yüksek'];
@@ -166,11 +182,11 @@ const secBlock = (s, n) => { const m = secMissing(s, n); return m.length ? `Bu s
 app.get('/api/davet/:code', (req, res) => {
   const ipk = 'ip:' + reqIp(req);
   if (blockedUntil(ipk) || limited('davetapi|' + ipk, 40, 600e3)) return res.status(429).json({ error: 'Çok fazla deneme, biraz sonra tekrar dene' });
-  const s = findInvite(req.params.code)?.s;
-  inviteGuard(ipk, !!s);
-  if (!s) return res.status(404).json({ error: 'Davet geçersiz ya da süresi dolmuş' });
+  const fi = resolveInvite(req.params.code), s = fi?.s;
+  if (!fi?.vanity) inviteGuard(ipk, !!s);
+  if (!s) return res.status(404).json({ error: fi?.expired ? 'Bu davetin süresi dolmuş ya da kullanım sınırına ulaşmış' : 'Davet geçersiz ya da süresi dolmuş' });
   const mem = membersOf(s), on = new Set(onlineNames());
-  res.json({ name: s.name, icon: s.icon, iconImg: s.iconImg || null, badges: srvBadges(s), description: s.description || '', banner: s.banner || null, bannerColor: s.bannerColor || null, members: mem.length, online: mem.filter(n => on.has(n)).length });
+  res.json({ code: fi.code, name: s.name, icon: s.icon, iconImg: s.iconImg || null, badges: srvBadges(s), description: s.description || '', banner: s.banner || null, bannerColor: s.bannerColor || null, members: mem.length, online: mem.filter(n => on.has(n)).length });
 });
 // Reklam ölçümü: kayıt olan kişinin ilk geldiği kaynak (utm / Google reklam tıklaması / yönlendiren site)
 // GIF'in tekrar sayısını sonsuz yap. NETSCAPE2.0 eki varsa sayıyı 0'a çeker, yoksa ekler.
@@ -9327,11 +9343,10 @@ io.on('connection', socket => {
     if (!me || !Array.isArray(codes)) return cb({});
     const on = new Set(onlineNames()), out = {};
     for (const code of codes.slice(0, 10)) {
-      if (typeof code !== 'string' || code.length > 40) continue;
+      if (typeof code !== 'string' || code.length > 300) continue;
       if (blockedUntil('u:' + me) || blockedUntil('ip:' + ip) || limited('peek|' + me, 120, 600e3)) { out[code] = null; continue; }
-      const vs = /^s:([a-z0-9-]{2,40})$/.exec(code); // özel link: kankahq.com/isim
-      const sv = vs ? db.servers.find(x => x.vanity === vs[1] && vanityOk(x)) : findInvite(code)?.s;
-      if (!vs) { inviteGuard('u:' + me, !!sv); inviteGuard('ip:' + ip, !!sv); } // özel link aramaları (kankahq.com/isim) tahmin sayılmaz
+      const fi = resolveInvite(code), sv = fi?.s;
+      if (!fi?.vanity) { inviteGuard('u:' + me, !!sv); inviteGuard('ip:' + ip, !!sv); } // özel link aramaları (kankahq.com/isim) tahmin sayılmaz
       if (!sv || sv.bans?.[me]) { out[code] = null; continue; }
       const mem = membersOf(sv);
       out[code] = { id: sv.id, name: sv.name, icon: sv.icon, iconImg: sv.iconImg || null, banner: sv.banner || null, bannerColor: sv.bannerColor || null, badges: srvBadges(sv),
@@ -9348,13 +9363,12 @@ io.on('connection', socket => {
   });
   socket.on('joinInvite', (code, cb = () => {}) => {
     setTimeout(() => onbAward(me), 800);
-    code = clean(code, 200).split(/[=/]/).pop();
     if (!me) return cb({ error: 'Giriş yapmalısın' });
     if (blockedUntil('u:' + me) || blockedUntil('ip:' + ip)) return cb({ error: 'Çok fazla geçersiz davet denedin. Bir saat sonra tekrar dene.' });
     if (limited('join|' + me, 15, 600e3)) return cb({ error: 'Çok hızlı sunucuya katılıyorsun, biraz bekle' });
-    const fi = findInvite(code), s = fi?.s, inv = fi?.inv;
-    inviteGuard('u:' + me, !!s); inviteGuard('ip:' + ip, !!s);
-    if (!s) return cb({ error: s === undefined && db.servers.some(x => x.invites?.some(i => i.code === code)) ? 'Bu davetin süresi dolmuş ya da kullanım sınırına ulaşmış' : 'Davet kodu geçersiz' });
+    const fi = resolveInvite(code), s = fi?.s, inv = fi?.inv;
+    if (!fi?.vanity) { inviteGuard('u:' + me, !!s); inviteGuard('ip:' + ip, !!s); } // özel link (kankahq.com/isim) tahmin sayılmaz
+    if (!s) return cb({ error: fi?.expired ? 'Bu davetin süresi dolmuş ya da kullanım sınırına ulaşmış' : 'Davet kodu geçersiz. Linki ya da kodu tam kopyaladığından emin ol.' });
     if (s.bans?.[me]) return cb({ error: 'Bu sunucudan yasaklandın' });
     if (!s.public && !s.members.includes(me)) { wipeMember(s, me); s.members.push(me); (s.joinedAt ||= {})[me] = Date.now(); if (s.partnerCamp && Date.now() >= s.partnerCamp.start && Date.now() <= s.partnerCamp.end) (s.partnerJoins ||= {})[me] ||= Date.now(); if (inv) { inv.uses = (inv.uses || 0) + 1; if (inv.temp) (s.temp ||= {})[me] = Date.now(); } (s.joinVia ||= {})[me] = inv ? inv.code : 'ana'; const ar = autoRoleOnJoin(s, me); if (s.id === db.devServer) devRoleSync(me); save(); pushServers(s.members); botWelcome(s, me, ar); botMember(s, me, 'join'); }
     cb(serverView(s, me));
