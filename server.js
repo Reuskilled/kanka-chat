@@ -2384,7 +2384,7 @@ function dmsFor(name) {
 function lastMsgTimes(name) {
   const o = {}, lastOther = ch => { const l = msgRaw[ch]; if (!l) return 0; for (let i = l.length - 1; i >= Math.max(0, l.length - 50); i--) if (l[i].author && l[i].author !== name) return l[i].time; return 0; };
   for (const sv of serversFor(name)) for (const c of sv.channels) if (!voiceLike(c.type) && seesChannel(sv, c, name)) { const t = lastOther(c.id); if (t) o[c.id] = t; }
-  for (const d of dmsFor(name)) { const t = lastOther(d.id); if (t) o[d.id] = t; }
+  for (const d of dmsFor(name)) { if (d.req) continue; const t = lastOther(d.id); if (t) o[d.id] = t; } // mesaj istekleri okunmamış sayılmaz (ayrı sayaç)
   return o;
 }
 const groupTitle = g => g.name || g.members.slice(0, 4).join(', ');
