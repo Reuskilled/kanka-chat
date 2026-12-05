@@ -2336,7 +2336,7 @@ function dedupeSrv(s) {
 }
 const serverView = (s, viewer) => (dedupeSrv(s), s.customRoles ||= [], s.memberRoles ||= {}, s.bans ||= {}, s.timeouts ||= {}, {
   id: s.id, name: s.name, icon: s.icon, iconImg: s.iconImg || null, banner: s.banner || null, bannerColor: s.bannerColor || null, owner: s.owner || null, invite: s.invite, vanity: vanityOk(s) ? s.vanity || null : null, energy: { total: energyTotal(s), level: energyLevel(s) }, public: s.public, roles: s.roles,
-  emojis: s.emojis || {}, emojiMeta: s.emojiMeta || {}, sounds: s.sounds || [], tag: s.tag || null, tagAllowed: TAG.allowedServer(s), chIconAllowed: CHICON.allowed(s), perks: perksOf(s), perkLv: PERK_LV,
+  go4k: !!s.go4k, emojis: s.emojis || {}, emojiMeta: s.emojiMeta || {}, sounds: s.sounds || [], tag: s.tag || null, tagAllowed: TAG.allowedServer(s), chIconAllowed: CHICON.allowed(s), perks: perksOf(s), perkLv: PERK_LV,
   theme: s.theme || null, chatBg: s.chatBg || null, chatBgDim: s.chatBgDim ?? 0.6, sbAll: s.sbAll !== false, filter: !!s.filter, slow: s.slow || 0,
   channels: (viewer ? s.channels.filter(c => seesChannel(s, c, viewer)) : s.channels).map(c => chView(s, c, viewer, viewer && can(s, viewer, 'manageChannels'))),
   categories: (s.categories || []).filter(k => !viewer || can(s, viewer, 'manageChannels') || s.channels.some(c => c.cat === k.id && seesChannel(s, c, viewer)))
@@ -8520,6 +8520,16 @@ io.on('connection', socket => {
     if (typeof _ === 'function') cb = _;
     if (!siteAdmin(me)) return cb({ error: 'Yetkin yok' });
     cb({ ok: true, list: db.servers.filter(x => x.partnerCamp || x.badges?.partner).map(x => { const st = partnerStats(x); return { id: x.id, name: x.name, owner: x.owner, members: x.members.length, partner: !!x.badges?.partner, camp: st?.camp || null, sum: st?.sum || null, ended: st?.ended || false }; }).sort((a, b) => (b.camp?.start || 0) - (a.camp?.start || 0)) });
+  });
+  // 4K ekran yayını: sunucu bazında, sadece Kanka Chat yönetimi açar (yayıncının yüklemesi ~25 Mbps'e kadar çıkabildiği için herkese açık değil)
+  socket.on('serverGo4k', ({ serverId, on } = {}, cb = () => {}) => {
+    if (!siteAdmin(me)) return cb({ error: 'Bunu sadece Kanka Chat yönetimi açabilir' });
+    const s = db.servers.find(x => x.id === serverId); if (!s) return cb({ error: 'Sunucu bulunamadı' });
+    if (on) s.go4k = { by: me, time: Date.now() }; else delete s.go4k;
+    audit(s, me, on ? '4K yayını açtı' : '4K yayını kapattı', s.name);
+    save(); pushServers(membersOf(s));
+    if (on) for (const n of membersOf(s)) io.to('user:' + n).emit('toast', `🎬 ${s.name} sunucusunda artık 4K ekran yayını açık`);
+    cb({ ok: true });
   });
   socket.on('serverBadge', ({ serverId, badge, on } = {}, cb = () => {}) => {
     if (!siteAdmin(me)) return cb({ error: 'Rozetleri sadece Kanka Chat yönetimi verebilir' });
