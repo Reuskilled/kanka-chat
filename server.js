@@ -2373,7 +2373,9 @@ function dmPrev(m) {
 function dmsFor(name) {
   const dms = Object.keys(msgRaw)
     .filter(k => k.startsWith('dm:') && dmPeers(k).includes(name) && msgRaw[k].length)
-    .map(k => ({ id: k, with: dmPeers(k).find(n => n !== name) || name, last: msgRaw[k].at(-1).time, prev: dmPrev(msgRaw[k].at(-1)) }));
+    .map(k => { const w = dmPeers(k).find(n => n !== name) || name, last = msgRaw[k].at(-1).time, req = dmReqFor(name, k);
+      return { id: k, with: w, last, prev: dmPrev(msgRaw[k].at(-1)), ...(req ? { req: true } : {}), ...(dmReqFor(w, k) ? { bekliyor: true } : {}), sil: req && (db.users[name]?.dmSil?.[k] || 0) >= last }; })
+    .filter(d => !d.sil).map(({ sil, ...d }) => d);
   const groups = Object.values(db.groups || {}).filter(g => g.members.includes(name))
     .map(g => ({ id: 'g:' + g.id, group: true, name: g.name, members: g.members, owner: g.owner, last: msgRaw['g:' + g.id]?.at(-1)?.time || g.created, prev: dmPrev(msgRaw['g:' + g.id]?.at(-1)) }));
   return [...dms, ...groups].sort((a, b) => b.last - a.last);
@@ -3796,6 +3798,7 @@ function postGate(me, chId, text) {
     const other = dmPeers(chId).find(n => n !== me) || me;
     if (db.users[me]?.blocked?.includes(other)) return 'Bu kişiyi engelledin';
     if (db.users[other]?.blocked?.includes(me)) return 'Bu kişi sana mesaj alımını kapattı';
+    { const e = dmGate(me, chId, false); if (e) return e; }
   }
   const f = isPrivateChat(chId) ? null : findChannel(chId); if (!f) return null;
   if (f.s.welcome?.enabled && f.s.owner !== me && !f.s.accepted?.[me]) return f.s.applications?.[me]?.st === 'bekliyor' ? 'Katılım başvurun yetkililerin onayını bekliyor' : 'Önce sunucu kurallarını kabul etmelisin';
@@ -3893,6 +3896,7 @@ function postMessage(me, chId, p = {}) {
   if (isPrivateChat(chId)) {
     for (const n of chatMembers(chId)) {
       io.to('user:' + n).emit('dms', dmsFor(n));
+      if (n !== me && dmReqFor(n, chId)) continue; // mesaj isteği: sessiz, sadece "Mesaj istekleri" sayacı artar
       if (n !== me) notifyUser(n, { from: me, text: preview, channelId: chId, where, dm: true, e: msg.enc ? { id: msg.id, enc: msg.enc, fc: msg.fc, cid: db.e2e?.[chId]?.cid || undefined } : undefined }); // şifreliyse önizlemeyi alıcının cihazı açar
     }
   } else {
@@ -4172,6 +4176,55 @@ function minorGate(a, b) {
   const A = db.users[a], B = db.users[b]; if (!A || !B || A.bot || B.bot) return null;
   if (!(isMinor(A) || isMinor(B)) || areFriends(a, b)) return null;
   return isMinor(B) ? `${b} 18 yaşından küçük; sadece arkadaşlarından mesaj alabiliyor. Önce arkadaşlık isteği gönder.` : '18 yaşından küçükler sadece arkadaşlarıyla özel mesajlaşabilir. Önce arkadaş olun.';
+}
+// ----- Gizlilik: kimler mesaj / arkadaşlık isteği atabilir, gruba ekleyebilir, arayabilir -----
+// dm: herkes | ortak (ortak özel sunucu) | arkadas · istek: arkadaş olmayanların mesajı "Mesaj istekleri"ne düşsün
+// bulanik: isteklerdeki resimler bulanık · fr*: arkadaşlık isteği (herkes / arkadaşlarımın arkadaşları / ortak sunucudakiler)
+// grup: herkes | arkadas · arama: herkes (yazıştığım herkes) | arkadas
+const PRIV_DEF = { dm: 'herkes', istek: true, bulanik: true, frHerkes: true, frArk: true, frOrtak: true, grup: 'herkes', arama: 'herkes' };
+const privCfgOf = u => ({ ...PRIV_DEF, ...(u?.privCfg || {}) });
+// Herkese açık sunucular (Kanka HQ gibi) herkesi üye saydığı için "ortak" sayılmaz
+const ortakSunucu = (a, b) => db.servers.some(s => !s.public && s.members.includes(a) && s.members.includes(b) && !s.bans?.[a] && !s.bans?.[b]);
+const ortakArk = (a, b) => { const fa = new Set(db.users[a]?.friends || []); return (db.users[b]?.friends || []).some(x => fa.has(x) && areFriends(a, x) && areFriends(b, x)); };
+const reqSince = () => (db.dmReqSince ||= Date.now()); // bu özellikten önce başlamış sohbetler istek sayılmaz
+// r için bu özel sohbet bir mesaj isteği mi (karşı taraf arkadaş değil, r kabul etmedi, r hiç yazmadı)
+function dmReqFor(r, chId) {
+  if (!chId?.startsWith('dm:')) return false;
+  const p = dmPeers(chId); if (p.length !== 2 || p[0] === p[1]) return false;
+  const o = p.find(n => n !== r), R = db.users[r], O = db.users[o];
+  if (!R || !O || R.bot || O.bot || o === BOT_NAME) return false;
+  if (areFriends(r, o) || R.dmKabul?.includes(o) || privCfgOf(R).istek === false) return false;
+  const l = msgRaw[chId]; if (!l?.length) return false;
+  if ((l[0].time || 0) < reqSince()) return false;
+  for (const m of l) if (m.author === r) return false;
+  return true;
+}
+const REQ_MAX = 3;
+// Özel mesaj gönderilebilir mi (arkadaş değilse alıcının ayarı, kabul edilmemiş istekte en fazla 3 mesaj, yeni hesaplara günlük sınır)
+function dmGate(me, chId, count = true) {
+  if (!chId?.startsWith('dm:')) return null;
+  const o = dmPeers(chId).find(n => n !== me), U0 = db.users[me], O = o && db.users[o];
+  if (!O || !U0 || O.bot || U0.bot || o === BOT_NAME || areFriends(me, o) || O.dmKabul?.includes(me)) return null;
+  const l = msgRaw[chId] || [];
+  if (l.length && (l[0].time || 0) < reqSince()) return null;
+  let mine = 0; for (const m of l) { if (m.author === o) return null; if (m.author === me) mine++; }
+  const c = privCfgOf(O);
+  if (c.dm === 'arkadas') return `${o} sadece arkadaşlarından mesaj alıyor. Önce arkadaşlık isteği gönder.`;
+  if (c.dm === 'ortak' && !ortakSunucu(me, o)) return `${o} sadece arkadaşlarından ve ortak sunucusu olanlardan mesaj alıyor.`;
+  if (c.istek === false) return null;
+  if (mine >= REQ_MAX) return `Mesaj isteğin henüz kabul edilmedi. Kabul edilene kadar en fazla ${REQ_MAX} mesaj atabilirsin.`;
+  if (!mine && count) {
+    const yeni = Date.now() - (U0.createdAt || 0) < 864e5;
+    if (yeni && limited('dmreq1|' + me, 5, 864e5)) return 'Yeni hesaplar ilk gün en fazla 5 kişiye mesaj isteği gönderebilir. Arkadaşlık isteği göndermeyi dene.';
+    if (limited('dmreq|' + me, 40, 864e5)) return 'Bugün çok fazla mesaj isteği gönderdin, yarın tekrar dene.';
+  }
+  return null;
+}
+// Arkadaşlık isteği alınabilir mi
+function frGate(me, n) {
+  const c = privCfgOf(db.users[n]);
+  if (c.frHerkes || (c.frArk && ortakArk(me, n)) || (c.frOrtak && ortakSunucu(me, n))) return null;
+  return `${n} arkadaşlık isteklerini kapattı` + (c.frArk || c.frOrtak ? ` (sadece ${[c.frArk && 'ortak arkadaşı', c.frOrtak && 'ortak sunucusu'].filter(Boolean).join(' ya da ')} olanlardan alıyor)` : '');
 }
 const chatMinorBlock = (me, chId) => { for (const n of chatMembers(chId)) { const e = minorGate(me, n); if (e) return e; } return null; };
 const AGE_FREE = new Set(['disconnect', 'auth', 'login', 'logout', 'setDob', 'vis', 'register', 'resetPw', 'forgot', 'checkReset', 'betaInfo', 'checkCode', 'waitlist']);
@@ -7278,6 +7331,7 @@ io.on('connection', socket => {
     const list = [...new Set((Array.isArray(members) ? members : []).filter(n => db.users[n] && n !== me))].slice(0, 9);
     if (list.length < 2) return cb({ error: 'Grup için en az 2 kişi seç' });
     if (list.some(n => db.users[n].blocked?.includes(me))) return cb({ error: 'Seçtiğin kişilerden biri seni ekleyemez' });
+    { const x = list.find(n => privCfgOf(db.users[n]).grup === 'arkadas' && !areFriends(me, n)); if (x) return cb({ error: `${x} sadece arkadaşlarının onu gruba eklemesine izin veriyor` }); }
     { const all = [me, ...list]; for (const a of all) for (const b of all) { const e = minorGate(a, b); if (e) return cb({ error: '18 yaşından küçük biri olan grupta herkesin birbiriyle arkadaş olması gerekir.' }); } }
     if (limited('grp|' + me, 10, 3600e3)) return cb({ error: 'Çok fazla grup açtın, biraz bekle' });
     db.groups ||= {};
@@ -7294,6 +7348,7 @@ io.on('connection', socket => {
     if (name !== undefined) { g.name = clean(name, 40); notes.push(`${me} grubun adını "${g.name || 'adsız'}" yaptı`); }
     if (add?.length) {
       const fresh = add.filter(n => db.users[n] && !g.members.includes(n) && !db.users[n].blocked?.includes(me)).slice(0, 10 - g.members.length);
+      { const x = fresh.find(n => privCfgOf(db.users[n]).grup === 'arkadas' && !areFriends(me, n)); if (x) return cb({ error: `${x} sadece arkadaşlarının onu gruba eklemesine izin veriyor` }); }
       for (const n of fresh) for (const m of g.members) if (minorGate(n, m)) return cb({ error: '18 yaşından küçük biri olan grupta herkesin birbiriyle arkadaş olması gerekir.' });
       if (!fresh.length) return cb({ error: 'Eklenecek kimse yok (en fazla 10 kişi)' });
       g.members.push(...fresh); notes.push(`${me}, ${fresh.join(', ')} kişisini ekledi`);
@@ -7313,6 +7368,10 @@ io.on('connection', socket => {
   // ----- Özel arama (DM ve grup) -----
   socket.on('ring', ({ chId, video } = {}) => {
     if (!isPrivateChat(chId) || !canAccess(me, chId) || chatMinorBlock(me, chId) || limited('ring|' + me, 6, 60e3)) return;
+    if (chId.startsWith('dm:')) { // istek kabul edilmeden ya da "sadece arkadaşlarım arasın" ayarında arama yok
+      const o = dmPeers(chId).find(n => n !== me);
+      if (dmReqFor(o, chId) || dmReqFor(me, chId) || (privCfgOf(db.users[o]).arama === 'arkadas' && !areFriends(me, o))) return socket.emit('toast', `${o} şu an seni arama kabul etmiyor` + (dmReqFor(o, chId) ? ' (mesaj isteğin kabul edilmedi)' : ''));
+    }
     { const s = callSessOf(chId); s.rangAt = Date.now(); if (!s.by) s.by = me; }
     for (const n of chatMembers(chId)) if (n !== me && !db.users[n]?.blocked?.includes(me))
     { const title = chId.startsWith('g:') ? groupTitle(groupOf(chId)) : me;
@@ -7363,6 +7422,7 @@ io.on('connection', socket => {
       if (o?.blocked?.includes(me)) return cb({ error: 'Bu kişi sana mesaj alımını kapattı.' });
     }
     if (cur.startsWith('dm:') || cur.startsWith('g:')) { const e = chatMinorBlock(me, cur); if (e) return cb({ error: e, minor: true }); }
+    { const e = dmGate(me, cur); if (e) return cb({ error: e, dmKapali: true }); }
     const srv = serverOf(cur);
     if (srv?.welcome?.enabled && srv.owner !== me && !srv.accepted?.[me]) return cb({ error: srv.applications?.[me]?.st === 'bekliyor' ? 'Katılım başvurun yetkililerin onayını bekliyor' : 'Önce sunucu kurallarını kabul etmelisin', needRules: srv.id });
     { const sb = srv && secBlock(srv, me); if (sb) return cb({ error: sb, needSec: srv.id }); }
@@ -7410,6 +7470,7 @@ io.on('connection', socket => {
       const other = dmPeers(to).find(n => n !== me) || me, u = db.users[me], o = db.users[other];
       if (u?.blocked?.includes(other)) return cb({ error: 'Bu kişiyi engelledin. İletmek için engeli kaldır.' });
       if (o?.blocked?.includes(me)) return cb({ error: 'Bu kişi sana mesaj alımını kapattı.' });
+      { const e = dmGate(me, to); if (e) return cb({ error: e }); }
     }
     const tFind = serverOf(to) ? findChannel(to) : null;
     if (tFind) {
@@ -7813,14 +7874,53 @@ io.on('connection', socket => {
   const connOut = u => ({ ok: true, hazir: !!lfmKey(), lastfm: u.conn?.lastfm ? { user: u.conn.lastfm.user, show: u.conn.lastfm.show !== false } : null });
   socket.on('connGet', (_, cb = () => {}) => { if (typeof cb !== 'function') return; const u = me && db.users[me]; cb(u ? connOut(u) : { error: 'Giriş yap' }); });
   let connAt = 0;
+  // Gizlilik ayarları (Ayarlar › Gizlilik ve güvenlik)
+  socket.on('privCfgGet', (_, cb = () => {}) => { const u = me && db.users[me]; if (typeof cb === 'function' && u && !u.bot) cb({ cfg: privCfgOf(u), minor: isMinor(u), kabul: (u.dmKabul || []).length }); });
+  socket.on('privCfgSet', (p = {}, cb = () => {}) => {
+    if (typeof cb !== 'function') cb = () => {};
+    const u = me && db.users[me]; if (!u || u.bot || !p || typeof p !== 'object') return cb({ error: 'Giriş yap' });
+    if (limited('priv|' + me, 40, 10e3)) return cb({ error: 'Biraz yavaş kanka' });
+    const c = privCfgOf(u);
+    if (['herkes', 'ortak', 'arkadas'].includes(p.dm)) c.dm = p.dm;
+    for (const k of ['istek', 'bulanik', 'frHerkes', 'frArk', 'frOrtak']) if (typeof p[k] === 'boolean') c[k] = p[k];
+    if (['herkes', 'arkadas'].includes(p.grup)) c.grup = p.grup;
+    if (['herkes', 'arkadas'].includes(p.arama)) c.arama = p.arama;
+    const d = {}; for (const k of Object.keys(PRIV_DEF)) if (c[k] !== PRIV_DEF[k]) d[k] = c[k];
+    if (Object.keys(d).length) u.privCfg = d; else delete u.privCfg;
+    save(); io.to('user:' + me).emit('dms', dmsFor(me)); // "istek kutusu" açılıp kapanınca liste değişir
+    cb({ cfg: privCfgOf(u), minor: isMinor(u), kabul: (u.dmKabul || []).length });
+  });
+  // Mesaj istekleri: kabul et, sil (görmezden gel), engelle, hepsini sil
+  socket.on('dmReqAct', ({ chId, act } = {}, cb = () => {}) => {
+    if (typeof cb !== 'function') cb = () => {};
+    const u = me && db.users[me]; if (!u) return cb({ error: 'Giriş yap' });
+    if (act === 'hepsiniSil') {
+      const now = Date.now(); u.dmSil ||= {};
+      for (const d of dmsFor(me)) if (d.req) u.dmSil[d.id] = now;
+      save(); io.to('user:' + me).emit('dms', dmsFor(me)); return cb({ ok: true });
+    }
+    if (typeof chId !== 'string' || !dmReqFor(me, chId)) return cb({ error: 'İstek bulunamadı' });
+    const o = dmPeers(chId).find(n => n !== me);
+    if (act === 'kabul') {
+      u.dmKabul = [...new Set([...(u.dmKabul || []), o])].slice(-3000);
+      if (u.dmSil?.[chId]) delete u.dmSil[chId];
+      save(); pushDms([me, o]); io.to('user:' + o).emit('toast', `${me} mesaj isteğini kabul etti`); return cb({ ok: true });
+    }
+    if (act === 'sil' || act === 'engelle') {
+      (u.dmSil ||= {})[chId] = Date.now();
+      const ks = Object.keys(u.dmSil); if (ks.length > 500) for (const k of ks.slice(0, ks.length - 500)) delete u.dmSil[k];
+      if (act === 'engelle') { const a = U(me), b = U(o); if (b) { if (!a.blocked.includes(o)) a.blocked.push(o); pull(a.friends, o); pull(b.friends, me); pull(a.reqIn, o); pull(a.reqOut, o); pull(b.reqIn, me); pull(b.reqOut, me); pushSocial(me, o); pushUsers(); } }
+      save(); io.to('user:' + me).emit('dms', dmsFor(me)); return cb({ ok: true });
+    }
+    cb({ error: 'Bilinmeyen işlem' });
+  });
   // Etkinlik gizliliği: { on, game, music, detail, time, kim: 'herkes'|'arkadas', gizli: [oyun adları] }
   const actOut = u => ({ cfg: actCfgOf(u), son: (u.gamesSeen || []).slice(0, 20) });
   socket.on('actCfgGet', (_, cb = () => {}) => { const u = me && db.users[me]; if (typeof cb === 'function' && u && !u.bot) cb(actOut(u)); });
-  let actAt = 0;
   socket.on('actCfgSet', (p = {}, cb = () => {}) => {
     if (typeof cb !== 'function') cb = () => {};
     const u = me && db.users[me]; if (!u || u.bot || !p || typeof p !== 'object') return cb({ error: 'Giriş yap' });
-    if (Date.now() - actAt < 250) return cb({ error: 'Biraz yavaş kanka' }); actAt = Date.now();
+    if (limited('act|' + me, 40, 10e3)) return cb({ error: 'Biraz yavaş kanka' });
     const c = actCfgOf(u), wasFr = actFriendsOnly(u);
     for (const k of ['on', 'game', 'music', 'detail', 'time']) if (typeof p[k] === 'boolean') c[k] = p[k];
     if (['herkes', 'arkadas'].includes(p.kim)) c.kim = p.kim;
@@ -8763,6 +8863,7 @@ io.on('connection', socket => {
     if (!a || !b || name === me) return cb({ error: 'Kullanıcı bulunamadı' });
     if (a.friends.includes(name)) return cb({ error: 'Zaten arkadaşsınız' });
     if (b.blocked.includes(me)) return cb({ error: 'Bu kişiye istek gönderilemiyor' });
+    if (!a.reqIn.includes(name) && !b.reqIn.includes(me)) { const e = frGate(me, name); if (e) return cb({ error: e }); }
     if (a.reqIn.includes(name)) { // karşı taraf zaten istek göndermişse kabul et
       pull(a.reqIn, name); pull(b.reqOut, me); a.friends.push(name); b.friends.push(me);
       save(); pushSocial(me, name); pushUsers();
