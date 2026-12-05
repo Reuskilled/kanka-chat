@@ -18845,7 +18845,7 @@ async function showGoLive() {
   const start = id => { goOpts = o; store.set('kanka-golive', JSON.stringify(o)); closeModal(); goLive(o, id); };
   const card = (id, name, thumb, icon) => `<button class="gl-card" data-src="${esc(id)}">${thumb ? `<img src="${thumb}" alt="">` : `<div class="gl-ph">${ic(icon)}</div>`}<span>${icon && !thumb ? '' : ''}${esc(name)}</span></button>`;
   const body = () => {
-    if (tab === 'apps') { const l = sources.filter(x => !x.screen); return l.length ? `<div class="gl-grid">${l.map(x => `<button class="gl-card" data-src="${esc(x.id)}"><img src="${x.thumb}" alt=""><span>${x.icon ? `<img class="ico" src="${x.icon}" alt="">` : ic('window')}${esc(x.name)}</span></button>`).join('')}</div>` : '<p class="hint gl-empty">Paylaşılabilecek açık pencere yok.</p>'; }
+    if (tab === 'apps') { const l = sources.filter(x => !x.screen); return l.length ? `<div class="gl-grid">${l.map(x => `<button class="gl-card" data-src="${esc(x.id)}"><img src="${x.thumb}" alt=""><span>${x.icon ? `<img class="ico" src="${x.icon}" alt="">` : ic('window')}${esc(x.name)}</span></button>`).join('')}</div><p class="hint" style="margin:8px 2px 0">Tam ekran bir oyunu pencere olarak paylaşınca fare imleci yayında görünmeyebilir (Windows pencere yakalaması imleci almıyor). İmleç gerekiyorsa <b>Tüm ekran</b> sekmesinden paylaş.</p>` : '<p class="hint gl-empty">Paylaşılabilecek açık pencere yok.</p>'; }
     if (tab === 'screens') return `<div class="gl-grid">${sources.filter(x => x.screen).map((x, i, arr) => `<button class="gl-card" data-src="${esc(x.id)}"><img src="${x.thumb}" alt=""><span>${ic('screen')}${arr.length > 1 ? `Ekran ${i + 1}` : 'Tüm ekran'}</span></button>`).join('')}</div>`;
     if (tab === 'devices') return cams.length ? `<div class="gl-grid">${cams.map((c, i) => `<button class="gl-card" data-cam="${esc(c.deviceId)}"><div class="gl-ph">${ic('video')}</div><span>${ic('video')}${esc(c.label || 'Kamera ' + (i + 1))}</span></button>`).join('')}</div>` : '<p class="hint gl-empty">Bağlı kamera ya da yakalama kartı yok.</p>';
     if (window.kankaDesktop) return `<div class="gl-web">${ic('download')}<b>Pencereleri burada görmek için uygulamayı güncelle</b><p class="hint">Bu seçici Kanka Chat 1.0.5 ile geliyor${deskVer ? `, sende ${esc(deskVer)} var` : ''}. ${srvVer && srvVer < '1.0.5' ? `<br><b>Sunucuda henüz ${esc(srvVer)} var, yeni sürüm VDS'ye inmemiş.</b> ` : srvVer ? `Sunucuda ${esc(srvVer)} hazır. ` : ''}${updReady ? 'Güncelleme indi, tek tıkla kurulur (uygulama yeniden açılır).' : 'Güncelleme arka planda iniyor, hazır olunca burada buton çıkacak. Beklemek istemezsen eski seçiciyle başlayabilirsin.'}</p>
@@ -18887,7 +18887,7 @@ async function goLive(o, sourceId) {
     else {
     if (sourceId && window.kankaDesktop?.pickSource) await window.kankaDesktop.pickSource(sourceId, o.audio);
     stream = await navigator.mediaDevices.getDisplayMedia({
-      video: { width: { ideal: w, max: w }, height: { ideal: h, max: h }, frameRate: { ideal: fps, max: fps } },
+      video: { width: { ideal: w, max: w }, height: { ideal: h, max: h }, frameRate: { ideal: fps, max: fps }, cursor: 'always' }, // fare imleci yayında hep görünsün
       audio: o.audio ? { echoCancellation: false, noiseSuppression: false, autoGainControl: false, restrictOwnAudio: true, suppressLocalAudioPlayback: false } : false,
       systemAudio: o.audio ? 'include' : 'exclude', selfBrowserSurface: 'exclude', surfaceSwitching: 'include'
     });
