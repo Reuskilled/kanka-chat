@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="tr"><head><meta charset="utf-8"><title>Kanka Chat filigran</title>
+<meta name="robots" content="noindex">
+<link rel="stylesheet" href="/fonts/fonts.css">
+<style>
+/* OBS Tarayıcı kaynağı için: arka plan şeffaf. Parametreler: ?davet=KOD  ?yazi=SLOGAN  ?stil=hap|sade */
+html{color-scheme:dark}
+html,body{margin:0;background:transparent;font-family:'Nunito',sans-serif;overflow:hidden}
+.hap{position:absolute;left:16px;top:20px;height:110px;display:flex;align-items:center;gap:16px;padding:0 30px 0 14px;border-radius:999px;background:rgba(9,9,11,.66);border:1.5px solid rgba(255,255,255,.10);box-shadow:0 6px 22px rgba(0,0,0,.35);overflow:hidden}
+.sade .hap{background:none;border-color:transparent;box-shadow:none;filter:drop-shadow(0 3px 5px rgba(0,0,0,.6)) drop-shadow(0 0 2px rgba(0,0,0,.6))}
+.sade .sh,.sade .glow{display:none}
+.mk{width:82px;height:82px;position:relative;flex:none}
+.mk svg{position:absolute;inset:0}
+.t{position:relative;min-width:230px;height:80px}
+.t b{display:block;font-weight:900;color:#fff;font-size:40px;line-height:1;letter-spacing:-.5px;margin-top:6px;white-space:nowrap}
+.sub{position:absolute;left:0;top:52px;font-weight:800;font-size:19px;letter-spacing:.8px;color:#D4FF00;white-space:nowrap}
+.sh{position:absolute;top:-20px;bottom:-20px;width:70px;background:linear-gradient(90deg,transparent,rgba(255,255,255,.22),transparent);transform:skewX(-20deg)}
+.glow{position:absolute;inset:-2px;border-radius:999px;box-shadow:0 0 0 2px #D4FF00;opacity:0}
+</style></head><body><div id="st"><div class="hap" id="hap">
+<div class="mk"><svg viewBox="0 0 200 200" aria-hidden="true"><rect x="2" y="2" width="196" height="196" rx="44" fill="#09090B"/><g id="k"><path fill="#fff" d="M 48 58 C 48 48 56 42 65 42 C 74 42 80 48 80 58 L 80 86 L 122 47 C 130 40 143 41 150 49 C 156 57 155 69 147 76 L 91 126 C 85 131 80 137 80 144 C 80 151 74 156 64 156 C 55 156 48 150 48 141 Z"/></g><g id="dot"><path fill="#D4FF00" d="M 119 116 C 125 110 135 110 141 116 L 152 128 C 159 136 155 156 140 156 L 135 156 C 127 156 121 152 117 146 L 113 138 C 109 130 112 122 119 116 Z"/></g></svg></div>
+<div class="t" id="t"><b>Kanka Chat</b><div class="sub" id="s1"></div><div class="sub" id="s2"></div></div>
+<div class="sh" id="sh"></div><div class="glow" id="gl"></div></div></div>
+<script>
+const q = new URLSearchParams(location.search), temiz = (v, n) => String(v || '').replace(/[\u0000-\u001f<>]/g, '').trim().slice(0, n);
+const davet = temiz(q.get('davet'), 24).replace(/[^\w-]/g, ''), yazi = temiz(q.get('yazi'), 32);
+if (q.get('stil') === 'sade') document.body.className = 'sade';
+const $ = id => document.getElementById(id);
+$('s1').textContent = davet ? 'kankahq.com/davet/' + davet : 'kankahq.com';
+$('s2').textContent = yazi || 'gel kanka, yer var';
+document.fonts.ready.then(() => { $('t').style.width = Math.max(230, $('s1').offsetWidth, $('s2').offsetWidth, $('t').querySelector('b').offsetWidth) + 'px'; });
+const L = 8, ease = x => 1 - Math.pow(1 - x, 3), cl = x => Math.max(0, Math.min(1, x));
+function bounce(t) { // yeşil nokta zıplar
+  if (t < 0 || t > 0.9) return [0, 1, 1];
+  const p = t / 0.9, y = -Math.abs(Math.sin(p * Math.PI * 2)) * 28 * (1 - p), sq = p < 0.08 ? 1 - (p / 0.08) * .15 : 1;
+  return [y, 2 - sq, sq];
+}
+function draw(t) {
+  t = ((t % L) + L) % L;
+  const b = [bounce(t - 0.2), bounce(t - 4.2)].find(x => x[0] !== 0) || [0, 1, 1];
+  $('dot').setAttribute('transform', `translate(135 156) translate(0 ${b[0]}) scale(${b[1]} ${b[2]}) translate(-135 -156)`);
+  const w = Math.sin(cl((t - 0.2) / 0.6) * Math.PI) * -6 + Math.sin(cl((t - 4.2) / 0.6) * Math.PI) * -6;
+  $('k').setAttribute('transform', `rotate(${w} 64 150)`);
+  const W = $('hap').offsetWidth, shx = st => { const p = cl((t - st) / 0.9); return p > 0 && p < 1 ? -90 + ease(p) * (W + 100) : -200; };
+  $('sh').style.left = Math.max(shx(1.3), shx(5.3)) + 'px';
+  $('gl').style.opacity = Math.max(Math.sin(cl((t - 1.3) / 1.2) * Math.PI), Math.sin(cl((t - 5.3) / 1.2) * Math.PI)) * .35;
+  const sw = a => { const i = cl((t - a) / 0.45), o = cl((t - (a + 3.55)) / 0.45); return [ease(i) - ease(o), (1 - ease(i)) * 14 - ease(o) * 14]; };
+  let [o1, y1] = sw(0), [o2, y2] = sw(4);
+  if (t > 7.55) { const o = ease(cl((t - 7.55) / 0.45)); o1 = Math.max(o1, o); y1 = (1 - o) * 14; }
+  if (t < 0.45) { o1 = 1; y1 = 0; }
+  $('s1').style.opacity = o1; $('s1').style.transform = `translateY(${y1}px)`;
+  $('s2').style.opacity = o2; $('s2').style.transform = `translateY(${y2}px)`;
+}
+window.draw = draw;
+if (!location.hash.includes('kayit')) { const t0 = performance.now(); (function f(n) { draw((n - t0) / 1000); requestAnimationFrame(f); })(t0); }
+</script></body></html>

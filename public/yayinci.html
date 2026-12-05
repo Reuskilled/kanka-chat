@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Yayıncılar · Kanka Chat</title>
+<meta name="description" content="Kanka Chat yayıncı köşesi: OBS için canlı filigran, logolar, şeffaf PNG ve animasyonlu filigran indir. Topluluğunu Kanka'ya davet et.">
+<link rel="icon" href="/favicon.png">
+<link rel="stylesheet" href="/legal.css">
+<style>
+.lead{color:var(--body);font-size:16.5px;margin:6px 0 0}
+.yap{display:grid;grid-template-columns:minmax(0,1fr);gap:14px;margin-top:14px}
+.alan{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.alan label{display:flex;flex-direction:column;gap:6px;font-size:13px;font-weight:700;color:var(--muted)}
+.alan input,.alan select{width:100%;min-width:0;font:inherit;font-size:14.5px;color:var(--ink);background:var(--panel);border:1px solid var(--line-hi);border-radius:10px;padding:10px 12px;outline:none}
+.alan input:focus,.alan select:focus{border-color:var(--accent)}
+.sahne{position:relative;border-radius:14px;overflow:hidden;height:190px;border:1px solid var(--line);background:linear-gradient(135deg,#1d4b7a,#3b6b3a 55%,#8a7a2a)}
+.sahne iframe{position:absolute;right:10px;bottom:10px;width:480px;height:150px;border:0;transform-origin:right bottom;color-scheme:dark}
+.sahne span{position:absolute;left:14px;top:12px;font-size:12px;font-weight:800;letter-spacing:.6px;color:rgba(255,255,255,.75)}
+.adres{display:flex;gap:8px}
+.adres code{flex:1;min-width:0;overflow-x:auto;white-space:nowrap;background:var(--panel);border:1px solid var(--line-hi);border-radius:10px;padding:10px 12px;font-size:13.5px;color:var(--accent)}
+.btn{font:inherit;font-weight:800;font-size:14px;border:0;border-radius:10px;padding:10px 16px;background:var(--accent);color:#09090b;cursor:pointer;white-space:nowrap;text-decoration:none;display:inline-flex;align-items:center;gap:6px}
+.btn.ikinci{background:var(--card);color:var(--ink);border:1px solid var(--line-hi)}
+.izgara{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:12px;margin-top:14px}
+.kart{background:var(--card);border:1px solid var(--line);border-radius:14px;overflow:hidden;display:flex;flex-direction:column}
+.kart .on{height:130px;display:flex;align-items:center;justify-content:center;background:linear-gradient(135deg,#1d4b7a,#3b6b3a 55%,#8a7a2a)}
+.kart .on img,.kart .on video{max-width:86%;max-height:100px}
+.kart .alt{padding:12px 14px;display:flex;flex-direction:column;gap:4px;flex:1}
+.kart b{font-size:14.5px}
+.kart small{color:var(--muted);font-size:12.5px;line-height:1.5;flex:1}
+.kart .btn{margin-top:8px;align-self:flex-start;padding:8px 12px;font-size:13px}
+ol.adim li{margin:4px 0}
+.renk{display:flex;gap:10px;flex-wrap:wrap;margin-top:10px}
+.renk div{display:flex;align-items:center;gap:8px;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:6px 10px 6px 6px;font-size:13px;font-family:ui-monospace,monospace}
+.renk i{width:26px;height:26px;border-radius:7px;border:1px solid var(--line-hi)}
+@media (max-width:640px){.sahne{height:140px}.sahne iframe{right:4px;transform:scale(.6)}.alan{grid-template-columns:minmax(0,1fr)}.adres{flex-direction:column}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="top"><a class="brand" href="/"><i><svg viewBox="0 0 200 200" aria-hidden="true"><path fill="#f4f4f6" d="M 48 58 C 48 48 56 42 65 42 C 74 42 80 48 80 58 L 80 86 L 122 47 C 130 40 143 41 150 49 C 156 57 155 69 147 76 L 91 126 C 85 131 80 137 80 144 C 80 151 74 156 64 156 C 55 156 48 150 48 141 Z"/><path fill="#d4ff00" d="M 119 116 C 125 110 135 110 141 116 L 152 128 C 159 136 155 156 140 156 L 135 156 C 127 156 121 152 117 146 L 113 138 C 109 130 112 122 119 116 Z"/></svg></i>Kanka Chat</a><nav><a href="/yayinci" class="on">Yayıncılar</a><a href="/destek">Destek</a><a href="/app">Uygulamayı aç →</a></nav></div>
+  <div class="card">
+    <h1>Yayıncı köşesi</h1>
+    <p class="lead">Yayınında Kanka'yı göster, izleyicilerin sunucuna tek tıkla katılsın. Filigranlar, logolar, hepsi burada ve ücretsiz.</p>
+
+    <h2 id="canli">Canlı filigran (OBS)</h2>
+    <p>Animasyonlu filigran, sunucunun davet linkiyle birlikte. Davet kodunu yaz, adresi kopyala, OBS'e ekle.</p>
+    <div class="yap">
+      <div class="alan">
+        <label>Davet kodun (isteğe bağlı)<input id="davet" maxlength="24" placeholder="örn. gecelobisi" autocomplete="off" spellcheck="false"></label>
+        <label>Slogan<input id="yazi" maxlength="32" placeholder="gel kanka, yer var" autocomplete="off"></label>
+        <label>Görünüm<select id="stil"><option value="hap">Koyu hap (her oyunda okunur)</option><option value="sade">Sade (arka plansız)</option></select></label>
+      </div>
+      <div class="sahne"><span>ÖNİZLEME</span><iframe id="on" title="Filigran önizlemesi" src="/yayinci/filigran.html"></iframe></div>
+      <div class="adres"><code id="url">https://kankahq.com/yayinci/filigran.html</code><button class="btn" id="kopya" type="button">Adresi kopyala</button></div>
+    </div>
+    <p style="margin-top:14px"><b>OBS'e ekleme:</b></p>
+    <ol class="adim">
+      <li>Kaynaklar › <b>+</b> › <b>Tarayıcı</b>.</li>
+      <li>URL'ye kopyaladığın adresi yapıştır. Genişlik <b>480</b>, yükseklik <b>150</b>.</li>
+      <li>Ekranda köşeye sürükle, istersen küçült. Saydamlık için kaynağa sağ tık › Filtreler › Renk Düzeltme › Opaklık.</li>
+    </ol>
+    <p>Davet kodunu sunucunda <b>Sunucu ayarları › Davetler</b>'den alırsın. Oradaki ana link süresizdir, yayın eskise de çalışır.</p>
+
+    <h2 id="indir">İndir</h2>
+    <p>İnternetsiz çalışan şeffaf dosyalar. Video düzenlerken ya da OBS'de Görüntü / Medya kaynağı olarak kullan.</p>
+    <div class="izgara">
+      <div class="kart"><div class="on"><video src="/yayinci/kanka-filigran-animasyonlu.webm" autoplay loop muted playsinline></video></div><div class="alt"><b>Animasyonlu filigran</b><small>Şeffaf WebM, 8 sn döngü. OBS'de Medya Kaynağı, "Döngü" açık.</small><a class="btn ikinci" href="/yayinci/kanka-filigran-animasyonlu.webm" download>İndir</a></div></div>
+      <div class="kart"><div class="on"><img src="/yayinci/kanka-filigran-hap.png" alt="Koyu hap filigran"></div><div class="alt"><b>Hap filigran</b><small>Şeffaf PNG. Her sahnede okunur.</small><a class="btn ikinci" href="/yayinci/kanka-filigran-hap.png" download>İndir</a></div></div>
+      <div class="kart"><div class="on"><img src="/yayinci/kanka-filigran-sade.png" alt="Sade filigran"></div><div class="alt"><b>Sade filigran</b><small>Arka plansız, gölgeli. Koyu sahnelerde şık durur.</small><a class="btn ikinci" href="/yayinci/kanka-filigran-sade.png" download>İndir</a></div></div>
+      <div class="kart"><div class="on"><img src="/yayinci/kanka-filigran-1080p.png" alt="1080p hazır katman" style="max-height:110px;border:1px dashed rgba(255,255,255,.25)"></div><div class="alt"><b>1080p hazır katman</b><small>1920×1080, filigran sağ alt köşede. OBS'e at, ayar gerekmez.</small><a class="btn ikinci" href="/yayinci/kanka-filigran-1080p.png" download>İndir</a></div></div>
+      <div class="kart"><div class="on"><img src="/yayinci/kanka-filigran-simge.png" alt="Kanka simgesi"></div><div class="alt"><b>Simge</b><small>Sadece K logosu, şeffaf PNG. Kamera çerçevesi, köşe rozeti.</small><a class="btn ikinci" href="/yayinci/kanka-filigran-simge.png" download>İndir</a></div></div>
+      <div class="kart"><div class="on"><img src="/logo.svg" alt="Kanka logosu (SVG)"></div><div class="alt"><b>Logo (SVG)</b><small>Vektör logo, istediğin boyuta büyüt.</small><a class="btn ikinci" href="/logo.svg" download="kanka-logo.svg">İndir</a></div></div>
+    </div>
+
+    <h2 id="renkler">Renkler</h2>
+    <div class="renk">
+      <div><i style="background:#D4FF00"></i>#D4FF00 Kanka yeşili</div>
+      <div><i style="background:#09090B"></i>#09090B Gece</div>
+      <div><i style="background:#FFFFFF"></i>#FFFFFF Beyaz</div>
+    </div>
+    <p>Yazı tipi: <b>Nunito</b> (ExtraBold / Black). Logoyu döndürme, rengini değiştirme, üstüne başka bir şey koyma; gerisi serbest.</p>
+
+    <h2>İpuçları</h2>
+    <ul>
+      <li>Yayın açıklamana ve panellerine sunucunun davet linkini koy: <code>kankahq.com/davet/KODUN</code>.</li>
+      <li>Yayın sırasında izleyicilerle sesli sohbet için sunucunda ayrı bir ses odası aç, yayın sesine karışmasın diye OBS'de Kanka'yı ayrı ses kaynağı yap.</li>
+      <li>Bir şey lazımsa (özel filigran, sunucu rozeti, etkinlik) <a href="mailto:kankahq1@gmail.com">kankahq1@gmail.com</a>'a yaz ya da Kanka HQ'da destek odasına gel.</li>
+    </ul>
+  </div>
+</div>
+<script>
+const $ = id => document.getElementById(id);
+const temiz = v => v.trim().slice(0, 32);
+let zm;
+function guncelle() {
+  const p = new URLSearchParams(), d = $('davet').value.trim().replace(/^.*\/davet\//, '').replace(/[^\w-]/g, '').slice(0, 24), y = temiz($('yazi').value), s = $('stil').value;
+  if (d) p.set('davet', d); if (y) p.set('yazi', y); if (s !== 'hap') p.set('stil', s);
+  const qs = p.toString(), yol = '/yayinci/filigran.html' + (qs ? '?' + qs : '');
+  $('url').textContent = location.origin.replace(/^http:\/\/localhost(:\d+)?/, 'https://kankahq.com') + yol;
+  clearTimeout(zm); zm = setTimeout(() => { $('on').src = yol; }, 350);
+}
+{ const d0 = new URLSearchParams(location.search).get('davet'); if (d0) { $('davet').value = d0.slice(0, 24); guncelle(); } }
+for (const id of ['davet', 'yazi', 'stil']) $(id).addEventListener('input', guncelle);
+$('kopya').onclick = async () => {
+  try { await navigator.clipboard.writeText($('url').textContent); $('kopya').textContent = 'Kopyalandı ✓'; }
+  catch { const r = document.createRange(); r.selectNodeContents($('url')); getSelection().removeAllRanges(); getSelection().addRange(r); $('kopya').textContent = 'Seçildi, Ctrl+C'; }
+  setTimeout(() => { $('kopya').textContent = 'Adresi kopyala'; }, 1800);
+};
+</script>
+</body>
+</html>
