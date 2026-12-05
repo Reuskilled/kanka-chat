@@ -7577,6 +7577,25 @@ const EMIT_FREE = new Set(['message', 'typing', 'signal', 'arenaIn', 'instr', 'u
     a[a.length - 1] = (...r) => { clearTimeout(v.t); if (pend.get(k) === v) pend.delete(k); for (const f of v.cbs) try { f(...r); } catch (e) { console.error(e); } };
     return raw(ev, ...a);
   }; }
+// Bilgisayarda Chrome/Edge, arka planda bir süre kalan sekmeyi bellek için uyutuyor (Bellek Tasarrufu / Uyku sekmeleri):
+// uyurken mesaj ve bildirim gelmez, dönünce sayfa baştan yüklenir ("Kanka kapanıyor"). Sayfa bunu engelleyemez ama anlar (document.wasDiscarded):
+// o zaman kişiye siteyi "her zaman etkin tut" listesine eklemeyi ya da Windows uygulamasını gösteriyoruz (en fazla 3 kez).
+let uykuShown = false;
+function uykuTip() {
+  if (window.kankaDesktop || NATIVE || isMobileDev || store.get('kanka-uyku') === 'asla' || +(store.get('kanka-uyku') || 0) >= 3) return;
+  if ($('#modal')?.classList.contains('open')) return setTimeout(uykuTip, 4000);
+  store.set('kanka-uyku', String(+(store.get('kanka-uyku') || 0) + 1));
+  const edge = /Edg\//.test(navigator.userAgent), adr = edge ? 'edge://settings/system/managePerformance' : 'chrome://settings/performance';
+  modal(`<h3>💤 ${edge ? 'Edge' : 'Chrome'} bu sekmeyi uyuttu</h3>
+    <p class="hint">Kanka sekmesi bir süre arka planda kalınca ${edge ? 'Edge\'in <b>Uyku sekmeleri</b>' : 'Chrome\'un <b>Bellek Tasarrufu</b>'} özelliği onu kapatıyor. Uyurken mesaj ve bildirim gelmez, dönünce sayfa baştan yüklenir.</p>
+    <p style="margin-top:10px"><b>Düzeltmek için (1 dakika):</b></p>
+    <ol class="hint" style="margin:6px 0 0 18px;line-height:1.6"><li>Adres çubuğuna şunu yapıştır: <code>${adr}</code> <button class="btns2" id="uy-k">Kopyala</button></li>
+      <li><b>${edge ? 'Bu siteleri asla uyku moduna alma' : 'Bu siteleri her zaman etkin tut'}</b> yanındaki <b>Ekle</b>'ye bas, <b>kankahq.com</b> yaz.</li></ol>
+    <p class="hint" style="margin-top:10px">Ya da <b>Windows uygulamasını</b> kur: hiç uyumaz, oyundayken sesli oda arka planda kesilmez.</p>
+    <div class="rowb"><button id="uy-asla">Bir daha gösterme</button><button id="uy-ind">Windows uygulaması</button><button class="primary" id="mx">Tamam</button></div>`);
+  $('#mx').onclick = closeModal; $('#uy-ind').onclick = () => { location.href = '/indir/KankaChat-Kurulum.exe'; closeModal(); }; $('#uy-asla').onclick = () => { store.set('kanka-uyku', 'asla'); closeModal(); };
+  $('#uy-k').onclick = () => { navigator.clipboard?.writeText(adr).then(() => toast('Kopyalandı, adres çubuğuna yapıştır'), () => {}); };
+}
 function onAuth(res) {
   hideBoot();
   if (!res.error) { authed = true; setTimeout(flushSendQ, 50); clearTimeout(restartToast); if (restartShown && Date.now() - restartingAt < 120e3) toast('✅ Kanka güncellendi'); restartingAt = 0; restartShown = false; }
@@ -7587,6 +7606,7 @@ function onAuth(res) {
   S.minor = !!res.minor; if (PLAY_BILL) setTimeout(() => playRestore(false), 4000); if (res.needVeli) setTimeout(veliGate, 1500); S.inboxUnseen = res.inboxUnseen || 0; setTimeout(() => { try { mtabsSync(); } catch {} }, 0);
   store.set('kanka-token', res.token);
   S.me = res.user.name; rememberAcct(res.user.name, res.token, res.user.displayName);
+  if (document.wasDiscarded && !uykuShown) { uykuShown = true; setTimeout(uykuTip, 1800); }
   S.npReady = res.npReady || {};
   if (KCALL) setTimeout(kCallInit, 1200);
   if (NPUSH) setTimeout(() => { nativePushInit(!store.get('kanka-npush-sordu')).then(s => { if (s !== 'sor') store.set('kanka-npush-sordu', 1); }); if (npPending) { const f = npPending; npPending = null; setTimeout(f, 400); } }, 1200);
