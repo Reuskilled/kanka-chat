@@ -7686,8 +7686,15 @@ socket.on('voiceRekey', ({ sid, old, name }) => {
   sendMedia(); renderStage();
 });
 // Sayfa yenilenirken (ör. güncellemede "Yenile") sesteysen odayı ve mikrofon/kulaklığı hatırla; açılınca 2 dakika içindeyse aynen geri dön
-addEventListener('pagehide', () => { try { if (myVoice) sessionStorage.setItem('kanka-vc', JSON.stringify({ ch: myVoice, muted, deaf, deafWasMuted, at: Date.now() })); else sessionStorage.removeItem('kanka-vc'); } catch {} });
-try { const v = JSON.parse(sessionStorage.getItem('kanka-vc') || 'null'); sessionStorage.removeItem('kanka-vc'); if (v?.ch && Date.now() - v.at < 120e3) vcResume = { ...v, reload: true }; } catch {}
+// Telefonda tarayıcı arka plana geçince (oyun açınca vb.) Android sekmeyi bellek için kapatabilir; o zaman pagehide gelmez.
+// Bu yüzden sayfa gizlenirken ve dondurulurken de kaydedilir; sayfa canlı geri gelirse kayıt silinir (kapanmadıysa geri dönüşe gerek yok).
+const saveVc = bg => { try { if (myVoice) sessionStorage.setItem('kanka-vc', JSON.stringify({ ch: myVoice, muted, deaf, deafWasMuted, at: Date.now(), bg: !!bg })); else sessionStorage.removeItem('kanka-vc'); } catch {} };
+addEventListener('pagehide', () => saveVc(document.hidden));
+addEventListener('freeze', () => saveVc(true));
+document.addEventListener('visibilitychange', () => { if (document.hidden) saveVc(true); else { try { sessionStorage.removeItem('kanka-vc'); } catch {} if (S.me && !socket.connected) socket.connect(); } });
+// Yenilemede 2 dakika; telefonda arka planda kapanan sekme için 15 dakika. 2 dakikayı geçtiyse mikrofon kapalı döner.
+try { const v = JSON.parse(sessionStorage.getItem('kanka-vc') || 'null'); sessionStorage.removeItem('kanka-vc'); const age = Date.now() - (v?.at || 0);
+  if (v?.ch && age < (v.bg ? 15 * 60e3 : 120e3)) vcResume = { ...v, reload: true, muted: v.muted || age > 120e3 }; } catch {}
 // Yenilemeden sonra tarayıcı sesi kendiliğinden çalmayabilir (otomatik oynatma kuralı): ilk dokunuşta hepsini başlat
 function unlockAudio() {
   const go = () => { document.querySelectorAll('audio').forEach(a => { if (a.srcObject && a.paused) a.play().catch(() => {}); }); nsCtx?.resume?.().catch(() => {}); };
@@ -7699,7 +7706,7 @@ function resumeVoice() {
   const r = vcResume; vcResume = null; if (!r || myVoice) return;
   // geri dönerken mikrofon/kulaklık asla kendiliğinden açılmasın
   muted = r.muted || r.deaf; deaf = r.deaf; deafWasMuted = r.deafWasMuted; applyDeaf(); applyMute();
-  joinVoiceNow(r.ch, r).then(ok => { if (!ok) return toast('Sesli odaya geri bağlanılamadı, tekrar katıl'); if (r.reload) { toast('🎧 Sesli odaya geri döndün'); unlockAudio(); } });
+  joinVoiceNow(r.ch, r).then(ok => { if (!ok) return toast('Sesli odaya geri bağlanılamadı, tekrar katıl'); if (r.reload) { toast(r.bg ? '🎧 Tarayıcı arka planda kapanmıştı, sesli odaya geri döndün' + (muted ? ' (mikrofonun kapalı)' : '') : '🎧 Sesli odaya geri döndün'); unlockAudio(); } });
 }
 // ---- Hesap değiştirme (Discord gibi): bu tarayıcıda kayıtlı hesaplar, en fazla 5. Geçiş = jetonu değiştir + sayfayı yenile ----
 const ACCTS = 'kanka-hesaplar';
