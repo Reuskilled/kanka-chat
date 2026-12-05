@@ -1815,7 +1815,7 @@ const CHICON = {
 function chView(s, c, viewer, manager) {
   const ov = ovOf(s, c);
   const P = k => viewer ? chPerm(s, c, viewer, k) : true;
-  const v = { id: c.id, name: c.name, type: c.type || 'text', cat: c.cat || null, sync: !!c.sync, icon: CHICON.view(s, c), color: c.color || null, font: c.font || null, iconRaw: manager && CHICON.allowed(s) ? c.icon || null : undefined,
+  const v = { id: c.id, name: c.name, type: c.type || 'text', cat: c.cat || null, sync: !!c.sync, icon: CHICON.view(s, c), color: c.color || null, color2: c.color2 || null, font: c.font || null, iconRaw: manager && CHICON.allowed(s) ? c.icon || null : undefined,
     topic: c.topic || '', slow: c.slow || 0, limit: c.limit || 0, bitrate: c.bitrate === 'studio' && !energyPerk(s, 'studio') ? 'high' : c.bitrate || 'std', news: !!c.news, followers: (c.followers || []).length,
     stage: c.type === 'stage' && stage.has(c.id) ? stageView(c.id) : undefined,
     canAttach: P('attach'), canReact: P('react'), canMention: P('mention'), canManage: P('manage'), canStream: P('stream'), canSpeak: P('speak'), canSound: P('soundboard'),
@@ -2388,12 +2388,12 @@ const isAdmin = (s, n) => s.owner === n || roleOf(s, n) === 'admin';
 const SPARK_MONTH = 30 * 864e5, SPARK_PER_MONTH = 2, SPARK_BONUS_EVERY = 3;
 const ENERGY_LV = [0, 2, 7, 14]; // Energy Level eşikleri (Total Energy)
 // Görünüm avantajları seviyeyle birikir (üst seviye alttakileri de içerir)
-const EP1 = { chIcon: true, chColor: true, roleEmoji: true }, EP2 = { ...EP1, theme: true, roleGrad: true, roleFont: true, chFont: true }, EP3 = { ...EP2, chatBg: true };
+const EP1 = { chIcon: true, chColor: true, roleEmoji: true }, EP2 = { ...EP1, theme: true, roleGrad: true, roleFont: true, chFont: true }, EP3 = { ...EP2, chatBg: true, chGrad: true };
 const ENERGY_PERKS = [null,
   { emoji: 50, sb: 10, ...EP1, items: ['+50 özel emoji yeri', '+10 ses paneli yeri', 'Sunucu listesinde Energy rozeti', 'Oda simgeleri (emoji)', 'Oda adı rengi', 'Rollere özel emoji simgesi'] },
   { emoji: 100, sb: 20, studio: true, ...EP2, items: ['+100 özel emoji yeri', '+20 ses paneli yeri', 'Stüdyo ses kalitesi (256 kbps)', 'Sunucu renk teması', 'Oda adı yazı tipi', 'Rol renk geçişi ve yazı tipi'] },
-  { emoji: 150, sb: 30, studio: true, vanity: true, ...EP3, items: ['+150 özel emoji yeri', '+30 ses paneli yeri', 'Özel davet linki (kankahq.com/…)', 'Sohbet arka plan fotoğrafı'] }];
-const PERK_KEYS = ['chIcon', 'chColor', 'chFont', 'theme', 'chatBg', 'roleGrad', 'roleFont', 'roleEmoji'];
+  { emoji: 150, sb: 30, studio: true, vanity: true, ...EP3, items: ['+150 özel emoji yeri', '+30 ses paneli yeri', 'Özel davet linki (kankahq.com/…)', 'Sohbet arka plan fotoğrafı', 'Oda adı renk geçişi'] }];
+const PERK_KEYS = ['chIcon', 'chColor', 'chGrad', 'chFont', 'theme', 'chatBg', 'roleGrad', 'roleFont', 'roleEmoji'];
 const PERK_LV = Object.fromEntries(PERK_KEYS.map(k => [k, ENERGY_PERKS.findIndex(p => p?.[k])]));
 const perkOn = (s, k) => !!energyPerk(s, k) || isStar(s) || s?.id === 's1'; // Yıldız sunucular ve Kanka HQ hepsini kullanır
 const perksOf = s => Object.fromEntries(PERK_KEYS.map(k => [k, perkOn(s, k)]));
@@ -8516,7 +8516,7 @@ io.on('connection', socket => {
     if (want.length) s.memberRoles[name] = want; else delete s.memberRoles[name];
     audit(s, me, 'Rollerini değiştirdi', name); pushSrv(s); botMember(s, name, 'update'); cb({ ok: true });
   });
-  socket.on('channelSave', ({ serverId, channelId, name, cat, perms, sync, topic, slow, limit, bitrate, news, icon, color, font } = {}, cb = () => {}) => {
+  socket.on('channelSave', ({ serverId, channelId, name, cat, perms, sync, topic, slow, limit, bitrate, news, icon, color, color2, font } = {}, cb = () => {}) => {
     const s = permServer(serverId, 'manageChannels'); if (!s) return cb({ error: 'Oda yönetme yetkin yok' });
     const c = s.channels.find(x => x.id === channelId); if (!c) return cb({ error: 'Oda bulunamadı' });
     { // izin kontrolü hiçbir şey değişmeden önce: reddedilirse yarım kalan değişiklik olmasın
@@ -8535,7 +8535,9 @@ io.on('connection', socket => {
       const r = CHICON.clean(s, icon); if (r.error) return cb({ error: r.error });
       if ((c.icon || undefined) !== r.v) { if (r.v) c.icon = r.v; else delete c.icon; audit(s, me, r.v ? 'Oda simgesini değiştirdi' : 'Oda simgesini kaldırdı', c.name); }
     }
-    if (color !== undefined) { if (color && !perkOn(s, 'chColor')) return cb({ error: perkErr('chColor') }); if (color) { if (!HEX.test(color)) return cb({ error: 'Geçersiz renk' }); c.color = color; } else delete c.color; }
+    if (color !== undefined) { if (color && !perkOn(s, 'chColor')) return cb({ error: perkErr('chColor') }); if (color) { if (!HEX.test(color)) return cb({ error: 'Geçersiz renk' }); c.color = color; } else { delete c.color; delete c.color2; } }
+    // Oda adı renk geçişi (Energy Level 3): ikinci renk; ilk renk yoksa anlamı yok
+    if (color2 !== undefined) { if (color2 && !perkOn(s, 'chGrad')) return cb({ error: perkErr('chGrad') }); if (color2 && c.color) { if (!HEX.test(color2)) return cb({ error: 'Geçersiz renk' }); c.color2 = color2; } else delete c.color2; }
     if (font !== undefined) { if (font && !perkOn(s, 'chFont')) return cb({ error: perkErr('chFont') }); if (font && FONT_IDS.includes(font)) c.font = font; else delete c.font; }
     if (topic !== undefined) c.topic = clean(topic, 160);
     if (slow !== undefined) c.slow = [0, 5, 10, 15, 30, 60, 120, 300, 600, 900, 3600].includes(+slow) ? +slow : 0;

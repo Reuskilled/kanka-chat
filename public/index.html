@@ -7056,7 +7056,8 @@ const roleColor = (s, n) => rolesOf(s, n).find(r => r.color && r.color !== '#99a
 // ---- Energy görünüm avantajları (sunucu seviyesine bağlı; seviye düşerse ayar saklanır ama görünmez) ----
 const pk = (s, k) => !!s?.perks?.[k];
 const pkLock = (s, k) => `<span class="pk-lock" title="Energy Level ${s?.perkLv?.[k] || 1} ile açılır">${zapSvg}Lv ${s?.perkLv?.[k] || 1}</span>`;
-const chNameHTML = (s, c) => `<span class="rn${c.font && pk(s, 'chFont') ? ' nsf-' + c.font : ''}"${c.color && pk(s, 'chColor') ? ` style="color:${c.color}"` : ''}>${esc(c.name)}</span>`;
+const chNameHTML = (s, c) => { const col = c.color && pk(s, 'chColor'), gr = col && c.color2 && pk(s, 'chGrad'); // renk geçişi Energy Level 3
+  return `<span class="rn${c.font && pk(s, 'chFont') ? ' nsf-' + c.font : ''}${gr ? ' rgrad' : ''}"${gr ? ` style="--r1:${c.color};--r2:${c.color2}"` : col ? ` style="color:${c.color}"` : ''}>${esc(c.name)}</span>`; };
 const roleFxOf = (s, n) => { const r = rolesOf(s, n).find(r => r.color && r.color !== '#99aab5'); return r ? { c1: r.color, c2: r.color2 && pk(s, 'roleGrad') ? r.color2 : null, font: r.font && pk(s, 'roleFont') ? r.font : null } : null; };
 function roleNameHTML(s, n, txt) {
   const u = S.users[n]; if (u?.nameStyle) return styledNameHTML(txt, u.nameStyle);
@@ -21197,10 +21198,10 @@ function showChSettings(s, kind, id, tab = 'general', back) {
   const cat = !isCat && obj.cat ? catsOf(s).find(k => k.id === obj.cat) : null;
   const keys = isCat ? KEYS_BY.cat : KEYS_BY[obj.type] || KEYS_BY.text;
   const basePerms = () => JSON.parse(JSON.stringify(!isCat && obj.sync && cat ? cat.perms || {} : obj.perms || {}));
-  const st = chsOpen?.key === kind + id ? chsOpen : { key: kind + id, color: obj.color || '', font: obj.font || '', name: obj.name, cat: obj.cat || '', topic: obj.topic || '', slow: obj.slow || 0, limit: obj.limit || 0, bitrate: obj.bitrate || 'std', news: !!obj.news, icon: obj.iconRaw || '', perms: basePerms(), target: '@everyone', permsDirty: false };
+  const st = chsOpen?.key === kind + id ? chsOpen : { key: kind + id, color: obj.color || '', color2: obj.color2 || '', font: obj.font || '', name: obj.name, cat: obj.cat || '', topic: obj.topic || '', slow: obj.slow || 0, limit: obj.limit || 0, bitrate: obj.bitrate || 'std', news: !!obj.news, icon: obj.iconRaw || '', perms: basePerms(), target: '@everyone', permsDirty: false };
   chsOpen = st;
   const roles = s.customRoles || [];
-  const extra = ['topic', 'slow', 'limit', 'bitrate', 'news', 'icon', 'color', 'font'], dirty = () => st.name !== obj.name || (!isCat && ((st.cat || '') !== (obj.cat || '') || extra.some(k => st[k] !== (k === 'topic' ? obj.topic || '' : k === 'bitrate' ? obj.bitrate || 'std' : k === 'news' ? !!obj.news : k === 'icon' ? obj.iconRaw || '' : k === 'color' || k === 'font' ? obj[k] || '' : obj[k] || 0)))) || st.permsDirty;
+  const extra = ['topic', 'slow', 'limit', 'bitrate', 'news', 'icon', 'color', 'color2', 'font'], dirty = () => st.name !== obj.name || (!isCat && ((st.cat || '') !== (obj.cat || '') || extra.some(k => st[k] !== (k === 'topic' ? obj.topic || '' : k === 'bitrate' ? obj.bitrate || 'std' : k === 'news' ? !!obj.news : k === 'icon' ? obj.iconRaw || '' : k === 'color' || k === 'color2' || k === 'font' ? obj[k] || '' : obj[k] || 0)))) || st.permsDirty;
   const members = s.public ? Object.keys(S.users) : s.members || [];
   const render = () => {
     const title = isCat ? esc(obj.name.toUpperCase()) : `${voiceLike(obj.type) ? '' : '#'}${esc(obj.name)}`;
@@ -21217,6 +21218,7 @@ function showChSettings(s, kind, id, tab = 'general', back) {
         <div class="st-field"><label>${isCat ? 'Kategori adı' : 'Oda adı'}</label><div class="cname"><i>${isCat ? ic('grid') : roomIcon({ ...obj, icon: chIconRes(s, st.icon) })}</i><input id="cs-name" maxlength="30" value="${esc(st.name)}"></div></div>
         ${!isCat && s.chIconAllowed && obj.iconRaw !== undefined ? chIconField(s, st) : !isCat ? `<div class="st-field"><label>Oda simgesi ${pkLock(s, 'chIcon')}</label><p class="hint">Oda listesinde # yerine emoji ya da resim. Sunucu Energy Level ${s.perkLv?.chIcon || 1} olunca açılır.</p></div>` : ''}
         ${!isCat ? `<div class="st-field"><label>Oda adı rengi ${pk(s, 'chColor') ? '' : pkLock(s, 'chColor')}</label><div class="sty-row ${pk(s, 'chColor') ? '' : 'lk-off'}" id="cs-col">${SRV_THEMES.map(c => `<button class="sw ${st.color === c ? 'on' : ''}" data-col="${c}" style="background:${c}" aria-label="${c}"></button>`).join('')}<input type="color" id="cs-colc" value="${esc(st.color || '#ffffff')}" aria-label="Özel renk">${st.color ? `<button class="btns2" data-col="">${ic('x')} Varsayılan</button>` : ''}</div></div>
+          <div class="st-field"><label>Renk geçişi ${pk(s, 'chGrad') ? '' : pkLock(s, 'chGrad')}</label><div class="sty-row ${pk(s, 'chGrad') && st.color ? '' : 'lk-off'}"><label class="chk" style="margin:0"><input type="checkbox" id="cs-g2on" ${st.color2 ? 'checked' : ''} ${st.color ? '' : 'disabled'}><span>İkinci renk ekle<small>${st.color ? 'Oda adı iki renk arasında geçişli görünür' : 'Önce yukarıdan bir renk seç'}</small></span></label><input type="color" id="cs-g2" value="${esc(st.color2 || '#ffffff')}" aria-label="İkinci renk"><span class="rn${st.color2 && st.color ? ' rgrad' : ''}" style="font-weight:900;${st.color2 && st.color ? `--r1:${st.color};--r2:${st.color2}` : `color:${st.color || 'inherit'}`}">${esc(st.name)}</span></div></div>
           <div class="st-field"><label>Oda adı yazı tipi ${pk(s, 'chFont') ? '' : pkLock(s, 'chFont')}</label><div class="fnt-pills ${pk(s, 'chFont') ? '' : 'lk-off'}" id="cs-fnt">${NS_FONTS.map(([k, t]) => `<button data-fnt="${k === 'default' ? '' : k}" class="${(st.font || '') === (k === 'default' ? '' : k) ? 'on' : ''}${k === 'default' ? '' : ' nsf-' + k}">${t}</button>`).join('')}</div></div>` : ''}
         ${isCat ? `<div class="st-field"><label>İçindeki odalar</label><div class="cs-list">${s.channels.filter(c => c.cat === obj.id).map(c => `<button data-goch="${c.id}">${chIcon(c)}<span>${esc(c.name)}</span>${c.sync ? '<em class="sync">eşitli</em>' : ''}</button>`).join('') || '<p class="hint">Bu kategoride oda yok. Kenar çubuğunda bir odayı sürükleyip buraya bırakabilirsin.</p>'}</div></div>`
           : `<div class="st-field"><label>Kategori</label><select class="msel" id="cs-cat"><option value="">Kategorisiz (en üstte)</option>${catsOf(s).map(k => `<option value="${k.id}" ${k.id === st.cat ? 'selected' : ''}>${esc(k.name)}</option>`).join('')}</select></div>
@@ -21293,8 +21295,10 @@ function showChSettings(s, kind, id, tab = 'general', back) {
         $('#cs-iup').classList.add('busy'); try { setI(await readImageFile(f, 96)); } catch (err) { if (!err?.shown) toast('Resim yüklenemedi'); $('#cs-iup')?.classList.remove('busy'); } };
     }
     if ($('#cs-news')) $('#cs-news').onclick = () => { st.news = !st.news; $('#cs-news .ksw').classList.toggle('on', st.news); bar(); };
-    $('#modal-box').querySelectorAll('[data-col]').forEach(b => b.onclick = () => { st.color = b.dataset.col; render(); });
+    $('#modal-box').querySelectorAll('[data-col]').forEach(b => b.onclick = () => { st.color = b.dataset.col; if (!st.color) st.color2 = ''; render(); });
     if ($('#cs-colc')) $('#cs-colc').onchange = e => { st.color = e.target.value; render(); };
+    if ($('#cs-g2on')) $('#cs-g2on').onchange = e => { st.color2 = e.target.checked ? $('#cs-g2').value : ''; render(); };
+    if ($('#cs-g2')) $('#cs-g2').onchange = e => { st.color2 = e.target.value; render(); };
     $('#modal-box').querySelectorAll('[data-fnt]').forEach(b => b.onclick = () => { st.font = b.dataset.fnt; render(); });
     if ($('#cs-dup')) $('#cs-dup').onclick = () => socket.emit('chDuplicate', { serverId: s.id, channelId: obj.id }, r => { if (r?.error) return toast(r.error); toast('Oda çoğaltıldı'); chsOpen = null; setTimeout(() => showChSettings(s, 'ch', r.id, 'general', back), 200); });
     if ($('#cs-del')) $('#cs-del').onclick = () => (isCat ? askDeleteCat : askDeleteCh)(s, obj, () => { chsOpen = null; closeModal(); back && setTimeout(back, 240); });
@@ -21331,7 +21335,7 @@ function showChSettings(s, kind, id, tab = 'general', back) {
       else socket.emit('channelSave', { serverId: s.id, channelId: obj.id, name, cat: (st.cat || '') !== (obj.cat || '') ? st.cat || null : undefined, perms: st.permsDirty ? st.perms : undefined,
         topic: st.topic !== (obj.topic || '') ? st.topic : undefined, slow: st.slow !== (obj.slow || 0) ? st.slow : undefined, limit: st.limit !== (obj.limit || 0) ? st.limit : undefined,
         bitrate: st.bitrate !== (obj.bitrate || 'std') ? st.bitrate : undefined, news: st.news !== !!obj.news ? st.news : undefined, icon: (st.icon || '') !== (obj.iconRaw || '') && obj.iconRaw !== undefined ? st.icon || null : undefined,
-        color: st.color !== (obj.color || '') ? st.color || null : undefined, font: st.font !== (obj.font || '') ? st.font || null : undefined }, done);
+        color: st.color !== (obj.color || '') ? st.color || null : undefined, color2: st.color2 !== (obj.color2 || '') ? (st.color && st.color2) || null : undefined, font: st.font !== (obj.font || '') ? st.font || null : undefined }, done);
     };
   };
   render();
