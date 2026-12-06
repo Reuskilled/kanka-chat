@@ -4349,7 +4349,7 @@ function minorGate(a, b) {
 // dm: herkes | ortak (ortak özel sunucu) | arkadas · istek: arkadaş olmayanların mesajı "Mesaj istekleri"ne düşsün
 // bulanik: isteklerdeki resimler bulanık · fr*: arkadaşlık isteği (herkes / arkadaşlarımın arkadaşları / ortak sunucudakiler)
 // grup: herkes | arkadas · arama: herkes (yazıştığım herkes) | arkadas
-const PRIV_DEF = { dm: 'herkes', istek: true, bulanik: true, frHerkes: true, frArk: true, frOrtak: true, grup: 'herkes', arama: 'herkes' };
+const PRIV_DEF = { dm: 'herkes', istek: true, bulanik: true, frHerkes: true, frArk: true, frOrtak: true, grup: 'herkes', arama: 'herkes', youtube: true }; // youtube: false = Birlikte dinle/izle YouTube oynatıcısı hiç yüklenmez
 const privCfgOf = u => ({ ...PRIV_DEF, ...(u?.privCfg || {}) });
 // Herkese açık sunucular (Kanka HQ gibi) herkesi üye saydığı için "ortak" sayılmaz
 const ortakSunucu = (a, b) => db.servers.some(s => !s.public && s.members.includes(a) && s.members.includes(b) && !s.bans?.[a] && !s.bans?.[b]);
@@ -6631,7 +6631,7 @@ io.on('connection', socket => {
       token, user: pubUser(db.users[name]), users: allUsersFast(), online: presenceList(), voiceFlags: seenBy(flagsState(), name), myStatus: db.users[name].presence || 'online', myStatusUntil: db.users[name].presenceUntil || null, customUntil: db.users[name].statusUntil || null,
       servers: serversFor(name).map(s => serverView(s, name)), dms: dmsFor(name), voice: seenBy(voiceState(), name), voiceAge: seenBy(voiceAges(), name), calls: callsFor(name), live: seenBy(liveState(), name), dinle: seenBy(dinleState(), name), lastMsg: lastMsgTimes(name), prefs: db.users[name].prefs || null,
       onb: onbOf(db.users[name]), presets: PRESET_AV,
-      needVeli: needVeli(db.users[name]), inboxUnseen: inboxUnseen(db.users[name]), minor: isMinor(db.users[name]), magaza: { play: playReady(), apple: appleReady() }, ytAra: !!ytKey(), myEmail: db.users[name].email || null, siteAdmin: siteAdmin(name), staff: staffRank(name), warns: (db.users[name].siteWarns || []).filter(w => !w.seen).map(w => ({ id: w.id, at: w.at, reason: w.reason })), reportCounts: reportCounts(name), beta: db.beta.on, tfa: !!db.users[name].tfa?.on, botDmOff: !!db.users[name].botDmOff, wrapOff: !!db.users[name].wrapOff, tagDefs: TAG.defs(), tagCan: TAG.canList(name), npReady: { fcm: !!npCfg.fcm, apns: !!npCfg.apns }, tagCfg: siteAdmin(name) ? TAG.cfg() : null, arenaRooms: arenaRoomsFor(name), entrySound: db.users[name].entrySound || null, matchOff: !!db.users[name].matchOff, ageGate: needAge(db.users[name]) ? (db.users[name].ageLock ? 'locked' : u15Closed(db.users[name]) ? 'u15' : 'need') : null, u15: under15(db.users[name]) && !u15Closed(db.users[name]) ? { son: '31 Mart 2027', acilis: u15OpenDate(db.users[name]) } : u15Closed(db.users[name]) ? { acilis: u15OpenDate(db.users[name]) } : null, gif: gifReady(), gifHosts: [...gifHosts].slice(0, 40)
+      needVeli: needVeli(db.users[name]), inboxUnseen: inboxUnseen(db.users[name]), minor: isMinor(db.users[name]), magaza: { play: playReady(), apple: appleReady() }, ytAra: !!ytKey(), ytKapali: privCfgOf(db.users[name]).youtube === false, myEmail: db.users[name].email || null, siteAdmin: siteAdmin(name), staff: staffRank(name), warns: (db.users[name].siteWarns || []).filter(w => !w.seen).map(w => ({ id: w.id, at: w.at, reason: w.reason })), reportCounts: reportCounts(name), beta: db.beta.on, tfa: !!db.users[name].tfa?.on, botDmOff: !!db.users[name].botDmOff, wrapOff: !!db.users[name].wrapOff, tagDefs: TAG.defs(), tagCan: TAG.canList(name), npReady: { fcm: !!npCfg.fcm, apns: !!npCfg.apns }, tagCfg: siteAdmin(name) ? TAG.cfg() : null, arenaRooms: arenaRoomsFor(name), entrySound: db.users[name].entrySound || null, matchOff: !!db.users[name].matchOff, ageGate: needAge(db.users[name]) ? (db.users[name].ageLock ? 'locked' : u15Closed(db.users[name]) ? 'u15' : 'need') : null, u15: under15(db.users[name]) && !u15Closed(db.users[name]) ? { son: '31 Mart 2027', acilis: u15OpenDate(db.users[name]) } : u15Closed(db.users[name]) ? { acilis: u15OpenDate(db.users[name]) } : null, gif: gifReady(), gifHosts: [...gifHosts].slice(0, 40)
     };
   }
 
@@ -8175,7 +8175,7 @@ io.on('connection', socket => {
     if (limited('priv|' + me, 40, 10e3)) return cb({ error: 'Biraz yavaş kanka' });
     const c = privCfgOf(u);
     if (['herkes', 'ortak', 'arkadas'].includes(p.dm)) c.dm = p.dm;
-    for (const k of ['istek', 'bulanik', 'frHerkes', 'frArk', 'frOrtak']) if (typeof p[k] === 'boolean') c[k] = p[k];
+    for (const k of ['istek', 'bulanik', 'frHerkes', 'frArk', 'frOrtak', 'youtube']) if (typeof p[k] === 'boolean') c[k] = p[k];
     if (['herkes', 'arkadas'].includes(p.grup)) c.grup = p.grup;
     if (['herkes', 'arkadas'].includes(p.arama)) c.arama = p.arama;
     const d = {}; for (const k of Object.keys(PRIV_DEF)) if (c[k] !== PRIV_DEF[k]) d[k] = c[k];
