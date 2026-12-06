@@ -1226,6 +1226,24 @@
   #statusmenu hr { border: none; height: 1px; background: var(--line); margin: 5px 6px; }
   .newline { display: flex; align-items: center; gap: 10px; margin: 14px 0 4px; color: var(--red); font-size: 11.5px; font-weight: 800; letter-spacing: .05em; }
   .newline::before, .newline::after { content: ''; flex: 1; height: 1px; background: var(--red); opacity: .6; }
+  .bpf-ver { display: flex; gap: 12px; align-items: flex-start; padding: 12px 14px; border-radius: 14px; background: var(--bg3, #1a1a20); border: 1px solid var(--line); margin-top: 12px; color: var(--muted); }
+  .bpf-ver svg { width: 20px; height: 20px; flex: none; margin-top: 1px; }
+  .bpf-ver b { display: block; color: var(--text); font-size: 14px; margin-bottom: 2px; }
+  .bpf-ver span { font-size: 13px; line-height: 1.45; }
+  .bpf-ver.ok { border-color: color-mix(in srgb, var(--green) 45%, transparent); } .bpf-ver.ok svg { color: var(--green); }
+  .bpf-ver.bad { border-color: color-mix(in srgb, var(--red, #f04747) 50%, transparent); } .bpf-ver.bad svg { color: var(--red, #f04747); }
+  .bpf-stats { margin-top: 12px; }
+  .pf-actslot:has(.bpf-add) { flex-wrap: wrap; }
+  .pf-actslot .bpf-add { flex: 1 1 100%; white-space: nowrap; }
+  .bpf-cmds { display: flex; flex-direction: column; gap: 6px; }
+  .bpf-cmds > div { display: flex; gap: 12px; align-items: baseline; padding: 9px 12px; border-radius: 12px; background: var(--bg3, #1a1a20); }
+  .bpf-cmds code { font: 700 13.5px ui-monospace, monospace; color: var(--accent); white-space: nowrap; }
+  .bpf-cmds span { color: var(--muted); font-size: 13px; min-width: 0; }
+  .bpf-cmds small { display: block; opacity: .7; font-size: 11.5px; margin-top: 2px; }
+  .bpf-all { margin-top: 8px; display: inline-flex; align-items: center; gap: 4px; font-weight: 700; font-size: 13px; color: var(--accent); background: none; }
+  .bpf-all svg { width: 14px; height: 14px; }
+  .pf-dev { background: none; padding: 0; font: inherit; color: var(--accent); cursor: pointer; }
+  .pf-dev:hover { text-decoration: underline; }
   .loadmore { align-self: center; margin: 6px 0 10px; color: var(--muted); font-size: 12.5px; font-weight: 700; }
   /* Oda açılırken mesajların yerini tutan iskelet */
   .skel { display: flex; flex-direction: column; justify-content: flex-end; gap: 22px; flex: 1; min-height: 100%; padding: 8px 0 14px; overflow: hidden; pointer-events: none; }
@@ -9211,8 +9229,13 @@ var ovStack = [], popSkip = 0, atBase = false;
 // (ana ekrana eklenmiş uygulamada kenar hareketi yok, orada kalıyor).
 const iosSafari = !NATIVE && (/iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)) && !(navigator.standalone || matchMedia('(display-mode: standalone)').matches);
 const mobileNav = (isTouch || innerWidth <= 1100) && !iosSafari;
+// Kapanan katmanın geri adımı hemen değil, sıradaki anda atılır: "closeModal(); başka pencere aç" gibi art arda geçişlerde yeni katman
+// o geçmiş kaydını devralır. Önceden history.back() geç işlendiği için her geçişte bir kayıt kayboluyor, birkaç geçişten sonra
+// geri tuşu siteden çıkıyordu (Android'de "Kanka kapandı").
+let ovBackN = 0, ovBackT = null;
 function ovOpen(name, close) {
   if (!mobileNav || !ovStack || ovStack.at(-1)?.name === name) return;
+  if (ovBackN > 0) { ovBackN--; ovStack.push({ name, close }); return; } // kapanan katmanın kaydını kullan
   try { history.pushState({ kov: name }, ''); } catch (e) { return; }
   ovStack.push({ name, close });
 }
@@ -9220,7 +9243,8 @@ function ovClosed(name) {
   if (!mobileNav || !ovStack) return;
   const i = ovStack.map(o => o.name).lastIndexOf(name); if (i < 0) return;
   ovStack.splice(i, 1);
-  popSkip++; history.back();
+  ovBackN++; clearTimeout(ovBackT);
+  ovBackT = setTimeout(() => { const n = ovBackN; ovBackN = 0; if (n > 0) { popSkip++; history.go(-n); } }, 0);
 }
 if (mobileNav) { history.replaceState({ kbase: 1 }, ''); history.pushState({ kapp: 1 }, ''); }
 addEventListener('popstate', () => {
@@ -15048,14 +15072,26 @@ function profSideHTML(n, u, { srv, preview } = {}) {
     <div class="pf-ban" style="${banStyle(n, u)}"></div>
     <div class="pf-in">
       <div class="pf-top">${pAv(n, u, 108, !preview || true)}<div class="pf-badges">${badgesHTML(u)}</div></div>
-      <h2 class="pf-dn">${styledNameHTML(u?.displayName || n, u?.nameStyle)}${srv?.owner === n ? ownerCrown() : ''}${badge(r)}${sparkTag(u)}${srvTag(n)}</h2>
+      <h2 class="pf-dn">${styledNameHTML(u?.displayName || n, u?.nameStyle)}${u?.bot ? `<span class="botbadge app" title="${u.bot.dogrulandi ? 'Doğrulanmış bot' : 'Bot'}">${u.bot.dogrulandi ? ic('check') : ''}BOT</span>` : ''}${srv?.owner === n ? ownerCrown() : ''}${badge(r)}${sparkTag(u)}${srvTag(n)}</h2>
       <div class="pf-un">@${esc(n)}${u?.pronouns ? `<i>•</i>${esc(u.pronouns)}` : ''}</div>
       ${u?.status ? `<div class="pf-bubble">${esc(u.status)}</div>` : ''}
       <div class="pf-actslot"></div>
-      <div class="pf-meta"><div><span>Kanka üyesi</span><b>${since(u?.createdAt) || '—'}</b></div>${u?.sp ? `<div class="pf-spk"><span>${zapSvg}Spark üyesi</span><b>${since(u.sp)}</b></div>` : ''}${srv && !srv.public ? `<div id="pf-jrow" hidden><span>Bu sunucuda</span><b id="pf-joined"></b></div>` : ''}</div>
+      <div class="pf-meta">${u?.bot ? `${u.bot.sahip ? `<div><span>Geliştirici</span><b><button class="pf-dev" data-dev="${esc(u.bot.sahip)}">@${esc(u.bot.sahip)}</button></b></div>` : ''}<div><span>Oluşturuldu</span><b>${since(u?.createdAt) || '—'}</b></div>` : `<div><span>Kanka üyesi</span><b>${since(u?.createdAt) || '—'}</b></div>`}${u?.sp ? `<div class="pf-spk"><span>${zapSvg}Spark üyesi</span><b>${since(u.sp)}</b></div>` : ''}${srv && !srv.public ? `<div id="pf-jrow" hidden><span>Bu sunucuda</span><b id="pf-joined"></b></div>` : ''}</div>
       ${roles.length ? `<div class="pf-roles"><h5>Roller</h5><div>${roles.map(x => `<span><i style="background:${x.color}"></i>${esc(x.name)}</span>`).join('')}${srv && perm(srv, 'manageRoles') && !preview && (n !== srv.owner || S.me === srv.owner) ? `<button id="pf-addrole" title="Rolleri düzenle">${ic('plus')}</button>` : ''}</div></div>`
         : srv && !srv.public && perm(srv, 'manageRoles') && !preview && (n !== srv.owner || S.me === srv.owner) && (n !== S.me || S.me === srv.owner) ? `<div class="pf-roles"><h5>Roller</h5><div><button id="pf-addrole" class="wide">${ic('plus')} Rol ver</button></div></div>` : ''}
     </div></div>`;
+}
+// Bot profili: seviye/arkadaş yerine ne yaptığı, kaç sunucuda, komutları ve doğrulama durumu
+function botAboutHTML(n, u, bp) {
+  const ac = actCards(u), a = bp?.app, desc = a?.aciklama || '', ver = !!u.bot?.dogrulandi;
+  return `${ac ? `<section class="pf-now">${ac.replace('<div class="pc-sec"><h5>Şu an</h5>', '<h5>Şu an</h5><div class="pf-nowc">')}</section>` : ''}
+    ${desc || u.bio ? `<section><h5>Bu bot ne yapar?</h5>${desc ? `<div class="pf-bio">${esc(desc)}</div>` : ''}${u.bio && u.bio !== desc ? `<div class="pf-bio" style="margin-top:6px">${bioFmt(u.bio)}</div>` : ''}</section>` : ''}
+    ${bp?.kapali ? `<div class="bpf-ver bad">${ic('ban')}<span><b>Bu bot şu an kullanılamıyor</b>Kanka ekibi tarafından durduruldu.</span></div>` : ''}
+    <div class="pf-stats bpf-stats"><div><b>${bp ? bp.sunucu : '…'}</b><span>Sunucu</span></div><div><b>${bp ? bp.kisi : '…'}</b><span>Kişi</span></div><div><b>${bp ? bp.komutlar.length : '…'}</b><span>Komut</span></div></div>
+    <div class="bpf-ver ${ver ? 'ok' : ''}">${ver ? ic('check') : ic('shield')}<span><b>${ver ? 'Doğrulanmış bot' : 'Doğrulanmamış bot'}</b>${ver ? 'Kanka ekibi tarafından incelendi, her sunucuya eklenebilir.' : 'Henüz incelenmedi. Doğrulanmamış botlar en fazla 50 kişiye ulaşabilir.'}</span></div>
+    ${bp?.komutlar?.length ? `<section><h5>Öne çıkan komutlar</h5><div class="bpf-cmds">${bp.komutlar.slice(0, 4).map(c => `<div><code>/${esc(c.ad)}</code><span>${esc(c.aciklama)}</span></div>`).join('')}</div>${bp.komutlar.length > 4 ? `<button class="bpf-all" data-pt="cmds">Tüm komutlar (${bp.komutlar.length}) ${ic('chevron')}</button>` : ''}</section>` : ''}
+    ${bp?.gizlilik ? `<section class="pf-line">${ic('lock')}<span><a href="${esc(bp.gizlilik)}" target="_blank" rel="noopener">Gizlilik politikası</a></span></section>` : ''}
+    ${uNotes[n] ? `<section><h5>Notun <small>(sadece sen görürsün)</small></h5><div class="unote">${esc(uNotes[n])}</div></section>` : ''}`;
 }
 function profAboutHTML(n, u) {
   const next = 100 * (u.level || 1) - (u.xp || 0), ac = actCards(u);
@@ -15073,18 +15109,22 @@ function showProfile(n, tab = 'about') {
   const u = S.users[n] || { level: 1, xp: 0 }, srv = S.view === 'server' ? S.server : null, r = roleOf(srv, n), me = n === S.me;
   const meAdmin = srv && isAdmin(srv, S.me), meMod = srv && isMod(srv, S.me);
   const canKick = srv && !srv.public && meMod && !me && n !== srv.owner && !isAdmin(srv, n) && !(r === 'mod' && !meAdmin);
-  let mut = null, cmp = null;
-  if (!me) socket.emit('compat', n, x => { if (!x || profileOpen !== n || !$('#pf-tabs')) return; cmp = x; if (tab === 'about') draw(); });
-  const tabs = () => [['about', 'Hakkında'], ['act', 'Aktivite'], ...(me ? [] : [['servers', `Ortak sunucular${mut ? ` · ${mut.servers.length}` : ''}`], ['friends', `Ortak arkadaşlar${mut ? ` · ${mut.friends.length}` : ''}`]])];
+  let mut = null, cmp = null, bp = null; const isBot = !!u.bot;
+  if (isBot) socket.emit('botProfile', n, x => { bp = x?.ok ? x : { komutlar: [], sunucu: 0, kisi: 0 }; if (bp.dmIzin === false) $('#pf-dm')?.remove(); if (profileOpen === n && $('#pf-tabs')) draw(); });
+  if (!me && !isBot) socket.emit('compat', n, x => { if (!x || profileOpen !== n || !$('#pf-tabs')) return; cmp = x; if (tab === 'about') draw(); });
+  const tabs = () => isBot ? [['about', 'Hakkında'], ['cmds', `Komutlar${bp?.komutlar ? ` · ${bp.komutlar.length}` : ''}`], ['servers', `Ortak sunucular${mut ? ` · ${mut.servers.length}` : ''}`]] : [['about', 'Hakkında'], ['act', 'Aktivite'], ...(me ? [] : [['servers', `Ortak sunucular${mut ? ` · ${mut.servers.length}` : ''}`], ['friends', `Ortak arkadaşlar${mut ? ` · ${mut.friends.length}` : ''}`]])];
   modal(`<button class="pc-close" id="mx" aria-label="Kapat">${ic('x')}</button><div class="pf">${profSideHTML(n, u, { srv })}<div class="pf-main"><nav class="pf-tabs" id="pf-tabs"></nav><div class="pf-body" id="pf-body"></div></div></div>`, 'pcard2');
   mountProfileEffect($('.pf .pf-side'), u.effect); playIntro($('.pf'), u.intro, u);
-  $('.pf-actslot').innerHTML = me ? `<button class="btnp" id="pf-set">${ic('edit')} Profili düzenle</button>`
+  $('.pf-actslot').innerHTML = isBot ? `<button class="btnp bpf-add" data-botadd="${esc(u.bot.app)}">${ic('plus')} Sunucuna ekle</button><button class="btns2" id="pf-dm">${ic('chat')} Mesaj</button><button class="btns2 pf-more" id="pf-more" aria-label="Daha fazla">${ic('more')}</button>` : me ? `<button class="btnp" id="pf-set">${ic('edit')} Profili düzenle</button>`
     : `<button class="btnp" id="pf-dm">${ic('chat')} Mesaj</button>${friendBtn(n)}<button class="btns2 pf-more" id="pf-more" aria-label="Daha fazla">${ic('more')}</button>`;
   const draw = () => {
     $('#pf-tabs').innerHTML = tabs().map(([k, t]) => `<button class="${k === tab ? 'on' : ''}" data-pt="${k}">${t}</button>`).join('');
     $('#pf-tabs').querySelectorAll('[data-pt]').forEach(b => b.onclick = () => { tab = b.dataset.pt; draw(); });
     const B = $('#pf-body');
-    if (tab === 'about') { B.innerHTML = (u.gizli && !me && !S.social.friends.includes(n) ? `<div class="pf-priv">${ic('lock')}<span><b>Gizli hesap</b>18 yaşından küçük kullanıcıların profil bilgileri, arkadaşları ve etkinlikleri sadece arkadaşlarına görünür.</span></div>` : '') + compatHTML(cmp) + profAboutHTML(n, u); if (mut?.matches?.length) B.querySelector('.pf-grid')?.insertAdjacentHTML('beforebegin', matchAboutHTML(mut.matches)); if (me) socket.emit('badgeProgress', pr => { window._bprog = pr; const el = $('#pf-badges-sec'); if (el && profileOpen === n) el.innerHTML = badgeGrid(n, u, pr); }); }
+    if (tab === 'about' && isBot) B.innerHTML = botAboutHTML(n, u, bp);
+    else if (tab === 'about') { B.innerHTML = (u.gizli && !me && !S.social.friends.includes(n) ? `<div class="pf-priv">${ic('lock')}<span><b>Gizli hesap</b>18 yaşından küçük kullanıcıların profil bilgileri, arkadaşları ve etkinlikleri sadece arkadaşlarına görünür.</span></div>` : '') + compatHTML(cmp) + profAboutHTML(n, u); if (mut?.matches?.length) B.querySelector('.pf-grid')?.insertAdjacentHTML('beforebegin', matchAboutHTML(mut.matches)); if (me) socket.emit('badgeProgress', pr => { window._bprog = pr; const el = $('#pf-badges-sec'); if (el && profileOpen === n) el.innerHTML = badgeGrid(n, u, pr); }); }
+    if (tab === 'cmds') B.innerHTML = !bp ? '<div class="pf-empty">Yükleniyor…</div>' : bp.komutlar.length ? `<div class="bpf-cmds full">${bp.komutlar.map(c => `<div><code>/${esc(c.ad)}</code><span>${esc(c.aciklama)}${c.secenek ? `<small>${c.secenek} seçenek</small>` : ''}</span></div>`).join('')}</div><p class="hint" style="margin-top:10px">Komutları kullanmak için sohbette <b>/</b> yaz.</p>` : `<div class="pf-empty">${ic('sparkle')}<b>Henüz komutu yok</b><span>Bu bot komut tanımlamamış; mesajlarla ya da seste çalışıyor olabilir.</span></div>`;
+    B.querySelectorAll('[data-pt]').forEach(b => b.onclick = () => { tab = b.dataset.pt; draw(); });
     if (tab === 'act') B.innerHTML = (actCards(u) || `<div class="pf-empty">${ic('activity')}<b>Şu an bir şey yapmıyor</b><span>Oyun oynarken ya da Spotify dinlerken burada görünür.</span></div>`) + matchListHTML(mut?.matches);
     if (tab === 'servers') B.innerHTML = !mut ? '<div class="pf-empty">Yükleniyor…</div>' : mut.servers.length ? `<div class="pf-list">${mut.servers.map(s => `<button data-gs="${s.id}"><span class="pl-ic">${s.iconImg ? `<img src="${esc(s.iconImg)}" alt="">` : esc(s.icon)}</span><span><b>${esc(s.name)}</b><small>${s.joined ? ago2(s.joined) + 'dır üye' : 'Ortak sunucu'}</small></span>${ic('chevron')}</button>`).join('')}</div>` : `<div class="pf-empty">${ic('grid')}<b>Ortak sunucunuz yok</b><span>Onu bir sunucuna davet et.</span></div>`;
     if (tab === 'friends') B.innerHTML = !mut ? '<div class="pf-empty">Yükleniyor…</div>' : mut.friends.length ? `<div class="pf-list">${mut.friends.map(f => `<button data-gf="${esc(f)}">${av(f, S.online.has(f))}<span><b>${esc(dn(f))}</b><small>@${esc(f)}</small></span>${ic('chevron')}</button>`).join('')}</div>` : `<div class="pf-empty">${ic('users')}<b>Ortak arkadaşınız yok</b><span>Arkadaş olunca burada görünür.</span></div>`;
@@ -15095,6 +15135,7 @@ function showProfile(n, tab = 'about') {
   draw();
   socket.emit('mutuals', n, x => { mut = x || { servers: [], friends: [] }; if (srv && $('#pf-joined') && x?.joined?.[srv.id]) { $('#pf-joined').textContent = since(x.joined[srv.id]); $('#pf-jrow').hidden = false; } if (profileOpen === n && $('#pf-tabs')) draw(); });
   $('#mx').onclick = closeModal;
+  $('.pf .pf-dev')?.addEventListener('click', e => showProfile(e.currentTarget.dataset.dev));
   if ($('#pf-set')) $('#pf-set').onclick = () => showSettings('profile');
   if ($('#pf-dm')) $('#pf-dm').onclick = () => { closeModal(); openDM(n); };
   if ($('#pf-fr')) $('#pf-fr').onclick = () => {
