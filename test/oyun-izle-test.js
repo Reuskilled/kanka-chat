@@ -11,6 +11,8 @@ $f.Show(); [System.Windows.Forms.Application]::DoEvents()
 [Console]::Out.WriteLine('HWND ' + $f.Handle.ToInt64()); [Console]::Out.Flush()
 while ($true) { $c = [Console]::In.ReadLine(); if ($c -eq $null -or $c -eq 'kapat') { break }
   if ($c -eq 'kucult') { $f.WindowState = 'Minimized' }
+  if ($c -eq 'ortu') { $g = New-Object System.Windows.Forms.Form; $g.TopMost = $true; $g.StartPosition = 'Manual'; $g.Bounds = New-Object System.Drawing.Rectangle(50, 50, ($s.Width - 100), ($s.Height - 100)); $g.Show() }
+  if ($c -eq 'ac') { $g.Close(); $f.Activate() }
   if ($c -eq 'pencere') { $f.WindowState = 'Normal'; $f.FormBorderStyle = 'Sizable'; $f.TopMost = $false; $f.Bounds = New-Object System.Drawing.Rectangle(100, 100, 800, 600) }
   for ($i = 0; $i -lt 10; $i++) { [System.Windows.Forms.Application]::DoEvents(); Start-Sleep -Milliseconds 50 }
   [Console]::Out.WriteLine('OK'); [Console]::Out.Flush() }
@@ -27,6 +29,8 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   const fails = [];
   const check = (name, got, re) => { const ok = re.test(got); console.log((ok ? 'TAMAM ' : 'HATA  ') + name + ' -> ' + got); if (!ok) fails.push(name); };
   check('tam ekran, görünür', await last(9000), /^111\|/);
+  fp.stdin.write('ortu\n'); await waitF(/OK/); check('üstüne başka pencere geldi (gizlilik)', await last(), /^101\|/);
+  fp.stdin.write('ac\n'); await waitF(/OK/); check('pencere kapandı, oyun yine görünür', await last(), /^111\|/);
   fp.stdin.write('kucult\n'); await waitF(/OK/); check('simge durumunda', await last(), /^000\|/);
   fp.stdin.write('pencere\n'); await waitF(/OK/); check('normal pencere', await last(), /^001\|/);
   fp.stdin.write('kapat\n'); check('kapandı', await last(2500), /^yok$/);
