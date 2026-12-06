@@ -7071,6 +7071,39 @@ html.native input, html.native textarea, html.native [contenteditable], html.nat
     .adm-hero { grid-template-columns: 1fr; }
     .adm-strip { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   }
+
+  /* ================= SESLİ ODADA YOUTUBE (BİRLİKTE DİNLE) GÖSTERGELERİ ================= */
+  .vroom.has-yt .ico { position: relative; overflow: visible; }
+  .vroom .yt-pip { position: absolute; right: -4px; bottom: -3px; width: 15px; height: 11px; border-radius: 3.5px; background: #ff2d46; border: 1.5px solid var(--panel, #111216); display: grid; place-items: center; pointer-events: none; box-shadow: 0 2px 6px rgba(255,45,70,.45); }
+  .vroom .yt-pip::after { content: ''; width: 0; height: 0; border-left: 4.5px solid #fff; border-top: 2.6px solid transparent; border-bottom: 2.6px solid transparent; margin-left: 1px; }
+  .vyt-pill { display: inline-flex; align-items: center; gap: 4px; height: 20px; padding: 0 6px; margin-left: auto; margin-right: 4px; border-radius: 6px; background: rgba(255,45,70,.16); border: 1px solid rgba(255,45,70,.42); color: #ff5c72; flex-shrink: 0; }
+  .vyt-pill + .vtm { margin-left: 0; }
+  .vyt-tri { width: 0; height: 0; border-left: 5px solid #ff3b54; border-top: 3.2px solid transparent; border-bottom: 3.2px solid transparent; }
+  .vyt-eq { display: inline-flex; align-items: flex-end; gap: 1.8px; height: 10px; flex-shrink: 0; }
+  .vyt-eq i { display: block; width: 2.2px; height: 100%; border-radius: 2px; background: #ff3b54; transform-origin: bottom center; animation: vytEq .85s ease-in-out infinite alternate; }
+  .vyt-eq i:nth-child(1) { animation-delay: 0s; transform: scaleY(.45); }
+  .vyt-eq i:nth-child(2) { animation-delay: .22s; transform: scaleY(.95); }
+  .vyt-eq i:nth-child(3) { animation-delay: .42s; transform: scaleY(.62); }
+  .yt-paused .vyt-eq i, .vdinle.paused .vyt-eq i { animation: none; transform: scaleY(.38); opacity: .65; }
+  @keyframes vytEq { 0% { transform: scaleY(.28); } 100% { transform: scaleY(1); } }
+  .vyt-meq { display: inline-flex; align-items: flex-end; gap: 1.5px; height: 10px; margin-right: 2px; }
+  .vyt-meq i { display: block; width: 2px; height: 100%; border-radius: 2px; background: #ff3b54; transform-origin: bottom center; animation: vytEq .85s ease-in-out infinite alternate; }
+  .vyt-meq i:nth-child(2) { animation-delay: .25s; }
+  .vyt-meq i:nth-child(3) { animation-delay: .45s; }
+  .vdinle { display: flex; align-items: center; gap: 9px; width: calc(100% - 30px); margin: 3px 10px 5px 20px; padding: 6px 9px 6px 8px; border-radius: 10px; background: linear-gradient(135deg, rgba(255,45,70,.12), rgba(18,16,22,.88)); border: 1px solid rgba(255,45,70,.3); border-left: 3px solid #ff2d46; text-align: left; color: var(--ink); cursor: pointer; transition: border-color .14s, background .14s, transform .13s; }
+  .vdinle:hover { border-color: rgba(255,45,70,.6); background: linear-gradient(135deg, rgba(255,45,70,.18), rgba(24,18,26,.94)); transform: translateY(-1px); }
+  body.light .vdinle { background: linear-gradient(135deg, rgba(255,45,70,.09), var(--card)); }
+  .vdinle-th { position: relative; width: 40px; height: 28px; border-radius: 6px; overflow: hidden; background: #1c1319; flex-shrink: 0; border: 1px solid rgba(255,255,255,.12); }
+  .vdinle-th img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .vdinle-th::after { content: ''; position: absolute; left: 50%; top: 50%; transform: translate(-50%,-50%); width: 14px; height: 10px; border-radius: 3px; background: rgba(255,45,70,.92); box-shadow: 0 1px 4px rgba(0,0,0,.5); }
+  .vdinle-th::before { content: ''; position: absolute; left: 50%; top: 50%; transform: translate(-35%,-50%); z-index: 2; width: 0; height: 0; border-left: 4.5px solid #fff; border-top: 2.6px solid transparent; border-bottom: 2.6px solid transparent; }
+  .vdinle-tx { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+  .vdinle-tx b { font-size: 12px; font-weight: 800; color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; line-height: 1.25; }
+  .vdinle-tx small { font-size: 10.5px; font-weight: 600; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; line-height: 1.2; }
+  body.ui2 .lcard.has-yt:not(.me) { background: linear-gradient(135deg, rgba(255,45,70,.14), rgba(255,45,70,.04)); border-color: rgba(255,45,70,.32); }
+  body.ui2 .lcard.has-yt:not(.me):hover { border-color: rgba(255,45,70,.56); }
+  body.ui2 .lcard .ltag.yt { background: #ff2d46; color: #fff; }
+  @media (prefers-reduced-motion: reduce) { .vyt-eq i, .vyt-meq i { animation: none; } }
 </style>
 </head>
 <body>
@@ -7963,7 +7996,7 @@ function onAuth(res) {
       <div class="rowb"><button class="primary" id="mx">Anladım</button></div>`); $('#mx').onclick = closeModal;
   }, 2500);
   setTimeout(() => { privMerge(); privFetch(Object.keys(S.users)); }, 0); // 18 altı gizli profiller: kendin ve arkadaşların
-  setPresence(res.online); S.vflags = res.voiceFlags || {}; S.myStatus = res.myStatus || 'online'; S.myStatusUntil = res.myStatusUntil || null; S.customUntil = res.customUntil || null; S.servers = res.servers; S.dms = (res.dms || []).filter(d => !d.req); S.dmReqs = (res.dms || []).filter(d => d.req); socket.emit('privCfgGet', {}, r => { if (r?.cfg) S.privCfg = r.cfg; }); S.voice = res.voice; S.live = res.live || {}; setVoiceAge(res.voiceAge);
+  setPresence(res.online); S.vflags = res.voiceFlags || {}; S.myStatus = res.myStatus || 'online'; S.myStatusUntil = res.myStatusUntil || null; S.customUntil = res.customUntil || null; S.servers = res.servers; S.dms = (res.dms || []).filter(d => !d.req); S.dmReqs = (res.dms || []).filter(d => d.req); socket.emit('privCfgGet', {}, r => { if (r?.cfg) S.privCfg = r.cfg; }); S.voice = res.voice; S.live = res.live || {}; S.dinle = res.dinle || {}; setVoiceAge(res.voiceAge);
   S.social = res.social || S.social; S.badgeInfo = res.badgeInfo || S.badgeInfo;
   if (res.ageGate) return showAgeGate(res.ageGate === 'u15' ? { u15: res.u15 } : res.ageGate === 'locked'); // doğum tarihi girilene kadar uygulama açılmaz
   if (res.ice?.length) ICE.iceServers = res.ice;
@@ -9245,10 +9278,10 @@ function liveNowHTML(s, seen = () => true) {
   const list = s.channels.filter(c => voiceLike(c.type) && (S.voice?.[c.id] || []).length && seen(c)).sort((a, b) => (myVoice === b.id) - (myVoice === a.id) || S.voice[b.id].length - S.voice[a.id].length).slice(0, 4);
   if (!list.length) return '<div class="livenow"></div>';
   return `<div class="livenow"><div class="ln-h">ŞU AN CANLI</div>${list.map(c => {
-    const who = S.voice[c.id], live = (S.live?.[c.id] || []).length, mine = myVoice === c.id;
-    const names = who.map(n => n === S.me ? 'Sen' : dn(n)), txt = live ? `${esc(dn(S.live[c.id][0]))} yayında` : names.slice(0, 3).join(', ') + (who.length > 3 ? ` +${who.length - 3}` : '');
+    const who = S.voice[c.id], live = (S.live?.[c.id] || []).length, yt = S.dinle?.[c.id], hasYt = !!(yt && yt.vid), mine = myVoice === c.id;
+    const names = who.map(n => n === S.me ? 'Sen' : dn(n)), txt = live ? `${esc(dn(S.live[c.id][0]))} yayında` : hasYt ? `${esc(yt.t)}` : names.slice(0, 3).join(', ') + (who.length > 3 ? ` +${who.length - 3}` : '');
     const gm = arGameOf(c.id);
-    return `<button type="button" class="lcard ${mine ? 'me' : ''}" data-golive="${c.id}"><span class="lt">${gm ? `<span class="lgame" title="${esc(gm.t)}">${gm.e}</span>` : ic('volume')}<span class="nm">${esc(c.name)}</span>${live ? '<span class="ltag">● CANLI</span>' : ''}<em class="vtm" data-vt="${c.id}">${voiceSince[c.id] ? vDur(Date.now() - voiceSince[c.id]) : ''}</em></span>
+    return `<button type="button" class="lcard ${mine ? 'me' : ''} ${hasYt ? 'has-yt' : ''}" data-golive="${c.id}"><span class="lt">${gm ? `<span class="lgame" title="${esc(gm.t)}">${gm.e}</span>` : ic('volume')}<span class="nm">${esc(c.name)}</span>${live ? '<span class="ltag">● CANLI</span>' : hasYt ? `<span class="ltag yt">${yt.paused ? '❚❚' : '▶'} YOUTUBE</span>` : ''}<em class="vtm" data-vt="${c.id}">${voiceSince[c.id] ? vDur(Date.now() - voiceSince[c.id]) : ''}</em></span>
       <span class="who">${who.slice(0, 5).map(n => av(n).replace('class="av', `class="av${speaking.has(n) ? ' spk' : ''}`)).join('')}<em>${txt}</em></span></button>`;
   }).join('')}</div>`;
 }
@@ -9274,9 +9307,10 @@ function renderSide() {
   const canAdd = canAddCh(s), manage = canManageCh(s);
   const isUn = c => S.unread.has(c.id) && notifMode(c.id) !== 'none' && c.id !== S.channel?.id;
   const tRow = c => { const mc = mentCountCh(c.id); return `<div class="room ${c.id === S.channel?.id ? 'active' : ''} ${isUn(c) || mc ? 'unread' : ''} ${mc ? 'has-ment' : ''} ${notifMode(c.id) === 'none' ? 'cmuted' : ''}" data-id="${c.id}" data-list="${c.cat || ''}" ${manage ? 'data-drag="ch"' : ''}><div class="ico">${roomIcon(c)}</div>${chNameHTML(S.server, c)}${mc ? `<span class="mbadge">${mc > 9 ? '9+' : mc}</span>` : chBadge(c)}${notifMode(c.id) === 'none' ? `<button class="rmute" data-unmute="${c.id}" title="Sessizde · sesini açmak için tıkla" aria-label="Odanın sesini aç">${ic('belloff')}</button>` : ''}${!mc && isUn(c) && c.id !== S.channel?.id ? `<span class="udot" title="Son baktığından beri ${chCnt[c.id] ? chCnt[c.id] + ' yeni mesaj' : 'yeni mesaj var'}">${chCnt[c.id] > 1 ? (chCnt[c.id] > 99 ? '99+' : chCnt[c.id]) : ''}</span>` : ''}${manage ? `<button class="rset" data-rset="${c.id}" title="Odayı düzenle" aria-label="Odayı düzenle">${ic('gear')}</button>` : ''}</div>` };
-  const vRow = c => `<div class="room vroom ${myVoice === c.id ? 'active' : ''} ${c.canConnect === false ? 'nocon' : ''} ${arGameOf(c.id) ? 'has-game' : ''}" data-id="${c.id}" data-list="${c.cat || ''}" ${manage ? 'data-drag="ch"' : ''}>${arGameOf(c.id) ? `<div class="ico gico" title="${esc(arGameOf(c.id).t)}">${arGameOf(c.id).e}</div>` : `<div class="ico">${roomIcon(c)}</div>`}${chNameHTML(S.server, c)}${(S.voice[c.id] || []).length ? `<em class="vtm" data-vt="${c.id}" title="Sohbet bu kadar zamandır sürüyor">${voiceSince[c.id] ? vDur(Date.now() - voiceSince[c.id]) : ''}</em>` : ''}${c.limit ? `<em class="vlim ${(S.voice[c.id] || []).length >= c.limit ? 'full' : ''}">${(S.voice[c.id] || []).length}/${c.limit}</em>` : ''}${chBadge(c)}${manage ? `<button class="rset" data-rset="${c.id}" title="Odayı düzenle" aria-label="Odayı düzenle">${ic('gear')}</button>` : ''}</div>` +
-      `<div class="vusers">${vOrder(c).map(n => { const fl = S.vflags?.[c.id]?.[n] || {}, st = c.type === 'stage' && stageSt[c.id]?.speakers?.includes(n), vnb = nbOf(S.users[n]);
-        return `<div class="vuser ${speaking.has(n) ? 'speaking' : ''} ${n === S.me ? 'me' : ''} ${(S.live?.[c.id] || []).includes(n) ? 'islive' : ''}${vnb ? ' has-nb-sp nb-' + vnb : ''}" data-vu="${esc(n)}" data-ch="${c.id}" role="button" tabindex="0" title="${esc(n)}">${vnb ? nbLayers(vnb) : ''}${av(n)}<span class="vn">${styledNameHTML(dn(n), S.users[n]?.nameStyle)}</span>${srvTag(n)}<span class="vic">${st ? ic('stage', 'vs') : ''}${fl.cam ? ic('video') : ''}${(fl.m || uMuted.has(n)) ? `<span class="vstat vm-mic" title="${uMuted.has(n) ? 'Senin için susturuldu' : 'Mikrofonu kapalı'}">${ic('micoff', 'vm')}</span>` : ''}${fl.d ? `<span class="vstat vm-deaf" title="Kulaklığı kapalı">${ic('headsetoff', 'vm')}</span>` : ''}${(S.live?.[c.id] || []).includes(n) ? `<span class="livebadge" data-live="${esc(n)}" data-ch="${c.id}" title="Yayını izle"><i></i>CANLI</span>` : ''}</span></div>`; }).join('')}</div>`;
+  const vRow = c => { const yt = S.dinle?.[c.id], hasYt = !!(yt && yt.vid); return `<div class="room vroom ${myVoice === c.id ? 'active' : ''} ${c.canConnect === false ? 'nocon' : ''} ${arGameOf(c.id) ? 'has-game' : ''} ${hasYt ? 'has-yt' : ''} ${hasYt && yt.paused ? 'yt-paused' : ''}" data-id="${c.id}" data-list="${c.cat || ''}" ${manage ? 'data-drag="ch"' : ''}>${arGameOf(c.id) ? `<div class="ico gico" title="${esc(arGameOf(c.id).t)}">${arGameOf(c.id).e}${hasYt ? '<span class="yt-pip"></span>' : ''}</div>` : `<div class="ico">${roomIcon(c)}${hasYt ? '<span class="yt-pip"></span>' : ''}</div>`}${chNameHTML(S.server, c)}${hasYt ? `<span class="vyt-pill" title="YouTube: ${esc(yt.t)}"><span class="vyt-tri"></span><span class="vyt-eq"><i></i><i></i><i></i></span></span>` : ''}${(S.voice[c.id] || []).length ? `<em class="vtm" data-vt="${c.id}" title="Sohbet bu kadar zamandır sürüyor">${voiceSince[c.id] ? vDur(Date.now() - voiceSince[c.id]) : ''}</em>` : ''}${c.limit ? `<em class="vlim ${(S.voice[c.id] || []).length >= c.limit ? 'full' : ''}">${(S.voice[c.id] || []).length}/${c.limit}</em>` : ''}${chBadge(c)}${manage ? `<button class="rset" data-rset="${c.id}" title="Odayı düzenle" aria-label="Odayı düzenle">${ic('gear')}</button>` : ''}</div>` +
+      (hasYt ? `<button type="button" class="vdinle ${yt.paused ? 'paused' : ''}" data-ytgo="${c.id}" title="${myVoice === c.id ? 'YouTube oynatıcısını aç' : 'Odaya katıl ve birlikte dinle'}"><span class="vdinle-th"><img src="https://i.ytimg.com/vi/${encodeURIComponent(yt.vid)}/mqdefault.jpg" alt="" loading="lazy"></span><span class="vdinle-tx"><b>${esc(yt.t)}</b><small>YouTube · ${esc(dn(yt.by))} açtı${yt.qn ? ` · +${yt.qn} sıra` : ''}${yt.paused ? ' · duraklatıldı' : ''}</small></span><span class="vyt-eq"><i></i><i></i><i></i></span></button>` : '') +
+      `<div class="vusers">${vOrder(c).map(n => { const fl = S.vflags?.[c.id]?.[n] || {}, st = c.type === 'stage' && stageSt[c.id]?.speakers?.includes(n), vnb = nbOf(S.users[n]), ytOn = hasYt && !yt.paused && ((yt.ls || []).includes(n) || yt.by === n);
+        return `<div class="vuser ${speaking.has(n) ? 'speaking' : ''} ${n === S.me ? 'me' : ''} ${(S.live?.[c.id] || []).includes(n) ? 'islive' : ''}${vnb ? ' has-nb-sp nb-' + vnb : ''}" data-vu="${esc(n)}" data-ch="${c.id}" role="button" tabindex="0" title="${esc(n)}">${vnb ? nbLayers(vnb) : ''}${av(n)}<span class="vn">${styledNameHTML(dn(n), S.users[n]?.nameStyle)}</span>${srvTag(n)}<span class="vic">${ytOn ? '<span class="vyt-meq" title="YouTube birlikte dinliyor"><i></i><i></i><i></i></span>' : ''}${st ? ic('stage', 'vs') : ''}${fl.cam ? ic('video') : ''}${(fl.m || uMuted.has(n)) ? `<span class="vstat vm-mic" title="${uMuted.has(n) ? 'Senin için susturuldu' : 'Mikrofonu kapalı'}">${ic('micoff', 'vm')}</span>` : ''}${fl.d ? `<span class="vstat vm-deaf" title="Kulaklığı kapalı">${ic('headsetoff', 'vm')}</span>` : ''}${(S.live?.[c.id] || []).includes(n) ? `<span class="livebadge" data-live="${esc(n)}" data-ch="${c.id}" title="Yayını izle"><i></i>CANLI</span>` : ''}</span></div>`; }).join('')}</div>`; };
   const vOrder = c => { const l = [...(S.voice[c.id] || [])], lv = S.live?.[c.id] || [], rk = n => { const i = lv.indexOf(n); return i < 0 ? 1e3 : i; }; if (c.type === 'stage') { const sp = stageSt[c.id]?.speakers || []; l.sort((a, b) => sp.includes(b) - sp.includes(a)); } return l.map((n, i) => [n, i]).sort((a, b) => rk(a[0]) - rk(b[0]) || a[1] - b[1]).map(x => x[0]); }; // yayın açanlar odanın en üstünde
   const row = c => voiceLike(c.type) ? vRow(c) : tRow(c);
   const shut = new Set(JSON.parse(store.get('kanka-cats') || '[]'));
@@ -9301,6 +9335,13 @@ function renderSide() {
     const c = s.channels.find(x => x.id === d.dataset.id);
     if (c?.canConnect === false && myVoice !== c.id) return toast('Bu sesli odaya bağlanma iznin yok');
     myVoice === d.dataset.id ? setVView(!vview()) : joinVoice(d.dataset.id);
+  });
+  sl.querySelectorAll('.vdinle[data-ytgo]').forEach(b => b.onclick = e => {
+    e.stopPropagation();
+    const id = b.dataset.ytgo, c = s.channels.find(x => x.id === id);
+    if (myVoice === id) { DN.gizli = false; DN.acik = true; dnRender(); dnSync(); return; }
+    if (c?.canConnect === false) return toast('Bu sesli odaya bağlanma iznin yok');
+    joinVoice(id);
   });
   sl.querySelectorAll('.vuser[data-vu]').forEach(v => { v.onclick = e => { if (e.target.closest('[data-live]')) return; e.stopPropagation();
     const n = v.dataset.vu, ch = v.dataset.ch;
@@ -19586,6 +19627,7 @@ socket.on('streamWatch', ({ from, name, on }) => {
 });
 socket.on('voiceAge', setVoiceAge);
 socket.on('voiceLive', l => { S.live = l; if (S.view === 'server' && S.server) renderSide(); });
+socket.on('voiceDinle', d => { S.dinle = d || {}; if (S.view === 'server' && S.server) renderSide(); });
 
 // --- Konuşma algılama ---
 // Herkes, duyduğu sesin kendisinden ölçer: yeşil halka sesle aynı anda yanar (sunucu üzerinden gecikmeli sinyal yok).

@@ -2743,7 +2743,7 @@ function dinleAktGuncelle(ch) { // şarkı değişti / durdu: o odada dinleyenle
 const dinleKim = ch => [...new Set(voice.get(ch)?.values() || [])].filter(n => db.users[n] && !db.users[n].bot);
 const dinleGerek = ch => Math.max(1, Math.ceil(dinleKim(ch).length / 2));
 function dinleOut(ch) { const d = dinle.get(ch); if (!d) return null; return { q: d.q, cur: d.cur, oy: [...d.oy], gerek: dinleGerek(ch), jam: d.jam || null, now: Date.now() }; }
-function dinleYay(ch) { io.to('v:' + ch).emit('dinle', { ch, d: dinleOut(ch) }); dinleAktGuncelle(ch); }
+function dinleYay(ch) { io.to('v:' + ch).emit('dinle', { ch, d: dinleOut(ch) }); dinleAktGuncelle(ch); if (typeof pushDinleState === 'function') pushDinleState(); }
 function dinleBos(ch) { const d = dinle.get(ch); if (!d) return; clearTimeout(d.tm); dinle.delete(ch); dinleYay(ch); }
 function dinleZaman(ch) { const d = dinle.get(ch); if (!d?.cur) return; clearTimeout(d.tm); if (!d.cur.dur || d.cur.paused) return;
   d.tm = setTimeout(() => dinleSonraki(ch), Math.max(500, d.cur.start + d.cur.dur * 1000 - Date.now() + 1500)); }
@@ -3860,6 +3860,7 @@ function allUsersFast() {
 const voiceMedia = new Map();       // socket.id -> { cam, screen } (yayın rozetleri için)
 const liveMeta = new Map();         // socket.id -> { since, q, viewers, audio, thumb, thumbAt } (yayın önizleme kartı)
 const liveState = () => { const o = {}; for (const [ch, m] of voice) { if (ch.startsWith('call:')) continue; const l = [...m].filter(([sid]) => voiceMedia.get(sid)?.screen).sort((a, b) => (liveMeta.get(a[0])?.since || 0) - (liveMeta.get(b[0])?.since || 0)).map(([, n]) => n); if (l.length) o[ch] = l; } return o; };
+const dinleState = () => { const o = {}; for (const [ch, d] of dinle) { if (ch.startsWith('call:') || (!d?.cur && !d?.jam)) continue; const ls = []; for (const [n, c] of dinleAkt) if (c === ch) ls.push(n); o[ch] = { ...(d.cur ? { vid: d.cur.vid, t: d.cur.t, kanal: d.cur.kanal || '', by: d.cur.by, paused: !!d.cur.paused } : {}), qn: d.q?.length || 0, ...(d.jam ? { jam: d.jam.by } : {}), ls }; } return o; };
 // Odadakileri sesten çıkar (oda silindi, sunucudan atıldı vb.)
 const srvMuted = new Set(); // 'sunucuId|isim': yetkili tarafından seste susturulanlar
 // Telefonun bağlantısı bir an koptuğunda (ekran kilidi, Wi-Fi ↔ mobil veri, arka plan) ses yeri bir süre tutulur.
@@ -3901,9 +3902,10 @@ function pushCalls() {
 const seenBy = (o, n) => { const r = {}; for (const k in o) if (canAccess(n, k)) r[k] = o[k]; return r; };
 const eachOnline = fn => { for (const n of new Set(online.values())) fn(n); };
 const pushFlags = () => { const F = flagsState(); eachOnline(n => io.to('user:' + n).emit('voiceFlags', seenBy(F, n))); botVoiceTap(); };
+const pushDinleState = () => { const D = dinleState(); eachOnline(n => io.to('user:' + n).emit('voiceDinle', seenBy(D, n))); };
 function voiceTo(names) {
-  const V = voiceState(), A = voiceAges(), L = liveState(), F = flagsState();
-  for (const n of names) { const t = io.to('user:' + n); t.emit('voiceState', seenBy(V, n)); t.emit('voiceAge', seenBy(A, n)); t.emit('voiceLive', seenBy(L, n)); t.emit('voiceFlags', seenBy(F, n)); }
+  const V = voiceState(), A = voiceAges(), L = liveState(), F = flagsState(), D = dinleState();
+  for (const n of names) { const t = io.to('user:' + n); t.emit('voiceState', seenBy(V, n)); t.emit('voiceAge', seenBy(A, n)); t.emit('voiceLive', seenBy(L, n)); t.emit('voiceFlags', seenBy(F, n)); t.emit('voiceDinle', seenBy(D, n)); }
 }
 const pushVoice = () => { voiceTo(new Set(online.values())); pushCalls(); botVoiceTap(); };
 // Özel arama günlüğü: sohbete "arama başladı / bitti / cevapsız" yazar, 3 dakika yalnız kalana Kanka seslenir
@@ -6627,7 +6629,7 @@ io.on('connection', socket => {
     const token = sessNew(name, meta); save();
     return { reward, social: social(name), badgeInfo: BADGES, ice: iceServers(),
       token, user: pubUser(db.users[name]), users: allUsersFast(), online: presenceList(), voiceFlags: seenBy(flagsState(), name), myStatus: db.users[name].presence || 'online', myStatusUntil: db.users[name].presenceUntil || null, customUntil: db.users[name].statusUntil || null,
-      servers: serversFor(name).map(s => serverView(s, name)), dms: dmsFor(name), voice: seenBy(voiceState(), name), voiceAge: seenBy(voiceAges(), name), calls: callsFor(name), live: seenBy(liveState(), name), lastMsg: lastMsgTimes(name), prefs: db.users[name].prefs || null,
+      servers: serversFor(name).map(s => serverView(s, name)), dms: dmsFor(name), voice: seenBy(voiceState(), name), voiceAge: seenBy(voiceAges(), name), calls: callsFor(name), live: seenBy(liveState(), name), dinle: seenBy(dinleState(), name), lastMsg: lastMsgTimes(name), prefs: db.users[name].prefs || null,
       onb: onbOf(db.users[name]), presets: PRESET_AV,
       needVeli: needVeli(db.users[name]), inboxUnseen: inboxUnseen(db.users[name]), minor: isMinor(db.users[name]), magaza: { play: playReady(), apple: appleReady() }, ytAra: !!ytKey(), myEmail: db.users[name].email || null, siteAdmin: siteAdmin(name), staff: staffRank(name), warns: (db.users[name].siteWarns || []).filter(w => !w.seen).map(w => ({ id: w.id, at: w.at, reason: w.reason })), reportCounts: reportCounts(name), beta: db.beta.on, tfa: !!db.users[name].tfa?.on, botDmOff: !!db.users[name].botDmOff, wrapOff: !!db.users[name].wrapOff, tagDefs: TAG.defs(), tagCan: TAG.canList(name), npReady: { fcm: !!npCfg.fcm, apns: !!npCfg.apns }, tagCfg: siteAdmin(name) ? TAG.cfg() : null, arenaRooms: arenaRoomsFor(name), entrySound: db.users[name].entrySound || null, matchOff: !!db.users[name].matchOff, ageGate: needAge(db.users[name]) ? (db.users[name].ageLock ? 'locked' : u15Closed(db.users[name]) ? 'u15' : 'need') : null, u15: under15(db.users[name]) && !u15Closed(db.users[name]) ? { son: '31 Mart 2027', acilis: u15OpenDate(db.users[name]) } : u15Closed(db.users[name]) ? { acilis: u15OpenDate(db.users[name]) } : null, gif: gifReady(), gifHosts: [...gifHosts].slice(0, 40)
     };
@@ -8122,7 +8124,7 @@ io.on('connection', socket => {
   socket.on('dinleDinliyor', ({ ch, on } = {}) => {
     if (!me) return; const was = dinleAkt.get(me);
     if (on && ch && myVoice === ch && dinle.get(ch)?.cur) dinleAkt.set(me, ch); else dinleAkt.delete(me);
-    if (was !== dinleAkt.get(me)) { const u = db.users[me], m = dinleMuzik(me); dinleAktSig.set(me, m ? m.title + '|' + m.start + '|' + (m.dur || 0) : ''); if (u) pushActivity(u); }
+    if (was !== dinleAkt.get(me)) { const u = db.users[me], m = dinleMuzik(me); dinleAktSig.set(me, m ? m.title + '|' + m.start + '|' + (m.dur || 0) : ''); if (u) pushActivity(u); pushDinleState(); }
   });
   // Videonun süresi oynatıcıdan gelir (sunucu YouTube'a sormaz); bitince sıradaki şarkıya geçmek için
   socket.on('dinleSure', ({ ch, vid, dur } = {}) => {
