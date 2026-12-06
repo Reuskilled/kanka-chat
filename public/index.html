@@ -1458,6 +1458,12 @@
   .fs-ui button { pointer-events: none; width: 42px; height: 42px; border: 1px solid rgba(255,255,255,.12); border-radius: 50%; display: grid; place-items: center; background: rgba(20,13,10,.7); color: #fff; backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); }
   #stage.vfs.vfsui .fs-ui button { pointer-events: auto; }
   .fs-ui button[hidden] { display: none; }
+  /* Tam ekran oyun yayında siyah görünüyor uyarısı (yayıncı ve izleyen) */
+  .bw-note { position: fixed; left: 50%; bottom: 22px; transform: translateX(-50%); z-index: 200; display: flex; align-items: center; gap: 12px; width: min(620px, calc(100vw - 24px)); padding: 12px 12px 12px 16px; border-radius: 16px; background: var(--card); border: 1px solid #e5484d; box-shadow: 0 18px 50px rgba(0,0,0,.55); animation: popIn .2s var(--ease-out); }
+  .bw-note > .ic { width: 22px; height: 22px; color: #e5484d; flex-shrink: 0; } .bw-note > div { flex: 1; min-width: 0; } .bw-note b { display: block; font-size: 14px; } .bw-note small { display: block; color: var(--muted); font-size: 12.5px; line-height: 1.4; margin-top: 2px; } .bw-note small b { display: inline; font-size: inherit; color: var(--ink); }
+  .bw-note .primary { white-space: nowrap; display: flex; align-items: center; gap: 6px; width: auto !important; flex: none !important; margin: 0 !important; padding: 0 14px; height: 38px; } .bw-note .lnk { width: 32px; height: 32px; display: grid; place-items: center; flex-shrink: 0; }
+  .tile .bw-tile { position: absolute; left: 50%; bottom: 16%; transform: translateX(-50%); z-index: 4; display: flex; align-items: center; gap: 10px; width: min(460px, calc(100% - 24px)); padding: 10px 14px; border-radius: 14px; background: rgba(15,10,8,.86); border: 1px solid rgba(229,72,77,.6); color: #fff; pointer-events: none; }
+  .tile .bw-tile .ic { width: 20px; height: 20px; color: #e5484d; flex-shrink: 0; } .tile .bw-tile b { display: block; font-size: 13.5px; } .tile .bw-tile small { display: block; font-size: 12px; opacity: .8; line-height: 1.35; } .tile .bw-tile small b { display: inline; font-size: inherit; }
   .fs-ui .fs-top button.on { background: var(--accent); border-color: var(--accent); color: #1a0f0a; }
   .fs-ui .fs-top { padding-top: max(12px, env(safe-area-inset-top)); padding-right: max(14px, env(safe-area-inset-right)); }
   /* Sinema modu: yayın büyükken sunucu ve kanal listeleri de gizlenir, görüntü bütün pencereyi kaplar */
@@ -19014,7 +19020,7 @@ async function showGoLive() {
   const start = id => { goOpts = o; store.set('kanka-golive', JSON.stringify(o)); closeModal(); goLive(o, id); };
   const card = (id, name, thumb, icon) => `<button class="gl-card" data-src="${esc(id)}">${thumb ? `<img src="${thumb}" alt="">` : `<div class="gl-ph">${ic(icon)}</div>`}<span>${icon && !thumb ? '' : ''}${esc(name)}</span></button>`;
   const body = () => {
-    if (tab === 'apps') { const l = sources.filter(x => !x.screen); return l.length ? `<div class="gl-grid">${l.map(x => `<button class="gl-card" data-src="${esc(x.id)}"><img src="${x.thumb}" alt=""><span>${x.icon ? `<img class="ico" src="${x.icon}" alt="">` : ic('window')}${esc(x.name)}</span></button>`).join('')}</div><p class="hint" style="margin:8px 2px 0">Tam ekran bir oyunu pencere olarak paylaşınca fare imleci yayında görünmeyebilir (Windows pencere yakalaması imleci almıyor). İmleç gerekiyorsa <b>Tüm ekran</b> sekmesinden paylaş.</p>` : '<p class="hint gl-empty">Paylaşılabilecek açık pencere yok.</p>'; }
+    if (tab === 'apps') { const l = sources.filter(x => !x.screen); return l.length ? `<div class="gl-grid">${l.map(x => `<button class="gl-card" data-src="${esc(x.id)}"><img src="${x.thumb}" alt=""><span>${x.icon ? `<img class="ico" src="${x.icon}" alt="">` : ic('window')}${esc(x.name)}</span></button>`).join('')}</div><p class="hint" style="margin:8px 2px 0">Oyun <b>tam ekranda</b> açıksa pencere olarak paylaşınca yayında siyah görünebilir (Windows tam ekran oyunun görüntüsünü vermiyor). Oyunun görüntü ayarından <b>Kenarlıksız pencere</b> seç ya da <b>Tüm ekran</b> sekmesinden paylaş. Görüntü gelmezse Kanka sana haber verir.</p>` : '<p class="hint gl-empty">Paylaşılabilecek açık pencere yok.</p>'; }
     if (tab === 'screens') return `<div class="gl-grid">${sources.filter(x => x.screen).map((x, i, arr) => `<button class="gl-card" data-src="${esc(x.id)}"><img src="${x.thumb}" alt=""><span>${ic('screen')}${arr.length > 1 ? `Ekran ${i + 1}` : 'Tüm ekran'}</span></button>`).join('')}</div>`;
     if (tab === 'devices') return cams.length ? `<div class="gl-grid">${cams.map((c, i) => `<button class="gl-card" data-cam="${esc(c.deviceId)}"><div class="gl-ph">${ic('video')}</div><span>${ic('video')}${esc(c.label || 'Kamera ' + (i + 1))}</span></button>`).join('')}</div>` : '<p class="hint gl-empty">Bağlı kamera ya da yakalama kartı yok.</p>';
     if (window.kankaDesktop) return `<div class="gl-web">${ic('download')}<b>Pencereleri burada görmek için uygulamayı güncelle</b><p class="hint">Bu seçici Kanka Chat 1.0.5 ile geliyor${deskVer ? `, sende ${esc(deskVer)} var` : ''}. ${srvVer && srvVer < '1.0.5' ? `<br><b>Sunucuda henüz ${esc(srvVer)} var, yeni sürüm VDS'ye inmemiş.</b> ` : srvVer ? `Sunucuda ${esc(srvVer)} hazır. ` : ''}${updReady ? 'Güncelleme indi, tek tıkla kurulur (uygulama yeniden açılır).' : 'Güncelleme arka planda iniyor, hazır olunca burada buton çıkacak. Beklemek istemezsen eski seçiciyle başlayabilirsin.'}</p>
@@ -19071,11 +19077,89 @@ async function goLive(o, sourceId) {
   videoStream = stream; videoKind = 'screen'; goCur = o; screenAudio = stream.getAudioTracks()[0] || null; watchers.clear();
   try { if (screenAudio) screenAudio.contentHint = 'music'; } catch {} // konuşma işleme yok, müzik gibi kodlansın
   track.onended = () => { if (videoStream === stream) stopVideo(); };
-  feedAll(); sendMedia(); updateVoiceBtns(); renderStage(); thumbLoop(true);
+  feedAll(); sendMedia(); updateVoiceBtns(); renderStage(); thumbLoop(true); blackWatchSend();
   playSound('live');
   toast(`Yayındasın · ${GO_Q[o.q][4]} ${GO_Q[o.q][5]}${o.audio && !screenAudio ? '<br><small>Ses paylaşılamadı, sadece görüntü gidiyor.</small>' : ''}`);
 }
+// ---- Tam ekran oyun: yayında siyah görüntü ----
+// Windows, "özel tam ekran" açılan oyunların görüntüsünü pencere yakalamaya vermiyor: yayında sadece siyah (ve imleç) gidiyordu,
+// yayıncı da fark etmiyordu. Giden görüntü birkaç saniye siyah kalırsa yayıncıya oyun içinde ve Kanka'da haber veririz,
+// tek tıkla tüm ekran paylaşımına geçilir (izleyenler kopmaz). İzleyen tarafta da siyah görüntüde ne yapılacağı yazar.
+function frameProbe(stream, cb, every = 1500) {
+  const v = document.createElement('video'); v.muted = true; v.playsInline = true; v.srcObject = stream; v.play().catch(() => {});
+  const c = document.createElement('canvas'); c.width = 32; c.height = 18; const x = c.getContext('2d', { willReadFrequently: true });
+  const t = setInterval(() => {
+    if (!v.videoWidth) return;
+    try { x.drawImage(v, 0, 0, 32, 18); const d = x.getImageData(0, 0, 32, 18).data; let lit = 0;
+      for (let i = 0; i < d.length; i += 4) if (d[i] * .3 + d[i + 1] * .59 + d[i + 2] * .11 > 22) lit++;
+      cb(lit / 576 < 0.03); } catch {} // imleç ve küçük parlak noktalar sayılmaz: piksellerin %97'si karanlıksa siyah
+  }, every);
+  return () => { clearInterval(t); v.srcObject = null; };
+}
+let bwSendStop = null, bwWarned = 0;
+function blackWatchSend() {
+  bwSendStop?.(); bwSendStop = null; $('#bw-send')?.remove();
+  if (videoKind !== 'screen' || !videoStream) return;
+  let dark = 0, warned = false;
+  bwSendStop = frameProbe(videoStream, black => {
+    if (videoKind !== 'screen') return;
+    dark = black ? dark + 1 : 0;
+    if (!black && warned) { warned = false; $('#bw-send')?.remove(); return; }
+    if (dark < 4 || warned) return; // ~6 sn siyah
+    warned = true; if (Date.now() - bwWarned < 60000) return; bwWarned = Date.now();
+    const win = (videoStream?.getVideoTracks()[0]?.getSettings?.().displaySurface || '') !== 'monitor';
+    try { window.kankaDesktop?.overlayNotify?.({ t: 'Yayında oyun görünmüyor', x: win ? 'Oyun tam ekranda. Oyunda "Kenarlıksız pencere" seç ya da Kanka\'da "Tüm ekranı paylaş"a bas.' : 'Oyun tam ekranda. Oyunun görüntü ayarından "Kenarlıksız pencere" seç.', w: 'Yayın', c: '#e5484d', i: '!' }); } catch {}
+    const n = document.createElement('div'); n.id = 'bw-send'; n.className = 'bw-note';
+    n.innerHTML = `${ic('live')}<div><b>Yayında görüntü siyah gidiyor</b><small>Oyun tam ekranda açık olduğu için Windows görüntüyü vermiyor. Oyunun görüntü ayarından <b>Kenarlıksız pencere</b> (pencereli tam ekran) seç${win ? ' ya da tüm ekranı paylaş' : ''}.</small></div>${win ? `<button class="primary" data-bw="ekran">${ic('screen')}Tüm ekranı paylaş</button>` : ''}<button class="lnk" data-bw="x" aria-label="Kapat">${ic('x')}</button>`;
+    n.onclick = e => { const b = e.target.closest('[data-bw]'); if (!b) return; n.remove(); if (b.dataset.bw === 'ekran') swapToScreen(); };
+    document.body.appendChild(n);
+  });
+}
+// Yayını durdurmadan kaynağı tüm ekrana çevir (izleyenler kopmaz)
+async function swapToScreen() {
+  if (videoKind !== 'screen' || !goCur) return;
+  let id = null;
+  if (window.kankaDesktop?.sources) {
+    let screens = []; try { screens = (await window.kankaDesktop.sources()).filter(x => x.screen); } catch {}
+    if (screens.length > 1) {
+      id = await new Promise(res => { modal(`<h3 style="margin:0 0 4px">Hangi ekran?</h3><p class="hint" style="margin:0 0 12px">Oyunun açık olduğu ekranı seç.</p><div class="gl-grid">${screens.map((x, i) => `<button class="gl-card" data-scr="${esc(x.id)}"><img src="${x.thumb}" alt=""><span>${ic('screen')}Ekran ${i + 1}</span></button>`).join('')}</div>`);
+        $('#modal-box').querySelectorAll('[data-scr]').forEach(b => b.onclick = () => { closeModal(); res(b.dataset.scr); }); const t = setInterval(() => { if (!$('#modal-box [data-scr]')) { clearInterval(t); res(null); } }, 400); });
+      if (!id) return;
+    } else id = screens[0]?.id || null;
+  }
+  const o = goCur, [w, h, fps] = GO_Q[o.q]; let ns;
+  try {
+    if (id && window.kankaDesktop?.pickSource) await window.kankaDesktop.pickSource(id, o.audio);
+    ns = await navigator.mediaDevices.getDisplayMedia({ video: { width: { ideal: w, max: w }, height: { ideal: h, max: h }, frameRate: { ideal: fps, max: fps }, cursor: 'always', displaySurface: 'monitor' },
+      audio: o.audio ? { echoCancellation: false, noiseSuppression: false, autoGainControl: false, restrictOwnAudio: true, suppressLocalAudioPlayback: false } : false, systemAudio: o.audio ? 'include' : 'exclude', selfBrowserSurface: 'exclude', monitorTypeSurfaces: 'include' });
+  } catch { return toast('Ekran paylaşımına geçilemedi'); }
+  if (videoKind !== 'screen') { ns.getTracks().forEach(t => t.stop()); return; }
+  const old = videoStream, nt = ns.getVideoTracks()[0];
+  try { nt.contentHint = o.motion ? 'motion' : 'detail'; } catch {}
+  videoStream = ns; screenAudio = ns.getAudioTracks()[0] || null; try { if (screenAudio) screenAudio.contentHint = 'music'; } catch {}
+  nt.onended = () => { if (videoStream === ns) stopVideo(); };
+  feedAll(); old?.getTracks().forEach(t => t.stop());
+  sendMedia(); renderStage(); thumbLoop(true); blackWatchSend();
+  toast('Tüm ekran paylaşılıyor. İzleyenler yayından kopmadı.');
+}
+// İzleyen: izlenen yayın birkaç saniye siyah gelirse yayıncıya ne söyleneceği yazar
+let bwRecv = {};
+function bwRecvSync() {
+  const sid = watching && peerVideo[watching] ? watching : null;
+  if (bwRecv.sid === sid && bwRecv.stream === peerVideo[sid]) return;
+  bwRecv.stop?.(); document.querySelectorAll('.bw-tile').forEach(x => x.remove());
+  bwRecv = { sid, stream: sid ? peerVideo[sid] : null }; if (!sid) return;
+  let dark = 0; const me = bwRecv;
+  me.stop = frameProbe(peerVideo[sid], black => {
+    if (bwRecv !== me) return;
+    dark = black ? dark + 1 : 0;
+    const tile = document.querySelector(`#stage .tile[data-sid="${sid}"]`), cur = tile?.querySelector('.bw-tile');
+    if (dark >= 4 && tile && !cur) tile.insertAdjacentHTML('beforeend', `<div class="bw-tile">${ic('live')}<div><b>Görüntü siyah geliyor</b><small>${esc(dn(peerNames[sid] || ''))} oyunu tam ekranda açmış olabilir. Oyunda <b>Kenarlıksız pencere</b> seçmesini ya da tüm ekranı paylaşmasını söyle.</small></div></div>`);
+    else if (!dark && cur) cur.remove();
+  }, 2000);
+}
 function stopVideo(silent) {
+  bwSendStop?.(); bwSendStop = null; $('#bw-send')?.remove();
   if (videoStream && !silent) playSound(videoKind === 'screen' ? 'liveEnd' : 'camOff');
   videoStream?.getTracks().forEach(t => t.stop());
   videoStream = null; videoKind = null; screenAudio = null; goCur = null; watchers.clear(); thumbLoop(false); closeLiveCard();
@@ -19704,6 +19788,7 @@ function renderStage() {
   fsSync();
   layoutStage();
   zChip();
+  bwRecvSync();
   renderDMCall();
   // Yayıncıya izleyicilere gerçekte ne gittiğini göster: çözünürlük, FPS ve neden düştüğü
   if (videoKind === 'screen' && !sendStats) sendStats = setInterval(async () => {
