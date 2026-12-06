@@ -8,7 +8,10 @@ contextBridge.exposeInMainWorld('kankaDesktop', {
   info: () => ipcRenderer.invoke('kanka:info'),
   sources: () => ipcRenderer.invoke('kanka:sources'),
   autostart: p => ipcRenderer.invoke('kanka:autostart', p || null),
-  pickSource: (id, audio) => ipcRenderer.invoke('kanka:pick', { id, audio }),
+  pickSource: (id, audio, mode) => ipcRenderer.invoke('kanka:pick', { id, audio, mode }),
+  // Tam ekran oyun yakalama: oyun penceresinin durumu ({ full, vis, mon } ya da { gone }); yayın bitince gameCapStop
+  onGameCap: cb => { ipcRenderer.removeAllListeners('kanka:gameCap'); ipcRenderer.on('kanka:gameCap', (e, st) => cb(st || {})); },
+  gameCapStop: () => ipcRenderer.send('kanka:gameCapStop'),
   logout: () => ipcRenderer.invoke('kanka:logout'),
   badge: n => ipcRenderer.send('kanka:badge', n),
   onUpdateReady: cb => { ipcRenderer.on('kanka:update-ready', (e, v) => cb(v)); ipcRenderer.invoke('kanka:update-pending').then(p => p && cb('')); },
