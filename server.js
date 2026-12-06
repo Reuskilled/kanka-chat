@@ -8288,6 +8288,14 @@ io.on('connection', socket => {
     for (const n of Object.keys(db.users)) if (staffRank(n)) io.to('user:' + n).emit('toast', `🤖 Doğrulama isteği: ${a.bot}`);
     cb({ ok: true, app: appView(a, true) });
   });
+  // Bot profili: açıklama, komutlar, kaç sunucuda/kişide, gizlilik bağlantısı (profil kartı bot için bunu gösterir)
+  socket.on('botProfile', (name, cb = () => {}) => {
+    if (!me || typeof name !== 'string') return cb({ error: 'Bulunamadı' });
+    const a = appOf(name); if (!a) return cb({ error: 'Bot bulunamadı' });
+    cb({ ok: true, app: appView(a), kapali: !!a.killed, cevrimici: botConnsOf(a.id).length > 0, sunucu: botServers(a).length, kisi: reachOf(a), dmIzin: a.dmOk !== false,
+      gizlilik: /^https?:\/\//.test(a.privacy || '') ? a.privacy : null,
+      komutlar: (a.cmds || []).map(c => ({ ad: c.ad, aciklama: c.aciklama || '', secenek: (c.secenekler || []).length })) });
+  });
   // Ekleme ekranı: bot bilgisi + eklenebileceğin sunucular
   socket.on('appInfo', ({ id: aid, perms } = {}, cb = () => {}) => {
     const a = db.apps?.[aid]; if (!a) return cb({ error: 'Bot bulunamadı' }); if (a.killed) return cb({ error: 'Bu bot şu an kullanılamıyor' });
