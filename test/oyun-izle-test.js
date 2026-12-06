@@ -36,6 +36,11 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   fp.stdin.write('pencere\n'); await waitF(/OK/); check('normal pencere', await last(), /^001\|/);
   fp.stdin.write('kapat\n'); check('kapandı', await last(2500), /^yok$/);
   try { w.kill(); fp.kill(); } catch {}
+  // Tarayıcılar tam ekran sayılmaz (F11 / tam ekran video bütün monitörü yayına vermesin)
+  { const cs = require('fs').readFileSync(require('path').join(__dirname, '../desktop/oyun-izle.cs'), 'utf8');
+    const src = `$ErrorActionPreference = 'Stop'\nAdd-Type -TypeDefinition @"\n${cs}\n"@\n[Console]::Out.WriteLine(([KankaOyun]::Muaf('Brave')).ToString() + ',' + ([KankaOyun]::Muaf('chrome')).ToString() + ',' + ([KankaOyun]::Muaf('powershell')).ToString() + ',' + ([KankaOyun]::Muaf('VALORANT-Win64-Shipping')).ToString())`;
+    const out = require('child_process').execFileSync('powershell', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-EncodedCommand', enc(src)], { encoding: 'utf8' }).trim();
+    check('tarayıcı muaf, oyun değil', out, /^True,True,False,False$/); }
   if (fails.length) { console.log('BAŞARISIZ:', fails.join(', ')); process.exit(1); }
   console.log('hepsi tamam'); process.exit(0);
 })().catch(e => { console.error(e); process.exit(1); });

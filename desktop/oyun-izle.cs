@@ -25,6 +25,18 @@ public static class KankaOyun {
   [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr h, out uint pid);
   static bool dpi;
   static uint Pid(IntPtr h) { uint p; GetWindowThreadProcessId(h, out p); return p; }
+  // Tarayıcılar ve sıradan uygulamalar tam ekranda da pencere yakalamayla düzgün görünür (siyah sorunu sadece oyunlarda).
+  // Bunlar tam ekran sayılmaz: yoksa F11 / tam ekran videoda bütün monitör yayına gidiyordu (6 Aralık 2026, Brave).
+  static readonly string[] MUAF = { "brave", "chrome", "msedge", "firefox", "opera", "opera_gx", "vivaldi", "arc", "browser", "yandex", "iexplore", "chromium", "librewolf", "waterfox", "floorp",
+    "explorer", "applicationframehost", "discord", "kanka chat", "obs64", "obs32", "code", "spotify", "vlc", "mpc-hc", "mpc-hc64", "mpc-be64", "potplayermini", "potplayermini64", "wmplayer",
+    "winword", "excel", "powerpnt", "onenote", "notepad", "acrord32", "acrobat", "telegram", "whatsapp", "zoom", "teams", "ms-teams", "slack" };
+  public static bool Muaf(string ad) { ad = (ad ?? "").ToLowerInvariant(); foreach (string x in MUAF) if (ad == x) return true; return false; }
+  static long muafH = -1; static bool muafV;
+  static bool MuafPencere(IntPtr h) {
+    if (h.ToInt64() == muafH) return muafV; muafH = h.ToInt64(); muafV = false;
+    try { muafV = Muaf(System.Diagnostics.Process.GetProcessById((int)Pid(h)).ProcessName); } catch { }
+    return muafV;
+  }
 
   public static string Once(long hv) {
     if (!dpi) { try { SetProcessDPIAware(); } catch { } dpi = true; }
@@ -39,7 +51,7 @@ public static class KankaOyun {
     const int WS_CAPTION = 0x00C00000;
     bool caption = (GetWindowLong(h, -16) & WS_CAPTION) == WS_CAPTION;
     bool shown = IsWindowVisible(h) && !IsIconic(h);
-    bool full = shown && !caption && r.L <= m.L && r.T <= m.T && r.Rt >= m.Rt && r.B >= m.B;
+    bool full = shown && !caption && !MuafPencere(h) && r.L <= m.L && r.T <= m.T && r.Rt >= m.Rt && r.B >= m.B;
     // Görünür: ekranın beş noktasından en az dördünde en üstteki pencere oyunun kendisi (tıklanamaz katmanlar sayılmaz)
     int seen = 0; uint gp = Pid(h);
     if (full) {
