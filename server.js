@@ -8397,7 +8397,7 @@ io.on('connection', socket => {
       for (const c of botConnsOf(a.id)) { if (cOk && c.wantsContent) c.intents.add('icerik'); else if (!cOk) c.intents.delete('icerik');
         gwSend(c, { op: 0, t: 'NIYETLER_GUNCELLENDI', d: { niyetler: [...c.intents], icerikIzni: contentOk(a) } }); }
       botDm(a.owner, { title: cOk ? `💬 ${a.bot} mesaj içeriklerini görebilir` : `${a.bot} mesaj içeriği izni kaldırıldı`, tone: cOk ? 'good' : 'warn',
-        text: cOk ? 'botun "icerik" niyetiyle bağlıysa normal mesajların yazısı artık geliyor, yeniden başlatman gerekmiyor.' : `botun artık sadece kendisine yazılan, kendisini etiketleyen ve komut mesajlarının içeriğini görür.${note ? ' sebep: ' + note : ''}` });
+        text: cOk ? 'Kanka ekibi botuna mesaj içeriği izni verdi. bot "icerik" niyetiyle bağlıysa normal mesajların yazısı artık geliyor, yeniden başlatman gerekmiyor.' : `Kanka ekibi botunun mesaj içeriği iznini kaldırdı. bot artık sadece DM'lerin, kendisini etiketleyen mesajların ve komutların içeriğini görebilir.${note ? ' sebep: ' + note : ''}` });
     }
     if (['verify', 'unverify', 'kill', 'unkill', 'content'].includes(action)) devRoleSync(a.owner); // (aşağıdaki else zinciri sadece kill/unkill içindir)
     else if (action === 'kill') { a.killed = { at: Date.now(), by: me, reason: note }; for (const c of botConnsOf(a.id)) c.ws.close(4014, 'Bot durduruldu'); botDm(a.owner, { title: `⛔ ${a.bot} durduruldu`, tone: 'danger', text: `botun Kanka ekibi tarafından durduruldu.${note ? ' sebep: ' + note : ''} itiraz için kankahq1@gmail.com` }); staffLog(me, 'Botu durdurdu', a.bot, note); }
