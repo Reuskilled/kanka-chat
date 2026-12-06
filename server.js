@@ -580,6 +580,7 @@ function activitiesOf(u) {
 // telefon dahil her cihazda çalınanı iletir. Anahtar: LASTFM_KEY ortam değişkeni ya da Yönetim › Mobil bildirimler.
 const lfmNow = new Map(), lfmTry = new Map(); // ad -> { at, music }, son deneme
 const lfmKey = () => String(process.env.LASTFM_KEY || npCfg.lastfm?.key || '').trim();
+const ytKey = () => String(process.env.YT_KEY || npCfg.youtube?.key || '').trim(); // Birlikte dinle'de isimle arama (YouTube Data API v3)
 async function lfmGet(params) {
   const key = lfmKey(); if (!key) { const e = new Error('anahtar yok'); e.code = 'nokey'; throw e; }
   const r = await fetch((process.env.LASTFM_API || 'https://ws.audioscrobbler.com/2.0/') + '?' + new URLSearchParams({ ...params, api_key: key, format: 'json' }), { signal: AbortSignal.timeout(6000), headers: { 'User-Agent': 'KankaChat/1.0 (+https://kankahq.com)' } });
@@ -2743,6 +2744,29 @@ function dinleCikti(ch, n) {
   dinleYay(ch);
 }
 // Video adı (YouTube oEmbed, anahtar gerekmez). Sahibi başka sitelerde oynatılmasını kapattıysa 401/403 döner.
+// İsimle arama: YouTube Data API (search.list = 100 birim, günlük ücretsiz kota 10.000 → ~100 arama). Aynı arama 24 saat önbellekten gelir.
+const ytAraOnb = new Map(); let ytKotaBitti = 0; const ytGun = { gun: '', n: 0, onb: 0 };
+const ytHtml = s => String(s || '').replace(/&(amp|lt|gt|quot|#39|#x27);/g, (m, x) => ({ amp: '&', lt: '<', gt: '>', quot: '"', '#39': "'", '#x27': "'" })[x]);
+async function ytAra(q) {
+  const key = ytKey(); if (!key) return { error: 'İsimle arama henüz açık değil. YouTube linki yapıştır.' };
+  const n = String(q || '').toLocaleLowerCase('tr').replace(/\s+/g, ' ').trim().slice(0, 100); if (n.length < 2) return { error: 'Şarkı adı yaz ya da YouTube linki yapıştır' };
+  const gun = new Date().toISOString().slice(0, 10); if (ytGun.gun !== gun) Object.assign(ytGun, { gun, n: 0, onb: 0 });
+  const o = ytAraOnb.get(n); if (o && Date.now() - o.at < 864e5) { ytGun.onb++; return { sonuc: o.r }; }
+  if (Date.now() < ytKotaBitti) return { error: 'Bugünlük arama hakkı doldu. YouTube linki yapıştırarak ekleyebilirsin.' };
+  try {
+    const r = await fetch('https://www.googleapis.com/youtube/v3/search?' + new URLSearchParams({ part: 'snippet', type: 'video', videoEmbeddable: 'true', maxResults: '5', regionCode: 'TR', q: n, key }), { signal: AbortSignal.timeout(6000) });
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok) { const why = j.error?.errors?.[0]?.reason || '';
+      if (/quota/i.test(why)) { ytKotaBitti = Date.now() + 3600e3; return { error: 'Bugünlük arama hakkı doldu. YouTube linki yapıştırarak ekleyebilirsin.' }; }
+      console.warn('[yt-ara]', r.status, why); return { error: 'Arama şu an çalışmıyor. YouTube linki yapıştır.' }; }
+    ytGun.n++;
+    const res = (j.items || []).filter(x => /^[\w-]{11}$/.test(x.id?.videoId || '') && x.snippet?.liveBroadcastContent !== 'live')
+      .map(x => ({ vid: x.id.videoId, t: clean(ytHtml(x.snippet.title), 120), kanal: clean(ytHtml(x.snippet.channelTitle), 60) }));
+    if (ytAraOnb.size > 1000) ytAraOnb.delete(ytAraOnb.keys().next().value);
+    ytAraOnb.set(n, { at: Date.now(), r: res });
+    return res.length ? { sonuc: res } : { error: 'Bulunamadı. Başka bir şekilde yaz ya da link yapıştır.' };
+  } catch { return { error: 'Arama şu an çalışmıyor. YouTube linki yapıştır.' }; }
+}
 async function ytBilgi(vid) {
   try {
     const r = await fetch('https://www.youtube.com/oembed?format=json&url=' + encodeURIComponent('https://www.youtube.com/watch?v=' + vid), { signal: AbortSignal.timeout(5000) });
@@ -6505,7 +6529,7 @@ io.on('connection', socket => {
       token, user: pubUser(db.users[name]), users: allUsersFast(), online: presenceList(), voiceFlags: seenBy(flagsState(), name), myStatus: db.users[name].presence || 'online', myStatusUntil: db.users[name].presenceUntil || null, customUntil: db.users[name].statusUntil || null,
       servers: serversFor(name).map(s => serverView(s, name)), dms: dmsFor(name), voice: seenBy(voiceState(), name), voiceAge: seenBy(voiceAges(), name), calls: callsFor(name), live: seenBy(liveState(), name), lastMsg: lastMsgTimes(name), prefs: db.users[name].prefs || null,
       onb: onbOf(db.users[name]), presets: PRESET_AV,
-      needVeli: needVeli(db.users[name]), inboxUnseen: inboxUnseen(db.users[name]), minor: isMinor(db.users[name]), magaza: { play: playReady(), apple: appleReady() }, myEmail: db.users[name].email || null, siteAdmin: siteAdmin(name), staff: staffRank(name), warns: (db.users[name].siteWarns || []).filter(w => !w.seen).map(w => ({ id: w.id, at: w.at, reason: w.reason })), reportCounts: reportCounts(name), beta: db.beta.on, tfa: !!db.users[name].tfa?.on, botDmOff: !!db.users[name].botDmOff, wrapOff: !!db.users[name].wrapOff, tagDefs: TAG.defs(), tagCan: TAG.canList(name), npReady: { fcm: !!npCfg.fcm, apns: !!npCfg.apns }, tagCfg: siteAdmin(name) ? TAG.cfg() : null, arenaRooms: arenaRoomsFor(name), entrySound: db.users[name].entrySound || null, matchOff: !!db.users[name].matchOff, ageGate: needAge(db.users[name]) ? (db.users[name].ageLock ? 'locked' : u15Closed(db.users[name]) ? 'u15' : 'need') : null, u15: under15(db.users[name]) && !u15Closed(db.users[name]) ? { son: '31 Mart 2027', acilis: u15OpenDate(db.users[name]) } : u15Closed(db.users[name]) ? { acilis: u15OpenDate(db.users[name]) } : null, gif: gifReady(), gifHosts: [...gifHosts].slice(0, 40)
+      needVeli: needVeli(db.users[name]), inboxUnseen: inboxUnseen(db.users[name]), minor: isMinor(db.users[name]), magaza: { play: playReady(), apple: appleReady() }, ytAra: !!ytKey(), myEmail: db.users[name].email || null, siteAdmin: siteAdmin(name), staff: staffRank(name), warns: (db.users[name].siteWarns || []).filter(w => !w.seen).map(w => ({ id: w.id, at: w.at, reason: w.reason })), reportCounts: reportCounts(name), beta: db.beta.on, tfa: !!db.users[name].tfa?.on, botDmOff: !!db.users[name].botDmOff, wrapOff: !!db.users[name].wrapOff, tagDefs: TAG.defs(), tagCan: TAG.canList(name), npReady: { fcm: !!npCfg.fcm, apns: !!npCfg.apns }, tagCfg: siteAdmin(name) ? TAG.cfg() : null, arenaRooms: arenaRoomsFor(name), entrySound: db.users[name].entrySound || null, matchOff: !!db.users[name].matchOff, ageGate: needAge(db.users[name]) ? (db.users[name].ageLock ? 'locked' : u15Closed(db.users[name]) ? 'u15' : 'need') : null, u15: under15(db.users[name]) && !u15Closed(db.users[name]) ? { son: '31 Mart 2027', acilis: u15OpenDate(db.users[name]) } : u15Closed(db.users[name]) ? { acilis: u15OpenDate(db.users[name]) } : null, gif: gifReady(), gifHosts: [...gifHosts].slice(0, 40)
     };
   }
 
@@ -7247,11 +7271,17 @@ io.on('connection', socket => {
     save(); pushUsers(); pushServers(names.filter(n => onlineNames().includes(n)));
     cb({ ok: true, accounts: out, server: sv.name });
   });
-  socket.on('adminMobilPush', async ({ fcm, apns, play, lastfm, turnExt, clear } = {}, cb = () => {}) => {
+  socket.on('adminMobilPush', async ({ fcm, apns, play, lastfm, youtube, turnExt, clear } = {}, cb = () => {}) => {
     if (!SA(cb)) return; if (staffRank(me) !== 'owner' && !siteAdmin(me)) return cb({ error: 'Yetkin yok' });
     if (clear === 'fcm') delete npCfg.fcm; if (clear === 'apns') delete npCfg.apns;
     if (clear === 'play') { delete npCfg.play; playTok = null; }
     if (clear === 'lastfm') delete npCfg.lastfm;
+    if (clear === 'youtube') { delete npCfg.youtube; ytAraOnb.clear(); }
+    if (youtube) { const k = String(youtube).trim(); if (!/^AIza[\w-]{35}$/.test(k)) return cb({ error: 'YouTube API anahtarı AIza ile başlayan 39 karakterlik bir koddur' });
+      try { const r = await fetch('https://www.googleapis.com/youtube/v3/videos?part=id&id=dQw4w9WgXcQ&key=' + encodeURIComponent(k), { signal: AbortSignal.timeout(6000) }); // 1 birim
+        if (!r.ok) { const j = await r.json().catch(() => ({})); return cb({ error: 'Anahtar çalışmadı: ' + (j.error?.errors?.[0]?.reason || j.error?.message || r.status) + '. Google Cloud\'da YouTube Data API v3 açık mı?' }); }
+      } catch (e) { return cb({ error: 'YouTube\'a ulaşılamadı: ' + e.message }); }
+      npCfg.youtube = { key: k }; ytKotaBitti = 0; }
     if (clear === 'turnExt') delete npCfg.turnExt;
     if (turnExt) {
       const host = String(turnExt.host || '').trim(), secret = String(turnExt.secret || '').trim();
@@ -7273,10 +7303,10 @@ io.on('connection', socket => {
       if (!/BEGIN PRIVATE KEY/.test(a.key)) return cb({ error: 'APNs anahtarı (.p8 dosyasının içeriği) gerekli' });
       try { crypto.createPrivateKey(a.key); } catch { return cb({ error: '.p8 anahtarı okunamadı' }); }
       npCfg.apns = a; apnsJwt = null; }
-    if (fcm || apns || play || lastfm || turnExt || clear) { try { fs.writeFileSync(NPUSH_FILE, JSON.stringify(npCfg), { mode: 0o600 }); } catch (e) { return cb({ error: 'Kaydedilemedi: ' + e.message }); } staffLog(me, 'Mobil bildirim ayarlarını değiştirdi', '-'); }
+    if (fcm || apns || play || lastfm || youtube || turnExt || clear) { try { fs.writeFileSync(NPUSH_FILE, JSON.stringify(npCfg), { mode: 0o600 }); } catch (e) { return cb({ error: 'Kaydedilemedi: ' + e.message }); } staffLog(me, 'Mobil bildirim ayarlarını değiştirdi', '-'); }
     const cihaz = Object.values(db.users).reduce((a, u) => { for (const d of u.npush || []) a[d.p] = (a[d.p] || 0) + 1; return a; }, {});
     if (turnExt || clear === 'turnExt') try { io.emit('ice', iceServers()); } catch {} // bağlı olanlar yeni sunucuyu hemen alsın
-    cb({ ok: true, turnExt: npCfg.turnExt ? { host: npCfg.turnExt.host, ping: (await stunPing(npCfg.turnExt.host)) } : null, lastfm: lfmKey() ? { env: !!process.env.LASTFM_KEY, bagli: Object.values(db.users).filter(u => u.conn?.lastfm).length } : null, fcm: npCfg.fcm ? { project: npCfg.fcm.project_id, email: npCfg.fcm.client_email } : null, apns: npCfg.apns ? { keyId: npCfg.apns.keyId, teamId: npCfg.apns.teamId, bundle: npCfg.apns.bundle, prod: npCfg.apns.prod } : null, cihaz, stats: npStats,
+    cb({ ok: true, turnExt: npCfg.turnExt ? { host: npCfg.turnExt.host, ping: (await stunPing(npCfg.turnExt.host)) } : null, lastfm: lfmKey() ? { env: !!process.env.LASTFM_KEY, bagli: Object.values(db.users).filter(u => u.conn?.lastfm).length } : null, youtube: ytKey() ? { env: !!process.env.YT_KEY, bugun: ytGun.gun === new Date().toISOString().slice(0, 10) ? ytGun.n : 0, onb: ytGun.gun === new Date().toISOString().slice(0, 10) ? ytGun.onb : 0, kota: Date.now() < ytKotaBitti } : null, fcm: npCfg.fcm ? { project: npCfg.fcm.project_id, email: npCfg.fcm.client_email } : null, apns: npCfg.apns ? { keyId: npCfg.apns.keyId, teamId: npCfg.apns.teamId, bundle: npCfg.apns.bundle, prod: npCfg.apns.prod } : null, cihaz, stats: npStats,
       play: npCfg.play ? { email: npCfg.play.client_email, rtdn: `${baseUrl()}/play/rtdn?k=${npCfg.playRtdnKey}`, abone: Object.values(db.playSubs || {}).filter(r => PLAY_ON.includes(r.st) && r.exp > Date.now()).length } : null });
   });
   socket.on('logout', token => { sessDel(token); if (socket.data.npTok && db.users[me]?.npush) db.users[me].npush = db.users[me].npush.filter(d => d.t !== socket.data.npTok); save(); });
@@ -7950,17 +7980,28 @@ io.on('connection', socket => {
   socket.on('dinleEkle', async ({ ch, q } = {}, cb = () => {}) => {
     if (typeof cb !== 'function') return; const e = dinleHata(ch); if (e) return cb({ error: e });
     if (Date.now() - dinleSon < 2000) return cb({ error: 'Biraz yavaş kanka' }); dinleSon = Date.now();
-    const m = /(?:youtu\.be\/|v=|shorts\/|embed\/|music\.youtube\.com\/watch\?v=)([\w-]{11})/.exec(String(q || '')) || /^([\w-]{11})$/.exec(String(q || '').trim());
-    if (!m) return cb({ error: 'YouTube linki yapıştır (YouTube ya da YouTube Music)' });
+    let m = /(?:youtu\.be\/|v=|shorts\/|embed\/|music\.youtube\.com\/watch\?v=)([\w-]{11})/.exec(String(q || '')) || /^([\w-]{11})$/.exec(String(q || '').trim());
+    if (!m && /^https?:\/\//i.test(String(q || '').trim())) return cb({ error: 'YouTube linki yapıştır (YouTube ya da YouTube Music)' });
+    if (!m) { // isimle: ilk sonuç
+      const w = limited('ytara|' + me, 40, 864e5); if (w) return cb({ error: 'Bugün çok arama yaptın. YouTube linki yapıştırarak ekleyebilirsin.' });
+      const a = await ytAra(q); if (a.error) return cb({ error: a.error }); m = [null, a.sonuc[0].vid]; m.ad = a.sonuc[0]; }
     { const d = dinle.get(ch); if (d && d.q.length >= DINLE_SIRA) return cb({ error: `Sıra dolu (en fazla ${DINLE_SIRA} şarkı)` });
       if (d && d.q.filter(x => x.by === me).length >= DINLE_KISI) return cb({ error: `Sırada en fazla ${DINLE_KISI} şarkın olabilir` }); }
     const info = await ytBilgi(m[1]);
     if (info?.gomulemez) return cb({ error: 'Bu videonun sahibi başka uygulamalarda oynatılmasını kapatmış. Başka bir video dene.' });
     if (info?.yok) return cb({ error: 'Video bulunamadı (silinmiş ya da gizli olabilir)' });
     if (dinleHata(ch)) return cb({ error: dinleHata(ch) });
-    const d = dinleDurum(ch), it = { id: id(), vid: m[1], t: info?.t || 'YouTube videosu', kanal: info?.kanal || '', by: me };
+    const ad = m.ad || [...ytAraOnb.values()].flatMap(o => o.r).find(x => x.vid === m[1]);
+    const d = dinleDurum(ch), it = { id: id(), vid: m[1], t: info?.t || ad?.t || 'YouTube videosu', kanal: info?.kanal || ad?.kanal || '', by: me };
     d.q.push(it); if (!d.cur) dinleSonraki(ch); else dinleYay(ch);
     cb({ ok: true, t: it.t });
+  });
+  // Panelde isimle arama: 5 sonuç, kişi seçer
+  socket.on('dinleAra', async ({ ch, q } = {}, cb = () => {}) => {
+    if (typeof cb !== 'function') return; const e = dinleHata(ch); if (e) return cb({ error: e });
+    if (limited('ytaraS|' + me, 6, 30e3)) return cb({ error: 'Biraz yavaş kanka' });
+    if (limited('ytara|' + me, 40, 864e5)) return cb({ error: 'Bugün çok arama yaptın. YouTube linki yapıştırarak ekleyebilirsin.' });
+    cb(await ytAra(q));
   });
   // Videonun süresi oynatıcıdan gelir (sunucu YouTube'a sormaz); bitince sıradaki şarkıya geçmek için
   socket.on('dinleSure', ({ ch, vid, dur } = {}) => {
