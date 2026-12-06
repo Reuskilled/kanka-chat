@@ -135,8 +135,12 @@ function createWindow() {
   win.webContents.session.setDisplayMediaRequestHandler((req, cb) => {
     const { desktopCapturer } = require('electron');
     const chosen = pendingPick; pendingPick = null;
-    desktopCapturer.getSources({ types: ['screen', 'window'], thumbnailSize: { width: 320, height: 180 } }).then(sources => {
-      const s = chosen && sources.find(x => x.id === chosen.id);
+    desktopCapturer.getSources({ types: ['screen', 'window'], thumbnailSize: { width: 320, height: 180 } }).then(async sources => {
+      let s = chosen && sources.find(x => x.id === chosen.id);
+      // Oyun penceresi seçildiyse ve oyun tam ekrandaysa: Windows pencerenin görüntüsünü vermiyor (yayında siyah).
+      // Onun yerine oyunun bulunduğu ekranı yakala; sayfa, oyun o ekranda görünmediği sürece yayını duraklatır.
+      const hm = chosen && process.platform === 'win32' && chosen.mode !== 'window' && /^window:(\d+):/.exec(chosen.id);
+      if (hm) { try { const g = gameWatch(hm[1]); const st = g.st || await g.ready; if (st?.full) { const scr = screenFor(st.mon, sources); if (scr) s = scr; } } catch {} }
       if (s) return cb(chosen.audio && process.platform === 'win32' ? { video: s, audio: 'loopback' } : { video: s });
       pickSource(sources, cb);
     }).catch(() => cb({}));
@@ -162,7 +166,41 @@ ipcMain.handle('kanka:sources', async () => {
   const list = await desktopCapturer.getSources({ types: ['window', 'screen'], thumbnailSize: { width: 384, height: 216 }, fetchWindowIcons: true });
   return list.filter(x => x.name && !/^Kanka Chat$/.test(x.name)).map(x => ({ id: x.id, name: x.name, screen: x.id.startsWith('screen:'), thumb: x.thumbnail.toDataURL(), icon: x.appIcon && !x.appIcon.isEmpty() ? x.appIcon.resize({ width: 32 }).toDataURL() : null }));
 });
-ipcMain.handle('kanka:pick', (e, p) => { pendingPick = p && typeof p.id === 'string' ? { id: p.id, audio: !!p.audio } : null; return true; });
+ipcMain.handle('kanka:pick', (e, p) => { pendingPick = p && typeof p.id === 'string' ? { id: p.id, audio: !!p.audio, mode: ['auto', 'window', 'monitor'].includes(p.mode) ? p.mode : 'auto' } : null; return true; });
+// ---- Tam ekran oyun yakalama ----
+// Seçilen oyun penceresini küçük bir yardımcı izler (oyun-izle.cs, PowerShell ile derlenir): tam ekran mı, ekranda gerçekten
+// oyun mu görünüyor. Durum sayfaya 'kanka:gameCap' ile gider; sayfa tam ekranda ekran yakalamaya geçer, oyun alta alınınca
+// yayını duraklatır (masaüstü/başka pencere yayına gitmez), oyun pencereye alınınca pencere yakalamaya döner.
+let gameW = null;
+function gameWatchStop() { try { gameW?.proc?.kill(); } catch {} gameW = null; }
+function gameWatch(hwnd) {
+  hwnd = String(hwnd).replace(/\D/g, '');
+  if (gameW && gameW.hwnd === hwnd) return gameW;
+  gameWatchStop();
+  const g = { hwnd, st: null }; let done; g.ready = new Promise(r => { done = r; setTimeout(() => r(null), 5000); });
+  try { g.proc = spawn('powershell', require('./oyun-izle.js').oyunIzleKomut(hwnd), { windowsHide: true, stdio: ['ignore', 'pipe', 'ignore'] }); }
+  catch { done(null); return g; }
+  let buf = '';
+  g.proc.stdout.setEncoding('utf8');
+  g.proc.stdout.on('data', d => { buf += d; let i; while ((i = buf.indexOf('\n')) >= 0) { const l = buf.slice(0, i).trim(); buf = buf.slice(i + 1); if (!l) continue;
+    const m = /^([01])([01])([01])\|(-?\d+),(-?\d+),(-?\d+),(-?\d+)$/.exec(l);
+    g.st = l === 'yok' ? { gone: true } : m ? { full: m[1] === '1', vis: m[2] === '1', win: m[3] === '1', mon: m.slice(4).map(Number) } : g.st;
+    done(g.st); if (gameW === g && win && !win.isDestroyed()) win.webContents.send('kanka:gameCap', g.st); } });
+  g.proc.on('exit', () => { done(null); if (gameW === g) { gameW = null; if (win && !win.isDestroyed()) win.webContents.send('kanka:gameCap', { gone: true }); } });
+  gameW = g; return g;
+}
+// Oyunun bulunduğu ekranın yakalama kaynağı (ekranın fiziksel köşesi Electron ekranlarıyla eşleştirilir)
+function screenFor(mon, sources) {
+  const scr = sources.filter(x => x.id.startsWith('screen:'));
+  if (scr.length === 1) return scr[0];
+  try {
+    const d = screen.getAllDisplays().find(d => { const r = process.platform === 'win32' ? screen.dipToScreenRect(null, d.bounds) : d.bounds; return Math.abs(r.x - mon[0]) <= 2 && Math.abs(r.y - mon[1]) <= 2; });
+    if (d) return scr.find(x => String(x.display_id) === String(d.id)) || null;
+  } catch {}
+  return null;
+}
+ipcMain.on('kanka:gameCapStop', () => gameWatchStop());
+app.on('will-quit', () => gameWatchStop());
 
 function pickSource(sources, cb) {
   // Sistem seçicisi yoksa: basit bir seçim penceresi

@@ -15327,7 +15327,7 @@ function thumbLoop(on) {
   clearInterval(thumbT); thumbT = null; if (!on) return;
   const v = document.createElement('video'); v.muted = true; v.playsInline = true; v.srcObject = videoStream; v.play().catch(() => {});
   const c = document.createElement('canvas'); c.width = 384; c.height = 216; const x = c.getContext('2d');
-  const snap = () => { if (videoKind !== 'screen' || !v.videoWidth) return; const ar = v.videoWidth / v.videoHeight, W = 384, H = 216; let dw = W, dh = W / ar; if (dh > H) { dh = H; dw = H * ar; }
+  const snap = () => { if (videoKind !== 'screen' || !v.videoWidth || holdTrack) return; const ar = v.videoWidth / v.videoHeight, W = 384, H = 216; let dw = W, dh = W / ar; if (dh > H) { dh = H; dw = H * ar; }
     x.fillStyle = '#000'; x.fillRect(0, 0, W, H); x.drawImage(v, (W - dw) / 2, (H - dh) / 2, dw, dh); try { socket.emit('liveThumb', c.toDataURL('image/jpeg', 0.72)); } catch {} };
   setTimeout(snap, 1500); thumbT = setInterval(snap, 10000);
 }
@@ -18906,14 +18906,14 @@ const goQOk = q => !!GO_Q[q] && (!q.startsWith('4k') || go4kOk());
 const GO_Q = {}; for (const [rk, [w, h, lb, br]] of Object.entries(GO_RES)) for (const f of [15, 30, 60]) GO_Q[rk + f] = [w, h, f, br[f], lb, f + ' FPS'];
 const goSplit = q => { const m = /^(720p|1080p|src|4k)(15|30|60)$/.exec(q || '') || [, '1080p', '30']; return [m[1], +m[2]]; };
 let goOpts = { q: '1080p30', audio: true, motion: true }; try { goOpts = { ...goOpts, ...JSON.parse(store.get('kanka-golive') || '{}') }; } catch {} if (!GO_Q[goOpts.q]) goOpts.q = '1080p30';
-let sendStats = null, goCur = null, screenAudio = null, watching = null, autoWatch = null;
+let sendStats = null, goCur = null, screenAudio = null, watching = null, autoWatch = null, holdTrack = null;
 const watchers = new Set();
 const mediaState = () => ({ cam: videoKind === 'cam', screen: videoKind === 'screen', streamId: videoStream?.id || null, viewers: watchers.size, q: videoKind === 'screen' ? goCur?.q : null, audio: !!screenAudio });
 const sendMedia = () => myVoice && socket.emit('media', mediaState());
 function feedPeer(sid) {
   const pc = peers[sid]; if (!pc || sid.startsWith('~')) return; // botlara görüntü gitmez
   const share = !!videoStream && (videoKind === 'cam' || watchers.has(sid));
-  const vt = share ? videoStream.getVideoTracks()[0] : null, at = share && videoKind === 'screen' ? screenAudio : null;
+  const vt = share ? (videoKind === 'screen' && holdTrack || videoStream.getVideoTracks()[0]) : null, at = share && videoKind === 'screen' ? screenAudio : null;
   if (pc._vsender) pc._vsender.replaceTrack(vt).catch(() => {}); else if (vt) pc._vsender = pc.addTrack(vt, videoStream);
   if (pc._ssender) pc._ssender.replaceTrack(at).catch(() => {}); else if (at) pc._ssender = pc.addTrack(at, videoStream);
   if (vt) { preferHwCodec(pc); tuneSender(pc); }
@@ -19062,7 +19062,7 @@ async function goLive(o, sourceId) {
   try {
     if (sourceId?.startsWith('cam:')) stream = await navigator.mediaDevices.getUserMedia({ video: { deviceId: { exact: sourceId.slice(4) }, width: { ideal: w }, height: { ideal: h }, frameRate: { ideal: fps } }, audio: o.audio ? { deviceId: undefined, echoCancellation: false, noiseSuppression: false, autoGainControl: false } : false });
     else {
-    if (sourceId && window.kankaDesktop?.pickSource) await window.kankaDesktop.pickSource(sourceId, o.audio);
+    if (sourceId && window.kankaDesktop?.pickSource) await window.kankaDesktop.pickSource(sourceId, o.audio, 'auto');
     stream = await navigator.mediaDevices.getDisplayMedia({
       video: { width: { ideal: w, max: w }, height: { ideal: h, max: h }, frameRate: { ideal: fps, max: fps }, cursor: 'always' }, // fare imleci yayında hep görünsün
       audio: o.audio ? { echoCancellation: false, noiseSuppression: false, autoGainControl: false, restrictOwnAudio: true, suppressLocalAudioPlayback: false } : false,
@@ -19077,6 +19077,7 @@ async function goLive(o, sourceId) {
   videoStream = stream; videoKind = 'screen'; goCur = o; screenAudio = stream.getAudioTracks()[0] || null; watchers.clear();
   try { if (screenAudio) screenAudio.contentHint = 'music'; } catch {} // konuşma işleme yok, müzik gibi kodlansın
   track.onended = () => { if (videoStream === stream) stopVideo(); };
+  gcStart(sourceId, stream);
   feedAll(); sendMedia(); updateVoiceBtns(); renderStage(); thumbLoop(true); blackWatchSend();
   playSound('live');
   toast(`Yayındasın · ${GO_Q[o.q][4]} ${GO_Q[o.q][5]}${o.audio && !screenAudio ? '<br><small>Ses paylaşılamadı, sadece görüntü gidiyor.</small>' : ''}`);
@@ -19118,6 +19119,7 @@ function blackWatchSend() {
 // Yayını durdurmadan kaynağı tüm ekrana çevir (izleyenler kopmaz)
 async function swapToScreen() {
   if (videoKind !== 'screen' || !goCur) return;
+  if (gc.src && window.kankaDesktop?.onGameCap) return gcSwap('monitor', true);
   let id = null;
   if (window.kankaDesktop?.sources) {
     let screens = []; try { screens = (await window.kankaDesktop.sources()).filter(x => x.screen); } catch {}
@@ -19158,7 +19160,76 @@ function bwRecvSync() {
     else if (!dark && cur) cur.remove();
   }, 2000);
 }
+// ---- Tam ekran oyun yakalama (masaüstü uygulaması) ----
+// Oyun penceresi paylaşılırken uygulama oyunu izler: oyun tam ekrandaysa oyunun ekranı yakalanır (pencere yakalama siyah veriyor),
+// oyun alta alınınca / başka pencere üstüne gelince yayın duraklar (masaüstü, bildirimler, başka uygulamalar yayına gitmez),
+// oyun pencereye alınınca pencere yakalamaya dönülür. İzleyenler hiçbir geçişte kopmaz.
+const gc = { src: null, mode: null, hold: false, t: 0, busy: false, st: null, ph: null };
+function gcStart(sourceId, stream) {
+  gcStop(true);
+  if (!window.kankaDesktop?.onGameCap || !/^window:/.test(sourceId || '')) { try { window.kankaDesktop?.gameCapStop?.(); } catch {} return; }
+  gc.src = sourceId; gc.mode = stream.getVideoTracks()[0]?.getSettings?.().displaySurface === 'monitor' ? 'monitor' : 'window';
+  window.kankaDesktop.onGameCap(gcState);
+  if (gc.mode === 'monitor') toast('Oyun tam ekranda: oyunun ekranı paylaşılıyor. Oyunu alta alınca yayın kendiliğinden duraklar, masaüstün görünmez.', null, true);
+}
+function gcStop(keepWatch) {
+  clearTimeout(gc.t); gc.t = 0; gcHold(false); gc.src = null; gc.mode = null; gc.st = null;
+  if (!keepWatch) try { window.kankaDesktop?.gameCapStop?.(); } catch {}
+}
+function gcState(st) {
+  if (videoKind !== 'screen' || !gc.src) return;
+  gc.st = st;
+  if (st.gone) { if (gc.mode === 'monitor') gcHold(true, 'Oyun kapandı'); return; }
+  if (gc.mode === 'monitor') {
+    gcHold(!st.vis, 'Oyun alta alındı');
+    if (!st.full && st.win) { if (!gc.t) gc.t = setTimeout(() => { gc.t = 0; if (gc.st && !gc.st.full && gc.st.win && !gc.st.gone) gcSwap('window'); }, 2500); } // oyun pencere moduna geçti (simge durumu değil)
+    else { clearTimeout(gc.t); gc.t = 0; }
+  } else if (gc.mode === 'window') {
+    if (st.full && st.vis) { if (!gc.t) gc.t = setTimeout(() => { gc.t = 0; if (gc.st?.full && gc.st.vis) gcSwap('monitor'); }, 1200); } // tam ekrana geçti
+    else { clearTimeout(gc.t); gc.t = 0; }
+  }
+}
+// Duraklatma: izleyenlere "yayın duraklatıldı" görüntüsü gider, bilgisayar sesi de kesilir
+function gcPlaceholder(why) {
+  if (!gc.ph) { const c = document.createElement('canvas'); c.width = 1280; c.height = 720; gc.ph = { c, x: c.getContext('2d'), why: '' }; gc.ph.stream = c.captureStream(2); }
+  gc.ph.why = why; const { x } = gc.ph;
+  const draw = () => { x.fillStyle = '#0b0b0d'; x.fillRect(0, 0, 1280, 720); x.fillStyle = '#d4ff00'; x.font = '900 46px system-ui, sans-serif'; x.textAlign = 'center';
+    x.fillText('Yayın kısa bir süre duraklatıldı', 640, 340); x.fillStyle = '#a1a1aa'; x.font = '700 28px system-ui, sans-serif'; x.fillText(gc.ph.why + ' · oyuna dönünce devam eder', 640, 396); };
+  draw(); clearInterval(gc.ph.iv); gc.ph.iv = setInterval(draw, 500);
+  return gc.ph.stream.getVideoTracks()[0];
+}
+function gcHold(on, why = '') {
+  on = !!on && videoKind === 'screen';
+  if (on === gc.hold && (!on || gc.ph?.why === why)) return;
+  gc.hold = on; holdTrack = on ? gcPlaceholder(why) : null;
+  if (!on && gc.ph) clearInterval(gc.ph.iv);
+  if (screenAudio) screenAudio.enabled = !on;
+  feedAll();
+}
+// Yakalamayı değiştir: 'monitor' (oyunun ekranı) ya da 'window' (oyun penceresi). Yayın durmaz, izleyenler kopmaz.
+async function gcSwap(mode, manual) {
+  if (videoKind !== 'screen' || !gc.src || gc.busy) return; gc.busy = true;
+  const o = goCur, [w, h, fps] = GO_Q[o.q]; let ns;
+  try {
+    await window.kankaDesktop.pickSource(gc.src, o.audio, mode === 'monitor' ? 'auto' : 'window');
+    ns = await navigator.mediaDevices.getDisplayMedia({ video: { width: { ideal: w, max: w }, height: { ideal: h, max: h }, frameRate: { ideal: fps, max: fps }, cursor: 'always' },
+      audio: o.audio ? { echoCancellation: false, noiseSuppression: false, autoGainControl: false, restrictOwnAudio: true, suppressLocalAudioPlayback: false } : false, systemAudio: o.audio ? 'include' : 'exclude', selfBrowserSurface: 'exclude' });
+  } catch { gc.busy = false; if (manual) toast('Ekran paylaşımına geçilemedi'); return; }
+  gc.busy = false;
+  if (videoKind !== 'screen' || !gc.src) { ns.getTracks().forEach(t => t.stop()); return; }
+  const got = ns.getVideoTracks()[0]?.getSettings?.().displaySurface === 'monitor' ? 'monitor' : 'window';
+  if (got !== mode && !manual && got === gc.mode) { ns.getTracks().forEach(t => t.stop()); return; } // yardımcı başka karar verdi: değişiklik yok
+  const old = videoStream, nt = ns.getVideoTracks()[0];
+  try { nt.contentHint = o.motion ? 'motion' : 'detail'; } catch {}
+  videoStream = ns; screenAudio = ns.getAudioTracks()[0] || null; try { if (screenAudio) { screenAudio.contentHint = 'music'; screenAudio.enabled = !gc.hold; } } catch {}
+  nt.onended = () => { if (videoStream === ns) stopVideo(); };
+  gc.mode = got; feedAll(); old?.getTracks().forEach(t => t.stop());
+  sendMedia(); renderStage(); thumbLoop(true); blackWatchSend();
+  if (got === 'monitor') { gcState(gc.st || { full: true, vis: true }); toast('Oyun tam ekrana geçti: oyunun ekranı paylaşılıyor. Oyunu alta alınca yayın duraklar.'); }
+  else { gcHold(false); toast('Oyun pencere modunda: oyun penceresi paylaşılıyor.'); }
+}
 function stopVideo(silent) {
+  gcStop(!!silent); // sessiz durdurma yeni yayına geçiş içindir: oyun izleyicisi yeni yayında kullanılır
   bwSendStop?.(); bwSendStop = null; $('#bw-send')?.remove();
   if (videoStream && !silent) playSound(videoKind === 'screen' ? 'liveEnd' : 'camOff');
   videoStream?.getTracks().forEach(t => t.stop());

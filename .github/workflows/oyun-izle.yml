@@ -1,0 +1,15 @@
+# Masaüstü: tam ekran oyun izleyicisi (desktop/oyun-izle.cs) Windows'ta derleniyor ve doğru durum veriyor mu
+name: Oyun izleyici testi (Windows)
+on:
+  push:
+    branches: ['oyun/**']
+  workflow_dispatch:
+jobs:
+  test:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node test/oyun-izle-test.js
