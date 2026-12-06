@@ -20829,6 +20829,7 @@ socket.on('watch', ({ channelId, state }) => {
 // Paneli kapatan dinlemeyi bırakır (gizli oynatıcıda çalmak yok). Spotify için sadece kullanıcının Jam bağlantısı paylaşılır.
 var DN = { d: null, off: 0, yt: null, gizli: false, acik: false, userPaused: false, durSent: null, t: 0, hata: null };
 function dnCalar() { return !!(DN.d && DN.d.cur); }
+const dnKim = x => x.icin ? `${dn(x.icin)} istedi · ${dn(x.by)}` : `${dn(x.by)} ekledi`; // bot eklediyse kimin isteği
 const dnSes = () => { const v = +store.get('kanka-dinle-ses'); return Number.isFinite(v) && store.get('kanka-dinle-ses') !== null ? v : 40; };
 const dnPos = () => { const c = DN.d?.cur; if (!c) return 0; return c.paused ? c.pos : (Date.now() + DN.off - c.start) / 1000; };
 function dnYetkili() { const f = vch(); return !!f && (f.s.owner === S.me || perm(f.s, 'voiceMove') || perm(f.s, 'manageChannels')); }
@@ -20880,9 +20881,9 @@ function dnRender() {
   document.querySelectorAll('.vv-muz, #vd-muz, #vmuz').forEach(b => b.classList.toggle('on', !!c));
   if (!show) return;
   el.classList.toggle('bos', !c); el.querySelector('.dn-vid').hidden = !c;
-  const yet = dnYetkili(), mine = c && c.by === S.me;
+  const yet = dnYetkili(), mine = c && (c.by === S.me || c.icin === S.me);
   el.querySelector('.dn-t').textContent = c ? c.t : 'Birlikte dinle';
-  el.querySelector('.dn-s').textContent = c ? `${dn(c.by)} ekledi${c.kanal ? ' · ' + c.kanal : ''}${c.paused ? ' · durduruldu' : ''}${DN.hata ? ' · ' + DN.hata : ''}` : 'Odadakilerle aynı anda dinle: YouTube linki ekle';
+  el.querySelector('.dn-s').textContent = c ? `${dnKim(c)}${c.kanal ? ' · ' + c.kanal : ''}${c.paused ? ' · durduruldu' : ''}${DN.hata ? ' · ' + DN.hata : ''}` : 'Odadakilerle aynı anda dinle: YouTube linki ekle';
   el.querySelector('.dn-pr').hidden = !c; el.querySelector('.dn-btns').hidden = !c;
   if (c) {
     const atla = el.querySelector('[data-dn="atla"]'), oy = d.oy || [];
@@ -20891,7 +20892,7 @@ function dnRender() {
     el.querySelector('[data-dn="sira"] span').textContent = d.q.length ? `Sıra ${d.q.length}` : 'Sıra';
   }
   el.querySelector('.dn-q').hidden = !(DN.acik || !c);
-  el.querySelector('.dn-list').innerHTML = d?.q?.length ? d.q.map((x, i) => `<div class="dn-it"><span class="n">${i + 1}</span><div><b>${esc(x.t)}</b><small>${esc(dn(x.by))}</small></div>${x.by === S.me || yet ? `<button type="button" data-dn="sil" data-id="${esc(x.id)}" title="Sıradan çıkar" aria-label="Sıradan çıkar">${ic('x')}</button>` : ''}</div>`).join('') : `<p class="dn-bos">${c ? 'Sırada şarkı yok. Sen ekle.' : 'Henüz çalan yok. İlk şarkıyı sen ekle.'}</p>`;
+  el.querySelector('.dn-list').innerHTML = d?.q?.length ? d.q.map((x, i) => `<div class="dn-it"><span class="n">${i + 1}</span><div><b>${esc(x.t)}</b><small>${esc(dnKim(x))}</small></div>${x.by === S.me || x.icin === S.me || yet ? `<button type="button" data-dn="sil" data-id="${esc(x.id)}" title="Sıradan çıkar" aria-label="Sıradan çıkar">${ic('x')}</button>` : ''}</div>`).join('') : `<p class="dn-bos">${c ? 'Sırada şarkı yok. Sen ekle.' : 'Henüz çalan yok. İlk şarkıyı sen ekle.'}</p>`;
   const j = d?.jam, jam = el.querySelector('.dn-jam');
   const jamSig = j ? 'j' + j.url + j.by : 'yok';
   if (jam.dataset.sig !== jamSig) { jam.dataset.sig = jamSig;
@@ -20917,7 +20918,7 @@ async function dnSync() {
     DN.yt = new YT.Player('dn-yt', { width: '100%', height: '100%', videoId: c.vid, playerVars: { autoplay: 1, rel: 0, playsinline: 1, start: Math.max(0, Math.floor(dnPos())) },
       events: { onReady: e => { try { e.target.setVolume(dnSes()); } catch {} dnApply(); },
         onStateChange: dnState, onAutoplayBlocked: () => { const b = $('#dinle .dn-tap'); if (b) b.hidden = false; },
-        onError: e => { DN.hata = 'bu video oynatılamıyor'; dnRender(); if (DN.d?.cur && (DN.d.cur.by === S.me || dnYetkili())) socket.emit('dinleAtla', { ch: myVoice }, () => {}); } } });
+        onError: e => { DN.hata = 'bu video oynatılamıyor'; dnRender(); if (DN.d?.cur && (DN.d.cur.by === S.me || DN.d.cur.icin === S.me || dnYetkili())) socket.emit('dinleAtla', { ch: myVoice }, () => {}); } } });
     return;
   }
   dnApply();

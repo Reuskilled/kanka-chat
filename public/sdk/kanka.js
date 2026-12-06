@@ -6,7 +6,7 @@
 //   bot.komut('zar', { aciklama: 'Zar at' }, k => k.cevapla(`🎲 ${1 + Math.floor(Math.random() * 6)}`));
 //   bot.baglan();
 'use strict';
-const SURUM = '1.10.0';
+const SURUM = '1.11.0';
 const EventEmitter = require('events');
 
 class KankaHata extends Error { constructor(mesaj, durum, veri) { super(mesaj); this.name = 'KankaHata'; this.durum = durum; this.veri = veri; } }
@@ -177,6 +177,21 @@ class Kanka extends EventEmitter {
   yasakla(sunucu, kisi, sebep = '') { return this.api('PUT', `/sunucular/${sunucu}/yasaklar/${encodeURIComponent(kisi)}`, { sebep }); }
   yasakKaldir(sunucu, kisi) { return this.api('DELETE', `/sunucular/${sunucu}/yasaklar/${encodeURIComponent(kisi)}`); }
   yasaklar(sunucu) { return this.api('GET', `/sunucular/${sunucu}/yasaklar`).then(r => r.yasaklar); }
+  // ---------- Birlikte dinle (telifsiz müzik) ----------
+  /**
+   * Bot ses çalmaz: sesli odanın ortak sırasına YouTube linki ekler, odadaki herkes kendi YouTube oynatıcısında dinler.
+   * Telif derdi yok, ffmpeg gerekmez. Botun odada "apps" (Uygulamalar) izni olmalı.
+   *   bot.komut('cal', async k => { const r = await bot.dinleEkle(k.kullanici.sesliOda, k.secenek('link'), { icin: k.kullanici.ad }); k.cevapla(`Sıraya eklendi: ${r.t}`); });
+   *   bot.on('dinle', d => ...)   // sıra değişince (niyetlerde 'ses' olmalı): { oda, sunucu, calan, sira, jam }
+   * Atla/durdur: botun eklediği şarkılar ya da botta "Seste taşı" / "Odaları yönet" izni varsa hepsi.
+   */
+  dinle(oda) { return this.api('GET', `/odalar/${oda}/dinle`); }
+  dinleEkle(oda, link, { icin } = {}) { return this.api('POST', `/odalar/${oda}/dinle`, { link, icin }); }
+  dinleAtla(oda) { return this.api('POST', `/odalar/${oda}/dinle/atla`, {}); }
+  dinleDurdur(oda) { return this.api('POST', `/odalar/${oda}/dinle/durdur`, {}); }
+  dinleDevam(oda) { return this.api('POST', `/odalar/${oda}/dinle/devam`, {}); }
+  dinleSil(oda, sarkiId) { return this.api('DELETE', `/odalar/${oda}/dinle/sira/${sarkiId}`); }
+
   // ---------- Ses (müzik botu vb.) ----------
   /**
    * Sesli odaya gir. Ses bottan kullanıcılara doğrudan gider (WebRTC); bilgisayarında ffmpeg ve `npm i werift` gerekir.
@@ -327,6 +342,7 @@ class Kanka extends EventEmitter {
     if (t === 'TEPKI_EKLENDI') return this.emit('tepki', d);
     if (t === 'TEPKI_KALDIRILDI') return this.emit('tepkiKaldirildi', d);
     if (t === 'SES_DURUMU') return this.emit('sesDurumu', d);
+    if (t === 'DINLE_GUNCELLENDI') return this.emit('dinle', d);
     if (t === 'ENERGY_GONDERILDI' || t === 'ENERGY_GERI_CEKILDI') { const x = { ...d, tur: t === 'ENERGY_GONDERILDI' ? 'gonderildi' : 'geriCekildi' }; this.emit('energy', x); return this.emit(t === 'ENERGY_GONDERILDI' ? 'energyGonderildi' : 'energyGeriCekildi', x); }
     if (t === 'SUNUCUYA_EKLENDI') { this.sunucular.set(d.id, d); return this.emit('sunucuyaEklendi', d); }
     if (t === 'SUNUCUDAN_CIKARILDI') { this.sunucular.delete(d.id); return this.emit('sunucudanCikarildi', d); }

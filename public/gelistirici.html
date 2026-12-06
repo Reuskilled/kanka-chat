@@ -410,7 +410,7 @@
         <li>Botunun yaptığından sen sorumlusun. Bot üzerinden para toplamak, premium satmak ve bahis/çekiliş yasak. Ayrıntılar: <a href="/kosullar">Kullanım Şartları, bölüm 6</a>.</li>
       </ul>
     </div>
-    <div class="toc"><a href="#baslangic">1. Başlangıç</a><a href="#ekleme">Sunucuya ekletme</a><a href="#komutlar">2. Komutlar</a><a href="#bilesenler">3. Butonlar &amp; Menüler</a><a href="#secici">Üye seçici</a><a href="#gizli">Gizli mesaj</a><a href="#yetki">Yetki kontrolü</a><a href="#muzik">Sesli oda / müzik</a><a href="#kartlar">4. Kartlar</a><a href="#formlar">5. Formlar</a><a href="#olaylar">6. Olaylar</a><a href="#durum">Durum</a><a href="#kutuphane">Kütüphane rehberi</a><a href="#rest">7. REST API</a><a href="#gateway">8. Gateway</a><a href="#http">9. HTTP Etkileşimleri</a><a href="#sinirlar">10. Sınırlar</a></div>
+    <div class="toc"><a href="#baslangic">1. Başlangıç</a><a href="#ekleme">Sunucuya ekletme</a><a href="#komutlar">2. Komutlar</a><a href="#bilesenler">3. Butonlar &amp; Menüler</a><a href="#secici">Üye seçici</a><a href="#gizli">Gizli mesaj</a><a href="#yetki">Yetki kontrolü</a><a href="#muzik">Sesli oda / müzik</a><a href="#dinle">Birlikte dinle</a><a href="#kartlar">4. Kartlar</a><a href="#formlar">5. Formlar</a><a href="#olaylar">6. Olaylar</a><a href="#durum">Durum</a><a href="#kutuphane">Kütüphane rehberi</a><a href="#rest">7. REST API</a><a href="#gateway">8. Gateway</a><a href="#http">9. HTTP Etkileşimleri</a><a href="#sinirlar">10. Sınırlar</a></div>
 
     <h2 id="baslangic">1. Beş dakikada ilk bot</h2>
     <ol>
@@ -583,6 +583,38 @@ await bot.sesten_ayril()</pre>
       <li>Yetkililer botu da diğer üyeler gibi sesten çıkarabilir, taşıyabilir ve susturabilir. Susturulunca ses gitmez (<code>susturma</code> olayı gelir).</li>
       <li>Bağlantı koparsa bot sesten düşer; kanka.js ve kanka.py yeniden bağlanınca odaya kendiliğinden döner ve çalmaya devam eder.</li>
       <li>Ses her dinleyiciye ayrı gönderildiği için kalabalık odalarda botun internet yükü artar (dinleyici başına yaklaşık 100 kbps).</li></ul>
+
+    <h3 id="dinle">Birlikte dinle: telifsiz müzik botu</h3>
+    <p>Müzik botu yazıyorsan önerilen yol bu. Bot ses <b>çalmaz</b>: sesli odanın ortak sırasına YouTube (ya da YouTube Music) linki ekler, odadaki herkes Kanka'nın içindeki resmi YouTube oynatıcısıyla aynı anda dinler. ffmpeg ve ses kütüphanesi gerekmez, botun interneti yorulmaz.</p>
+    <div class="note">YouTube'dan sesi indirip sesli odaya çalmak YouTube'un kurallarına aykırı; Discord'daki büyük müzik botları (Groovy, Rythm) bu yüzden kapandı. Birlikte dinle'de video herkesin kendi oynatıcısında açılır, botun bir şey indirmesi gerekmez.</div>
+<pre data-g="dinle" data-t="js">bot.komut('cal', async k => {
+  const oda = k.kullanici.sesliOda;       // komutu yazanın bu sunucuda bulunduğu sesli oda
+  if (!oda) return k.gizliCevapla('Önce bir sesli odaya gir');
+  const r = await bot.dinleEkle(oda, k.secenek('link'), { icin: k.kullanici.ad });
+  k.cevapla(r.sira ? `Sıraya eklendi (${r.sira}.): ${r.t}` : `Şimdi çalıyor: ${r.t}`);
+});
+bot.komut('gec', async k => k.cevapla((await bot.dinleAtla(k.kullanici.sesliOda)).atlandi ? 'Geçildi ⏭' : 'Oyun kaydedildi'));
+const d = await bot.dinle(odaId);       // { calan, sira, oy, gerek, dinleyenler, jam }
+await bot.dinleDurdur(odaId); await bot.dinleDevam(odaId); await bot.dinleSil(odaId, sarkiId);
+bot.on('dinle', d => console.log(d.oda, d.calan?.baslik));   // sıra değişince (niyetlerde 'ses')</pre>
+<pre data-g="dinle" data-t="py" hidden>@bot.komut("cal")
+async def cal(k):
+    oda = k.kullanici.get("sesliOda")
+    if not oda: return await k.gizli_cevapla("Önce bir sesli odaya gir")
+    r = await bot.dinle_ekle(oda, k.secenek("link"), icin=k.kullanici["ad"])
+    await k.cevapla(f"Şimdi çalıyor: {r['t']}" if not r["sira"] else f"Sıraya eklendi ({r['sira']}.): {r['t']}")
+
+d = await bot.dinle(oda_id)              # calan, sira, oy, gerek, dinleyenler, jam
+await bot.dinle_atla(oda_id); await bot.dinle_durdur(oda_id); await bot.dinle_devam(oda_id)
+
+@bot.olay("dinle")                       # niyetlerde "ses" olmalı
+async def degisti(d): print(d["oda"], d["calan"] and d["calan"]["baslik"])</pre>
+    <ul><li>Botun o sesli odada <code>apps</code> (Uygulamalar) izni olmalı; odada en az bir kişi olmalı. Bot sese girmek zorunda değil.</li>
+      <li>Komut ve butonlarda <code>kullanici.sesliOda</code>: kişinin o sunucuda bulunduğu sesli odanın id'si (seste değilse <code>null</code>).</li>
+      <li><code>icin</code>: botun kimin isteğiyle eklediği. Kişi odadaysa sırada "Mert istedi · BotAdı" görünür ve o kişi şarkıyı atlayıp durdurabilir.</li>
+      <li>Atla / durdur / sıradan çıkar: botun eklediği şarkılar her zaman; başkalarınınki için botta <b>Seste taşı</b> ya da <b>Odaları yönet</b> izni olmalı. Yoksa atla, oy olarak sayılır.</li>
+      <li>Sırada en fazla 50 şarkı, kişi başına 10; bot dakikada en fazla 30 şarkı ekler. Sahibinin başka uygulamalarda oynatılmasını kapattığı videolar eklenemez.</li>
+      <li>REST: <code>GET/POST /odalar/:id/dinle</code> (<code>{ link, icin }</code>), <code>POST /odalar/:id/dinle/atla</code>, <code>/durdur</code>, <code>/devam</code>, <code>DELETE /odalar/:id/dinle/sira/:sarkiId</code>. Gateway olayı: <code>DINLE_GUNCELLENDI</code> <code>{ oda, sunucu, calan, sira, jam }</code>.</li></ul>
 
     <h2 id="olaylar">6. Olaylar</h2>
     <p>Bağlanırken hangi olayları istediğini <b>niyetler</b> ile söylersin: <code>new Kanka({ token, niyetler: ['mesajlar', 'uyeler'] })</code>.</p>

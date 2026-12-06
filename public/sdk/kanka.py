@@ -15,7 +15,7 @@ import asyncio, time, random, hashlib, hmac, json, re, os
 from urllib.parse import quote
 import aiohttp
 
-SURUM = "1.10.0"
+SURUM = "1.11.0"
 
 
 class KankaHata(Exception):
@@ -351,6 +351,16 @@ class Bot:
         if self._ws is None or self._ws.closed: return False
         try: await self._ws.send_json(veri); return True
         except Exception: return False
+    # ---------- Birlikte dinle (telifsiz müzik) ----------
+    # Bot ses çalmaz: sesli odanın ortak sırasına YouTube linki ekler, odadaki herkes kendi YouTube oynatıcısında dinler.
+    # Telif derdi yok, ffmpeg gerekmez. Botun odada "apps" (Uygulamalar) izni olmalı. Sıra değişince "dinle" olayı (niyetlerde "ses").
+    async def dinle(self, oda): return await self.api("GET", f"/odalar/{oda}/dinle")
+    async def dinle_ekle(self, oda, link, icin=None): return await self.api("POST", f"/odalar/{oda}/dinle", {"link": link, "icin": icin})
+    async def dinle_atla(self, oda): return await self.api("POST", f"/odalar/{oda}/dinle/atla", {})
+    async def dinle_durdur(self, oda): return await self.api("POST", f"/odalar/{oda}/dinle/durdur", {})
+    async def dinle_devam(self, oda): return await self.api("POST", f"/odalar/{oda}/dinle/devam", {})
+    async def dinle_sil(self, oda, sarki_id): return await self.api("DELETE", f"/odalar/{oda}/dinle/sira/{sarki_id}")
+
     async def sesli_odaya_katil(self, oda):
         """Sesli odaya gir. Ses bottan kullanıcılara doğrudan gider (WebRTC). Gerekenler: pip install aiortc ve bilgisayarda ffmpeg.
             ses = await bot.sesli_odaya_katil(oda_id)
@@ -539,7 +549,7 @@ class Bot:
         if t == "DEVAM_EDILDI":
             for c in list(self._sesler.values()):
                 if c.oda: await self._gonder({"op": 4, "d": {"oda": c.oda}})
-        adlar = {"MESAJ_DUZENLENDI": "mesaj_duzenlendi", "MESAJ_SILINDI": "mesaj_silindi", "TEPKI_EKLENDI": "tepki", "TEPKI_KALDIRILDI": "tepki_kaldirildi", "SUNUCUYA_EKLENDI": "sunucuya_eklendi", "SUNUCUDAN_CIKARILDI": "sunucudan_cikarildi", "ODA_OLUSTU": "oda_olustu", "ODA_GUNCELLENDI": "oda_guncellendi", "ODA_SILINDI": "oda_silindi", "ROL_OLUSTU": "rol_olustu", "ROL_GUNCELLENDI": "rol_guncellendi", "ROL_SILINDI": "rol_silindi", "SES_DURUMU": "ses_durumu", "ENERGY_GONDERILDI": "energy_gonderildi", "ENERGY_GERI_CEKILDI": "energy_geri_cekildi"}
+        adlar = {"DINLE_GUNCELLENDI": "dinle", "MESAJ_DUZENLENDI": "mesaj_duzenlendi", "MESAJ_SILINDI": "mesaj_silindi", "TEPKI_EKLENDI": "tepki", "TEPKI_KALDIRILDI": "tepki_kaldirildi", "SUNUCUYA_EKLENDI": "sunucuya_eklendi", "SUNUCUDAN_CIKARILDI": "sunucudan_cikarildi", "ODA_OLUSTU": "oda_olustu", "ODA_GUNCELLENDI": "oda_guncellendi", "ODA_SILINDI": "oda_silindi", "ROL_OLUSTU": "rol_olustu", "ROL_GUNCELLENDI": "rol_guncellendi", "ROL_SILINDI": "rol_silindi", "SES_DURUMU": "ses_durumu", "ENERGY_GONDERILDI": "energy_gonderildi", "ENERGY_GERI_CEKILDI": "energy_geri_cekildi"}
         if t == "MESAJ_GELDI":
             if d.get("yazar") and self.ben and d["yazar"]["ad"] == self.ben["ad"]: return
             m = Mesaj(self, d)
