@@ -20907,10 +20907,12 @@ function dnEl() {
 // Sohbette /çal (/play) şarkı adı ya da link: sesli odadaki ortak sıraya ekler
 function dnKomut(q) {
   if (!myVoice) return toast('Önce bir sesli odaya gir');
+  { const f = vch(), dm = myVoice.startsWith('call:') ? myVoice.slice(5) : null; // komut sadece seste olduğun sunucunun (ya da aradığın DM'in) sohbetinde
+    if (dm ? S.channel?.id !== dm : !f || S.view !== 'server' || S.server?.id !== f.s.id) return toast(f ? `/çal'ı seste olduğun sunucunun (${f.s.name}) sohbetinde kullan` : "/çal'ı aramadaki sohbette kullan"); }
   if (!q) return dnAc();
   if (!S.ytAra && !/^https?:\/\/|^[\w-]{11}$/.test(q)) return toast('İsimle arama henüz açık değil. YouTube linki yapıştır: /çal https://youtu.be/…');
   if (!dnEkleyebilir()) return toast('Bu odada şarkı ekleme iznin yok');
-  socket.emit('dinleEkle', { ch: myVoice, q, from: S.view === 'server' ? S.channel?.id : null }, r => { if (r?.error) return toast(r.error);
+  socket.emit('dinleEkle', { ch: myVoice, q, from: S.channel?.id || null }, r => { if (r?.error) return toast(r.error);
     DN.gizli = false; dnRender(); dnSync(); toast(`${dnCalar() && DN.d.cur?.t !== r.t ? 'Sıraya eklendi' : 'Çalıyor'}: ${esc(r.t || '')}`); });
 }
 function dnAc() {
