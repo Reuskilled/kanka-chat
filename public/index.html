@@ -19020,7 +19020,7 @@ async function showGoLive() {
   const start = id => { goOpts = o; store.set('kanka-golive', JSON.stringify(o)); closeModal(); goLive(o, id); };
   const card = (id, name, thumb, icon) => `<button class="gl-card" data-src="${esc(id)}">${thumb ? `<img src="${thumb}" alt="">` : `<div class="gl-ph">${ic(icon)}</div>`}<span>${icon && !thumb ? '' : ''}${esc(name)}</span></button>`;
   const body = () => {
-    if (tab === 'apps') { const l = sources.filter(x => !x.screen); return l.length ? `<div class="gl-grid">${l.map(x => `<button class="gl-card" data-src="${esc(x.id)}"><img src="${x.thumb}" alt=""><span>${x.icon ? `<img class="ico" src="${x.icon}" alt="">` : ic('window')}${esc(x.name)}</span></button>`).join('')}</div><p class="hint" style="margin:8px 2px 0">Oyun <b>tam ekranda</b> açıksa pencere olarak paylaşınca yayında siyah görünebilir (Windows tam ekran oyunun görüntüsünü vermiyor). Oyunun görüntü ayarından <b>Kenarlıksız pencere</b> seç ya da <b>Tüm ekran</b> sekmesinden paylaş. Görüntü gelmezse Kanka sana haber verir.</p>` : '<p class="hint gl-empty">Paylaşılabilecek açık pencere yok.</p>'; }
+    if (tab === 'apps') { const l = sources.filter(x => !x.screen); return l.length ? `<div class="gl-grid">${l.map(x => `<button class="gl-card" data-src="${esc(x.id)}"><img src="${x.thumb}" alt=""><span>${x.icon ? `<img class="ico" src="${x.icon}" alt="">` : ic('window')}${esc(x.name)}</span></button>`).join('')}</div><p class="hint" style="margin:8px 2px 0">${window.kankaDesktop?.onGameCap ? 'Oyunu buradan seç: oyun <b>tam ekrandaysa</b> Kanka oyunun ekranını yakalar, pencere moduna alırsan pencereyi. Oyunu alta aldığında yayın kendiliğinden duraklar, masaüstün ve başka pencerelerin yayına gitmez.' : 'Oyun <b>tam ekranda</b> açıksa pencere olarak paylaşınca yayında siyah görünebilir (Windows tam ekran oyunun görüntüsünü vermiyor). Oyunun görüntü ayarından <b>Kenarlıksız pencere</b> seç ya da <b>Tüm ekran</b> sekmesinden paylaş. Kanka Chat\'i güncelleyince tam ekran oyunlar kendiliğinden yakalanır.'}</p>` : '<p class="hint gl-empty">Paylaşılabilecek açık pencere yok.</p>'; }
     if (tab === 'screens') return `<div class="gl-grid">${sources.filter(x => x.screen).map((x, i, arr) => `<button class="gl-card" data-src="${esc(x.id)}"><img src="${x.thumb}" alt=""><span>${ic('screen')}${arr.length > 1 ? `Ekran ${i + 1}` : 'Tüm ekran'}</span></button>`).join('')}</div>`;
     if (tab === 'devices') return cams.length ? `<div class="gl-grid">${cams.map((c, i) => `<button class="gl-card" data-cam="${esc(c.deviceId)}"><div class="gl-ph">${ic('video')}</div><span>${ic('video')}${esc(c.label || 'Kamera ' + (i + 1))}</span></button>`).join('')}</div>` : '<p class="hint gl-empty">Bağlı kamera ya da yakalama kartı yok.</p>';
     if (window.kankaDesktop) return `<div class="gl-web">${ic('download')}<b>Pencereleri burada görmek için uygulamayı güncelle</b><p class="hint">Bu seçici Kanka Chat 1.0.5 ile geliyor${deskVer ? `, sende ${esc(deskVer)} var` : ''}. ${srvVer && srvVer < '1.0.5' ? `<br><b>Sunucuda henüz ${esc(srvVer)} var, yeni sürüm VDS'ye inmemiş.</b> ` : srvVer ? `Sunucuda ${esc(srvVer)} hazır. ` : ''}${updReady ? 'Güncelleme indi, tek tıkla kurulur (uygulama yeniden açılır).' : 'Güncelleme arka planda iniyor, hazır olunca burada buton çıkacak. Beklemek istemezsen eski seçiciyle başlayabilirsin.'}</p>
@@ -19164,7 +19164,7 @@ function bwRecvSync() {
 // Oyun penceresi paylaşılırken uygulama oyunu izler: oyun tam ekrandaysa oyunun ekranı yakalanır (pencere yakalama siyah veriyor),
 // oyun alta alınınca / başka pencere üstüne gelince yayın duraklar (masaüstü, bildirimler, başka uygulamalar yayına gitmez),
 // oyun pencereye alınınca pencere yakalamaya dönülür. İzleyenler hiçbir geçişte kopmaz.
-const gc = { src: null, mode: null, hold: false, t: 0, busy: false, st: null, ph: null };
+const gc = { src: null, mode: null, hold: false, t: 0, busy: false, st: null, ph: null, manual: false };
 function gcStart(sourceId, stream) {
   gcStop(true);
   if (!window.kankaDesktop?.onGameCap || !/^window:/.test(sourceId || '')) { try { window.kankaDesktop?.gameCapStop?.(); } catch {} return; }
@@ -19173,13 +19173,14 @@ function gcStart(sourceId, stream) {
   if (gc.mode === 'monitor') toast('Oyun tam ekranda: oyunun ekranı paylaşılıyor. Oyunu alta alınca yayın kendiliğinden duraklar, masaüstün görünmez.', null, true);
 }
 function gcStop(keepWatch) {
-  clearTimeout(gc.t); gc.t = 0; gcHold(false); gc.src = null; gc.mode = null; gc.st = null;
+  clearTimeout(gc.t); gc.t = 0; gcHold(false); gc.src = null; gc.mode = null; gc.st = null; gc.manual = false;
   if (!keepWatch) try { window.kankaDesktop?.gameCapStop?.(); } catch {}
 }
 function gcState(st) {
   if (videoKind !== 'screen' || !gc.src) return;
   gc.st = st;
   if (st.gone) { if (gc.mode === 'monitor') gcHold(true, 'Oyun kapandı'); return; }
+  if (gc.mode === 'monitor' && gc.manual) { gcHold(!st.win, 'Oyun alta alındı'); return; } // tüm ekranı kendisi seçti: sadece oyun küçülünce duraklar
   if (gc.mode === 'monitor') {
     gcHold(!st.vis, 'Oyun alta alındı');
     if (!st.full && st.win) { if (!gc.t) gc.t = setTimeout(() => { gc.t = 0; if (gc.st && !gc.st.full && gc.st.win && !gc.st.gone) gcSwap('window'); }, 2500); } // oyun pencere moduna geçti (simge durumu değil)
@@ -19211,7 +19212,7 @@ async function gcSwap(mode, manual) {
   if (videoKind !== 'screen' || !gc.src || gc.busy) return; gc.busy = true;
   const o = goCur, [w, h, fps] = GO_Q[o.q]; let ns;
   try {
-    await window.kankaDesktop.pickSource(gc.src, o.audio, mode === 'monitor' ? 'auto' : 'window');
+    await window.kankaDesktop.pickSource(gc.src, o.audio, mode === 'monitor' ? (manual ? 'monitor' : 'auto') : 'window');
     ns = await navigator.mediaDevices.getDisplayMedia({ video: { width: { ideal: w, max: w }, height: { ideal: h, max: h }, frameRate: { ideal: fps, max: fps }, cursor: 'always' },
       audio: o.audio ? { echoCancellation: false, noiseSuppression: false, autoGainControl: false, restrictOwnAudio: true, suppressLocalAudioPlayback: false } : false, systemAudio: o.audio ? 'include' : 'exclude', selfBrowserSurface: 'exclude' });
   } catch { gc.busy = false; if (manual) toast('Ekran paylaşımına geçilemedi'); return; }
@@ -19223,7 +19224,7 @@ async function gcSwap(mode, manual) {
   try { nt.contentHint = o.motion ? 'motion' : 'detail'; } catch {}
   videoStream = ns; screenAudio = ns.getAudioTracks()[0] || null; try { if (screenAudio) { screenAudio.contentHint = 'music'; screenAudio.enabled = !gc.hold; } } catch {}
   nt.onended = () => { if (videoStream === ns) stopVideo(); };
-  gc.mode = got; feedAll(); old?.getTracks().forEach(t => t.stop());
+  gc.mode = got; gc.manual = !!manual && got === 'monitor'; feedAll(); old?.getTracks().forEach(t => t.stop());
   sendMedia(); renderStage(); thumbLoop(true); blackWatchSend();
   if (got === 'monitor') { gcState(gc.st || { full: true, vis: true }); toast('Oyun tam ekrana geçti: oyunun ekranı paylaşılıyor. Oyunu alta alınca yayın duraklar.'); }
   else { gcHold(false); toast('Oyun pencere modunda: oyun penceresi paylaşılıyor.'); }

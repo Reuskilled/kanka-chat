@@ -140,7 +140,7 @@ function createWindow() {
       // Oyun penceresi seçildiyse ve oyun tam ekrandaysa: Windows pencerenin görüntüsünü vermiyor (yayında siyah).
       // Onun yerine oyunun bulunduğu ekranı yakala; sayfa, oyun o ekranda görünmediği sürece yayını duraklatır.
       const hm = chosen && process.platform === 'win32' && chosen.mode !== 'window' && /^window:(\d+):/.exec(chosen.id);
-      if (hm) { try { const g = gameWatch(hm[1]); const st = g.st || await g.ready; if (st?.full) { const scr = screenFor(st.mon, sources); if (scr) s = scr; } } catch {} }
+      if (hm) { try { const g = gameWatch(hm[1]); const st = g.st || await g.ready; if (st?.mon && (st.full || chosen.mode === 'monitor')) { const scr = screenFor(st.mon, sources); if (scr) s = scr; } } catch {} }
       if (s) return cb(chosen.audio && process.platform === 'win32' ? { video: s, audio: 'loopback' } : { video: s });
       pickSource(sources, cb);
     }).catch(() => cb({}));
