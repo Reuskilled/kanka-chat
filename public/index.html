@@ -1244,6 +1244,8 @@
   .bpf-all svg { width: 14px; height: 14px; }
   .pf-dev { background: none; padding: 0; font: inherit; color: var(--accent); cursor: pointer; }
   .pf-dev:hover { text-decoration: underline; }
+  #suggest .sg-rol { margin-left: auto; font-size: 11px; font-weight: 800; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; }
+  #suggest .rdot { width: 12px; height: 12px; border-radius: 50%; flex: none; margin: 0 4px; }
   .loadmore { align-self: center; margin: 6px 0 10px; color: var(--muted); font-size: 12.5px; font-weight: 700; }
   /* Oda açılırken mesajların yerini tutan iskelet */
   .skel { display: flex; flex-direction: column; justify-content: flex-end; gap: 22px; flex: 1; min-height: 100%; padding: 8px 0 14px; overflow: hidden; pointer-events: none; }
@@ -7217,6 +7219,16 @@ function tsTag(n, st) {
   else txt = d.toLocaleString('tr-TR', o[st] || o.f);
   return `<time class="tstag" datetime="${d.toISOString()}" title="${esc(full)}">${esc(txt)}</time>`;
 }
+const reEsc = x => x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+function roleMentionFmt(h, codes) {
+  const rs = (S.server?.customRoles || []).filter(r => r.name && !r.managed).sort((a, b) => b.name.length - a.name.length);
+  if (!rs.length || !h.includes('@')) return h;
+  for (const r of rs) {
+    const en = esc(r.name); if (!h.includes('@' + en)) continue;
+    h = h.replace(new RegExp('@' + reEsc(en) + '(?![\\p{L}\\p{N}_])', 'gu'), () => `\u0000${codes.push(`<span class="mention role" style="color:${esc(r.color || 'inherit')}">@${en}</span>`) - 1}\u0000`);
+  }
+  return h;
+}
 function inlineFmt(t) {
   const codes = [];
   let h = esc(t)
@@ -7224,7 +7236,9 @@ function inlineFmt(t) {
     .replace(/`([^`\n]+)`/g, (_, c) => `\u0000${codes.push(`<code>${c}</code>`) - 1}\u0000`);
   h = h.replace(/@kanka\s?bot\b/gi, () => `\u0000${codes.push('<span class="mention bot">@Kanka Bot</span>') - 1}\u0000`);
   // link önce yer tutucuya alınır: içindeki @ad, _ , * ve # biçimlendirmeye girmesin
-  h = h.replace(/(https?:\/\/[^\s<]+)/g, u => `\u0000${codes.push(msgLinkChip(u) || `<a href="${u}" target="_blank" rel="noopener">${u}</a>`) - 1}\u0000`)
+  h = h.replace(/(https?:\/\/[^\s<]+)/g, u => `\u0000${codes.push(msgLinkChip(u) || `<a href="${u}" target="_blank" rel="noopener">${u}</a>`) - 1}\u0000`);
+  // Rol etiketi: boşluk ve emoji içeren rol adları da (en uzunu önce, "@Gölge Nova", "@✦ ASTRO ✦")
+  h = roleMentionFmt(h, codes)
     .replace(/@([\p{L}\p{N}_.-]+)/gu, (m, n) => mentionable(n) || /^(everyone|herkes)$/i.test(n) ? `<span class="mention${n === S.me || /^(everyone|herkes)$/i.test(n) ? ' me' : ''}"${mentionable(n) ? ` data-u="${n}" role="button" tabindex="0"` : ''}>@${n}</span>` : (S.server?.customRoles || []).find(r => r.name === n) ? `<span class="mention" style="color:${(S.server.customRoles.find(r => r.name === n)).color}">@${n}</span>` : m)
     .replace(/(^|[\s(\[*_~>.,!?;])#([^\s<#\u0000]+)/gu, (m, pre, tok) => { const c = chByName(tok); return c ? `${pre}<a class="chref" data-goch="${c.c.id}" data-gosv="${c.s.id}"${c.s.id !== S.server?.id || S.view !== 'server' ? ` title="${esc(c.s.name)}"` : ''}>#${c.t}</a>${tok.slice(c.t.length)}` : m; })
     .replace(/\*\*([^*\n]+)\*\*/g, '<b>$1</b>')
@@ -13606,7 +13620,7 @@ function renderSuggest() {
   }
   $('#suggest').innerHTML = suggCh
     ? sugg.map((n, i) => { const c = S.server?.channels.find(x => x.name === n); return `<button type="button" class="${i === suggI ? 'sel' : ''}" data-n="${esc(n)}"><span class="sgch">${c ? roomIcon(c) : '#'}</span>${esc(n)}</button>`; }).join('')
-    : sugg.map((n, i) => `<button type="button" class="${i === suggI ? 'sel' : ''}" data-n="${esc(n)}">${av(n)}${esc(n)}</button>`).join('');
+    : sugg.map((n, i) => { const r = n.startsWith('r:') && S.server?.customRoles?.find(x => x.id === n.slice(2)); return r ? `<button type="button" class="${i === suggI ? 'sel' : ''}" data-n="${esc(n)}"><span class="rdot" style="background:${esc(r.color || '#99a')}"></span>${esc(r.name)}<small class="sg-rol">rol</small></button>` : `<button type="button" class="${i === suggI ? 'sel' : ''}" data-n="${esc(n)}">${av(n)}${esc(n)}</button>`; }).join('');
   $('#cmdhint').style.display = 'none';
   $('#suggest').style.display = 'block';
   $('#suggest').querySelectorAll('button').forEach(b => b.onclick = () => { suggI = sugg.indexOf(b.dataset.n); pickSuggestion(); });
@@ -13614,7 +13628,7 @@ function renderSuggest() {
 function pickSuggestion() {
   if (!sugg.length) return false;
   if (suggCmd) { const inp = $('#input'), d = cmdDef(sugg[suggI]); inp.value = sugg[suggI] + (d?.[4]?.length ? ' ' : ''); inp.setSelectionRange(inp.value.length, inp.value.length); hideSuggest(); inp.focus(); cmdHint(); return true; }
-  const inp = $('#input'), pos = inp.selectionStart, before = suggCh ? inp.value.slice(0, pos).replace(/#[^\s#]*$/u, '#' + sugg[suggI] + ' ') : inp.value.slice(0, pos).replace(/@[\p{L}\p{N}_.-]*$/u, '@' + sugg[suggI] + ' ');
+  const inp = $('#input'), pos = inp.selectionStart, pk = sugg[suggI], rl = pk.startsWith('r:') && S.server?.customRoles?.find(x => x.id === pk.slice(2)), before = suggCh ? inp.value.slice(0, pos).replace(/#[^\s#]*$/u, '#' + pk + ' ') : inp.value.slice(0, pos).replace(/@[\p{L}\p{N}_.-]*$/u, () => '@' + (rl ? rl.name : pk) + ' ');
   inp.value = before + inp.value.slice(pos); inp.setSelectionRange(before.length, before.length);
   hideSuggest(); inp.focus(); return true;
 }
@@ -13652,6 +13666,12 @@ $('#input').addEventListener('input', () => {
   // herkese açık sunucuda üye listesi tutulmaz: herkes etiketlenebilir
   const pool = S.view === 'server' ? (S.server.public ? Object.keys(S.users).filter(n => n !== 'Claude') : S.server.members) : (S.channel?.group ? S.channel.members : S.channel?.with ? [S.channel.with] : []);
   sugg = pool.filter(n => n !== S.me && n.toLowerCase().startsWith(m[1].toLowerCase())).slice(0, 6); suggI = 0;
+  // roller: emoji/işaretler yok sayılır ("@ast" → "✦ ASTRO ✦"); etiketlenemeyen roller sadece @herkes yetkisi olana çıkar
+  if (S.view === 'server' && S.server) {
+    const sade = x => x.normalize('NFKD').toLocaleLowerCase('tr').replace(/[^\p{L}\p{N}]/gu, ''), q = sade(m[1]), mine = perm(S.server, 'mentionEveryone');
+    const rs = (S.server.customRoles || []).filter(r => !r.managed && (r.mentionable !== false || mine) && (!q || sade(r.name).includes(q))).slice(0, 4);
+    sugg = [...sugg.slice(0, 6 - Math.min(rs.length, 3)), ...rs.map(r => 'r:' + r.id)];
+  }
   renderSuggest();
 });
 const growInput = () => { const i = $('#input'); $('#compose').classList.toggle('has-text', !!i.value.trim()); i.style.height = 'auto'; i.style.height = Math.min(i.scrollHeight, innerHeight * .4) + 'px'; };
