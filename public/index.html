@@ -1457,6 +1457,14 @@
   .fs-ui .fs-top { position: absolute; top: 0; left: 0; right: 0; display: flex; justify-content: flex-end; gap: 8px; padding: 12px 14px 40px; background: linear-gradient(180deg, rgba(0,0,0,.45), transparent); }
   .fs-ui button { pointer-events: none; width: 42px; height: 42px; border: 1px solid rgba(255,255,255,.12); border-radius: 50%; display: grid; place-items: center; background: rgba(20,13,10,.7); color: #fff; backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); }
   #stage.vfs.vfsui .fs-ui button { pointer-events: auto; }
+  .fs-ui button[hidden] { display: none; }
+  .fs-ui .fs-top button.on { background: var(--accent); border-color: var(--accent); color: #1a0f0a; }
+  .fs-ui .fs-top { padding-top: max(12px, env(safe-area-inset-top)); padding-right: max(14px, env(safe-area-inset-right)); }
+  /* Sinema modu: yayın büyükken sunucu ve kanal listeleri de gizlenir, görüntü bütün pencereyi kaplar */
+  body.cinema #rail, body.cinema #side, body.cinema #mtabs { display: none !important; }
+  body.cinema #app { padding: 0 !important; gap: 0 !important; }
+  body.cinema #chat { border-radius: 0 !important; border: 0 !important; }
+  body.cinema.has-tb #app { padding-top: 34px !important; }
   .fs-ui button:hover { background: rgba(52,36,27,.92); }
   .fs-ui button .ic { width: 19px; height: 19px; }
   .fs-ui .fs-pill { position: absolute; left: 50%; bottom: calc(16px + env(safe-area-inset-bottom)); transform: translateX(-50%); display: flex; align-items: center; gap: 10px; padding: 8px; border-radius: 999px; background: rgba(20,13,10,.76); border: 1px solid rgba(255,255,255,.1); box-shadow: 0 14px 36px rgba(0,0,0,.5); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); }
@@ -4484,6 +4492,11 @@
     #vdock .vd-leave { background: #e5484d; color: #fff; } #vdock .vd-x { display: none; }
     body.vview #vdock { bottom: calc(14px + env(safe-area-inset-bottom)); left: 50%; right: auto; transform: translateX(-50%); padding: 8px 10px; gap: 10px; border-radius: 26px; }
     body.vview #vdock .vd-info { display: none; } body.vview #vdock .vd-x { display: grid; } body.vview #vdock .vd-b { width: min(52px, calc((100vw - 70px) / 8)); height: min(52px, calc((100vw - 70px) / 8)); } body.vview #vdock .vd-x.na { display: none; }
+    /* büyük yayında ses çubuğu görüntünün üstünü kapatmasın: dokununca görünür, 2-3 sn sonra kaybolur (yan çevirince yayının üçte birini örtüyordu) */
+    body.vview.vfs #vdock { transition: opacity .18s, transform .18s; }
+    body.vview.vfs:not(.vfsui) #vdock { opacity: 0; pointer-events: none; transform: translate(-50%, 24px); }
+    body.vview.vfs #app { padding: 0 !important; gap: 0 !important; } body.vview.vfs #chat { border-radius: 0 !important; border: 0 !important; }
+    #stage.vfs .tile.focus .tbadge { top: calc(64px + env(safe-area-inset-top)); left: max(14px, env(safe-area-inset-left)); flex-wrap: wrap; }
     body.invoice:not(.vview) #messages { padding-bottom: 76px; }
     /* kayıt çubuğu sığsın */
     #compose.recording #emo-btn, #compose.recording #plus { display: none; } #recbar { min-width: 0; white-space: nowrap; overflow: hidden; font-size: 14px; } #recbar #rec-cancel { flex-shrink: 0; }
@@ -7021,6 +7034,10 @@ const ICON = {
   eye: '<path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>',
   eyeOff: '<path d="M3 3l18 18"/><path d="M10.6 6.2A9.7 9.7 0 0 1 12 6c6.4 0 10 6 10 6a17.2 17.2 0 0 1-3.3 4M6.4 6.4A16.8 16.8 0 0 0 2 12s3.6 6 10 6c1.5 0 2.9-.3 4.1-.8"/><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2"/>',
   expand: '<path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/>',
+  popin: '<path d="M4 14h6v6M10 14l-6.5 6.5"/><path d="M8 4h10a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-4"/>',
+  popout: '<path d="M14 4h6v6M20 4l-8.5 8.5"/><path d="M18 14v4a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4"/>',
+  cinema: '<rect x="2.5" y="5.5" width="19" height="13" rx="2"/><path d="M6.5 12H10M8.5 10l-2 2 2 2M17.5 12H14M15.5 10l2 2-2 2"/>',
+  rotate: '<rect x="7" y="3" width="10" height="18" rx="2" transform="rotate(-45 12 12)"/><path d="M3 14a9 9 0 0 0 7 7M21 10a9 9 0 0 0-7-7"/><path d="m8 21 2 0 0-2M16 3l-2 0 0 2"/>',
   live: '<circle cx="12" cy="12" r="2.5"/><path d="M7.8 7.8a6 6 0 0 0 0 8.4M16.2 7.8a6 6 0 0 1 0 8.4M5 5a10 10 0 0 0 0 14M19 5a10 10 0 0 1 0 14"/>',
   window: '<rect x="3" y="4" width="18" height="16" rx="2.5"/><path d="M3 9h18M6.5 6.5h.01M9 6.5h.01"/>',
   compass: '<circle cx="12" cy="12" r="9"/><path d="m15.5 8.5-2 5-5 2 2-5z"/>',
@@ -16248,6 +16265,7 @@ function makePeer(sid) {
       let a = document.getElementById('as-' + sid);
       if (!a) { a = document.createElement('audio'); a.id = 'as-' + sid; a.autoplay = true; document.body.appendChild(a); }
       a.srcObject = new MediaStream([e.track]); applySink(a); a.volume = Math.min(1, (svol[peerNames[sid]] ?? 1) * ovol()); a.muted = watching !== sid || smuted.has(peerNames[sid]);
+      if (watching === sid) smoothRecv(sid);
     } else if (e.track.kind === 'audio') {
       let a = document.getElementById('a-' + sid);
       if (!a) { a = document.createElement('audio'); a.id = 'a-' + sid; a.autoplay = true; document.body.appendChild(a); }
@@ -18877,6 +18895,17 @@ function feedPeer(sid) {
   if (pc._vsender) pc._vsender.replaceTrack(vt).catch(() => {}); else if (vt) pc._vsender = pc.addTrack(vt, videoStream);
   if (pc._ssender) pc._ssender.replaceTrack(at).catch(() => {}); else if (at) pc._ssender = pc.addTrack(at, videoStream);
   if (vt) { preferHwCodec(pc); tuneSender(pc); }
+  if (at) tuneAudioSender(pc);
+}
+// Yayın sesi (oyun/video): varsayılan 32 kbps konuşma ayarıyla gidiyordu, müzik ve oyun sesi bozuk ve kesik geliyordu.
+// 128 kbps ve yüksek öncelik: hat dolunca önce görüntü küçülür, ses kesilmez.
+function tuneAudioSender(pc, tries = 0) {
+  const snd = pc._ssender; if (!snd?.track) return;
+  const p = snd.getParameters();
+  if (!p.encodings?.length) { if (tries < 12) setTimeout(() => tuneAudioSender(pc, tries + 1), 500); return; }
+  const e = p.encodings[0]; if (e.maxBitrate === 128000 && e.priority === 'high') return;
+  e.maxBitrate = 128000; e.priority = e.networkPriority = 'high';
+  snd.setParameters(p).catch(() => {});
 }
 // ---- Yayın kalitesi: istatistik ve uyarlama ----
 // Karşı tarafa giden videonun gerçek durumu (izleyici başına)
@@ -19024,6 +19053,7 @@ async function goLive(o, sourceId) {
   try { track.contentHint = o.motion ? 'motion' : 'detail'; } catch {}
   if (videoStream) stopVideo(true);
   videoStream = stream; videoKind = 'screen'; goCur = o; screenAudio = stream.getAudioTracks()[0] || null; watchers.clear();
+  try { if (screenAudio) screenAudio.contentHint = 'music'; } catch {} // konuşma işleme yok, müzik gibi kodlansın
   track.onended = () => { if (videoStream === stream) stopVideo(); };
   feedAll(); sendMedia(); updateVoiceBtns(); renderStage(); thumbLoop(true);
   playSound('live');
@@ -19197,7 +19227,13 @@ async function recvInfo(pc) {
   } catch { return null; }
 }
 // İzlerken küçük bir oynatma tamponu: ağ dalgalanınca görüntü bozulmak / takılmak yerine akıcı kalsın (canlı sohbet değil, yayın)
-function smoothRecv(sid) { const pc = peers[sid]; if (!pc) return; for (const r of pc.getReceivers()) if (r.track?.kind === 'video') { try { r.jitterBufferTarget = 250; } catch {} try { r.playoutDelayHint = 0.25; } catch {} } }
+// İzlenen yayının görüntüsü ve sesi aynı tamponla (250 ms) oynar: internet dalgalanınca görüntü takılmaz,
+// ses de görüntüye yetişmek için gerilip hızlanmaz ("ses sekiyor"). Konuşma sesi (mikrofon) gecikmesiz kalır.
+function smoothRecv(sid) {
+  const pc = peers[sid]; if (!pc) return;
+  const sa = document.getElementById('as-' + sid)?.srcObject?.getAudioTracks?.()[0];
+  for (const r of pc.getReceivers()) if (r.track?.kind === 'video' || (sa && r.track === sa)) { try { r.jitterBufferTarget = 250; } catch {} try { r.playoutDelayHint = 0.25; } catch {} }
+}
 // Sesli oda görünümü: kutucukları ekranı dolduracak en büyük boyuta yerleştir (Discord gibi)
 function layoutStage() {
   const st = $('#stage'); if (!vview() || !st) return;
@@ -19249,15 +19285,109 @@ function fsOn(on) {
   const st = $('#stage'); if (!st) return;
   st.classList.toggle('vfs', on); document.body.classList.toggle('vfs', on);
   if (on) fsPoke();
-  else { clearTimeout(fsT); st.classList.remove('vfsui'); }
+  else { clearTimeout(fsT); st.classList.remove('vfsui'); document.body.classList.remove('vfsui'); if (rotOn) rotate(false); }
+  cinemaSync();
 }
 function fsPoke() {
   const st = $('#stage');
   if (!st?.classList.contains('vfs')) return;
-  st.classList.add('vfsui');
+  st.classList.add('vfsui'); document.body.classList.add('vfsui'); // telefonda alttaki ses çubuğu da bununla birlikte görünüp kaybolur
   clearTimeout(fsT);
-  fsT = setTimeout(() => st.classList.remove('vfsui'), 2600);
+  fsT = setTimeout(() => { st.classList.remove('vfsui'); document.body.classList.remove('vfsui'); }, 2600);
 }
+// ================= Yayın: sinema modu, ayrı pencere, telefonda yan çevirme =================
+// Sinema modu (bilgisayar): yayın büyükken soldaki sunucu/kanal listeleri de gizlenir, görüntü tüm pencereyi kaplar.
+var cinema = store.get('kanka-sinema') === '1';
+function cinemaSync() { document.body.classList.toggle('cinema', cinema && !isMobileDev && document.body.classList.contains('vfs')); setTimeout(() => { try { layoutStage(); } catch {} }, 30); }
+function setCinema(on) { cinema = !!on; store.set('kanka-sinema', cinema ? '1' : null); cinemaSync(); fsSync(); fsPoke(); }
+// Ayrı pencere (Discord'daki "pencereye al"): yayın kendi penceresinde açılır; başka ekrana taşınabilir, tam ekran yapılabilir.
+// Ses ana pencerede çalmaya devam eder (ses seviyesi iki yerden de ayarlanır). Pencere açılamazsa küçük resim içinde resim.
+var popWin = null, popSid = null;
+const popOpen = () => { try { return !!(popWin && !popWin.closed); } catch { return false; } };
+const canPopout = () => !isMobileDev;
+function popOut(sid) {
+  if (!peerVideo[sid] || watching !== sid) return;
+  if (popOpen()) { if (popSid === sid) { try { popWin.focus(); } catch {} return; } popIn(); }
+  let w = null; try { w = window.open('', 'kanka-yayin', 'popup,width=1280,height=760'); } catch {}
+  if (!w) return pipOut(sid);
+  const name = dn(peerNames[sid] || ''), d = w.document;
+  d.open();
+  d.write(`<!doctype html><html lang="tr"><head><meta charset="utf-8"><title>${esc(name)} yayını · Kanka Chat</title><style>
+    html,body{margin:0;height:100%;background:#000;overflow:hidden;font:600 14px system-ui,'Segoe UI',sans-serif;color:#fff}
+    video{position:fixed;inset:0;width:100%;height:100%;object-fit:contain;background:#000}
+    .bar{position:fixed;left:0;right:0;top:0;display:flex;align-items:center;gap:10px;padding:12px 14px 40px;background:linear-gradient(180deg,rgba(0,0,0,.62),transparent);opacity:0;transition:opacity .18s;pointer-events:none}
+    body.ui .bar{opacity:1;pointer-events:auto} body:not(.ui){cursor:none}
+    .red{background:#e5484d;border-radius:6px;padding:2px 7px;font-size:11px;font-weight:900;letter-spacing:.04em}
+    b{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0} .sp{flex:1}
+    button,label{display:flex;align-items:center;gap:6px;border:1px solid rgba(255,255,255,.15);background:rgba(20,13,10,.72);color:#fff;border-radius:10px;height:34px;padding:0 12px;font:inherit;cursor:pointer;white-space:nowrap}
+    button:hover{background:rgba(60,40,30,.92)} input[type=range]{width:100px;accent-color:#d4ff00}
+    .ic{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+    .msg{position:fixed;inset:0;display:none;align-items:center;justify-content:center;color:#a1a1aa;font-size:16px} body.end .msg{display:flex} body.end video{display:none}
+  </style></head><body class="ui"><video autoplay playsinline muted></video><div class="bar"><span class="red">CANLI</span><b id="nm"></b><span class="sp"></span><label title="Yayın sesi">${ic('volume')}<input id="vol" type="range" min="0" max="1" step="0.05" aria-label="Yayın sesi"></label><button id="fs" title="Tam ekran (F)">${ic('expand')}Tam ekran</button><button id="back" title="Yayını Kanka penceresine geri al">${ic('popin')}Geri al</button></div><div class="msg">Yayın bitti</div></body></html>`);
+  d.close();
+  popWin = w; popSid = sid;
+  const v = d.querySelector('video'); v.srcObject = peerVideo[sid]; v.play?.().catch(() => {});
+  d.getElementById('nm').textContent = name;
+  const vol = d.getElementById('vol'); vol.value = svol[peerNames[sid]] ?? 1;
+  vol.oninput = () => { const x = +vol.value, nm = peerNames[sid]; svol[nm] = x; store.set('kanka-svol', JSON.stringify(svol)); const a = document.getElementById('as-' + sid);
+    if (a) { a.volume = Math.min(1, x * ovol()); if (x > 0 && smuted.has(nm)) { smuted.delete(nm); store.set('kanka-smute', JSON.stringify([...smuted])); a.muted = false; } } };
+  const fs = () => d.fullscreenElement ? d.exitFullscreen() : d.documentElement.requestFullscreen?.().catch(() => {});
+  d.getElementById('fs').onclick = fs; v.ondblclick = fs;
+  d.getElementById('back').onclick = () => popIn(true);
+  let t = 0; const poke = () => { d.body.classList.add('ui'); clearTimeout(t); t = setTimeout(() => { try { d.body.classList.remove('ui'); } catch {} }, 2500); };
+  d.addEventListener('mousemove', poke); poke();
+  d.addEventListener('keydown', e => { if (e.key === 'f' || e.key === 'F') fs(); });
+  w.addEventListener('pagehide', () => { if (popWin === w) { popWin = null; popSid = null; renderStage(); } });
+  if (focusSid === sid) focusSid = null;
+  renderStage();
+  toast('Yayın ayrı pencerede açıldı. Pencereyi istediğin ekrana taşıyabilir, tam ekran yapabilirsin.');
+}
+function popIn(focus) {
+  const sid = popSid, w = popWin; popWin = null; popSid = null;
+  try { w?.close(); } catch {}
+  if (focus && sid && watching === sid) { focusSid = sid; if (!vview()) setVView(true); }
+  renderStage();
+}
+// Pencere açılamadıysa (eski masaüstü sürümü ya da açılır pencere engeli): tarayıcının küçük resim içinde resim penceresi
+async function pipOut(sid) {
+  const v = document.querySelector(`#stage .tile[data-sid="${sid}"] video`);
+  try { if (!v?.srcObject || !document.pictureInPictureEnabled) throw 0; await v.requestPictureInPicture(); toast(window.kankaDesktop ? 'Yayın küçük pencerede açıldı. Büyük ayrı pencere için Kanka Chat\'i güncelle (yeniden başlatınca kurulur).' : 'Yayın küçük pencerede açıldı'); }
+  catch { toast('Ayrı pencere açılamadı. Tarayıcının açılır pencere iznini ver ya da tam ekranı kullan.'); }
+}
+// Pencere taşınması / yayın değişmesi: ayrı penceredeki görüntüyü güncel tut, yayın bitince kapat
+function popSync() {
+  if (!popSid) return;
+  if (!popOpen()) { popWin = null; popSid = null; return; }
+  if (watching !== popSid || !peerVideo[popSid]) { try { popWin.document.body.classList.add('end'); } catch {} const w = popWin; popWin = null; popSid = null; setTimeout(() => { try { w.close(); } catch {} }, 1500); return; }
+  try { const v = popWin.document.querySelector('video'); if (v.srcObject !== peerVideo[popSid]) v.srcObject = peerVideo[popSid]; } catch {}
+}
+addEventListener('pagehide', () => { try { popWin?.close(); } catch {} });
+// T: sinema modu, Esc: sinema modundan çık (yayın büyükken, yazı yazmıyorken)
+document.addEventListener('keydown', e => {
+  if (!document.body.classList.contains('vfs') || e.ctrlKey || e.metaKey || e.altKey || e.target.closest?.('input, textarea, [contenteditable="true"]')) return;
+  if ((e.key === 't' || e.key === 'T') && canPopout()) { e.preventDefault(); setCinema(!cinema); }
+  else if (e.key === 'Escape' && document.body.classList.contains('cinema') && !document.fullscreenElement) setCinema(false);
+});
+// Telefonda yan çevirme: tam ekrana geçip ekranı yatay kilitler (telefonun otomatik döndürmesi kapalı olsa da).
+// Tekrar basınca ya da büyük görüntüden çıkınca dikey hâle döner.
+var rotOn = false, rotFs = false;
+const canRotate = () => isMobileDev && !/iPhone|iPad|iPod|Mac/i.test(navigator.userAgent) && !!document.documentElement.requestFullscreen && !!screen.orientation?.lock; // iPhone Safari kilitlemeye izin vermiyor
+async function rotate(on = !rotOn) {
+  rotOn = on;
+  try {
+    if (on) { if (!document.fullscreenElement) { await document.documentElement.requestFullscreen({ navigationUI: 'hide' }); rotFs = true; } await screen.orientation.lock('landscape'); }
+    else { try { screen.orientation.unlock(); } catch {} if (document.fullscreenElement && rotFs) await document.exitFullscreen(); rotFs = false; }
+  } catch { if (on) { rotOn = false; if (rotFs && document.fullscreenElement) document.exitFullscreen().catch(() => {}); rotFs = false; toast('Telefonun ekranı döndürmeye izin vermedi. Telefonu yan çevirince görüntü kendiliğinden büyür.'); } }
+  fsSync(); fsPoke();
+}
+document.addEventListener('fullscreenchange', () => { if (!document.fullscreenElement && rotOn) { rotOn = false; rotFs = false; try { screen.orientation.unlock(); } catch {} fsSync(); } });
+// Telefon yan çevrilince (otomatik döndürme açıksa) izlenen yayın kendiliğinden büyük görüntüye geçsin
+matchMedia('(orientation: landscape)').addEventListener?.('change', e => {
+  if (!isMobileDev || !e.matches || !myVoice || !watching || !peerVideo[watching] || popSid === watching) return;
+  if (!vview()) setVView(true);
+  if (focusSid !== watching) { focusSid = watching; renderStage(); }
+  fsPoke();
+});
 document.addEventListener('pointermove', () => { if (document.body.classList.contains('vfs')) fsPoke(); }, { passive: true });
 document.addEventListener('touchstart', () => { if (document.body.classList.contains('vfs')) fsPoke(); }, { passive: true });
 function fsSync() {
@@ -19266,6 +19396,9 @@ function fsSync() {
   if (m) { m.innerHTML = ic(muted ? 'micoff' : 'mic'); m.classList.toggle('off', muted); m.title = m.ariaLabel = muted ? 'Mikrofonu aç' : 'Mikrofonu kapat'; }
   const c = el.querySelector('[data-fs="cam"]'); if (c) c.classList.toggle('on', videoKind === 'cam');
   const s = el.querySelector('[data-fs="scr"]'); if (s) s.classList.toggle('on', videoKind === 'screen');
+  const cn = el.querySelector('[data-fs="cin"]'); if (cn) { cn.classList.toggle('on', cinema); cn.title = cinema ? 'Sinema modundan çık (T)' : 'Sinema modu (T)'; }
+  const ro = el.querySelector('[data-fs="rot"]'); if (ro) { ro.classList.toggle('on', rotOn); ro.title = ro.ariaLabel = rotOn ? 'Dik hâle dön' : 'Yan çevir'; }
+  const po = el.querySelector('[data-fs="pop"]'); if (po) po.hidden = !(focusSid && focusSid === watching);
 }
 // Sesli odanın kendi yazı sohbeti: seste konuşurken aynı odada yazış (link, resim, "şuna bak")
 document.addEventListener('click', e => { if (e.target.closest('#vb-chat')) openVoiceChat(); });
@@ -19334,6 +19467,8 @@ $('#stage').addEventListener('contextmenu', e => {
       muted ? smuted.delete(name) : smuted.add(name); store.set('kanka-smute', JSON.stringify([...smuted]));
       a.muted = !watch || smuted.has(name); toast(muted ? `${dn(name)} yayınının sesi açıldı` : `${dn(name)} yayınının sesi kapatıldı`); } });
     items.push({ t: document.fullscreenElement ? 'Tam ekrandan çık' : 'Tam ekran', icon: 'expand', act: fs });
+    if (canPopout()) items.push(popSid === sid && popOpen() ? { t: 'Ana pencereye geri al', icon: 'popin', act: () => popIn(true) } : { t: 'Ayrı pencerede aç', icon: 'popout', act: () => popOut(sid) });
+    if (canPopout()) items.push({ t: cinema ? 'Sinema modunu kapat' : 'Sinema modu', icon: 'cinema', on: cinema, act: () => { setCinema(!cinema); if (focusSid !== sid && !(popSid === sid && popOpen())) { focusSid = sid; if (!vview()) setVView(true); else renderStage(); } } });
     items.push({ t: 'Yayını izlemeyi bırak', icon: 'x', danger: true, act: () => watchStream(sid, false) });
   }
   if (!me) { if (items.length) items.push('-'); items.push({ t: 'Profili gör', icon: 'user', act: () => showProfile(name) }); }
@@ -19425,6 +19560,7 @@ function renderStage() {
   if (!myVoice && AR.el?.classList.contains('embed')) closeArena();
   if (!myVoice) { st.classList.remove('on', 'focus', 'act'); st.innerHTML = ''; fsOn(false); clearInterval(stageStats); stageStats = null; document.body.classList.remove('vview'); renderPip(); return; }
   st.classList.add('on');
+  popSync();
   renderPip();
   let bar = st.querySelector('.vv-bar');
   if (!bar) { bar = document.createElement('div'); bar.className = 'vv-bar'; st.prepend(bar); }
@@ -19437,7 +19573,7 @@ function renderStage() {
   bar.querySelector('.vv-mem').onclick = () => { hideMem = !hideMem; store.set('kanka-vmems', hideMem ? '1' : null); renderStage(); };
   const tiles = [{ sid: 'me', name: S.me, stream: videoStream, kind: videoKind }, ...Object.keys(peers).map(sid => {
     const m = peerMedia[sid] || {}, kind = m.screen ? 'screen' : m.cam ? 'cam' : null;
-    const show = kind === 'cam' ? !uNoVid.has(peerNames[sid]) : kind === 'screen' ? watching === sid : false;
+    const show = kind === 'cam' ? !uNoVid.has(peerNames[sid]) : kind === 'screen' ? watching === sid && !(popSid === sid && popOpen()) : false;
     return { sid, name: peerNames[sid] || '...', stream: show ? peerVideo[sid] : null, kind, m };
   })];
   st.classList.toggle('video', tiles.some(t => t.stream || t.kind === 'screen'));
@@ -19453,13 +19589,16 @@ function renderStage() {
   let fsu = st.querySelector('.fs-ui');
   if (!fsu) {
     fsu = document.createElement('div'); fsu.className = 'fs-ui';
-    fsu.innerHTML = `<div class="fs-top"><button data-fs="mem" title="Üyeleri göster" aria-label="Üyeleri göster">${ic('eye')}</button><button data-fs="chat" title="Oda sohbeti" aria-label="Oda sohbeti">${ic('chat')}</button><button data-fs="back" title="Geri dön" aria-label="Geri dön">${ic('x')}</button></div>
+    fsu.innerHTML = `<div class="fs-top">${canRotate() ? `<button data-fs="rot" title="Yan çevir" aria-label="Yan çevir">${ic('rotate')}</button>` : ''}${canPopout() ? `<button data-fs="pop" title="Ayrı pencerede aç" aria-label="Ayrı pencerede aç">${ic('popout')}</button><button data-fs="cin" title="Sinema modu (T)" aria-label="Sinema modu">${ic('cinema')}</button>` : ''}<button data-fs="mem" title="Üyeleri göster" aria-label="Üyeleri göster">${ic('eye')}</button><button data-fs="chat" title="Oda sohbeti" aria-label="Oda sohbeti">${ic('chat')}</button><button data-fs="back" title="Geri dön" aria-label="Geri dön">${ic('x')}</button></div>
       <div class="fs-pill"><button data-fs="mic" title="Mikrofon"></button><button data-fs="cam" title="Kamera" aria-label="Kamera">${ic('video')}</button><button data-fs="scr" title="Ekran paylaş" aria-label="Ekran paylaş">${ic('screen')}</button><span class="sep"></span><button data-fs="leave" class="leave" title="Aramadan ayrıl" aria-label="Aramadan ayrıl">${ic('hangup')}</button></div>`;
     fsu.addEventListener('click', e => {
       const b = e.target.closest('[data-fs]'); if (!b) return;
       e.stopPropagation();
       const k = b.dataset.fs;
-      if (k === 'mem') { focusSid = null; renderStage(); }
+      if (k === 'rot') rotate();
+      else if (k === 'pop') { if (focusSid) popOut(focusSid); }
+      else if (k === 'cin') setCinema(!cinema);
+      else if (k === 'mem') { focusSid = null; renderStage(); }
       else if (k === 'chat') openVoiceChat();
       else if (k === 'back') setVView(false);
       else if (k === 'mic') $('#mute').click();
@@ -19522,13 +19661,19 @@ function renderStage() {
     const viewers = t.sid === 'me' ? watchers.size : t.m?.viewers || 0, q = GO_Q[t.sid === 'me' ? goCur?.q : t.m?.q];
     el.querySelector('.tbadge').innerHTML = live ? `<span class="red">${ic('live')}CANLI</span><span title="İzleyen">${ic('eye')}${viewers}</span>${q && t.sid !== watching ? `<span>${q[4]} · ${q[5]}</span>` : ''}${t.sid === watching ? '<span class="fpsx" hidden></span>' : ''}${t.sid === 'me' ? '<span class="sendq" hidden></span>' : ''}` : '';
     const ov = el.querySelector('.live-ov');
-    ov.hidden = !(live && t.sid !== 'me' && watching !== t.sid);
-    if (!ov.hidden) { ov.innerHTML = `${ic('live')}<b>${esc(t.name)} yayında</b><button>Yayını izle</button>`; ov.querySelector('button').onclick = e => { e.stopPropagation(); watchStream(t.sid); }; }
+    const popped = live && popSid === t.sid && watching === t.sid && popOpen();
+    ov.hidden = !(live && t.sid !== 'me' && (watching !== t.sid || popped));
+    if (!ov.hidden) {
+      const sig = popped ? 'pop' : 'izle'; if (ov.dataset.k !== sig) { ov.dataset.k = sig;
+        ov.innerHTML = popped ? `${ic('popout')}<b>Yayın ayrı pencerede</b><button>Buraya geri al</button>` : `${ic('live')}<b>${esc(t.name)} yayında</b><button>Yayını izle</button>`;
+        ov.querySelector('button').onclick = e => { e.stopPropagation(); popped ? popIn(true) : watchStream(t.sid); }; }
+    } else ov.dataset.k = '';
     const ctl = el.querySelector('.tctl');
     if (t.sid !== 'me' && watching === t.sid) {
       if (!ctl.dataset.f) {
         ctl.dataset.f = '1';
-        ctl.innerHTML = `${t.m?.audio ? `<input type="range" min="0" max="1" step="0.05" title="Yayın sesi" aria-label="Yayın sesi" value="${svol[t.name] ?? 1}">` : ''}<button data-fs title="Tam ekran" aria-label="Tam ekran">${ic('expand')}</button><button class="stop" data-stop>Yayından ayrıl</button>`;
+        ctl.innerHTML = `${t.m?.audio ? `<input type="range" min="0" max="1" step="0.05" title="Yayın sesi" aria-label="Yayın sesi" value="${svol[t.name] ?? 1}">` : ''}${canPopout() ? `<button data-pop title="Ayrı pencerede aç" aria-label="Ayrı pencerede aç">${ic('popout')}</button>` : ''}<button data-fs title="Tam ekran" aria-label="Tam ekran">${ic('expand')}</button><button class="stop" data-stop>Yayından ayrıl</button>`;
+        const pb = ctl.querySelector('[data-pop]'); if (pb) pb.onclick = e => { e.stopPropagation(); popOut(t.sid); };
         ctl.querySelector('[data-fs]').onclick = e => { e.stopPropagation(); document.fullscreenElement ? document.exitFullscreen() : el.requestFullscreen?.(); };
         ctl.querySelector('[data-stop]').onclick = e => { e.stopPropagation(); watchStream(t.sid, false); };
         const sv = ctl.querySelector('input'); if (sv) sv.oninput = e => { svol[t.name] = +e.target.value; store.set('kanka-svol', JSON.stringify(svol)); const a = document.getElementById('as-' + t.sid); if (a) a.volume = +e.target.value; };

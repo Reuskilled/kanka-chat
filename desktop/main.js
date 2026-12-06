@@ -20,6 +20,11 @@ const CONFIG = () => path.join(app.getPath('userData'), 'ayarlar.json');
 let config = { server: DEFAULT_SERVER, presenceKey: null, startHidden: false };
 // Windows'ta pencere kısmen kapalıyken ayarlar ekranının bozuk çizilmesini önler
 app.commandLine.appendSwitch('disable-features', 'CalculateNativeWinOcclusion');
+// Oyun oynarken Kanka arka planda (simge durumunda / tepside) kalıyor. Chromium arka plandaki sayfanın önceliğini ve
+// zamanlayıcılarını kısıyordu: yayın kodlaması ve ses işleme oyunla yarışıp takılıyor, izleyenlere ses kesik gidiyordu.
+app.commandLine.appendSwitch('disable-renderer-backgrounding');
+app.commandLine.appendSwitch('disable-background-timer-throttling');
+app.commandLine.appendSwitch('disable-backgrounding-occluded-windows');
 try { Object.assign(config, JSON.parse(fs.readFileSync(CONFIG(), 'utf8'))); } catch {}
 // Eski sürümler yerel sunucuya bağlıydı: kullanıcı adresi kendisi seçmediyse yeni sunucuya geç
 if ((!config.serverChosen || isOldServer(config.server)) && config.server !== DEFAULT_SERVER) { config.server = DEFAULT_SERVER; config.presenceKey = null; }
@@ -95,7 +100,7 @@ function createWindow() {
     backgroundColor: '#09090b', title: 'Kanka Chat', icon: ICON, show: false, autoHideMenuBar: true,
     // Windows'un açık renkli başlık çubuğu yerine temaya uyan koyu çubuk (butonlar Windows'un kendi butonları)
     titleBarStyle: 'hidden', titleBarOverlay: { color: config.tbColor || '#09090b', symbolColor: config.tbSymbol || '#a1a1aa', height: 34 },
-    webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, nodeIntegration: false, sandbox: true, webSecurity: true, spellcheck: false },
+    webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, nodeIntegration: false, sandbox: true, webSecurity: true, spellcheck: false, backgroundThrottling: false },
   });
   win.removeMenu();
   win.loadURL(config.server).catch(() => showOffline());
@@ -111,7 +116,15 @@ function createWindow() {
   win.webContents.once('did-finish-load', finishSplash);
   win.webContents.once('did-fail-load', () => setTimeout(finishSplash, 500));
   // Dış linkleri tarayıcıda aç
-  win.webContents.setWindowOpenHandler(({ url }) => { if (/^https?:/.test(url)) shell.openExternal(url); return { action: 'deny' }; });
+  // Yayını ayrı pencerede izleme (Discord'daki "pencereye al"): sayfa boş bir pencere açıp yayını içine koyar.
+  // Pencere normal bir penceredir: başka ekrana taşınabilir, tam ekran yapılabilir.
+  win.webContents.setWindowOpenHandler(({ url, frameName }) => {
+    if (url === 'about:blank' && frameName === 'kanka-yayin') return { action: 'allow', overrideBrowserWindowOptions: {
+      width: 1280, height: 760, minWidth: 320, minHeight: 200, backgroundColor: '#000000', title: 'Kanka Chat · Yayın', icon: ICON, autoHideMenuBar: true,
+      webPreferences: { contextIsolation: true, nodeIntegration: false, sandbox: true, backgroundThrottling: false } } };
+    if (/^https?:/.test(url)) shell.openExternal(url); return { action: 'deny' };
+  });
+  win.webContents.on('did-create-window', w => { try { w.removeMenu(); w.webContents.on('will-navigate', e => e.preventDefault()); w.webContents.setWindowOpenHandler(() => ({ action: 'deny' })); } catch {} });
   // Sadece Kanka'nın kendi adresinde gezinilsin (ör. "kankahq.com.sahte-site.com" gibi benzer adresler engellenir)
   const sameOrigin = url => { try { return new URL(url).origin === new URL(config.server).origin; } catch { return false; } };
   const guard = (e, url) => { if (!sameOrigin(url)) { e.preventDefault(); if (/^https?:/i.test(url)) shell.openExternal(url); } };
