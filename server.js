@@ -2989,7 +2989,7 @@ function botWelcome(s, name, arGave = []) {
 // Sadece soru gibi duran mesajlara cevap verir; aynı konuyu bir odada 3 dk, aynı kişiye 30 dk içinde tekrar anlatmaz.
 const HQ_FAQ = [
   { id: 'amac', q: /(amac[ıi]|ama[çc]\s*ne|ne\s*i[şs]e\s*yar|bura(s[ıi])?\s*(ne|neresi)|kanka\s*(chat\s*|hq\s*)?(ne|nedir|neyin)|bu\s*(site|uygulama|platform)\s*ne)/,
-    title: 'Kanka Chat ne? 🦝', text: 'Discord gibi düşün ama Türk yapımı: sesli odalar, ekran yayını, sunucular, arkadaşlar, botlar. Türkiye\'de VPN\'siz sorunsuz çalışır, tamamen ücretsiz. Yorumlara göre her gün geliştiriliyor. Nasıl kullanılacağı #nasıl-kullanılır odasında.' },
+    title: 'Kanka Chat ne? 🦝', text: 'Türk yapımı bir topluluk ve sesli sohbet uygulaması: sunucular, sesli odalar, ekran yayını, arkadaşlar, botlar. Türkiye\'de sorunsuz çalışır, tamamen ücretsiz. Yorumlara göre her gün geliştiriliyor. Nasıl kullanılacağı #nasıl-kullanılır odasında.' },
   { id: 'mobil', q: /(mobil|telefon|android|ios|iphone|play\s*store|app\s*store|apk)/,
     title: 'Telefonda var mı? 📱', text: 'Var! Telefonun tarayıcısından kankahq.com\'u aç, menüden "Ana ekrana ekle" de. Uygulama gibi açılır, bildirimler de gelir. Play Store sürümü beta bitince geliyor.' },
   { id: 'pc', q: /(windows|masa\s*[üu]st[üu]|bilgisayar\s*uygulama|pc\s*(uygulama|s[üu]r[üu]m)|\.exe|indir(ebilir|eyim|ece[ğg]|mek))/,
@@ -2999,7 +2999,7 @@ const HQ_FAQ = [
   { id: 'sunucu', q: /(sunucu|server)\w*\s*(nas[ıi]l\s*)?(kur|a[çc]|olu[şs]tur|yap)/,
     title: 'Sunucu kurmak 🏠', text: 'Soldaki çubukta + simgesine bas, adını yaz, hazır. Arkadaşlarını davet linkiyle çağırırsın, roller ve odalar sunucu ayarlarında. Herkese açık yapıp Keşfet\'te de çıkabilirsin.' },
   { id: 'discord', q: /(discord(dan|tan|la)?\s*(ne\s*)?fark|neden\s*discord\s*de[ğg]il|discord\s*var\s*(zaten|ya)|discord\s*(dururken|varken))/,
-    title: 'Discord\'dan farkı? ⚔️', text: 'Türkiye\'de erişim sorunu yok, Türkçe ve Türk kullanıcılar için yapılıyor. Ekran yayını, yüksek ses kalitesi gibi şeyler için Nitro yok, hepsi ücretsiz. Bir de istekleriniz gerçekten ekleniyor: #yorumlarla-yapıyorum.' },
+    title: 'Discord\'dan farkı? ⚔️', text: 'Türkiye\'de erişim sorunu yok, Türkçe ve Türk kullanıcılar için yapılıyor. Ekran yayını, yüksek ses kalitesi gibi şeyler için ücretli abonelik gerekmez, hepsi ücretsiz. Bir de istekleriniz gerçekten ekleniyor: #yorumlarla-yapıyorum.' },
   { id: 'ucret', q: /([üu]cretli|[üu]cretsiz|bedava|para\s*(l[ıi]|m[ıi]|ister)|nitro|premium)/,
     title: 'Ücretli mi? 💸', text: 'Hayır, tamamen ücretsiz. Yayın kalitesi, ses kalitesi, yükleme gibi şeyler için ücretli paket yok.' },
   { id: 'ses', q: /(ses(im)?\s*(gelmiyor|gitmiyor|yok|duyulmuyor)|mikrofon(um)?\s*(çal[ıi][şs]m[ıi]yor|gitmiyor|yok|alm[ıi]yor)|beni\s*duym|duyam[ıi]yor)/, noQ: true,
