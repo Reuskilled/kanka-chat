@@ -6952,6 +6952,125 @@ html.native input, html.native textarea, html.native [contenteditable], html.nat
     .pcard2 .pf-lvl { border-right: 0; border-bottom: 1px solid rgba(255,255,255,.075); }
     .pcard2 .pf-body { padding: 16px; }
   }
+
+  /* ================= YÖNETİM PANELİ 2.0 (Komuta Merkezi) ================= */
+  .box.settings .st-main .st-page.adm-page { max-width: 1160px; padding-bottom: 24px; }
+  @media (min-width: 1101px) {
+    #modal .box.settings:has(.adm-page) { grid-template-columns: minmax(230px, 1fr) minmax(0, 1180px) minmax(80px, 1fr); }
+    #modal .box.settings:has(.adm-page) .st-prev > :not(.prev-head) { display: none; }
+    #modal .box.settings:has(.adm-page) .st-prev .prev-head h4 { display: none; }
+    #modal .box.settings:has(.adm-page) .st-prev { padding-left: 10px; padding-right: 14px; align-items: flex-end; }
+    #modal .box.settings:has(.adm-page) .st-prev .prev-head { width: 100%; justify-content: flex-end; }
+  }
+  .adm-shell { display: grid; grid-template-columns: 224px minmax(0, 1fr); gap: 18px; align-items: start; }
+  .adm-nav { position: sticky; top: 0; display: flex; flex-direction: column; gap: 10px; padding: 14px 10px; border-radius: 16px; background: #111218; border: 1px solid rgba(255,255,255,.075); max-height: calc(100vh - 110px); overflow-y: auto; scrollbar-width: none; }
+  .adm-nav::-webkit-scrollbar { display: none; }
+  body.light .adm-nav { background: var(--card); border-color: var(--line); }
+  .adm-nav-h { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 2px 6px 4px; }
+  .adm-nav-h strong { font-size: 15.5px; font-weight: 900; letter-spacing: -.01em; color: var(--ink); }
+  .adm-role { font-size: 10.5px; font-weight: 800; padding: 2px 8px; border-radius: 7px; background: rgba(212,255,0,.13); border: 1px solid rgba(212,255,0,.32); color: var(--accent); }
+  body.light .adm-role { background: var(--accent-soft); color: var(--ink); }
+  .adm-q { display: flex; align-items: center; gap: 7px; padding: 0 10px; height: 34px; border-radius: 9px; background: rgba(0,0,0,.32); border: 1px solid rgba(255,255,255,.08); }
+  body.light .adm-q { background: var(--bg); border-color: var(--line); }
+  .adm-q:focus-within { border-color: rgba(212,255,0,.42); }
+  .adm-q .ic { width: 14px; height: 14px; color: var(--muted); flex-shrink: 0; }
+  .adm-q input { flex: 1; min-width: 0; background: none; border: 0; outline: 0; font-size: 12.5px; font-weight: 600; color: var(--ink); }
+  .adm-q input::placeholder { color: var(--muted); }
+  .adm-grp { display: flex; flex-direction: column; gap: 2px; }
+  .adm-grp[hidden] { display: none !important; }
+  .adm-grp-t { font-size: 10px; font-weight: 900; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); padding: 6px 8px 3px; opacity: .82; }
+  .adm-nav button[data-s] { position: relative; display: flex; align-items: center; gap: 9px; width: 100%; padding: 7.5px 9px; border-radius: 9px; font-size: 13px; font-weight: 700; color: var(--muted); text-align: left; transition: background .13s, color .13s; }
+  .adm-nav button[data-s][hidden] { display: none !important; }
+  .adm-nav button[data-s] .ic { width: 15px; height: 15px; flex-shrink: 0; opacity: .78; }
+  .adm-nav button[data-s]:hover { background: rgba(255,255,255,.05); color: var(--ink); }
+  .adm-nav button[data-s]:hover .ic { opacity: 1; }
+  .adm-nav button[data-s].on { background: rgba(212,255,0,.11); color: #fff; box-shadow: inset 0 0 0 1px rgba(212,255,0,.28); }
+  body.light .adm-nav button[data-s].on { background: var(--accent-soft); color: var(--ink); }
+  .adm-nav button[data-s].on::before { content: ''; position: absolute; left: 0; top: 6px; bottom: 6px; width: 3px; border-radius: 0 3px 3px 0; background: var(--accent); }
+  .adm-nav button[data-s].on .ic { color: var(--accent); opacity: 1; }
+  .adm-nav button[data-s] .cnt { margin-left: auto; min-width: 19px; height: 18px; padding: 0 6px; border-radius: 99px; background: rgba(255,75,102,.2); color: #ff6b81; font-size: 10.5px; font-weight: 900; display: inline-flex; align-items: center; justify-content: center; font-style: normal; }
+  .adm-nav button[data-s] .cnt.ok { background: rgba(255,255,255,.07); color: var(--muted); }
+
+  /* Sağ çalışma alanı + üst komuta çubuğu */
+  .adm-work { min-width: 0; display: flex; flex-direction: column; gap: 14px; }
+  .adm-bar { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; padding-bottom: 12px; border-bottom: 1px solid rgba(255,255,255,.075); }
+  body.light .adm-bar { border-bottom-color: var(--line); }
+  .adm-bar-l { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; min-width: 0; }
+  .adm-bar-l h3 { margin: 0; font-size: 20px; font-weight: 900; letter-spacing: -.02em; display: inline-flex; align-items: center; gap: 8px; }
+  .adm-bar-l h3 .ic { width: 19px; height: 19px; color: var(--accent); }
+  .adm-turn { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 99px; font-size: 11.5px; font-weight: 800; background: rgba(63,207,142,.12); border: 1px solid rgba(63,207,142,.34); color: #3fcf8e; }
+  .adm-turn i { width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
+  .adm-turn.bad { background: rgba(255,75,102,.14); border-color: rgba(255,75,102,.38); color: #ff6b81; }
+  .adm-bar-r { display: flex; align-items: center; gap: 7px; flex-wrap: wrap; }
+  .adm-qbtn { height: 33px; padding: 0 12px; border-radius: 9px; background: rgba(255,255,255,.06); border: 1px solid rgba(255,255,255,.1); color: var(--ink); font-size: 12.5px; font-weight: 800; display: inline-flex; align-items: center; gap: 6px; transition: background .13s, border-color .13s, transform .12s; }
+  .adm-qbtn:hover { background: rgba(255,255,255,.11); border-color: rgba(255,255,255,.2); }
+  .adm-qbtn.hi { background: var(--accent); border-color: transparent; color: var(--on-accent, #090a0d); }
+  .adm-qbtn.hi:hover { filter: brightness(1.06); transform: translateY(-1px); }
+  .adm-qbtn.ico { width: 33px; padding: 0; justify-content: center; color: var(--muted); }
+  .adm-qbtn.ico:hover { color: var(--ink); }
+  .adm-qbtn .ic { width: 14px; height: 14px; }
+  body.light .adm-qbtn:not(.hi) { background: var(--card); border-color: var(--line); }
+
+  /* 3 Katmanlı Genel Bakış: 4 Hero KPI + 6'lı Birleşik Özet Bandı + 2 Sütun Alt Grid */
+  .adm-hero { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 11px; margin-bottom: 12px; }
+  .adm-hcard { position: relative; padding: 14px 16px; border-radius: 14px; background: #15171e; border: 1px solid rgba(255,255,255,.08); display: flex; flex-direction: column; gap: 4px; text-align: left; overflow: hidden; transition: border-color .14s, transform .14s; }
+  body.light .adm-hcard { background: var(--card); border-color: var(--line); }
+  .adm-hcard::before { content: ''; position: absolute; left: 16px; top: 0; width: 42px; height: 2.5px; border-radius: 0 0 3px 3px; background: var(--hc, var(--accent)); }
+  .adm-hcard.click { cursor: pointer; }
+  .adm-hcard.click:hover { border-color: color-mix(in srgb, var(--hc, var(--accent)) 55%, rgba(255,255,255,.15)); transform: translateY(-1px); }
+  .adm-hcard .hl { font-size: 10px; font-weight: 900; letter-spacing: .07em; text-transform: uppercase; color: var(--muted); display: flex; align-items: center; justify-content: space-between; }
+  .adm-hcard .hl .ic { width: 14px; height: 14px; color: var(--hc, var(--muted)); }
+  .adm-hcard b { font-size: 28px; font-weight: 900; line-height: 1.15; letter-spacing: -.02em; color: var(--hval, var(--ink)); }
+  .adm-hcard small { font-size: 11.5px; color: var(--muted); font-weight: 600; }
+
+  .adm-strip { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); border-radius: 13px; background: #13151b; border: 1px solid rgba(255,255,255,.075); margin-bottom: 14px; overflow: hidden; }
+  body.light .adm-strip { background: var(--card); border-color: var(--line); }
+  .adm-st { padding: 12px 14px; display: flex; flex-direction: column; gap: 3px; border-right: 1px solid rgba(255,255,255,.065); text-align: left; }
+  .adm-st:last-child { border-right: 0; }
+  body.light .adm-st { border-right-color: var(--line); }
+  .adm-st.click { cursor: pointer; transition: background .13s; }
+  .adm-st.click:hover { background: rgba(255,255,255,.04); }
+  .adm-st small { font-size: 9.5px; font-weight: 900; letter-spacing: .07em; text-transform: uppercase; color: var(--muted); }
+  .adm-st b { font-size: 19px; font-weight: 900; color: var(--sc, var(--ink)); }
+
+  .adm-split { display: grid; grid-template-columns: 1.32fr 1fr; gap: 14px; align-items: start; }
+  body:not(.light) .adm-page .adm-box { background: #13151b; border-color: rgba(255,255,255,.075); border-radius: 15px; }
+  .adm-src2 { display: flex; flex-direction: column; gap: 11px; }
+  .adm-srow { display: flex; flex-direction: column; gap: 5px; }
+  .adm-stop { display: flex; align-items: center; gap: 8px; font-size: 13px; }
+  .adm-sname { font-weight: 700; color: var(--ink); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; display: inline-flex; align-items: center; gap: 6px; }
+  .adm-adtag { font-size: 10px; font-weight: 800; padding: 1px 6px; border-radius: 5px; background: rgba(245,158,11,.15); border: 1px solid rgba(245,158,11,.36); color: #fbbf24; flex-shrink: 0; }
+  .adm-snum { margin-left: auto; font-size: 12px; color: var(--muted); white-space: nowrap; flex-shrink: 0; }
+  .adm-snum b { color: var(--ink); }
+  .adm-pct { font-size: 11px; font-weight: 800; padding: 1px 7px; border-radius: 7px; flex-shrink: 0; background: rgba(63,207,142,.15); color: #3fcf8e; border: 1px solid rgba(63,207,142,.32); }
+  .adm-pct.mid { background: rgba(245,158,11,.15); color: #fbbf24; border-color: rgba(245,158,11,.32); }
+  .adm-pct.low { background: rgba(255,75,102,.15); color: #ff6b81; border-color: rgba(255,75,102,.32); }
+  .adm-sbar { height: 5px; border-radius: 99px; background: rgba(255,255,255,.065); overflow: hidden; }
+  .adm-sbar i { display: block; height: 100%; border-radius: 99px; background: var(--accent); opacity: .82; }
+  .adm-sbar.ad i { background: #fbbf24; }
+  .adm-newlist { display: flex; flex-direction: column; gap: 6px; }
+  .adm-newlist .lrow { padding: 8px 10px; border-radius: 10px; background: rgba(255,255,255,.03); border: 1px solid transparent; margin: 0; }
+  .adm-newlist .lrow:hover { background: rgba(255,255,255,.065); border-color: rgba(255,255,255,.08); }
+  body.light .adm-newlist .lrow { background: var(--bg); }
+
+  @media (max-width: 960px) {
+    .adm-shell { grid-template-columns: 1fr; gap: 12px; }
+    .adm-nav { position: static; max-height: none; padding: 10px; gap: 8px; }
+    .adm-nav-list { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; padding-bottom: 2px; }
+    .adm-nav-list::-webkit-scrollbar { display: none; }
+    .adm-grp { flex-direction: row; align-items: center; gap: 4px; flex-shrink: 0; }
+    .adm-grp-t { display: none; }
+    .adm-nav button[data-s] { width: auto; white-space: nowrap; padding: 7px 10px; }
+    .adm-nav button[data-s].on::before { display: none; }
+    .adm-hero { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .adm-strip { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    .adm-st { border-bottom: 1px solid rgba(255,255,255,.065); }
+    .adm-split { grid-template-columns: 1fr; }
+  }
+  @media (max-width: 560px) {
+    .adm-hero { grid-template-columns: 1fr; }
+    .adm-strip { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  }
 </style>
 </head>
 <body>
@@ -23389,13 +23508,72 @@ function admPartners(B) {
 }
 function adminPanel(el, sub = 'overview') {
   const R = S.staff, A = ['owner', 'admin'].includes(R);
-  // Her rütbe sadece işlem yapabildiği bölümleri görür (moderatör ve destek botları, rozetleri, ekibi düzenleyemez)
-  const subs = [['overview', 'Genel', 'activity'], ['reports', 'Şikayetler', 'flag'], ['users', 'Kullanıcılar', 'users'], ...(A ? [['mint', 'Spark & Energy', 'sparkle']] : []), ['dev', 'Bot geliştiriciler', 'code'], ['log', 'Kayıtlar', 'clock'],
-    ...(A ? [['team', 'Moderasyon ekibi', 'shield'], ['apps', 'Botlar', 'shield'], ['srvapps', 'Sunucu rozetleri', 'check'], ['partner', 'Partnerler', 'star'], ['analiz', 'Analiz', 'activity'], ['beta', 'Beta ve davetler', 'ticket'], ['mail', 'E-posta', 'mail'], ['gif', 'GIF', 'image'], ['mobil', 'Mobil bildirimler', 'bell'], ['backup', 'Yedekler', 'download'], ['sec', 'Güvenlik', 'lock']] : [])];
+  // Her rütbe sadece işlem yapabildiği bölümleri görür — 4 mantıklı grupta düzenli komuta menüsü
+  const groups = [
+    ['Operasyon', [
+      ['overview', 'Genel Bakış', 'activity'],
+      ['reports', 'Şikayetler', 'flag'],
+      ['users', 'Kullanıcılar', 'users'],
+      ['log', 'Kayıtlar', 'clock'],
+    ]],
+    ['Büyüme & Ekonomi', [
+      ...(A ? [['mint', 'Spark & Energy', 'sparkle'], ['partner', 'Partnerler', 'star'], ['analiz', 'Analiz', 'activity'], ['beta', 'Beta ve davetler', 'ticket']] : []),
+    ]],
+    ['Topluluk & Botlar', [
+      ...(A ? [['srvapps', 'Sunucu rozetleri', 'check'], ['apps', 'Botlar', 'shield']] : []),
+      ['dev', 'Bot geliştiriciler', 'code'],
+      ...(A ? [['team', 'Moderasyon ekibi', 'shield']] : []),
+    ]],
+    ['Sistem & Altyapı', [
+      ...(A ? [['sec', 'Güvenlik', 'lock'], ['backup', 'Yedekler', 'download'], ['mail', 'E-posta', 'mail'], ['mobil', 'Mobil bildirimler', 'bell'], ['gif', 'GIF', 'image']] : []),
+    ]],
+  ].filter(([, items]) => items.length);
+  const subs = groups.flatMap(([, items]) => items);
   if (!subs.some(x => x[0] === sub)) sub = 'overview';
-  el.innerHTML = `<div class="st-page"><h3>Yönetim paneli</h3><p class="hint">Kanka ekibi · rütben: <b>${esc(STAFF_TR[R] || R || '')}</b></p>
-    <div class="seg big" id="adm-seg">${subs.map(([k, t, i]) => `<button data-s="${k}" class="${k === sub ? 'on' : ''}">${ic(i)}${t}${k === 'reports' && S.rc?.site ? `<em class="cnt">${S.rc.site}</em>` : ''}</button>`).join('')}</div><div id="adm-body"></div></div>`;
+  const cur = subs.find(x => x[0] === sub) || subs[0];
+  const repN = S.rc?.site || 0;
+  el.innerHTML = `<div class="st-page adm-page"><div class="adm-shell">
+    <aside class="adm-nav" id="adm-seg">
+      <div class="adm-nav-h"><strong>Yönetim</strong><span class="adm-role">${esc(STAFF_TR[R] || R || '')}</span></div>
+      <div class="adm-q">${ic('search')}<input id="adm-q" type="text" placeholder="Bölüm ara..." autocomplete="off"></div>
+      <div class="adm-nav-list">${groups.map(([g, items]) => `<div class="adm-grp"><div class="adm-grp-t">${g}</div>${items.map(([k, t, i]) => `<button data-s="${k}" data-lbl="${esc(t.toLowerCase())}" class="${k === sub ? 'on' : ''}">${ic(i)}<span>${t}</span>${k === 'reports' ? `<em class="cnt ${repN ? '' : 'ok'}">${repN}</em>` : ''}</button>`).join('')}</div>`).join('')}</div>
+    </aside>
+    <div class="adm-work">
+      <div class="adm-bar">
+        <div class="adm-bar-l"><h3>${ic(cur[2])}${esc(cur[1])}</h3><span id="adm-turn-slot"></span></div>
+        <div class="adm-bar-r">
+          ${sub !== 'users' ? `<button class="adm-qbtn" id="adm-qa-u">${ic('search')}Kullanıcı bul</button>` : ''}
+          ${A && sub !== 'mint' ? `<button class="adm-qbtn hi" id="adm-qa-m">${ic('sparkle')}Spark ver</button>` : ''}
+          <button class="adm-qbtn ico" id="adm-qa-r" title="Yenile" aria-label="Yenile">${ic('refresh')}</button>
+        </div>
+      </div>
+      <div id="adm-body"></div>
+    </div>
+  </div></div>`;
   el.querySelectorAll('#adm-seg [data-s]').forEach(b => b.onclick = () => adminPanel(el, b.dataset.s));
+  const qIn = el.querySelector('#adm-q');
+  if (qIn) {
+    qIn.oninput = () => {
+      const q = qIn.value.trim().toLowerCase();
+      el.querySelectorAll('#adm-seg .adm-grp').forEach(gr => {
+        let vis = 0;
+        gr.querySelectorAll('button[data-s]').forEach(b => {
+          const ok = !q || (b.dataset.lbl || '').includes(q);
+          b.hidden = !ok; if (ok) vis++;
+        });
+        gr.hidden = vis === 0;
+      });
+    };
+    qIn.onkeydown = e => {
+      if (e.key === 'Enter') {
+        const first = el.querySelector('#adm-seg button[data-s]:not([hidden])');
+        if (first) adminPanel(el, first.dataset.s);
+      }
+    };
+  }
+  el.querySelector('#adm-qa-u')?.addEventListener('click', () => { adminPanel(el, 'users'); setTimeout(() => $('#u-q')?.focus(), 40); });
+  el.querySelector('#adm-qa-m')?.addEventListener('click', () => adminPanel(el, 'mint'));
+  el.querySelector('#adm-qa-r')?.addEventListener('click', () => adminPanel(el, sub));
   const B = el.querySelector('#adm-body');
   if (sub === 'overview') return admOverview(B, el);
   if (sub === 'analiz') return admAnalytics(B, el);
@@ -23718,11 +23896,38 @@ function admOverview(B, el) {
   B.innerHTML = '<p class="hint">Yükleniyor…</p>';
   socket.emit('adminStats', r => {
     if (r.error) return B.innerHTML = `<p class="hint">${esc(r.error)}</p>`;
-    const c = (v, t, i, cl = '') => `<div class="adm-stat ${cl}">${ic(i)}<b>${v.toLocaleString('tr-TR')}</b><small>${t}</small></div>`;
-    B.innerHTML = `<div class="adm-stats">${c(r.users, 'Toplam üye', 'users')}${c(r.online, 'Şu an çevrimiçi', 'activity', 'gr')}${c(r.voice, 'Şu an seste', 'volume', 'gr')}${c(r.new1, 'Son 24 saatte katılan', 'userplus')}${c(r.new7, 'Son 7 günde katılan', 'sparkle')}${c(r.msgsToday, 'Son 24 saatte mesaj', 'chat')}${c(r.servers, 'Kurulan sunucu', 'grid')}${c(r.reports, 'Açık şikayet', 'flag', r.reports ? 'warn' : '')}${c(r.warned, 'Son 30 günde uyarılan', 'alert')}${c(r.banned, 'Kapalı / askıda hesap', 'lock', r.banned ? 'red' : '')}</div>
-      ${r.turn ? `<p class="hint" style="margin:-4px 0 12px">🔊 Ses rölesi (TURN): şu an ${r.turn.relays} / ${r.turn.ports} port dolu · en yüksek ${r.turn.peak}${r.turn.fails24 ? ` · <b style="color:var(--danger,#ff6b6b)">son 24 saatte ${r.turn.fails24} bağlantı yer bulamadı</b>` : ''}</p>` : ''}
-      <div class="adm-box"><h4>${ic('activity')}Nereden geldiler <small style="font-weight:600;opacity:.6">son 30 gün · aktif = mesaj attı ya da sese girdi</small></h4>${(r.sources || []).length ? `<div class="adm-src">${r.sources.map(x => `<div class="lrow"><span class="t"><b>${x.ad ? '📢 ' : ''}${esc(x.k)}</b></span><span class="adm-srcn"><b>${x.n}</b> kayıt · <b>${x.act}</b> aktif${x.n ? ` <small>(%${Math.round(x.act / x.n * 100)})</small>` : ''}</span></div>`).join('')}</div>` : '<p class="hint">Henüz kaynak bilgisi olan kayıt yok.</p>'}</div>
-      <div class="adm-box"><h4>${ic('userplus')}Yeni katılanlar</h4>${r.newest.map(u => `<div class="lrow adm-click adm-team" data-u="${esc(u.name)}"><span class="atm">${av(u.name)}<span class="t"><b>${esc(u.name)}</b><small>${ago(u.at)}${u.invitedBy ? ' · davet: ' + esc(u.invitedBy) : ''}</small></span></span>${ic('chevron')}</div>`).join('')}</div>`;
+    const tSlot = el.querySelector('#adm-turn-slot');
+    if (tSlot && r.turn) {
+      const bad = !!r.turn.fails24 || (r.turn.ports && r.turn.relays / r.turn.ports > .8);
+      tSlot.innerHTML = `<span class="adm-turn ${bad ? 'bad' : ''}" title="En yüksek ${r.turn.peak} port${r.turn.fails24 ? ` · son 24 saatte ${r.turn.fails24} bağlantı yer bulamadı` : ''}"><i></i>TURN: ${r.turn.relays} / ${r.turn.ports} port${r.turn.fails24 ? ` · ${r.turn.fails24} hata` : ''}</span>`;
+    }
+    const maxSrc = Math.max(1, ...(r.sources || []).map(x => x.n || 0));
+    const srcRows = (r.sources || []).map(x => {
+      const pct = x.n ? Math.round(x.act / x.n * 100) : 0;
+      const pcl = pct >= 55 ? '' : pct >= 30 ? 'mid' : 'low';
+      const w = Math.max(4, Math.round((x.n || 0) / maxSrc * 100));
+      return `<div class="adm-srow"><div class="adm-stop"><span class="adm-sname">${esc(x.k)}${x.ad ? '<span class="adm-adtag">Reklam</span>' : ''}</span><span class="adm-snum"><b>${x.n}</b> kayıt · <b>${x.act}</b> aktif</span>${x.n ? `<span class="adm-pct ${pcl}">%${pct}</span>` : ''}</div><div class="adm-sbar ${x.ad ? 'ad' : ''}"><i style="width:${w}%"></i></div></div>`;
+    }).join('');
+    B.innerHTML = `<div class="adm-hero">
+        <div class="adm-hcard" style="--hc:#3fcf8e;--hval:#3fcf8e"><span class="hl">Şu an çevrimiçi${ic('activity')}</span><b>${r.online.toLocaleString('tr-TR')}</b><small>${r.users.toLocaleString('tr-TR')} üyeden aktif</small></div>
+        <div class="adm-hcard" style="--hc:#3fcf8e;--hval:#3fcf8e"><span class="hl">Şu an seste${ic('volume')}</span><b>${r.voice.toLocaleString('tr-TR')}</b><small>${r.turn ? `En yüksek ${r.turn.peak} ses rölesi` : 'Aktif ses odaları'}</small></div>
+        <div class="adm-hcard" style="--hc:var(--accent)"><span class="hl">Son 24 saat mesaj${ic('chat')}</span><b>${r.msgsToday.toLocaleString('tr-TR')}</b><small>Günlük sohbet hacmi</small></div>
+        <button class="adm-hcard click" id="adm-go-rep" style="--hc:${r.reports ? '#ffc04d' : '#58a6ff'};--hval:${r.reports ? '#ffc04d' : 'var(--ink)'}"><span class="hl">Açık şikayet${ic('flag')}</span><b>${r.reports.toLocaleString('tr-TR')}</b><small>${r.reports ? 'İncelemek için tıkla' : 'Bekleyen yok · temiz'}</small></button>
+      </div>
+      <div class="adm-strip">
+        <div class="adm-st"><small>Toplam üye</small><b>${r.users.toLocaleString('tr-TR')}</b></div>
+        <div class="adm-st" style="--sc:var(--accent)"><small>24s katılan</small><b>+${r.new1.toLocaleString('tr-TR')}</b></div>
+        <div class="adm-st"><small>7g katılan</small><b>+${r.new7.toLocaleString('tr-TR')}</b></div>
+        <div class="adm-st"><small>Sunucular</small><b>${r.servers.toLocaleString('tr-TR')}</b></div>
+        <div class="adm-st" style="--sc:${r.warned ? '#ffc04d' : 'var(--ink)'}"><small>30g uyarılan</small><b>${r.warned.toLocaleString('tr-TR')}</b></div>
+        <button class="adm-st click" id="adm-go-ban" style="--sc:${r.banned ? '#ff6b81' : 'var(--ink)'}"><small>Askıda / kapalı</small><b>${r.banned.toLocaleString('tr-TR')}</b></button>
+      </div>
+      <div class="adm-split">
+        <div class="adm-box"><h4>${ic('activity')}Nereden geldiler <small style="font-weight:600;opacity:.6">son 30 gün · aktiflik oranı</small></h4>${srcRows ? `<div class="adm-src2">${srcRows}</div>` : '<p class="hint">Henüz kaynak bilgisi olan kayıt yok.</p>'}</div>
+        <div class="adm-box"><h4>${ic('userplus')}Yeni katılanlar <small style="font-weight:600;opacity:.6;margin-left:auto">tıkla · incele</small></h4><div class="adm-newlist">${r.newest.map(u => `<div class="lrow adm-click adm-team" data-u="${esc(u.name)}"><span class="atm">${av(u.name)}<span class="t"><b>${esc(u.name)}</b><small>${ago(u.at)}${u.invitedBy ? ' · davet: ' + esc(u.invitedBy) : ''}</small></span></span>${ic('chevron')}</div>`).join('')}</div></div>
+      </div>`;
+    B.querySelector('#adm-go-rep')?.addEventListener('click', () => adminPanel(el, 'reports'));
+    B.querySelector('#adm-go-ban')?.addEventListener('click', () => adminPanel(el, 'users'));
     B.querySelectorAll('[data-u]').forEach(x => x.onclick = () => { adminPanel(el, 'users'); setTimeout(() => { $('#u-q').value = x.dataset.u; $('#u-go').click(); }, 50); });
   });
 }
