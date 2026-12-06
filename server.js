@@ -6050,7 +6050,6 @@ api.delete('/odalar/:cid/mesajlar/:mid', R((a, req) => {
   const cid = req.params.cid, f = botChan(a, cid); if (f.error) return f;
   const list = db.messages[cid] || [], m = list.find(x => x.id === req.params.mid); if (!m) return { error: 'Mesaj yok', code: 404 };
   if (m.author !== a.bot && (f.dm || !can(f.s, a.bot, 'manageMessages'))) return { error: 'Başkasının mesajını silmek için "Mesajları yönet" izni gerekli', code: 403 };
-  if (m.author !== a.bot && !f.dm && m.author === f.s.owner) return { error: 'Sunucu sahibinin mesajı bot tarafından silinemez', code: 403 };
   db.messages[cid] = list.filter(x => !sameObj(x, m)); if (m.author !== a.bot && !f.dm) audit(f.s, a.bot, 'Mesaj sildi (bot)', m.author || '');
   save(); io.to(cid).emit('remove', { channelId: cid, msgId: m.id }); unActivity(cid, [m]); return { ok: true };
 }));
@@ -6078,17 +6077,20 @@ api.post('/kullanicilar/:ad/dm', R((a, req) => {
   const cid = dmId(a.bot, n), r = appPost(a, cid, msgBody(req.body || {})); return r.error ? r : { oda: cid, mesaj: msgForBot(a, cid, r.msg, true) };
 }));
 // Üye yönetimi (bot rolünün izinleri ve rol sırası geçerli)
+// Rol ver/al: hedef üyenin rütbesine bakılmaz (sahip dahil), sadece rol botun en üst rolünün altında olmalı (Discord gibi)
+const botRoleMember = (a, req) => { const s = botSrv(a, req.params.sid); if (!s) return { error: 'Sunucu bulunamadı', code: 404 }; const n = req.params.ad; if (!s.members.includes(n)) return { error: 'Üye bulunamadı', code: 404 };
+  if (!can(s, a.bot, 'manageRoles')) return { error: 'Botun "manageRoles" izni yok', code: 403 }; return { s, n }; };
 const botMod = (a, req, perm) => { const s = botSrv(a, req.params.sid); if (!s) return { error: 'Sunucu bulunamadı', code: 404 }; const n = req.params.ad; if (!s.members.includes(n)) return { error: 'Üye bulunamadı', code: 404 };
   if (!can(s, a.bot, perm)) return { error: `Botun "${perm}" izni yok`, code: 403 }; if (n === s.owner || !outranks(s, a.bot, n)) return { error: 'Bu üye botun rolünden üstte', code: 403 }; return { s, n }; };
 api.put('/sunucular/:sid/uyeler/:ad/roller/:rid', R((a, req) => {
-  const x = botMod(a, req, 'manageRoles'); if (x.error) return x; const { s, n } = x, rid = req.params.rid;
+  const x = botRoleMember(a, req); if (x.error) return x; const { s, n } = x, rid = req.params.rid;
   const i = s.customRoles.findIndex(r => r.id === rid); if (i < 0) return { error: 'Rol yok', code: 404 };
   const mine = (s.memberRoles[a.bot] || []).map(id => s.customRoles.findIndex(r => r.id === id)).filter(k => k >= 0); if (!mine.length || Math.min(...mine) >= i) return { error: 'Bot sadece kendi rolünden aşağıdaki rolleri verebilir', code: 403 };
   if (s.customRoles[i].managed) return { error: 'Bot rolleri elle verilemez', code: 403 };
   const l = (s.memberRoles[n] ||= []); if (!l.includes(rid)) l.push(rid); audit(s, a.bot, 'Rol verdi (bot)', `${n} · ${s.customRoles[i].name}`); save(); pushServers(membersOf(s)); botMember(s, n, 'update'); return { ok: true };
 }));
 api.delete('/sunucular/:sid/uyeler/:ad/roller/:rid', R((a, req) => {
-  const x = botMod(a, req, 'manageRoles'); if (x.error) return x; const { s, n } = x, rid = req.params.rid, i = s.customRoles.findIndex(r => r.id === rid); if (i < 0) return { error: 'Rol yok', code: 404 };
+  const x = botRoleMember(a, req); if (x.error) return x; const { s, n } = x, rid = req.params.rid, i = s.customRoles.findIndex(r => r.id === rid); if (i < 0) return { error: 'Rol yok', code: 404 };
   const mine = (s.memberRoles[a.bot] || []).map(id => s.customRoles.findIndex(r => r.id === id)).filter(k => k >= 0); if (!mine.length || Math.min(...mine) >= i) return { error: 'Bot sadece kendi rolünden aşağıdaki rolleri alabilir', code: 403 };
   s.memberRoles[n] = (s.memberRoles[n] || []).filter(r => r !== rid); if (!s.memberRoles[n].length) delete s.memberRoles[n]; audit(s, a.bot, 'Rol aldı (bot)', `${n} · ${s.customRoles[i].name}`); save(); pushServers(membersOf(s)); botMember(s, n, 'update'); return { ok: true };
 }));
@@ -6187,7 +6189,7 @@ api.post('/odalar/:cid/mesajlar/toplu-sil', R((a, req) => {
   const adet = Math.min(Math.max(parseInt(b.adet ?? b.limit) || 0, 0), 100);
   if (!pick && !adet) return { error: 'mesajlar (id listesi) ya da adet (1-100) ver', code: 400 };
   const kim = b.kisi ?? b.yazar ?? null;
-  let cand = list.filter(m => m.time > old && m.author !== f.s.owner && (!kim || m.author === kim));
+  let cand = list.filter(m => m.time > old && (!kim || m.author === kim));
   cand = pick ? cand.filter(m => pick.has(m.id)) : cand.slice(-adet);
   if (!cand.length) return { silinen: 0 };
   const del = new Set(cand); db.messages[cid] = list.filter(m => !del.has(m));
