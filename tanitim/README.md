@@ -24,6 +24,7 @@ ffmpeg -i out/yk2-v.mp4 -i out/yk2.wav -map 0:v -map 1:a -c:v copy -c:a aac -b:a
   - Üç kanca seçeneği aynı dosyada: `yayinci1.html` (bildirim yağmuru), `yayinci2.html` (sesli odadan takipçiler çıkıyor), `yayinci3.html` (POV) bu dosyaya bağlantı; kanca dosya adındaki rakamdan seçilir. `node r.js v yayinci2`
   - Seslendirmeli sürüm `yayinci1s.html` (kanca 1, 29,4 sn): sahne ve yazı zamanları ElevenLabs sesindeki cümlelere göre. Ses: `mixyay.py` müziği + seslendirme `loudnorm`, müzik `sidechaincompress` ile konuşmanın altında kısılır
 - `cumartesi.html` + `mixcmt.py`: "Cumartesi Masası" (21 sn): grup sohbeti kancası ("okey?" "taş da yok masa da yok") → sesli odada 2.5D okey masası (dağıtma, soldan taş alma, ıstakayı dizme, okey, BİTTİ) → özellikler → kankahq.com. Bitiş eli geçerli: kırmızı 3-6, sarı 9-12, üç 8, siyah 1-2 + okey (gösterge mavi 6)
+- `uc-yuz.html` + `mix300.py`: "300 Kanka" (18,5 sn): sayaç 300'e çıkar (300 nokta) → Beta Tester rozeti "KONTENJAN DOLDU" (gerçek: rozet ilk 300 kişiye) → betada yapılanlar → 300 noktalık kalp → "301. kanka sen ol"
 - `k/` logo, `e2/` telefon uygulaması ekran görüntüleri, `f2/` eski web ekranları
 - #1'in `rr/` ekran görüntüleri büyük olduğu için repoda yok.
 
