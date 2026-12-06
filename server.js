@@ -4488,7 +4488,7 @@ function appView(a, full) {
   if (!full) return v;
   return { ...v, emojiler: Object.entries(a.emojis || {}).map(([ad, url]) => ({ ad, url })), tokenVar: !!a.tokenH, tokenAt: a.tokenAt || null, gizlilik: a.privacy || '', etkilesimUrl: a.interUrl || '', dmIzin: a.dmOk !== false, kapali: a.killed || null,
     erisim: reachOf(a), esik: REACH_MAX, sunucular: botServers(a).map(s => ({ id: s.id, ad: s.name, uye: humans(s.members).length })),
-    dogrulama: a.verifyReq || null, icerikIzni: contentOk(a), komutlar: (a.cmds || []).length, istatistik: appStatsOut(a), cevrimici: botConnsOf(a.id).length > 0,
+    dogrulama: a.verifyReq || null, icerikIzni: contentOk(a), icerikIstiyor: !!a.wantsContent || !!a.verifyReq?.needContent, komutlar: (a.cmds || []).length, istatistik: appStatsOut(a), cevrimici: botConnsOf(a.id).length > 0,
     sirIpucu: a.secret ? a.secret.slice(0, 6) + '…' : null };
 }
 function appStatsOut(a) { const st = a.stats || {}, d = ymd(); return { komutToplam: st.cmds || 0, komutBugun: st.day?.[d] || 0, kullanan: (st.users || []).length, gun: Object.entries(st.day || {}).slice(-14) }; }
@@ -4658,6 +4658,8 @@ function gwConnection(ws, req) {
       conn.app = a; conn.alive = Date.now(); conn.cokluSes = !!(d.cokluSes ?? d.coklu_ses ?? d.multiVoice); // yeni SDK: her sunucuda ayrı sesli oda
       const want = Array.isArray(d.niyetler ?? d.intents) ? (d.niyetler ?? d.intents) : ['mesajlar', 'uyeler', 'tepkiler', 'dm'];
       conn.intents = new Set(want.filter(x => BOT_INTENTS.includes(x)));
+      conn.wantsContent = conn.intents.has('icerik'); // izin sonradan verilirse yeniden bağlanmadan açılır
+      if (!!a.wantsContent !== conn.wantsContent) { a.wantsContent = conn.wantsContent || undefined; save(); } // yönetim panelinde "içerik kullanıyor" diye görünür
       if (conn.intents.has('icerik') && !contentOk(a)) { conn.intents.delete('icerik'); }
       let sess = m.op === 6 && botSessions.get(String(d.oturum ?? d.session_id ?? '')), resumed = false;
       if (sess && sess.app === a.id) { resumed = true; sess.closedAt = null; } else { sess = { app: a.id, seq: 0, buf: [], closedAt: null }; }
@@ -8387,7 +8389,17 @@ io.on('connection', socket => {
     else if (action === 'reject') { if (a.verifyReq) Object.assign(a.verifyReq, { status: 'rejected', by: me, decidedAt: Date.now(), note });
       botDm(a.owner, { title: `${a.bot} doğrulama isteği`, tone: 'warn', text: `şimdilik onaylanmadı.${note ? ' sebep: ' + note : ''} düzeltip tekrar isteyebilirsin.` }); staffLog(me, 'Bot doğrulamasını reddetti', a.bot, note); }
     else if (action === 'unverify') { a.verified = null; a.contentOk = false; staffLog(me, 'Bot doğrulamasını kaldırdı', a.bot, note); }
-    if (['verify', 'unverify', 'kill', 'unkill'].includes(action)) devRoleSync(a.owner);
+    // Doğrulanmış bota mesaj içeriği iznini sonradan ver / geri al (eskiden sadece doğrularken verilebiliyordu;
+    // "Doğrula" ile doğrulanan bot, doğrulanmadan önce gördüğü mesaj içeriklerini kaybediyordu)
+    else if (action === 'content') {
+      if (!a.verified) return cb({ error: 'Doğrulanmamış botlar mesaj içeriğini zaten görebilir' });
+      a.contentOk = !!cOk; staffLog(me, cOk ? 'Bota mesaj içeriği izni verdi' : 'Botun mesaj içeriği iznini kaldırdı', a.bot, note);
+      for (const c of botConnsOf(a.id)) { if (cOk && c.wantsContent) c.intents.add('icerik'); else if (!cOk) c.intents.delete('icerik');
+        gwSend(c, { op: 0, t: 'NIYETLER_GUNCELLENDI', d: { niyetler: [...c.intents], icerikIzni: contentOk(a) } }); }
+      botDm(a.owner, { title: cOk ? `💬 ${a.bot} mesaj içeriklerini görebilir` : `${a.bot} mesaj içeriği izni kaldırıldı`, tone: cOk ? 'good' : 'warn',
+        text: cOk ? 'botun "icerik" niyetiyle bağlıysa normal mesajların yazısı artık geliyor, yeniden başlatman gerekmiyor.' : `botun artık sadece kendisine yazılan, kendisini etiketleyen ve komut mesajlarının içeriğini görür.${note ? ' sebep: ' + note : ''}` });
+    }
+    if (['verify', 'unverify', 'kill', 'unkill', 'content'].includes(action)) devRoleSync(a.owner); // (aşağıdaki else zinciri sadece kill/unkill içindir)
     else if (action === 'kill') { a.killed = { at: Date.now(), by: me, reason: note }; for (const c of botConnsOf(a.id)) c.ws.close(4014, 'Bot durduruldu'); botDm(a.owner, { title: `⛔ ${a.bot} durduruldu`, tone: 'danger', text: `botun Kanka ekibi tarafından durduruldu.${note ? ' sebep: ' + note : ''} itiraz için kankahq1@gmail.com` }); staffLog(me, 'Botu durdurdu', a.bot, note); }
     else if (action === 'unkill') { a.killed = null; staffLog(me, 'Botu yeniden açtı', a.bot); }
     else return cb({ error: 'Geçersiz işlem' });
