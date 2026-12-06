@@ -1490,6 +1490,8 @@
   .dncard .dc-t { font-size: 14.5px; color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .dncard small { font-size: 12.5px; color: var(--muted); display: flex; align-items: center; gap: 4px; flex-wrap: wrap; } .dncard small .ic { width: 13px; height: 13px; }
   .dncard .act { justify-self: start; margin-top: 6px; display: inline-flex; align-items: center; gap: 6px; padding: 7px 14px; border-radius: 9px; background: #3fcf8e1f; color: #3fcf8e; font-weight: 800; font-size: 13px; } .dncard .act:hover { background: #3fcf8e33; } .dncard .act .ic { width: 14px; height: 14px; }
   @media (max-width: 520px) { .dncard .dc-th { width: 88px; height: 50px; } }
+  .dn-ytoff { position: absolute; inset: 0; z-index: 2; display: grid; place-content: center; justify-items: center; gap: 6px; padding: 16px; text-align: center; background: var(--card); color: var(--muted); font-size: 12.5px; }
+  .dn-ytoff .ic { width: 26px; height: 26px; color: var(--muted); } .dn-ytoff b { color: var(--ink); font-size: 14px; } .dn-ytoff .primary { width: auto; padding: 8px 14px; margin-top: 4px; font-size: 13px; } .dn-ytoff[hidden] { display: none; } .dn-ytoff.st { position: static; min-height: 160px; }
   #dinle .dn-ara { display: grid; gap: 2px; margin-top: 6px; } #dinle .dn-ara:empty { display: none; }
   #dinle .dn-sr { display: flex; align-items: center; gap: 10px; width: 100%; padding: 6px; border-radius: 10px; text-align: left; color: var(--ink); } #dinle .dn-sr:hover, #dinle .dn-sr:focus-visible { background: var(--hover); }
   #dinle .dn-sr img { width: 64px; height: 36px; border-radius: 6px; object-fit: cover; flex: none; background: var(--bg); } #dinle .dn-sr div { flex: 1; min-width: 0; } #dinle .dn-sr b { display: block; font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } #dinle .dn-sr small { display: block; font-size: 11.5px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -7980,7 +7982,7 @@ function onAuth(res) {
   if (location.pathname !== APP_PATH && !location.pathname.startsWith('/kanal/')) try { history.replaceState(null, '', APP_PATH + location.search); } catch {}
   if (vcHold) setTimeout(voiceRejoin, 150); else if (vcResume) setTimeout(resumeVoice, 300);
   if (AR.lobby) setTimeout(() => AR.lobby && arOpenLobby(AR.lobby.id), 600); // güncellemeden sonra açık oyuna yeniden bağlan
-  S.minor = !!res.minor; S.ytAra = !!res.ytAra; if (PLAY_BILL) setTimeout(() => playRestore(false), 4000); if (res.needVeli) setTimeout(veliGate, 1500); S.inboxUnseen = res.inboxUnseen || 0; setTimeout(() => { try { mtabsSync(); } catch {} }, 0);
+  S.minor = !!res.minor; S.ytAra = !!res.ytAra; S.ytKapali = !!res.ytKapali; if (PLAY_BILL) setTimeout(() => playRestore(false), 4000); if (res.needVeli) setTimeout(veliGate, 1500); S.inboxUnseen = res.inboxUnseen || 0; setTimeout(() => { try { mtabsSync(); } catch {} }, 0);
   store.set('kanka-token', res.token);
   S.me = res.user.name; rememberAcct(res.user.name, res.token, res.user.displayName);
   if (document.wasDiscarded && !uykuShown) { uykuShown = true; setTimeout(uykuTip, 1800); }
@@ -9308,7 +9310,7 @@ function renderSide() {
   const isUn = c => S.unread.has(c.id) && notifMode(c.id) !== 'none' && c.id !== S.channel?.id;
   const tRow = c => { const mc = mentCountCh(c.id); return `<div class="room ${c.id === S.channel?.id ? 'active' : ''} ${isUn(c) || mc ? 'unread' : ''} ${mc ? 'has-ment' : ''} ${notifMode(c.id) === 'none' ? 'cmuted' : ''}" data-id="${c.id}" data-list="${c.cat || ''}" ${manage ? 'data-drag="ch"' : ''}><div class="ico">${roomIcon(c)}</div>${chNameHTML(S.server, c)}${mc ? `<span class="mbadge">${mc > 9 ? '9+' : mc}</span>` : chBadge(c)}${notifMode(c.id) === 'none' ? `<button class="rmute" data-unmute="${c.id}" title="Sessizde · sesini açmak için tıkla" aria-label="Odanın sesini aç">${ic('belloff')}</button>` : ''}${!mc && isUn(c) && c.id !== S.channel?.id ? `<span class="udot" title="Son baktığından beri ${chCnt[c.id] ? chCnt[c.id] + ' yeni mesaj' : 'yeni mesaj var'}">${chCnt[c.id] > 1 ? (chCnt[c.id] > 99 ? '99+' : chCnt[c.id]) : ''}</span>` : ''}${manage ? `<button class="rset" data-rset="${c.id}" title="Odayı düzenle" aria-label="Odayı düzenle">${ic('gear')}</button>` : ''}</div>` };
   const vRow = c => { const yt = S.dinle?.[c.id], hasYt = !!(yt && yt.vid); return `<div class="room vroom ${myVoice === c.id ? 'active' : ''} ${c.canConnect === false ? 'nocon' : ''} ${arGameOf(c.id) ? 'has-game' : ''} ${hasYt ? 'has-yt' : ''} ${hasYt && yt.paused ? 'yt-paused' : ''}" data-id="${c.id}" data-list="${c.cat || ''}" ${manage ? 'data-drag="ch"' : ''}>${arGameOf(c.id) ? `<div class="ico gico" title="${esc(arGameOf(c.id).t)}">${arGameOf(c.id).e}${hasYt ? '<span class="yt-pip"></span>' : ''}</div>` : `<div class="ico">${roomIcon(c)}${hasYt ? '<span class="yt-pip"></span>' : ''}</div>`}${chNameHTML(S.server, c)}${hasYt ? `<span class="vyt-pill" title="YouTube: ${esc(yt.t)}"><span class="vyt-tri"></span><span class="vyt-eq"><i></i><i></i><i></i></span></span>` : ''}${(S.voice[c.id] || []).length ? `<em class="vtm" data-vt="${c.id}" title="Sohbet bu kadar zamandır sürüyor">${voiceSince[c.id] ? vDur(Date.now() - voiceSince[c.id]) : ''}</em>` : ''}${c.limit ? `<em class="vlim ${(S.voice[c.id] || []).length >= c.limit ? 'full' : ''}">${(S.voice[c.id] || []).length}/${c.limit}</em>` : ''}${chBadge(c)}${manage ? `<button class="rset" data-rset="${c.id}" title="Odayı düzenle" aria-label="Odayı düzenle">${ic('gear')}</button>` : ''}</div>` +
-      (hasYt ? `<button type="button" class="vdinle ${yt.paused ? 'paused' : ''}" data-ytgo="${c.id}" title="${myVoice === c.id ? 'YouTube oynatıcısını aç' : 'Odaya katıl ve birlikte dinle'}"><span class="vdinle-th"><img src="https://i.ytimg.com/vi/${encodeURIComponent(yt.vid)}/mqdefault.jpg" alt="" loading="lazy"></span><span class="vdinle-tx"><b>${esc(yt.t)}</b><small>YouTube · ${esc(dn(yt.by))} açtı${yt.qn ? ` · +${yt.qn} sıra` : ''}${yt.paused ? ' · duraklatıldı' : ''}</small></span><span class="vyt-eq"><i></i><i></i><i></i></span></button>` : '') +
+      (hasYt ? `<button type="button" class="vdinle ${yt.paused ? 'paused' : ''}" data-ytgo="${c.id}" title="${myVoice === c.id ? 'YouTube oynatıcısını aç' : 'Odaya katıl ve birlikte dinle'}"><span class="vdinle-th">${S.ytKapali ? '' : `<img src="https://i.ytimg.com/vi/${encodeURIComponent(yt.vid)}/mqdefault.jpg" alt="" loading="lazy">`}</span><span class="vdinle-tx"><b>${esc(yt.t)}</b><small>YouTube · ${esc(dn(yt.by))} açtı${yt.qn ? ` · +${yt.qn} sıra` : ''}${yt.paused ? ' · duraklatıldı' : ''}</small></span><span class="vyt-eq"><i></i><i></i><i></i></span></button>` : '') +
       `<div class="vusers">${vOrder(c).map(n => { const fl = S.vflags?.[c.id]?.[n] || {}, st = c.type === 'stage' && stageSt[c.id]?.speakers?.includes(n), vnb = nbOf(S.users[n]), ytOn = hasYt && !yt.paused && ((yt.ls || []).includes(n) || yt.by === n);
         return `<div class="vuser ${speaking.has(n) ? 'speaking' : ''} ${n === S.me ? 'me' : ''} ${(S.live?.[c.id] || []).includes(n) ? 'islive' : ''}${vnb ? ' has-nb-sp nb-' + vnb : ''}" data-vu="${esc(n)}" data-ch="${c.id}" role="button" tabindex="0" title="${esc(n)}">${vnb ? nbLayers(vnb) : ''}${av(n)}<span class="vn">${styledNameHTML(dn(n), S.users[n]?.nameStyle)}</span>${srvTag(n)}<span class="vic">${ytOn ? '<span class="vyt-meq" title="YouTube birlikte dinliyor"><i></i><i></i><i></i></span>' : ''}${st ? ic('stage', 'vs') : ''}${fl.cam ? ic('video') : ''}${(fl.m || uMuted.has(n)) ? `<span class="vstat vm-mic" title="${uMuted.has(n) ? 'Senin için susturuldu' : 'Mikrofonu kapalı'}">${ic('micoff', 'vm')}</span>` : ''}${fl.d ? `<span class="vstat vm-deaf" title="Kulaklığı kapalı">${ic('headsetoff', 'vm')}</span>` : ''}${(S.live?.[c.id] || []).includes(n) ? `<span class="livebadge" data-live="${esc(n)}" data-ch="${c.id}" title="Yayını izle"><i></i>CANLI</span>` : ''}</span></div>`; }).join('')}</div>`; };
   const vOrder = c => { const l = [...(S.voice[c.id] || [])], lv = S.live?.[c.id] || [], rk = n => { const i = lv.indexOf(n); return i < 0 ? 1e3 : i; }; if (c.type === 'stage') { const sp = stageSt[c.id]?.speakers || []; l.sort((a, b) => sp.includes(b) - sp.includes(a)); } return l.map((n, i) => [n, i]).sort((a, b) => rk(a[0]) - rk(b[0]) || a[1] - b[1]).map(x => x[0]); }; // yayın açanlar odanın en üstünde
@@ -13327,7 +13329,7 @@ function msgHTML(m, prev) {
     }
     if (m.dinle) { const z = m.dinle;
       return day + `<div class="row botrow" data-id="${m.id}"><div class="av botav"><img src="/icon-192.png" alt=""></div><span class="gtime">${hm(m.time)}</span><div class="col"><div class="who"><span class="wname" style="color:var(--accent)">Kanka Bot</span><span class="botbadge">BOT</span><span class="t">${whenTxt(m.time)}</span></div>
-        <div class="dncard"><img class="dc-th" src="https://i.ytimg.com/vi/${esc(z.vid)}/mqdefault.jpg" alt="" loading="lazy" referrerpolicy="no-referrer"><div class="dc-b"><div class="dc-k">${ic('music')}${z.sira ? `Sıraya eklendi · ${z.sira}.` : 'Çalıyor'}</div><b class="dc-t">${esc(z.t)}</b><small>${z.kanal ? esc(z.kanal) + ' · ' : ''}${ic('volume')}${esc(z.oda)} · <span class="mention">@${esc(dn(z.by))}</span> açtı</small>
+        <div class="dncard">${S.ytKapali ? '' : `<img class="dc-th" src="https://i.ytimg.com/vi/${esc(z.vid)}/mqdefault.jpg" alt="" loading="lazy" referrerpolicy="no-referrer">`}<div class="dc-b"><div class="dc-k">${ic('music')}${z.sira ? `Sıraya eklendi · ${z.sira}.` : 'Çalıyor'}</div><b class="dc-t">${esc(z.t)}</b><small>${z.kanal ? esc(z.kanal) + ' · ' : ''}${ic('volume')}${esc(z.oda)} · <span class="mention">@${esc(dn(z.by))}</span> açtı</small>
         <button type="button" class="act" data-dn-git="${esc(z.ch)}">${myVoice === z.ch ? ic('music') + 'Paneli aç' : ic('headset') + 'Dinle'}</button></div></div>${rb ? `<div class="reacts">${rb}</div>` : ''}</div>${bt}</div>`;
     }
     if (m.wh) { const w = m.wh, cl = b.color || T;
@@ -13378,7 +13380,7 @@ function msgHTML(m, prev) {
     const onlyImg = (m.image || m.gif || (m.files?.length && fimgs.length === m.files.length)) && !m.text && !m.replyTo;
     const jumbo = !m.image && !m.audio && m.text && isJumbo(m.text);
     const bots = botInvMatches(m.text);
-    body = `<div class="bubble ${onlyImg ? 'only-img' : ''} ${jumbo ? 'jumbo' : ''}">${m.audio ? voiceHTML(m) : m._auPend ? `<div class="e2e-ph sm">${ic('mic')}<span>Ses mesajı açılıyor…</span></div>` : ''}${m.image ? `<img src="${esc(m.image)}" alt="Gönderilen resim" decoding="async" data-view>` : ''}${m.gif ? gifHTML(m.gif) : ''}${m.text && !invOnly(m.text) && !roomOnly(m.text) && !botInvOnly(m.text) ? fmt(m.text) : ''}${m.files?.length ? filesHTML(m.files) : ''}${allInvCodes(m.text).map(invCardHTML).join('')}${roomIds(m.text).map(roomCardHTML).join('')}${bots.map(botCardHTML).join('')}${m.preview && !allInvCodes(m.text).length && !roomIds(m.text).length && !bots.length ? previewHTML(m.preview) : ''}${(() => { const v = m.text && ytId(m.text); return v ? `<a class="yt" href="https://www.youtube.com/watch?v=${v}" target="_blank" rel="noopener" aria-label="YouTube videosunu aç"><img src="https://img.youtube.com/vi/${v}/hqdefault.jpg" alt="" loading="lazy" onerror="this.remove()"></a>` : ''; })()}${m.edited ? '<span class="edtag">(düzenlendi)</span>' : ''}</div>`;
+    body = `<div class="bubble ${onlyImg ? 'only-img' : ''} ${jumbo ? 'jumbo' : ''}">${m.audio ? voiceHTML(m) : m._auPend ? `<div class="e2e-ph sm">${ic('mic')}<span>Ses mesajı açılıyor…</span></div>` : ''}${m.image ? `<img src="${esc(m.image)}" alt="Gönderilen resim" decoding="async" data-view>` : ''}${m.gif ? gifHTML(m.gif) : ''}${m.text && !invOnly(m.text) && !roomOnly(m.text) && !botInvOnly(m.text) ? fmt(m.text) : ''}${m.files?.length ? filesHTML(m.files) : ''}${allInvCodes(m.text).map(invCardHTML).join('')}${roomIds(m.text).map(roomCardHTML).join('')}${bots.map(botCardHTML).join('')}${m.preview && !allInvCodes(m.text).length && !roomIds(m.text).length && !bots.length ? previewHTML(m.preview) : ''}${(() => { const v = m.text && ytId(m.text); return v ? `<a class="yt" href="https://www.youtube.com/watch?v=${v}" target="_blank" rel="noopener" aria-label="YouTube videosunu aç">${S.ytKapali ? '' : `<img src="https://img.youtube.com/vi/${v}/hqdefault.jpg" alt="" loading="lazy" onerror="this.remove()">`}</a>` : ''; })()}${m.edited ? '<span class="edtag">(düzenlendi)</span>' : ''}</div>`;
   }
   if (m.thread?.length) {
     const who = [...new Set(m.thread.map(t => t.author))].slice(0, 3);
@@ -14294,7 +14296,7 @@ function dmProfilePanel(n) {
       </div>` : ''}
       ${u.music ? `<div class="dmp-card">
         <h5>Profil Şarkısı</h5>
-        <a class="music-card" href="${esc(u.music)}" target="_blank" rel="noopener">${ytId(u.music) ? `<img src="https://img.youtube.com/vi/${ytId(u.music)}/mqdefault.jpg" alt="">` : `<span class="mc-ic">${ic('music')}</span>`}<span><b>Şarkıyı aç</b><small>${esc(u.music.replace(/^https?:\/\/(www\.)?/, '').slice(0, 36))}</small></span></a>
+        <a class="music-card" href="${esc(u.music)}" target="_blank" rel="noopener">${ytId(u.music) && !S.ytKapali ? `<img src="https://img.youtube.com/vi/${ytId(u.music)}/mqdefault.jpg" alt="">` : `<span class="mc-ic">${ic('music')}</span>`}<span><b>Şarkıyı aç</b><small>${esc(u.music.replace(/^https?:\/\/(www\.)?/, '').slice(0, 36))}</small></span></a>
       </div>` : ''}
       <div class="dmp-card">
         <h5><span>Kanka Üyesi</span>${u.streak ? `<span class="dmp-streak">${ic('fire')}${u.streak} gün</span>` : ''}</h5>
@@ -14439,7 +14441,7 @@ function cardHTML(n, u, { srv, online, preview } = {}) {
     ${preview ? '' : actCards(u)}
     <div class="pc-sec"><h5>Hakkımda</h5><div class="pc-bio ${u?.bio ? '' : 'empty'}">${u?.bio ? bioFmt(u.bio) : (preview ? 'Kendinden biraz bahset...' : 'Henüz bir şey yazmamış.')}</div></div>
     ${u?.badges?.some(b => RARE_B.includes(b)) ? `<div class="pc-sec"><h5>Rozetler</h5><div class="badges">${u.badges.filter(b => RARE_B.includes(b)).map(b => S.badgeInfo[b] ? `<span title="${esc(S.badgeInfo[b][2])}" style="color:${BADGE_IC[b]?.[1] || 'var(--ink)'}">${ic(BADGE_IC[b]?.[0] || 'star')}${esc(S.badgeInfo[b][1])}</span>` : '').join('')}</div></div>` : ''}
-    ${u?.music ? `<div class="pc-sec"><h5>Profil şarkısı</h5><a class="music-card" href="${esc(u.music)}" target="_blank" rel="noopener">${ytId(u.music) ? `<img src="https://img.youtube.com/vi/${ytId(u.music)}/mqdefault.jpg" alt="">` : `<span style="font-size:32px;color:var(--accent)">${ic('music')}</span>`}<span><b>Dinlemek için tıkla</b><small>${esc(u.music.replace(/^https?:\/\/(www\.)?/, '').slice(0, 40))}</small></span></a></div>` : ''}
+    ${u?.music ? `<div class="pc-sec"><h5>Profil şarkısı</h5><a class="music-card" href="${esc(u.music)}" target="_blank" rel="noopener">${ytId(u.music) && !S.ytKapali ? `<img src="https://img.youtube.com/vi/${ytId(u.music)}/mqdefault.jpg" alt="">` : `<span style="font-size:32px;color:var(--accent)">${ic('music')}</span>`}<span><b>Dinlemek için tıkla</b><small>${esc(u.music.replace(/^https?:\/\/(www\.)?/, '').slice(0, 40))}</small></span></a></div>` : ''}
     <div class="pc-sec"><h5>Seviye ${u?.streak ? `<span class="streak" style="float:right">${ic('fire')} ${u.streak} gün seri</span>` : ''}</h5>${xpBar(u || { level: 1, xp: 0 })}</div>
     ${preview ? '' : `<div class="pc-sec"><div class="pc-stats"><div><b>${u?.level || 1}</b><span>Seviye</span></div><div><b>${u?.xp || 0}</b><span>Mesaj</span></div><div><b>${since(u?.createdAt).split(' ').slice(0, 2).join(' ')}</b><span>Katıldı</span></div></div></div>`}
   </div>`;
@@ -14526,7 +14528,7 @@ function actCards(u) {
     h += `<div class="act-card"><div class="act-art g ${r.img ? 'ri' : ''}">${r.img ? `<img src="${esc(gimg(r.img))}" alt="" onerror="this.remove()">` : ''}${gameArt(g.name)}${r.img ? `<span class="act-mini">${gameArt(g.name, 'xs')}</span>` : ''}</div>
       <div class="act-info"><small>${esc(g.name)}${r.mode ? ' · ' + esc(r.mode) : g.detail ? ' · ' + esc(g.detail) : ''}</small><b>${esc(r.state || (g.detail === 'Lobide' ? 'Lobide' : 'Oynuyor'))}</b>${chips ? `<div class="rks">${chips}</div>` : ''}<div class="elapsed" data-since="${st}">${since2(st)}</div></div></div>`; }
   if (a.music && a.music.src === 'kanka') { const m = a.music;
-    h += `<div class="act-card"><div class="act-art" style="background:#3a1414"><img src="${esc(m.art)}" alt="" style="width:100%;height:100%;object-fit:cover" referrerpolicy="no-referrer"><span class="badge-sp kd">${ic('music')}</span></div><div class="act-info"><small>Birlikte dinliyor <span class="eq"><i></i><i></i><i></i></span></small><b>${esc(m.title)}</b>${m.artist ? `<span>${esc(m.artist)}</span>` : ''}
+    h += `<div class="act-card"><div class="act-art" style="background:#3a1414">${S.ytKapali ? ic('music') : `<img src="${esc(m.art)}" alt="" style="width:100%;height:100%;object-fit:cover" referrerpolicy="no-referrer">`}<span class="badge-sp kd">${ic('music')}</span></div><div class="act-info"><small>Birlikte dinliyor <span class="eq"><i></i><i></i><i></i></span></small><b>${esc(m.title)}</b>${m.artist ? `<span>${esc(m.artist)}</span>` : ''}
       ${m.dur ? `<div class="mprog2" data-ms="${m.start}" data-dur="${m.dur}"><i style="width:${Math.min(100, (Date.now() - m.start) / m.dur * 100)}%"></i></div><div class="mtimes"><span data-mcur="${m.start}">${mmss(Math.min(m.dur, Date.now() - m.start))}</span><span>${mmss(m.dur)}</span></div>` : ''}<a class="elapsed" style="display:inline-block;color:#ff4e45;font-weight:800" href="${esc(m.url)}" target="_blank" rel="noopener" title="Aynı şarkıyı YouTube'da aç">YouTube'da aç ↗</a></div></div>`; }
   else if (a.music) { const m = a.music, q = encodeURIComponent(((m.artist || '') + ' ' + m.title).trim());
     h += `<div class="act-card"><div class="act-art" style="background:#1d3b2a">${m.art ? `<img src="${esc(m.art)}" alt="" style="width:100%;height:100%;object-fit:cover">` : ic('music')}<span class="badge-sp">${ic('spotify')}</span></div><div class="act-info"><small>Spotify'da dinliyor <span class="eq"><i></i><i></i><i></i></span></small><b>${esc(m.title)}</b>${m.artist ? `<span>${esc(m.artist)}${m.album ? ' · ' + esc(m.album) : ''}</span>` : ''}
@@ -15586,7 +15588,7 @@ function profAboutHTML(n, u) {
     <section class="pf-grid"><div class="pf-lvl"><div class="pl-h"><b>Seviye ${u.level || 1}</b>${u.streak ? `<span class="streak">${ic('fire')} ${u.streak} gün seri</span>` : ''}</div>${xpBar(u)}<small>Sonraki seviyeye yaklaşık <b>${Math.max(1, next)}</b> mesaj</small></div>
       <div class="pf-stats"><div><b>${u.xp || 0}</b><span>Mesaj</span></div><div><b>${u.friendCount || 0}</b><span>Arkadaş</span></div><div><b>${(u.badges || []).filter(k => RARE_B.includes(k)).length}</b><span>Rozet</span></div></div></section>
     <div id="pf-badges-sec">${badgeGrid(n, u, window._bprog)}</div>${achGrid(n, u)}
-    ${u.music ? `<section><h5>Profil şarkısı</h5><a class="music-card" href="${esc(u.music)}" target="_blank" rel="noopener">${ytId(u.music) ? `<img src="https://img.youtube.com/vi/${ytId(u.music)}/mqdefault.jpg" alt="">` : `<span class="mc-ic">${ic('music')}</span>`}<span><b>Şarkıyı aç</b><small>${esc(u.music.replace(/^https?:\/\/(www\.)?/, '').slice(0, 40))}</small></span></a></section>` : ''}
+    ${u.music ? `<section><h5>Profil şarkısı</h5><a class="music-card" href="${esc(u.music)}" target="_blank" rel="noopener">${ytId(u.music) && !S.ytKapali ? `<img src="https://img.youtube.com/vi/${ytId(u.music)}/mqdefault.jpg" alt="">` : `<span class="mc-ic">${ic('music')}</span>`}<span><b>Şarkıyı aç</b><small>${esc(u.music.replace(/^https?:\/\/(www\.)?/, '').slice(0, 40))}</small></span></a></section>` : ''}
     ${u.birthday ? `<section class="pf-line">${ic('cake')}<span>Doğum günü: <b>${new Date('2000-' + u.birthday + 'T12:00').toLocaleDateString('tr-TR', { day: 'numeric', month: 'long' })}</b></span></section>` : ''}
     ${uNotes[n] && n !== S.me ? `<section><h5>Notun <small>(sadece sen görürsün)</small></h5><div class="unote">${esc(uNotes[n])}</div></section>` : ''}`;
 }
@@ -19753,7 +19755,7 @@ window.addEventListener('blur', () => pttSet(false)); // sayfa odağı gidince s
 $('#mute').onclick = () => {
   if (srvMutedNow) { const f = vch(); // Discord'daki gibi: susturma yetkisi olan kendi susturmasını kaldırabilir
     if (f && perm(f.s, 'voiceMute')) return socket.emit('voiceMod', { serverId: f.s.id, name: S.me, action: 'unmute' }, r => { if (r?.error) return toast(r.error); muted = false; applyMute(); playSound('unmute'); });
-    return toast(`${srvMutedBy ? esc(dn(srvMutedBy)) + ' seni' : 'Bir yetkili seni'} seste herkes için susturdu. Sadece seste susturma yetkisi olanlar kaldırabilir; kaldırmasını isteyebilirsin.`); }
+    return toast(`${srvMutedBy ? dn(srvMutedBy) + ' seni' : 'Bir yetkili seni'} seste herkes için susturdu. Sadece seste susturma yetkisi olanlar kaldırabilir; kaldırmasını isteyebilirsin.`); }
   if (!canSpeakNow()) return toast(srvMutedNow ? 'Bir yetkili seni seste susturdu, kaldırana kadar konuşamazsın' : vch()?.c.type === 'stage' ? 'Sahnede konuşmak için ✋ el kaldır' : 'Bu odada konuşma iznin yok'); muted = !muted; applyMute(); playSound(muted ? 'mute' : 'unmute'); };
 $('#vleave').onclick = () => leaveVoice(false);
 const streamOk = k => { const c = vch()?.c; if (k === 'cam' ? (c?.canVideo ?? c?.canStream) === false : c?.canStream === false) { toast(k === 'cam' ? 'Bu odada kamera açma iznin yok' : 'Bu odada ekran paylaşma iznin yok'); return false; } return true; };
@@ -21129,6 +21131,7 @@ function setWatch(st) {
   if (!st) { $('#watch').classList.remove('on'); try { yt?.stopVideo(); } catch {} return; }
   $('#watch').classList.add('on');
   $('#watch-info').innerHTML = `${ic('tv')} ${esc(st.by)} başlattı · herkes senkron izliyor`;
+  if (S.ytKapali) { try { yt?.destroy?.(); } catch {} yt = null; $('#yt').innerHTML = `<div class="dn-ytoff st">${ic('tv')}<b>YouTube kapalı</b><small>Ayarlar › Gizlilik ve güvenlik'ten açabilirsin.</small></div>`; return; }
   if (!ytReady) { pendingWatch = st; $('#yt').textContent = 'Video yükleniyor...'; if (!document.getElementById('yt-api')) { const sc = document.createElement('script'); sc.id = 'yt-api'; sc.src = 'https://www.youtube.com/iframe_api'; sc.async = true; document.head.appendChild(sc); } return; }
   pendingWatch = null;
   if (!yt) {
@@ -21178,7 +21181,7 @@ function ytApi() { return new Promise(res => { if (ytReady && window.YT?.Player)
 function dnEl() {
   let el = $('#dinle'); if (el) return el;
   el = document.createElement('div'); el.id = 'dinle'; el.hidden = true; el.setAttribute('role', 'region'); el.setAttribute('aria-label', 'Birlikte dinle');
-  el.innerHTML = `<div class="dn-vid"><div id="dn-yt"></div><button type="button" class="dn-tap" hidden>${ic('play')}Dinlemek için dokun</button></div>
+  el.innerHTML = `<div class="dn-vid"><div class="dn-ytoff" hidden>${ic('music')}<b>YouTube kapalı</b><small>Ayarlar › Gizlilik ve güvenlik'te YouTube'u kapattığın için odadaki müzik sende çalmıyor.</small><button type="button" class="primary" data-dn="ytac">YouTube'u aç</button></div><div id="dn-yt"></div><button type="button" class="dn-tap" hidden>${ic('play')}Dinlemek için dokun</button></div>
     <div class="dn-body"><div class="dn-head"><span class="dn-ic">${ic('music')}</span><div class="dn-tt"><b class="dn-t">Birlikte dinle</b><small class="dn-s"></small></div><button type="button" class="dn-x" data-dn="kapat" title="Dinlemeyi bırak" aria-label="Dinlemeyi bırak">${ic('x')}</button></div>
     <div class="dn-pr"><div class="dn-bar"><i></i></div><div class="dn-tm"><span></span><span></span></div></div>
     <div class="dn-btns"><button type="button" data-dn="atla">${ic('skip')}<span>Atla</span></button><button type="button" data-dn="dur">${ic('pause')}<span>Durdur</span></button><label class="dn-vol" title="Benim için ses">${ic('volume')}<input type="range" class="krange" min="0" max="100" step="1" aria-label="Benim için ses"></label><button type="button" data-dn="sira">${ic('queue')}<span>Sıra</span></button></div>
@@ -21196,17 +21199,18 @@ function dnEl() {
     const b = e.target.querySelector('button'); b.disabled = true;
     if (S.ytAra && !/^https?:\/\/|^[\w-]{11}$/.test(q)) return socket.emit('dinleAra', { ch: myVoice, q }, r => { b.disabled = false; araEl.innerHTML = '';
       if (r?.error) return toast(r.error);
-      araEl.innerHTML = r.sonuc.map(x => `<button type="button" class="dn-sr" role="listitem" data-dn="secim" data-v="${esc(x.vid)}"><img src="https://i.ytimg.com/vi/${esc(x.vid)}/mqdefault.jpg" alt="" loading="lazy"><div><b>${esc(x.t)}</b><small>${esc(x.kanal)}</small></div>${ic('plus')}</button>`).join('');
+      araEl.innerHTML = r.sonuc.map(x => `<button type="button" class="dn-sr" role="listitem" data-dn="secim" data-v="${esc(x.vid)}">${S.ytKapali ? '' : `<img src="https://i.ytimg.com/vi/${esc(x.vid)}/mqdefault.jpg" alt="" loading="lazy">`}<div><b>${esc(x.t)}</b><small>${esc(x.kanal)}</small></div>${ic('plus')}</button>`).join('');
       araEl.querySelector('.dn-sr')?.focus(); });
     araEl.innerHTML = '';
-    socket.emit('dinleEkle', { ch: myVoice, q }, r => { b.disabled = false; if (r?.error) return toast(r.error); i.value = ''; toast(`Sıraya eklendi: ${esc(r.t || '')}`); }); };
+    socket.emit('dinleEkle', { ch: myVoice, q }, r => { b.disabled = false; if (r?.error) return toast(r.error); i.value = ''; toast(`Sıraya eklendi: ${r.t || ''}`); }); };
   el.onclick = e => {
     const b = e.target.closest('[data-dn]'); if (!b) return; const k = b.dataset.dn, ch = myVoice; if (!ch) return;
     if (k === 'kapat') { if (dnCalar()) { DN.gizli = true; toast('Müziği kapattın. Tekrar dinlemek için Müzik düğmesine bas.'); } DN.acik = false; dnRender(); dnSync(); }
+    else if (k === 'ytac') { socket.emit('privCfgSet', { youtube: true }, r => { if (r?.error) return toast(r.error); S.ytKapali = false; if (S.privCfg) S.privCfg.youtube = true; dnRender(); dnSync(); toast('YouTube açıldı'); }); }
     else if (k === 'sira') { DN.acik = !DN.acik; dnRender(); if (DN.acik) setTimeout(() => el.querySelector('.dn-add input')?.focus(), 50); }
     else if (k === 'atla') socket.emit('dinleAtla', { ch }, r => { if (r?.error) return toast(r.error); if (!r.atlandi) toast(r.verdin ? `Atlama oyu verdin (${r.oy}/${r.gerek})` : 'Oyunu geri aldın'); });
     else if (k === 'dur') socket.emit('dinleDurdur', { ch }, r => r?.error && toast(r.error));
-    else if (k === 'secim') { b.disabled = true; socket.emit('dinleEkle', { ch, q: b.dataset.v }, r => { b.disabled = false; if (r?.error) return toast(r.error); araEl.innerHTML = ''; el.querySelector('.dn-add input').value = ''; toast(`Sıraya eklendi: ${esc(r.t || '')}`); }); }
+    else if (k === 'secim') { b.disabled = true; socket.emit('dinleEkle', { ch, q: b.dataset.v }, r => { b.disabled = false; if (r?.error) return toast(r.error); araEl.innerHTML = ''; el.querySelector('.dn-add input').value = ''; toast(`Sıraya eklendi: ${r.t || ''}`); }); }
     else if (k === 'sil') socket.emit('dinleSil', { ch, id: b.dataset.id }, r => r?.error && toast(r.error));
     else if (k === 'jamsil') socket.emit('dinleJam', { ch, url: null }, r => r?.error && toast(r.error));
     else if (k === 'jamekle') { const i = el.querySelector('.dn-jam input'), url = i?.value.trim(); if (!url) return i?.focus(); socket.emit('dinleJam', { ch, url }, r => { if (r?.error) return toast(r.error); toast('Spotify Jam bağlantın odada paylaşıldı'); }); }
@@ -21223,7 +21227,7 @@ function dnKomut(q) {
   if (!S.ytAra && !/^https?:\/\/|^[\w-]{11}$/.test(q)) return toast('İsimle arama henüz açık değil. YouTube linki yapıştır: /çal https://youtu.be/…');
   if (!dnEkleyebilir()) return toast('Bu odada şarkı ekleme iznin yok');
   socket.emit('dinleEkle', { ch: myVoice, q, from: S.channel?.id || null }, r => { if (r?.error) return toast(r.error);
-    DN.gizli = false; dnRender(); dnSync(); toast(`${dnCalar() && DN.d.cur?.t !== r.t ? 'Sıraya eklendi' : 'Çalıyor'}: ${esc(r.t || '')}`); });
+    DN.gizli = false; dnRender(); dnSync(); toast(`${dnCalar() && DN.d.cur?.t !== r.t ? 'Sıraya eklendi' : 'Çalıyor'}: ${r.t || ''}`); });
 }
 function dnAc() {
   if (!myVoice) return toast('Önce bir sesli odaya gir');
@@ -21235,11 +21239,11 @@ function dnAc() {
 const mmssS = sec => { sec = Math.max(0, Math.floor(sec)); const h = Math.floor(sec / 3600), m = Math.floor(sec / 60) % 60, x = sec % 60; return (h ? h + ':' + String(m).padStart(2, '0') : m) + ':' + String(x).padStart(2, '0'); };
 function dnRender() {
   const el = dnEl(), d = DN.d, c = d?.cur;
-  const show = !!myVoice && ((c && !DN.gizli) || DN.acik);
+  const show = !!myVoice && ((c && !DN.gizli && !S.ytKapali) || DN.acik);
   el.hidden = !show; document.body.classList.toggle('dn-on', show);
   document.querySelectorAll('.vv-muz, #vd-muz, #vmuz').forEach(b => b.classList.toggle('on', !!c));
   if (!show) return;
-  el.classList.toggle('bos', !c); el.querySelector('.dn-vid').hidden = !c;
+  el.classList.toggle('bos', !c); el.querySelector('.dn-vid').hidden = !c; el.querySelector('.dn-ytoff').hidden = !(c && S.ytKapali);
   const yet = dnYetkili(), mine = c && c.by === S.me;
   el.querySelector('.dn-t').textContent = c ? c.t : 'Birlikte dinle';
   el.querySelector('.dn-s').textContent = c ? `${dn(c.by)} ekledi${c.kanal ? ' · ' + c.kanal : ''}${c.paused ? ' · durduruldu' : ''}${DN.hata ? ' · ' + DN.hata : ''}` : (S.ytAra ? 'Odadakilerle aynı anda dinle: şarkı ara ya da link ekle' : 'Odadakilerle aynı anda dinle: YouTube linki ekle');
@@ -21276,7 +21280,7 @@ function dnTick() { dnAktBildir();
 function dnStop() { try { DN.yt?.destroy?.(); } catch {} DN.yt = null; DN.durSent = null; const v = $('#dn-yt'); if (!v && $('#dinle')) $('#dinle .dn-vid').insertAdjacentHTML('afterbegin', '<div id="dn-yt"></div>'); }
 async function dnSync() {
   const c = DN.d?.cur;
-  if (!c || DN.gizli || !myVoice) return dnStop();
+  if (!c || DN.gizli || !myVoice || S.ytKapali) return dnStop(); // YouTube'u kapatan kişide oynatıcı hiç yüklenmez
   dnEl(); await ytApi();
   if (DN.d?.cur !== c || DN.gizli || !myVoice) return;
   if (!DN.yt) {
@@ -21314,7 +21318,7 @@ socket.on('dinle', ({ ch, d }) => {
   if (ch !== myVoice) return;
   const yeni = d?.cur && d.cur.id !== DN.d?.cur?.id, ilk = !DN.d?.cur && d?.cur;
   DN.d = d; if (d) DN.off = d.now - Date.now();
-  if (ilk && !DN.gizli) toast(`${ic('music')} ${esc(dn(d.cur.by))} odada müzik açtı: <b>${esc(d.cur.t)}</b>`);
+  if (ilk && !DN.gizli) toast(`${ic('music')} ${esc(dn(d.cur.by))} odada müzik açtı: <b>${esc(d.cur.t)}</b>`, null, true);
   if (!d) { DN.acik = DN.acik && !!myVoice; }
   dnRender(); dnSync(); if (yeni) dnTick();
 });
@@ -24143,7 +24147,7 @@ function wirePrivPage() {
   const root = $('#pv-root'); if (!root) return;
   const draw = r => {
     if (!root.isConnected || !r) return; if (r.error) return toast(r.error, null, false, { type: 'err' });
-    const c = r.cfg; S.privCfg = c;
+    const c = r.cfg; S.privCfg = c; { const was = S.ytKapali; S.ytKapali = c.youtube === false; if (was !== S.ytKapali) { try { dnRender(); dnSync(); if (watchState) setWatch(watchState); if (S.channel) renderMessages(); } catch {} } }
     const radio = (k, v, t, d, icn) => `<button type="button" class="pv-opt ${c[k] === v ? 'on' : ''}" data-k="${k}" data-v="${v}" role="radio" aria-checked="${c[k] === v}"><span class="pv-oi">${ic(icn)}</span><span><b>${t}</b><small>${d}</small></span><i class="pv-dot"></i></button>`;
     const tg = (k, t, d, dis) => `<label class="axp-row pv-tg ${dis ? 'dis' : ''}"><span><b>${t}</b><small>${d}</small></span><span class="tgl"><input type="checkbox" data-t="${k}" ${c[k] ? 'checked' : ''} ${dis ? 'disabled' : ''}><i></i></span></label>`;
     root.innerHTML = `${r.minor ? `<div class="pv-note">${ic('info')}<span>18 yaşından küçük olduğun için sana sadece arkadaşların mesaj atabilir, seni arayabilir ve gruba ekleyebilir. Aşağıdaki ayarlar bunun üstüne uygulanır.</span></div>` : ''}
@@ -24162,6 +24166,8 @@ function wirePrivPage() {
         <div class="pv-opts two" role="radiogroup">${radio('grup', 'herkes', 'Herkes', 'Engellemediğin herkes', 'users')}${radio('grup', 'arkadas', 'Sadece arkadaşlarım', 'Tanımadığın grupların içine düşmezsin', 'usercheck')}</div></div>
       <div class="axp pv-sec"><h4>${ic('phoneCall')}Aramalar</h4><p class="pv-q">Beni kim arayabilir?</p>
         <div class="pv-opts two" role="radiogroup">${radio('arama', 'herkes', 'Mesajlaştığım herkes', 'İsteği kabul edilmemiş biri asla arayamaz', 'chat')}${radio('arama', 'arkadas', 'Sadece arkadaşlarım', 'Sohbet açık olsa da arkadaş değilse arayamaz', 'usercheck')}</div></div>
+      <div class="axp pv-sec"><h4>${ic('tv')}YouTube</h4>
+        ${tg('youtube', 'YouTube içerikleri', 'Birlikte dinle, /çal ve Birlikte izle YouTube\'un resmi oynatıcısıyla çalışır; YouTube/Google bu sırada cihazından veri alabilir. Kapatırsan oynatıcı hiç yüklenmez, sesli odada çalan müziği duymazsın. Bütün cihazlarında geçerli.')}</div>
       <div class="axp pv-sec"><h4>${ic('eye')}Diğer</h4>
         <button type="button" class="pv-link" data-go="act">${ic('gamepad')}<span>Etkinlik gizliliği<small>Oynadığın oyun ve dinlediğin şarkı kime görünsün</small></span>${ic('chevron')}</button>
         <button type="button" class="pv-link" data-go="blocked">${ic('ban')}<span>Engellediklerin<small>${S.social.blocked.length ? S.social.blocked.length + ' kişi' : 'Kimseyi engellemedin'}</small></span>${ic('chevron')}</button>
