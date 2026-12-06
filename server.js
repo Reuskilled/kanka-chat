@@ -3862,6 +3862,13 @@ const liveMeta = new Map();         // socket.id -> { since, q, viewers, audio, 
 const liveState = () => { const o = {}; for (const [ch, m] of voice) { if (ch.startsWith('call:')) continue; const l = [...m].filter(([sid]) => voiceMedia.get(sid)?.screen).sort((a, b) => (liveMeta.get(a[0])?.since || 0) - (liveMeta.get(b[0])?.since || 0)).map(([, n]) => n); if (l.length) o[ch] = l; } return o; };
 // Odadakileri sesten çıkar (oda silindi, sunucudan atıldı vb.)
 const srvMuted = new Set(); // 'sunucuId|isim': yetkili tarafından seste susturulanlar
+// Telefonun bağlantısı bir an koptuğunda (ekran kilidi, Wi-Fi ↔ mobil veri, arka plan) ses yeri bir süre tutulur.
+// Önceden kopma anında herkese "ayrıldı" gidiyor, onlar sesi kapatıyordu; telefon geri gelip "kesintisiz dönüş" deneyince karşı
+// tarafta bağlantı kalmadığı için ses bir daha gelmiyordu ("sese girdikten bir süre sonra ses gidiyor", telefonda).
+// Süre içinde dönen aynı bağlantılarla devam eder (voiceRekey); geç dönen ya da tutulmayan "baştan gir" cevabı alır.
+const vGhost = new Map(); // eski sid → { ch, name, t }
+const envMs = (k, d) => process.env[k] != null && process.env[k] !== '' && Number.isFinite(+process.env[k]) ? +process.env[k] : d;
+const VOICE_GRACE = envMs('SES_TUT_MS', 20e3), BOOT_AT = Date.now(), REKEY_ACILIS = envMs('SES_ACILIS_MS', 120e3);
 function voiceKick(chIds, onlyName, reason) {
   let any = false;
   for (const ch of chIds) {
@@ -3869,6 +3876,7 @@ function voiceKick(chIds, onlyName, reason) {
     for (const [sid, n] of [...room]) {
       if (onlyName && n !== onlyName) continue;
       any = true; room.delete(sid); voiceMedia.delete(sid); voiceFlags.delete(sid); liveMeta.delete(sid);
+      { const g = vGhost.get(sid); if (g) { clearTimeout(g.t); vGhost.delete(sid); } }
       if (botVoice.has(sid)) { const bv = botVoice.get(sid); botVoice.delete(sid); gwSend(bv.conn, { op: 0, t: 'SES_AYRILDI', d: { oda: ch, sunucu: bv.srv, sid, sebep: reason || 'sesten çıkarıldı' } }); }
       io.to(sid).emit('voiceKicked', { ch, reason });
       io.sockets.sockets.get(sid)?.leave('v:' + ch);
@@ -9693,6 +9701,9 @@ io.on('connection', socket => {
   socket.on('voiceRejoin', ({ ch, old } = {}, cb = () => {}) => {
     if (typeof cb !== 'function') return;
     if (typeof ch !== 'string' || typeof old !== 'string' || old.length > 40 || myVoice) return cb({ error: 'geçersiz' });
+    // Sunucu yeni açıldıysa (güncelleme) eski bağlantılar karşı tarafta duruyor: kesintisiz dönüş olur. Değilse sadece yeri tutulan dönebilir;
+    // yeri bırakılmışsa karşı taraf bağlantıyı kapatmıştır, istemci baştan girsin (yoksa ses gelmeyen ölü bağlantı kalıyordu).
+    if (Date.now() - BOOT_AT > REKEY_ACILIS && vGhost.get(old)?.name !== me) return cb({ error: 'yeniden', yeniden: true });
     joinVoice(ch, cb, old);
   });
   // Sesli odaya girme izni: hata metni ya da null. consume=false iken yetkili taşıma izni (voicePass) harcanmaz (ön kontrol için)
@@ -9710,7 +9721,7 @@ io.on('connection', socket => {
     if (f && timedOut(f.s, me)) return 'Susturulduğun için sesli odalara giremezsin';
     if (f && !f.s.public && f.s.welcome?.enabled && f.s.owner !== me && !f.s.accepted?.[me]) return f.s.applications?.[me]?.st === 'bekliyor' ? 'Katılım başvurun onay bekliyor' : 'Önce sunucu kurallarını kabul etmelisin';
     { const sb = f && secBlock(f.s, me); if (sb) return sb; }
-    if (f?.c.limit && myVoice !== chId && (voice.get(chId)?.size || 0) >= f.c.limit && !can(f.s, me, 'manageChannels') && f.s.owner !== me) return `Oda dolu (${f.c.limit}/${f.c.limit})`;
+    if (f?.c.limit && myVoice !== chId && [...(voice.get(chId) || new Map())].filter(([sid, n]) => !(n === me && vGhost.has(sid))).length >= f.c.limit && !can(f.s, me, 'manageChannels') && f.s.owner !== me) return `Oda dolu (${f.c.limit}/${f.c.limit})`;
     return null;
   }
   // İstemci mikrofonu açmadan önce sorar: izin yoksa mikrofona hiç dokunulmaz
@@ -9720,6 +9731,12 @@ io.on('connection', socket => {
     const f = isCall ? null : findChannel(chId);
     { const e = voiceDeny(chId, true); if (e) return cb({ error: e }); }
     leaveVoice();
+    if (old) { const g = vGhost.get(old); // aynı kişi kopup döndü: tutulan yeri devral (karşı taraf "ayrıldı" görmedi, bağlantı sürüyor)
+      if (g && g.name === me) { clearTimeout(g.t); vGhost.delete(old);
+        const r0 = voice.get(g.ch); if (r0) { r0.delete(old); if (!r0.size) voice.delete(g.ch); }
+        if (g.ch !== chId) io.to('v:' + g.ch).emit('voiceLeft', old);
+        else { for (const M of [voiceFlags, voiceMedia, liveMeta]) if (M.has(old)) { M.set(socket.id, M.get(old)); M.delete(old); } }
+      } }
     // Aynı hesap başka cihazda seste kalmasın (telefondan girince bilgisayardaki ses düşer, Discord'daki gibi)
     if (!old) { const mine = [...voice].filter(([, r]) => [...r].some(([sid, n]) => n === me && sid !== socket.id)).map(([c]) => c); if (mine.length) voiceKick(mine, me, 'Başka bir cihazdan sese bağlandın'); }
     const room = voice.get(chId) || new Map();
@@ -10091,7 +10108,10 @@ io.on('connection', socket => {
   });
 
   socket.on('disconnect', () => {
-    leaveVoice();
+    if (myVoice && !shuttingDown && me && voice.get(myVoice)?.has(socket.id)) { // ses yeri kısa bir süre tutulur (yukarıda vGhost)
+      const sid = socket.id, ch = myVoice;
+      vGhost.set(sid, { ch, name: me, t: setTimeout(() => { if (vGhost.get(sid)?.ch === ch) { vGhost.delete(sid); leaveVoice(); } }, VOICE_GRACE) });
+    } else leaveVoice();
     online.delete(socket.id); onSetCache.t = 0; desktopSockets.delete(socket.id); idleSockets.delete(socket.id); visibleSockets.delete(socket.id); mobileSockets.delete(socket.id); voicePass.delete(socket.id);
     pushPresence();
   });
