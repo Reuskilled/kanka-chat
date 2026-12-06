@@ -1728,8 +1728,8 @@ const allUsers = () => Object.values(db.users).map(pubUser);
 
 const serversFor = name => db.servers.filter(s => (s.public || s.members.includes(name)) && !s.bans?.[name]);
 // ---------- Roller ve izinler ----------
-const PERMS = ['administrator', 'manageServer', 'manageRoles', 'manageChannels', 'manageEmojis', 'manageWebhooks', 'viewAudit', 'manageMessages', 'pinMessages', 'slowBypass', 'mentionEveryone', 'kick', 'ban', 'timeout', 'voiceMute', 'voiceMove', 'manageSounds'];
-const MOD_PERMS = ['manageChannels', 'manageEmojis', 'manageSounds', 'viewAudit', 'manageMessages', 'pinMessages', 'slowBypass', 'kick', 'timeout', 'mentionEveryone', 'voiceMute', 'voiceMove'];
+const PERMS = ['administrator', 'manageServer', 'manageRoles', 'manageChannels', 'manageEmojis', 'manageWebhooks', 'viewAudit', 'manageMessages', 'pinMessages', 'slowBypass', 'mentionEveryone', 'kick', 'ban', 'timeout', 'voiceMute', 'voiceMove', 'manageSounds', 'manageMusic'];
+const MOD_PERMS = ['manageChannels', 'manageEmojis', 'manageSounds', 'viewAudit', 'manageMessages', 'pinMessages', 'slowBypass', 'kick', 'timeout', 'mentionEveryone', 'voiceMute', 'voiceMove', 'manageMusic'];
 function permsOf(s, n) {
   if (s.owner === n) return new Set(PERMS);
   const p = new Set(s.roles?.[n] === 'mod' ? MOD_PERMS : []);
@@ -1743,7 +1743,7 @@ const timedOut = (s, n) => s.owner !== n && (s.timeouts?.[n] || 0) > Date.now();
 // ---------- Kategoriler ve oda izinleri ----------
 // Her oda/kategori: perms = { '@everyone' | rolId: { view, send, connect } } (true izin, false yasak, yoksa devral)
 // Eşitlenmiş oda (sync) kategorisinin izinlerini kullanır.
-const CH_KEYS = ['view', 'send', 'history', 'connect', 'attach', 'embed', 'react', 'mention', 'apps', 'thread', 'manage', 'video', 'stream', 'speak', 'soundboard'];
+const CH_KEYS = ['view', 'send', 'history', 'connect', 'attach', 'embed', 'react', 'mention', 'apps', 'thread', 'manage', 'video', 'stream', 'speak', 'soundboard', 'muzik', 'muzikYonet'];
 // 'video' (kamera) eskiden 'stream' ile birlikteydi: bir katmanda video yazılmamışsa o katmandaki stream değeri geçerli
 const ovGet = (o, k) => o?.[k] !== undefined ? o[k] : k === 'video' ? o?.stream : undefined;
 const voiceLike = t => t === 'voice' || t === 'stage';
@@ -1755,7 +1755,7 @@ const ovOf = (s, c) => { const k = catOf(s, c); return (c.sync && k ? k.perms : 
 function chPermWith(s, ov, n, key) {
   if (s.owner === n || can(s, n, 'manageChannels')) return true;
   if (key === 'send' && can(s, n, 'manageMessages')) return true;
-  const def = k => k === 'manage' ? can(s, n, 'manageMessages') : k === 'mention' ? can(s, n, 'mentionEveryone') : true;
+  const def = k => k === 'manage' ? can(s, n, 'manageMessages') : k === 'mention' ? can(s, n, 'mentionEveryone') : k === 'muzikYonet' ? can(s, n, 'manageMusic') || can(s, n, 'voiceMove') : true;
   const val = k => { let v = def(k); const e = ovGet(ov['@everyone'], k); if (e !== undefined) v = e;
     const rs = s.memberRoles?.[n] || [];
     if (rs.some(r => ovGet(ov[r], k) === false)) v = false;
@@ -1780,7 +1780,7 @@ function cleanPerms(s, p) {
   }
   return out;
 }
-const PERM_TR = { view: 'görme', send: 'yazma', history: 'geçmişi okuma', connect: 'bağlanma', attach: 'dosya', embed: 'bağlantı ve GIF', react: 'tepki', mention: '@herkes', apps: 'anket ve oyun', thread: 'yanıt dizisi', manage: 'mesaj yönetimi', video: 'kamera', stream: 'ekran paylaşma', speak: 'konuşma' };
+const PERM_TR = { view: 'görme', send: 'yazma', history: 'geçmişi okuma', connect: 'bağlanma', attach: 'dosya', embed: 'bağlantı ve GIF', react: 'tepki', mention: '@herkes', apps: 'anket ve oyun', thread: 'yanıt dizisi', manage: 'mesaj yönetimi', video: 'kamera', stream: 'ekran paylaşma', speak: 'konuşma' , muzik: 'şarkı ekleme', muzikYonet: 'müziği yönetme'};
 function permDiff(s, a = {}, b = {}) {
   const nm = t => t === '@everyone' ? '@herkes' : t.startsWith('u:') ? t.slice(2) : (s.customRoles.find(r => r.id === t)?.name || '?');
   const out = [];
@@ -1845,7 +1845,7 @@ function chView(s, c, viewer, manager) {
   const v = { id: c.id, name: c.name, type: c.type || 'text', cat: c.cat || null, sync: !!c.sync, icon: CHICON.view(s, c), color: c.color || null, color2: c.color2 || null, font: c.font || null, iconRaw: manager && CHICON.allowed(s) ? c.icon || null : undefined,
     topic: c.topic || '', slow: c.slow || 0, limit: c.limit || 0, bitrate: c.bitrate === 'studio' && !energyPerk(s, 'studio') ? 'high' : c.bitrate || 'std', news: !!c.news, followers: (c.followers || []).length,
     stage: c.type === 'stage' && stage.has(c.id) ? stageView(c.id) : undefined,
-    canAttach: P('attach'), canReact: P('react'), canMention: P('mention'), canManage: P('manage'), canStream: P('stream'), canSpeak: P('speak'), canSound: P('soundboard'),
+    canAttach: P('attach'), canReact: P('react'), canMention: P('mention'), canManage: P('manage'), canStream: P('stream'), canSpeak: P('speak'), canSound: P('soundboard'), canMuzik: P('muzik'), canMuzikYonet: P('muzikYonet'),
     canVideo: P('video'), canEmbed: P('embed'), canApps: P('apps'), canThread: P('thread'), canHistory: P('history'),
     private: everyoneDenied(ov, 'view'), ann: everyoneDenied(ov, 'send'), locked: voiceLike(c.type) && everyoneDenied(ov, 'connect'),
     readonly: viewer ? !chPerm(s, c, viewer, 'send') : false, canConnect: viewer ? chPerm(s, c, viewer, 'connect') : true,
@@ -1998,7 +1998,7 @@ function builtinConvert(key) {
 const CATS = ['Oyun', 'Sohbet', 'Müzik', 'Eğitim', 'Yazılım', 'Anime', 'Film ve dizi', 'Spor', 'Sanat', 'Diğer'];
 // ---------- Discord şablonundan sunucu kurma ----------
 // discord.new/KOD linkindeki şablonu Discord'un açık API'sinden okur; odalar, kategoriler, roller ve izinler Kanka modeline çevrilir
-const DC_PERM_BITS = { administrator: 3n, manageWebhooks: 29n, pinMessages: 13n, slowBypass: 13n, manageServer: 5n, manageRoles: 28n, manageChannels: 4n, manageEmojis: 30n, viewAudit: 7n, manageMessages: 13n, mentionEveryone: 17n, kick: 1n, ban: 2n, timeout: 40n, voiceMute: 22n, voiceMove: 24n, manageSounds: 30n };
+const DC_PERM_BITS = { administrator: 3n, manageWebhooks: 29n, pinMessages: 13n, slowBypass: 13n, manageServer: 5n, manageRoles: 28n, manageChannels: 4n, manageEmojis: 30n, viewAudit: 7n, manageMessages: 13n, mentionEveryone: 17n, kick: 1n, ban: 2n, timeout: 40n, voiceMute: 22n, voiceMove: 24n, manageSounds: 30n, manageMusic: 24n };
 const DC_CH_BITS = { view: 10n, send: 11n, history: 16n, connect: 20n, attach: 15n, embed: 14n, react: 6n, mention: 17n, apps: 39n, thread: 38n, manage: 13n, video: 9n, stream: 9n, speak: 21n };
 const DC_TYPES = { 0: 'text', 2: 'voice', 5: 'text', 13: 'stage', 15: 'forum' };
 const DC_TYPE_TR = { 14: 'rehber odası', 16: 'medya odası' };
@@ -2045,7 +2045,7 @@ function dcConvert(t) {
     return kr;
   });
   let memberOv = false;
-  const BASE_KEYS = ['view', 'send', 'history', 'connect', 'attach', 'embed', 'react', 'apps', 'thread', 'video', 'stream', 'speak', 'soundboard']; // Kanka'da varsayılanı "açık" olanlar
+  const BASE_KEYS = ['view', 'send', 'history', 'connect', 'attach', 'embed', 'react', 'apps', 'thread', 'video', 'stream', 'speak', 'soundboard', 'muzik']; // Kanka'da varsayılanı "açık" olanlar
   const conv = ows => {
     const list = Array.isArray(ows) ? ows : [], out = {}, ev = {};
     if (list.some(o => o.type === 1)) memberOv = true;
@@ -2349,7 +2349,7 @@ const serverView = (s, viewer) => (dedupeSrv(s), s.customRoles ||= [], s.memberR
   setup: viewer && s.owner === viewer ? setupOf(s) : null,
   afk: s.afk || null,
   tplUndo: viewer && (s.owner === viewer || can(s, viewer, 'administrator')) && s.tplUndo && Date.now() - s.tplUndo.t < TPL_UNDO_MS ? { t: s.tplUndo.t, channels: s.tplUndo.added.channels.length, categories: s.tplUndo.added.categories.length, roles: s.tplUndo.added.roles.length } : null,
-  bot: viewer && can(s, viewer, 'manageServer') ? botCfg(s) : { added: !!s.bot?.added, mod: { on: botOn(s, 'mod') }, welcome: { on: botOn(s, 'welcome') }, ticket: { on: botOn(s, 'ticket'), askReason: s.bot?.ticket?.askReason !== false } },
+  bot: viewer && can(s, viewer, 'manageServer') ? botCfg(s) : { added: !!s.bot?.added, mod: { on: botOn(s, 'mod') }, welcome: { on: botOn(s, 'welcome') }, ticket: { on: botOn(s, 'ticket'), askReason: s.bot?.ticket?.askReason !== false }, muzik: { on: botOn(s, 'muzik'), oylama: s.bot?.muzik?.oylama !== false } },
   myTicketStaff: viewer ? isTicketStaff(s, viewer) : false, appCmds: cmdsFor(s, viewer),
   welcome: s.welcome || null, accepted: !s.welcome?.enabled || !!s.accepted?.[viewer] || s.owner === viewer,
   picks: picksOut(s), picksCfg: viewer && can(s, viewer, 'manageServer') ? s.picks || null : null, myPicks: viewer && picksOut(s) ? s.pickDone?.[viewer] || null : null,
@@ -2743,6 +2743,16 @@ function dinleCikti(ch, n) {
   if (d.cur && d.oy.size >= dinleGerek(ch)) return dinleSonraki(ch);
   dinleYay(ch);
 }
+// /çal (/play) sohbette kullanılınca Kanka Bot komutun yazıldığı odaya kart bırakır (sunucuda Kanka Bot ekli ve Müzik modülü açıksa)
+function dinleDuyur(by, from, ch, it, sira) {
+  const t = findChannel(from), v = findChannel(ch); if (!t || !v || (t.c.type || 'text') !== 'text' || t.s.id !== v.s.id) return;
+  if (!botOn(t.s, 'muzik') || !chPerm(t.s, t.c, by, 'send') || timedOut(t.s, by) || limited('dnduyur|' + by, 6, 60e3)) return;
+  const msg = { id: id(), author: BOT_NAME, kind: 'bot', time: Date.now(),
+    bot: { title: sira ? `🎵 Sıraya eklendi · ${sira}.` : '🎵 Çalıyor', text: `**${it.t}**${it.kanal ? ' · ' + it.kanal : ''}\n🔊 ${v.c.name} · @${by} açtı`, tone: 'ok' },
+    dinle: { vid: it.vid, t: it.t, kanal: it.kanal || '', ch, oda: v.c.name, by, sira }, reactions: {} };
+  const list = (db.messages[from] ||= []); list.push(msg); if (list.length > 2000) list.shift();
+  save(); io.to(from).emit('message', { channelId: from, msg });
+}
 // Video adı (YouTube oEmbed, anahtar gerekmez). Sahibi başka sitelerde oynatılmasını kapattıysa 401/403 döner.
 // İsimle arama: YouTube Data API (search.list = 100 birim, günlük ücretsiz kota 10.000 → ~100 arama). Aynı arama 24 saat önbellekten gelir.
 const ytAraOnb = new Map(); let ytKotaBitti = 0; const ytGun = { gun: '', n: 0, onb: 0 };
@@ -2815,6 +2825,7 @@ const BOT_MODS = {
   mod: { on: false, antinuke: true, invites: true, links: false, spam: true, mentions: true, caps: false, words: '', logCh: null, warnLimit: 3 },
   welcome: { on: false, ch: null, text: '{üye} aramıza katıldı! 🎉 Kendini #tanışma odasında tanıt.', count: true, role: null, bye: false, byeText: '{üye} aramızdan ayrıldı. Yolun açık olsun 👋' },
   autorole: { on: false, roles: [], when: 'join', delayMin: 10, pending: {} },
+  muzik: { on: true, oylama: true, kisi: 10 }, // Birlikte dinle: /çal duyurusu (Kanka Bot ekliyse), atlama oyu, kişi başı sıra
   ticket: { on: false, panelCh: null, role: null, askReason: true, panelText: 'Bir sorunun mu var? Talebini aç, yetkililer en kısa sürede ilgilenecek.', welcome: 'Merhaba {üye}! Talebini buraya yazabilirsin. Yetkililer en kısa sürede bakacak.', cooldownMin: 10, seq: 0 },
 };
 const WELCOME_TITLES = ['👋 Aramıza hoş geldin!', '🎉 Yeni kanka geldi!', '🦝 Bir kanka daha!', '🚀 Ekibe katıldı!', '✨ Selam, yeni yüz!'];
@@ -7732,14 +7743,15 @@ io.on('connection', socket => {
       else if (k === 'ch' || k === 'panelCh') b[module][k] = s.channels.some(c => c.id === v && (c.type || 'text') === 'text') ? v : null;
       else if (k === 'text' || k === 'byeText' || k === 'panelText' || k === 'welcome') b[module][k] = clean(v, 400);
       else if (k === 'role') { const r = (s.customRoles || []).find(x => x.id === v && !x.bot); b[module][k] = r ? r.id : null; }
+      else if (k === 'kisi') b[module][k] = Math.min(Math.max(parseInt(v) || 10, 1), DINLE_SIRA);
       else if (k === 'cooldownMin') b[module][k] = Math.min(Math.max(parseInt(v) || 0, 0), 1440);
       else if (k === 'roles') { const ok = (Array.isArray(v) ? v : []).filter(x => (s.customRoles || []).some(r => r.id === x && !r.bot)); const bad = ok.filter(x => s.customRoles.find(r => r.id === x).perms?.length); if (bad.length) return cb({ error: 'Yetkisi olan roller otomatik verilemez' }); b[module][k] = [...new Set(ok)].slice(0, 5); }
       else if (k === 'when') b[module][k] = ['join', 'rules', 'delay'].includes(v) ? v : 'join';
       else if (k === 'delayMin') b[module][k] = Math.min(Math.max(parseInt(v) || 10, 1), 1440);
       else if (k === 'pending') {}
     }
-    if (was !== b[module].on) audit(s, me, b[module].on ? 'Kanka Bot modülünü açtı' : 'Kanka Bot modülünü kapattı', { mod: 'Mod', welcome: 'Karşılama', ticket: 'Destek', autorole: 'Oto-rol' }[module] || module);
-    else audit(s, me, 'Kanka Bot ayarlarını değiştirdi', { mod: 'Mod', welcome: 'Karşılama', ticket: 'Destek', autorole: 'Oto-rol' }[module] || module);
+    if (was !== b[module].on) audit(s, me, b[module].on ? 'Kanka Bot modülünü açtı' : 'Kanka Bot modülünü kapattı', { mod: 'Mod', welcome: 'Karşılama', ticket: 'Destek', autorole: 'Oto-rol', muzik: 'Müzik' }[module] || module);
+    else audit(s, me, 'Kanka Bot ayarlarını değiştirdi', { mod: 'Mod', welcome: 'Karşılama', ticket: 'Destek', autorole: 'Oto-rol', muzik: 'Müzik' }[module] || module);
     pushSrv(s); cb({ ok: true });
   });
   socket.on('autoRoleAll', ({ serverId } = {}, cb = () => {}) => {
@@ -7972,12 +7984,13 @@ io.on('connection', socket => {
 
   // ----- Birlikte dinle (sesli oda; bkz. dinle Map'i) -----
   const dinleHata = ch => { if (!me || !ch || myVoice !== ch) return 'Önce bu sesli odaya gir'; const f = ch.startsWith('call:') ? null : findChannel(ch);
-    if (f && !chPerm(f.s, f.c, me, 'apps')) return 'Bu odada birlikte dinleme iznin yok'; return null; };
-  const dinleYetkili = ch => { const f = !ch.startsWith('call:') && findChannel(ch); return !!f && (f.s.owner === me || can(f.s, me, 'voiceMove') || can(f.s, me, 'manageChannels')); };
+    if (f && !chPerm(f.s, f.c, me, 'muzik')) return 'Bu odada şarkı ekleme iznin yok'; return null; };
+  const dinleYetkili = ch => { const f = !ch.startsWith('call:') && findChannel(ch); return !!f && chPerm(f.s, f.c, me, 'muzikYonet'); };
+  const dinleAyar = ch => { const f = !ch.startsWith('call:') && findChannel(ch); return f && botOn(f.s, 'muzik') ? f.s.bot.muzik : BOT_MODS.muzik; }; // Kanka Bot yoksa varsayılanlar
   const dinleDurum = ch => dinle.get(ch) || dinle.set(ch, { q: [], cur: null, oy: new Set(), jam: null, tm: 0 }).get(ch);
   let dinleSon = 0;
   socket.on('dinleGet', (ch, cb = () => {}) => { if (typeof cb === 'function') cb(myVoice === ch ? dinleOut(ch) : null); });
-  socket.on('dinleEkle', async ({ ch, q } = {}, cb = () => {}) => {
+  socket.on('dinleEkle', async ({ ch, q, from } = {}, cb = () => {}) => {
     if (typeof cb !== 'function') return; const e = dinleHata(ch); if (e) return cb({ error: e });
     if (Date.now() - dinleSon < 2000) return cb({ error: 'Biraz yavaş kanka' }); dinleSon = Date.now();
     let m = /(?:youtu\.be\/|v=|shorts\/|embed\/|music\.youtube\.com\/watch\?v=)([\w-]{11})/.exec(String(q || '')) || /^([\w-]{11})$/.exec(String(q || '').trim());
@@ -7986,7 +7999,7 @@ io.on('connection', socket => {
       const w = limited('ytara|' + me, 40, 864e5); if (w) return cb({ error: 'Bugün çok arama yaptın. YouTube linki yapıştırarak ekleyebilirsin.' });
       const a = await ytAra(q); if (a.error) return cb({ error: a.error }); m = [null, a.sonuc[0].vid]; m.ad = a.sonuc[0]; }
     { const d = dinle.get(ch); if (d && d.q.length >= DINLE_SIRA) return cb({ error: `Sıra dolu (en fazla ${DINLE_SIRA} şarkı)` });
-      if (d && d.q.filter(x => x.by === me).length >= DINLE_KISI) return cb({ error: `Sırada en fazla ${DINLE_KISI} şarkın olabilir` }); }
+      const kisi = dinleAyar(ch).kisi || DINLE_KISI; if (d && d.q.filter(x => x.by === me).length >= kisi) return cb({ error: `Sırada en fazla ${kisi} şarkın olabilir` }); }
     const info = await ytBilgi(m[1]);
     if (info?.gomulemez) return cb({ error: 'Bu videonun sahibi başka uygulamalarda oynatılmasını kapatmış. Başka bir video dene.' });
     if (info?.yok) return cb({ error: 'Video bulunamadı (silinmiş ya da gizli olabilir)' });
@@ -7994,7 +8007,9 @@ io.on('connection', socket => {
     const ad = m.ad || [...ytAraOnb.values()].flatMap(o => o.r).find(x => x.vid === m[1]);
     const d = dinleDurum(ch), it = { id: id(), vid: m[1], t: info?.t || ad?.t || 'YouTube videosu', kanal: info?.kanal || ad?.kanal || '', by: me };
     d.q.push(it); if (!d.cur) dinleSonraki(ch); else dinleYay(ch);
-    cb({ ok: true, t: it.t });
+    const sira = d.cur?.id === it.id ? 0 : d.q.indexOf(it) + 1;
+    if (from) dinleDuyur(me, from, ch, it, sira);
+    cb({ ok: true, t: it.t, sira });
   });
   // Panelde isimle arama: 5 sonuç, kişi seçer
   socket.on('dinleAra', async ({ ch, q } = {}, cb = () => {}) => {
@@ -8012,6 +8027,7 @@ io.on('connection', socket => {
   socket.on('dinleAtla', ({ ch } = {}, cb = () => {}) => {
     if (typeof cb !== 'function') return; const d = dinle.get(ch); if (!d?.cur || myVoice !== ch) return cb({ error: 'Çalan şarkı yok' });
     if (d.cur.by === me || dinleYetkili(ch)) { dinleSonraki(ch); return cb({ ok: true, atlandi: true }); }
+    if (!dinleAyar(ch).oylama) return cb({ error: 'Bu sunucuda atlama oyu kapalı. Şarkıyı ekleyen ya da müziği yönetenler atlayabilir.' });
     d.oy.has(me) ? d.oy.delete(me) : d.oy.add(me);
     if (d.oy.size >= dinleGerek(ch)) { dinleSonraki(ch); return cb({ ok: true, atlandi: true }); }
     dinleYay(ch); cb({ ok: true, oy: d.oy.size, gerek: dinleGerek(ch), verdin: d.oy.has(me) });

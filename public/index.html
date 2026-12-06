@@ -1479,6 +1479,12 @@
   #dinle .dn-list { max-height: 180px; overflow-y: auto; display: grid; gap: 4px; }
   #dinle .dn-it { display: flex; align-items: center; gap: 10px; padding: 6px 4px; border-radius: 10px; } #dinle .dn-it:hover { background: var(--hover); }
   #dinle .dn-it .n { width: 18px; text-align: center; font-size: 12px; color: var(--muted); font-weight: 800; } #dinle .dn-it div { flex: 1; min-width: 0; } #dinle .dn-it b { display: block; font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } #dinle .dn-it small { font-size: 11.5px; color: var(--muted); }
+  .dncard { display: flex; gap: 12px; max-width: 460px; margin: 6px 0 2px; padding: 10px; border-radius: 12px; background: var(--card); border: 1px solid var(--line); border-left: 4px solid #3fcf8e; }
+  .dncard .dc-th { width: 120px; height: 68px; border-radius: 8px; object-fit: cover; flex: none; background: var(--bg); } .dncard .dc-b { flex: 1; min-width: 0; display: grid; gap: 2px; align-content: start; }
+  .dncard .dc-k { display: flex; align-items: center; gap: 5px; font-size: 11.5px; font-weight: 800; color: #3fcf8e; text-transform: uppercase; letter-spacing: .03em; } .dncard .dc-k .ic { width: 13px; height: 13px; }
+  .dncard .dc-t { font-size: 14.5px; color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .dncard small { font-size: 12.5px; color: var(--muted); display: flex; align-items: center; gap: 4px; flex-wrap: wrap; } .dncard small .ic { width: 13px; height: 13px; }
+  .dncard .act { justify-self: start; margin-top: 6px; display: inline-flex; align-items: center; gap: 6px; padding: 7px 14px; border-radius: 9px; background: #3fcf8e1f; color: #3fcf8e; font-weight: 800; font-size: 13px; } .dncard .act:hover { background: #3fcf8e33; } .dncard .act .ic { width: 14px; height: 14px; }
+  @media (max-width: 520px) { .dncard .dc-th { width: 88px; height: 50px; } }
   #dinle .dn-ara { display: grid; gap: 2px; margin-top: 6px; } #dinle .dn-ara:empty { display: none; }
   #dinle .dn-sr { display: flex; align-items: center; gap: 10px; width: 100%; padding: 6px; border-radius: 10px; text-align: left; color: var(--ink); } #dinle .dn-sr:hover, #dinle .dn-sr:focus-visible { background: var(--hover); }
   #dinle .dn-sr img { width: 64px; height: 36px; border-radius: 6px; object-fit: cover; flex: none; background: var(--bg); } #dinle .dn-sr div { flex: 1; min-width: 0; } #dinle .dn-sr b { display: block; font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } #dinle .dn-sr small { display: block; font-size: 11.5px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -7245,9 +7251,9 @@ const PERM_TXT = { administrator: ['Yönetici', 'Her yetkiye sahip olur ve odala
   manageChannels: ['Odaları yönet', 'Oda ve kategori açar, siler, düzenler, izinlerini ayarlar'], manageEmojis: ['Emojileri yönet', 'Sunucuya özel emoji ekler ve siler'], viewAudit: ['Kayıtları görüntüle', 'Sunucuda kimin ne değiştirdiğini görür'],
   manageMessages: ['Mesajları yönet', 'Başkalarının mesajını siler, sabitler, salt okunur odalara yazar'], mentionEveryone: ['@herkes ve tüm rolleri etiketle', '@herkes kullanır, etiketlenemez rolleri de etiketler'],
   kick: ['Üye at', 'Üyeleri sunucudan çıkarır (geri gelebilirler)'], ban: ['Üye yasakla', 'Üyeleri kalıcı olarak yasaklar'], timeout: ['Sustur (yazı)', 'Üyeleri bir süre yazamaz ve seslere giremez yapar, uyarı verir'],
-  voiceMute: ['Seste sustur', 'Sesli odadaki birinin mikrofonunu kapatır, o açamaz'], voiceMove: ['Seste taşı ve çıkar', 'Sesli odadakileri başka odaya taşır ya da bağlantısını keser'], manageSounds: ['Ses panelini yönet', 'Ses paneline ses ekler, herkesin eklediği sesleri düzenler ve siler'] };
+  voiceMute: ['Seste sustur', 'Sesli odadaki birinin mikrofonunu kapatır, o açamaz'], voiceMove: ['Seste taşı ve çıkar', 'Sesli odadakileri başka odaya taşır ya da bağlantısını keser'], manageSounds: ['Ses panelini yönet', 'Ses paneline ses ekler, herkesin eklediği sesleri düzenler ve siler'], manageMusic: ['Müziği yönet', 'Birlikte dinlede oylamasız atlar, durdurur, başkalarının şarkısını sıradan çıkarır (DJ)'] };
 const PERM_GROUPS = [['Genel', 'gear', ['administrator', 'manageServer', 'manageRoles', 'manageChannels', 'manageEmojis', 'manageWebhooks', 'viewAudit']], ['Sohbet', 'chat', ['manageMessages', 'pinMessages', 'slowBypass', 'mentionEveryone']],
-  ['Üyeler', 'users', ['kick', 'ban', 'timeout']], ['Ses', 'volume', ['voiceMute', 'voiceMove', 'manageSounds']]];
+  ['Üyeler', 'users', ['kick', 'ban', 'timeout']], ['Ses', 'volume', ['voiceMute', 'voiceMove', 'manageSounds', 'manageMusic']]];
 const PERM_DANGER = new Set(['administrator', 'manageServer', 'manageRoles', 'ban']);
 const rIconDisp = (s, v) => { const m = /^:([a-z0-9_]+):$/.exec(v || ''); return m ? (s?.emojis?.[m[1]] ? `<img src="${esc(s.emojis[m[1]])}" alt="" style="width:1.1em;height:1.1em;object-fit:contain">` : '') : esc(v); };
 const SRV_THEMES = ['#d4ff00','#5865f2','#ff5c8a','#ff8a3d','#22c55e','#06b6d4','#a855f7','#facc15','#ef4444','#f472b6'];
@@ -9841,6 +9847,7 @@ const KB_MODS = [
   ['welcome', '👋', 'Karşılama', 'Yeni gelen her üyeyi kartla karşılar, kaçıncı kanka olduğunu söyler.', '#ff8a4c', '#f472b6'],
   ['autorole', '🏷️', 'Oto-rol', 'Yeni gelene kendiliğinden rol verir: hemen, kuralları kabul edince ya da birkaç dakika sonra.', '#a78bfa', '#ec4899'],
   ['ticket', '🎟️', 'Destek', 'Panelden tek tıkla talep açılsın. Her talep, sadece açan kişi ve yetkililerin görebileceği özel bir odada toplanır.', '#5aa9ff', '#6366f1'],
+  ['muzik', '🎵', 'Müzik', 'Birlikte dinle: /çal ile şarkı açılınca çalanı sohbete yazar. Atlama oyu ve kişi başı sıra ayarı.', '#3fcf8e', '#14b8a6'],
   ['match', '🏆', 'Maç Kartı', 'LoL, Valorant ve CS2 maçı bitince skor sohbete kendiliğinden düşer.', '#22c55e', '#0ea5e9']];
 const kbCard = (added, b = {}) => ([k, e, n, d, g1, g2]) => {
   const on = added && !!b[k]?.on;
@@ -10111,9 +10118,18 @@ function showServerSettings(s, tab, focus) {
           <div class="st-field"><label>Kapattıktan sonra bekleme</label><select class="field" id="bt-cool" style="width:200px">${[[0, 'Yok'], [5, '5 dk'], [10, '10 dk'], [30, '30 dk'], [60, '1 saat']].map(([v, l]) => `<option value="${v}" ${(t.cooldownMin ?? 10) === v ? 'selected' : ''}>${l}</option>`).join('')}</select></div>
           <div class="st-field"><button class="primary" id="bt-save" style="width:auto;padding:11px 22px">Kaydet</button></div>
           <h4>Komutlar</h4><div class="cmdlist">/destek konu · talep aç<br>/üstlen · talebi üstlen<br>/kapat · talebi kapat</div></div>`; })() : ''}
+        ${b.muzik?.on ? (() => { const mz = b.muzik;
+          return `<div class="botset"><h4>🎵 Müzik ayarları</h4>
+          <p class="hint">Sesli odada <b>/çal</b> ya da <b>/play</b> ile şarkı açılınca Kanka Bot, komutun yazıldığı odaya çalan şarkıyı yazar. Herkes kendi YouTube oynatıcısıyla dinler.</p>
+          <div class="st-field"><label class="switch">Atlama oyu (odadakilerin yarısı isterse şarkı geçilir)<input type="checkbox" id="mz-oy" ${mz.oylama !== false ? 'checked' : ''}></label>
+          <p class="hint" style="margin-top:6px">Kapalıysa sadece şarkıyı ekleyen ve <b>Müziği yönet</b> izni olanlar atlar.</p></div>
+          <div class="st-field"><label>Kişi başı sırada en fazla</label><select class="field" id="mz-kisi" style="max-width:200px">${[1, 2, 3, 5, 10, 20, 50].map(n => `<option value="${n}" ${(mz.kisi || 10) === n ? 'selected' : ''}>${n} şarkı</option>`).join('')}</select></div>
+          <div class="st-field"><button class="primary" id="mz-save" style="width:auto;padding:11px 22px">Kaydet</button></div>
+          <p class="hint">Kimin şarkı ekleyip kimin yöneteceği: <b>Roller › Müziği yönet</b> (DJ rolü) ve sesli odanın <b>İzinler</b> sekmesindeki <b>Birlikte dinle: şarkı ekle</b> / <b>Müziği yönet</b>.</p>
+          <h4>Komutlar</h4><div class="cmdlist">/çal şarkı adı ya da link · sıraya ekle<br>/play song or link · aynı komut (English)<br>/çal · müzik panelini aç</div></div>`; })() : ''}
         <div class="st-field" style="margin-top:22px"><button class="lrow danger" id="kb-rm" style="margin:0;color:var(--red)">${ic('door')}Kanka Bot'u sunucudan at</button><p class="hint" style="margin-top:6px">Bot atılınca bütün modüller kapanır ve Kanka Bot rolü silinir.</p></div></div>`;
       const saveMod = (cfg, msg, module = 'mod') => socket.emit('botSave', { serverId: s.id, module, cfg }, done(msg));
-      const MODN = { mod: ['Mod', '🛡️'], welcome: ['Karşılama', '👋'], ticket: ['Destek', '🎟️'], autorole: ['Oto-rol', '🏷️'] };
+      const MODN = { mod: ['Mod', '🛡️'], welcome: ['Karşılama', '👋'], ticket: ['Destek', '🎟️'], autorole: ['Oto-rol', '🏷️'], muzik: ['Müzik', '🎵'] };
       main.querySelectorAll('[data-bot]').forEach(x => x.onclick = () => { const k = x.dataset.bot, on = !!b[k]?.on; saveMod({ on: !on }, on ? `${MODN[k][0]} modülü kapatıldı` : `${MODN[k][0]} modülü açıldı ${MODN[k][1]}`, k); });
       if ($('#bw-text')) {
         const prev = () => { const n = S.me, cnt = s.public ? (S.users?.length || s.members.length) : s.members.length + 1;
@@ -10131,6 +10147,7 @@ function showServerSettings(s, tab, focus) {
         $('#ar-save').onclick = () => saveMod({ roles: [...main.querySelectorAll('.ar-roles input:checked')].map(x => x.value), when: main.querySelector('[name=ar-when]:checked')?.value || 'join', delayMin: +($('#ar-delay')?.value || 10) }, 'Oto-rol kaydedildi', 'autorole');
         $('#ar-all').onclick = () => confirmBox('Seçili roller, sunucudaki herkese verilsin mi? (Zaten olanlar etkilenmez)', () => socket.emit('autoRoleAll', { serverId: s.id }, r => r?.error ? toast(r.error) : (toast(r.n ? `${r.n} üyeye rol verildi` : 'Herkeste zaten var'), again())));
       }
+      if ($('#mz-save')) $('#mz-save').onclick = () => saveMod({ oylama: $('#mz-oy').checked, kisi: +$('#mz-kisi').value }, 'Müzik ayarları kaydedildi', 'muzik');
       if ($('#bt-save')) {
         $('#bt-save').onclick = () => saveMod({ panelCh: $('#bt-ch').value || null, role: $('#bt-role').value || null, askReason: $('#bt-ask').checked, panelText: $('#bt-panel').value, welcome: $('#bt-welcome').value, cooldownMin: +$('#bt-cool').value }, 'Destek ayarları kaydedildi', 'ticket');
         $('#bt-post').onclick = () => { const ch = $('#bt-ch').value; if (!ch) return toast('Önce panel odasını seç'); socket.emit('ticketPanel', { serverId: s.id, chId: ch }, r => { if (r?.error) return toast(r.error); toast(`Destek paneli #${s.channels.find(c => c.id === r.channelId)?.name || ''} odasına gönderildi`); againSoft(); }); };
@@ -13014,6 +13031,11 @@ function msgHTML(m, prev) {
       return day + `<div class="row botrow" data-id="${m.id}"><div class="av botav"><img src="/icon-192.png" alt=""></div><span class="gtime">${hm(m.time)}</span><div class="col"><div class="who"><span class="wname" style="color:var(--accent)">Kanka Bot</span><span class="botbadge">BOT</span><span class="t">${whenTxt(m.time)}</span></div>
         <div class="kcard"><div class="kt" style="color:${T}">${ic('ticket')}${m.ticketPanel ? 'Destek' : `Destek #${t.no}`}</div>${b.title ? `<h4>${esc(b.title)}</h4>` : ''}${b.text ? `<div class="sub" style="margin:4px 0 0;font-weight:600">${fmt(b.text)}</div>` : ''}${b.fields?.length ? `<div class="bf">${b.fields.map(([k, v]) => `<div><small>${esc(k)}</small>${esc(v)}</div>`).join('')}</div>` : ''}${acts ? `<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px">${acts}</div>` : ''}</div>${rb ? `<div class="reacts">${rb}</div>` : ''}</div>${bt}</div>`;
     }
+    if (m.dinle) { const z = m.dinle;
+      return day + `<div class="row botrow" data-id="${m.id}"><div class="av botav"><img src="/icon-192.png" alt=""></div><span class="gtime">${hm(m.time)}</span><div class="col"><div class="who"><span class="wname" style="color:var(--accent)">Kanka Bot</span><span class="botbadge">BOT</span><span class="t">${whenTxt(m.time)}</span></div>
+        <div class="dncard"><img class="dc-th" src="https://i.ytimg.com/vi/${esc(z.vid)}/mqdefault.jpg" alt="" loading="lazy" referrerpolicy="no-referrer"><div class="dc-b"><div class="dc-k">${ic('music')}${z.sira ? `Sıraya eklendi · ${z.sira}.` : 'Çalıyor'}</div><b class="dc-t">${esc(z.t)}</b><small>${z.kanal ? esc(z.kanal) + ' · ' : ''}${ic('volume')}${esc(z.oda)} · <span class="mention">@${esc(dn(z.by))}</span> açtı</small>
+        <button type="button" class="act" data-dn-git="${esc(z.ch)}">${myVoice === z.ch ? ic('music') + 'Paneli aç' : ic('headset') + 'Dinle'}</button></div></div>${rb ? `<div class="reacts">${rb}</div>` : ''}</div>${bt}</div>`;
+    }
     if (m.wh) { const w = m.wh, cl = b.color || T;
       return day + `<div class="row botrow whrow" data-id="${m.id}"><div class="av botav whav">${w.avatar ? `<img src="${esc(w.avatar)}" alt="" referrerpolicy="no-referrer">` : `<span>${esc((w.name || '?')[0].toUpperCase())}</span>`}</div><span class="gtime">${hm(m.time)}</span><div class="col"><div class="who"><span class="wname">${esc(w.name)}</span><span class="botbadge" title="Webhook ile gönderildi">BOT</span><span class="t">${whenTxt(m.time)}</span></div>
         ${b.plain ? `<div class="text">${fmt(b.text || '')}</div>` : `${b.text && !b.title ? '' : ''}<div class="bembed" style="--tone:${cl}">${b.title ? `<b class="bt">${esc(b.title)}</b>` : ''}${b.text ? `<div class="bembed-txt">${fmt(b.text)}</div>` : ''}${b.fields?.length ? `<div class="bf">${b.fields.map(([k, v]) => `<div><small>${esc(k)}</small>${esc(v)}</div>`).join('')}</div>` : ''}</div>`}${rb ? `<div class="reacts">${rb}</div>` : ''}</div>${bt}</div>`; }
@@ -13415,6 +13437,7 @@ $('#messages').onclick = e => {
   else if (t.dataset.arcj) arJoin(t.dataset.arcj, S.channel?.id);
   else if (t.dataset.arcw) openArena(t.dataset.arcw);
   else if (t.dataset.plan) socket.emit('planToggle', t.dataset.plan);
+  else if (t.dataset.dnGit) { const ch = t.dataset.dnGit; if (myVoice === ch) { dnAc(); } else joinVoiceNow(ch); }
   else if (t.dataset.ticketNew) {
     const open = reason => socket.emit('ticketOpen', { serverId: S.server.id, reason }, r => {
       if (r?.error) return toast(r.error);
@@ -15681,7 +15704,7 @@ socket.on('ticketClosed', ({ channelId, goCh }) => {
   const first = S.server.channels.find(c => (c.type || 'text') === 'text' && !c.news);
   first ? selectChannel(first.id) : showFriends();
 });
-socket.on('servers', list => { setTimeout(sbRefresh, 0);
+socket.on('servers', list => { setTimeout(sbRefresh, 0); setTimeout(() => { if ($('#dinle') && !$('#dinle').hidden) dnRender(); }, 0);
   const gateSig = x => x ? JSON.stringify([x.accepted, x.apply, (x.sec || []).map(y => y.k)]) : '', prevGate = S.view === 'server' ? gateSig(S.server) : '';
   S.servers = list;
   // Bulunduğun ses odası artık yoksa (silindi / erişim kalktı) bağlantıyı kapat
@@ -20837,7 +20860,9 @@ var DN = { d: null, off: 0, yt: null, gizli: false, acik: false, userPaused: fal
 function dnCalar() { return !!(DN.d && DN.d.cur); }
 const dnSes = () => { const v = +store.get('kanka-dinle-ses'); return Number.isFinite(v) && store.get('kanka-dinle-ses') !== null ? v : 40; };
 const dnPos = () => { const c = DN.d?.cur; if (!c) return 0; return c.paused ? c.pos : (Date.now() + DN.off - c.start) / 1000; };
-function dnYetkili() { const f = vch(); return !!f && (f.s.owner === S.me || perm(f.s, 'voiceMove') || perm(f.s, 'manageChannels')); }
+function dnYetkili() { const f = vch(); return !!f && (f.c.canMuzikYonet ?? (f.s.owner === S.me || perm(f.s, 'voiceMove') || perm(f.s, 'manageChannels'))); }
+function dnEkleyebilir() { const f = vch(); return !f || f.c.canMuzik !== false; }
+function dnOylama() { const f = vch(); return !f || !f.s.bot?.added || !f.s.bot?.muzik?.on || f.s.bot.muzik.oylama !== false; }
 function ytApi() { return new Promise(res => { if (ytReady && window.YT?.Player) return res(); (window.__ytw ||= []).push(res);
   if (!document.getElementById('yt-api')) { const sc = document.createElement('script'); sc.id = 'yt-api'; sc.src = 'https://www.youtube.com/iframe_api'; sc.async = true; document.head.appendChild(sc); } }); }
 function dnEl() {
@@ -20884,7 +20909,8 @@ function dnKomut(q) {
   if (!myVoice) return toast('Önce bir sesli odaya gir');
   if (!q) return dnAc();
   if (!S.ytAra && !/^https?:\/\/|^[\w-]{11}$/.test(q)) return toast('İsimle arama henüz açık değil. YouTube linki yapıştır: /çal https://youtu.be/…');
-  socket.emit('dinleEkle', { ch: myVoice, q }, r => { if (r?.error) return toast(r.error);
+  if (!dnEkleyebilir()) return toast('Bu odada şarkı ekleme iznin yok');
+  socket.emit('dinleEkle', { ch: myVoice, q, from: S.view === 'server' ? S.channel?.id : null }, r => { if (r?.error) return toast(r.error);
     DN.gizli = false; dnRender(); dnSync(); toast(`${dnCalar() && DN.d.cur?.t !== r.t ? 'Sıraya eklendi' : 'Çalıyor'}: ${esc(r.t || '')}`); });
 }
 function dnAc() {
@@ -20908,11 +20934,13 @@ function dnRender() {
   el.querySelector('.dn-pr').hidden = !c; el.querySelector('.dn-btns').hidden = !c;
   if (c) {
     const atla = el.querySelector('[data-dn="atla"]'), oy = d.oy || [];
-    atla.querySelector('span').textContent = mine || yet ? 'Atla' : `Atla ${oy.length}/${d.gerek}`; atla.classList.toggle('on', oy.includes(S.me));
+    atla.querySelector('span').textContent = mine || yet ? 'Atla' : `Atla ${oy.length}/${d.gerek}`; atla.classList.toggle('on', oy.includes(S.me)); atla.hidden = !(mine || yet || dnOylama());
     const dur = el.querySelector('[data-dn="dur"]'); dur.hidden = !(mine || yet); dur.innerHTML = c.paused ? `${ic('play')}<span>Devam</span>` : `${ic('pause')}<span>Durdur</span>`;
     el.querySelector('[data-dn="sira"] span').textContent = d.q.length ? `Sıra ${d.q.length}` : 'Sıra';
   }
   el.querySelector('.dn-q').hidden = !(DN.acik || !c);
+  { const ek = dnEkleyebilir(); el.querySelector('.dn-add').hidden = !ek; el.querySelector('.dn-jam').hidden = !ek;
+    let n = el.querySelector('.dn-izin'); if (!ek && !n) { n = document.createElement('p'); n.className = 'dn-izin hint'; n.textContent = 'Bu odada şarkı ekleme iznin yok, sadece dinleyebilirsin.'; el.querySelector('.dn-add').after(n); } if (n) n.hidden = ek; }
   el.querySelector('.dn-list').innerHTML = d?.q?.length ? d.q.map((x, i) => `<div class="dn-it"><span class="n">${i + 1}</span><div><b>${esc(x.t)}</b><small>${esc(dn(x.by))}</small></div>${x.by === S.me || yet ? `<button type="button" data-dn="sil" data-id="${esc(x.id)}" title="Sıradan çıkar" aria-label="Sıradan çıkar">${ic('x')}</button>` : ''}</div>`).join('') : `<p class="dn-bos">${c ? 'Sırada şarkı yok. Sen ekle.' : 'Henüz çalan yok. İlk şarkıyı sen ekle.'}</p>`;
   const j = d?.jam, jam = el.querySelector('.dn-jam');
   const jamSig = j ? 'j' + j.url + j.by : 'yok';
@@ -22094,8 +22122,8 @@ const voiceLike = t => t === 'voice' || t === 'stage';
 const SLOW_OPTS = [[0, 'Kapalı'], [5, '5 sn'], [10, '10 sn'], [15, '15 sn'], [30, '30 sn'], [60, '1 dk'], [120, '2 dk'], [300, '5 dk'], [600, '10 dk'], [900, '15 dk'], [3600, '1 saat']];
 const slowTxt = v => (SLOW_OPTS.find(x => x[0] === v) || [0, v + ' sn'])[1];
 const KEYS_BY = { text: ['view', 'send', 'history', 'attach', 'embed', 'react', 'mention', 'apps', 'thread', 'manage'], forum: ['view', 'send', 'history', 'attach', 'embed', 'react', 'thread', 'manage'],
-  voice: ['view', 'connect', 'speak', 'video', 'stream', 'soundboard'], stage: ['view', 'connect', 'video', 'stream', 'manage'], cat: ['view', 'send', 'history', 'attach', 'embed', 'react', 'mention', 'apps', 'thread', 'manage', 'connect', 'speak', 'video', 'stream', 'soundboard'] };
-const PERM_SECS = [['Genel', ['view', 'manage']], ['Yazı', ['send', 'history', 'attach', 'embed', 'react', 'mention', 'apps', 'thread']], ['Ses', ['connect', 'speak', 'video', 'stream', 'soundboard']]];
+  voice: ['view', 'connect', 'speak', 'video', 'stream', 'soundboard', 'muzik', 'muzikYonet'], stage: ['view', 'connect', 'video', 'stream', 'manage', 'muzik', 'muzikYonet'], cat: ['view', 'send', 'history', 'attach', 'embed', 'react', 'mention', 'apps', 'thread', 'manage', 'connect', 'speak', 'video', 'stream', 'soundboard', 'muzik', 'muzikYonet'] };
+const PERM_SECS = [['Genel', ['view', 'manage']], ['Yazı', ['send', 'history', 'attach', 'embed', 'react', 'mention', 'apps', 'thread']], ['Ses', ['connect', 'speak', 'video', 'stream', 'soundboard', 'muzik', 'muzikYonet']]];
 Object.assign(PERM_ROWS, {
   history: ['Mesaj geçmişini oku', 'Kapalıysa odaya girince eski mesajları göremezler, sadece o andan sonra yazılanları görürler.', 'clock'],
   embed: ['Bağlantı önizlemesi ve GIF', 'Linklerin önizleme kartı çıkar ve GIF gönderebilirler.', 'link'],
@@ -22109,6 +22137,8 @@ Object.assign(PERM_ROWS, {
   speak: ['Konuş', 'Kapalıysa odaya girebilir ama sadece dinleyebilirler.', 'mic'],
   stream: ['Ekran paylaş', 'Ekranlarını ya da bir pencereyi yayınlayabilirler.', 'screen'],
   soundboard: ['Ses panelini kullan', 'Sesli odada ses panelinden ses çalabilirler (giriş sesi dahil).', 'sboard'],
+  muzik: ['Birlikte dinle: şarkı ekle', 'Odanın ortak müzik sırasına şarkı ekleyip /çal kullanabilirler. Kapalıysa sadece dinlerler.', 'music'],
+  muzikYonet: ['Müziği yönet', 'Oylamasız atlar, durdurur, başkalarının şarkısını sıradan çıkarır. Varsayılan: Müziği yönet ya da Seste taşı izni olanlar.', 'skip'],
 });
 const chNotif = () => { try { return JSON.parse(store.get('kanka-chnotif') || '{}'); } catch { return {}; } };
 const setChNotif = (id, v) => { const o = chNotif(); v === 'mentions' ? delete o[id] : o[id] = v; store.set('kanka-chnotif', JSON.stringify(o)); syncPrefs(); };
