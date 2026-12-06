@@ -8967,7 +8967,12 @@ function liveNowHTML(s, seen = () => true) {
   }).join('')}</div>`;
 }
 document.addEventListener('click', e => { const b = e.target.closest('[data-unmute]'); if (!b) return; e.stopPropagation(); e.preventDefault(); setChNotif(b.dataset.unmute, 'mentions'); renderSide(); renderRail(); toast('Odanın sesi açıldı'); }, true);
-document.addEventListener('click', e => { const b = e.target.closest('[data-golive]'); if (!b) return; const r = document.querySelector(`#side-list .room[data-id="${b.dataset.golive}"]`); if (myVoice === b.dataset.golive) openVoiceChat?.(); else r?.click(); });
+// "Şu an canlı" kartı: odada yayın varsa tek tıkla yayın sahnede açılır (başka odadaysa o odaya geçip izler);
+// yayın yoksa: içindeysen ses sahnesi, değilsen odaya katılma
+document.addEventListener('click', e => { const b = e.target.closest('[data-golive]'); if (!b) return; const ch = b.dataset.golive, live = (S.live?.[ch] || []).filter(n => n !== S.me);
+  if (live.length) { const n = live.find(x => peerNames[watching] === x) || live[0]; return watchLive(n, ch); }
+  if (myVoice === ch) return setVView(true);
+  document.querySelector(`#side-list .room[data-id="${ch}"]`)?.click(); });
 function renderSide() {
   srvLook();
   if (S.view === 'dm') return renderDMSide();
@@ -9011,7 +9016,12 @@ function renderSide() {
     if (c?.canConnect === false && myVoice !== c.id) return toast('Bu sesli odaya bağlanma iznin yok');
     myVoice === d.dataset.id ? setVView(!vview()) : joinVoice(d.dataset.id);
   });
-  sl.querySelectorAll('.vuser[data-vu]').forEach(v => { v.onclick = e => { if (e.target.closest('[data-live]')) return; e.stopPropagation(); voicePop(v.dataset.vu, v, v.dataset.ch); }; v.onkeydown = e => { if (e.key === 'Enter') v.click(); }; });
+  sl.querySelectorAll('.vuser[data-vu]').forEach(v => { v.onclick = e => { if (e.target.closest('[data-live]')) return; e.stopPropagation();
+    const n = v.dataset.vu, ch = v.dataset.ch;
+    if (v.classList.contains('islive') && n !== S.me) { // yayındaki kişiye tek tık: yayın sahnede açılır (kişi kartı sağ tıkta)
+      if (matchMedia('(hover: none)').matches && !$('#livecard')) return openLiveCard(n, ch, v);
+      closeLiveCard(); return watchLive(n, ch); }
+    voicePop(n, v, ch); }; v.onkeydown = e => { if (e.key === 'Enter') v.click(); }; });
   sl.querySelectorAll('[data-rset]').forEach(b => b.onclick = e => { e.stopPropagation(); showChSettings(s, 'ch', b.dataset.rset, 'general'); });
   sl.querySelectorAll('.vuser.islive').forEach(v => { v.onpointerenter = e => { if (e.pointerType !== 'mouse') return; clearTimeout(liveHoverT); liveHoverT = setTimeout(() => openLiveCard(v.dataset.vu, v.dataset.ch, v), 380); }; v.onpointerleave = () => { clearTimeout(liveHoverT); liveHoverT = setTimeout(() => { if (!$('#livecard')?.matches(':hover')) closeLiveCard(); }, 220); }; });
   sl.querySelectorAll('[data-live]').forEach(b => b.onclick = e => {
@@ -16129,6 +16139,9 @@ async function joinVoiceNow0(chId, keep = null) {
     applyMute(); startSpeakDetect(); watchMic(); vqStart(); renderCallBar(); if (!keep && !chId.startsWith('call:')) playSound('vIn'); // aramada: arayana çevir sesi, açana bağlandı sesi çalar
     if (!keep) setTimeout(() => tip('voice', '#voicebar', 'Sesli odadasın 🎧', 'Buradan mikrofonunu kapatabilir, kamerayı açabilir, ekranını paylaşabilir ve gürültü engellemeyi yönetebilirsin.', 'right'), 900);
     r.peers.forEach(p => { peerNames[p.sid] = p.name; peerMedia[p.sid] = p.media || {}; makePeer(p.sid); });
+    // "Katıl ve izle": girdiğin odada yayın zaten açıksa hemen izle (eskiden sadece sonradan başlayan yayında çalışıyordu,
+    // izlemek için sesten çıkıp tekrar girmek gerekiyordu)
+    if (autoWatch) { const sid = Object.keys(peers).find(k => peerNames[k] === autoWatch && peerMedia[k]?.screen); if (sid) { autoWatch = null; setTimeout(() => { if (peers[sid]) { watchStream(sid); setVView(true); } }, 0); } }
     if (myVoice.startsWith('call:') && videoKind !== 'screen') { const sid = Object.keys(peers).find(s => peerMedia[s]?.screen); if (sid) watchStream(sid); }
     pushOverlay();
     const ch = S.servers.flatMap(s => s.channels.map(c => ({ ...c, s: s.name }))).find(c => c.id === chId);
@@ -16345,7 +16358,7 @@ socket.on('media', ({ sid, name, cam, screen, streamId, viewers, q, audio }) => 
     playSound('live');
     if (autoWatch === name) { autoWatch = null; watchStream(sid); }
     else if (myVoice?.startsWith('call:')) { if (videoKind !== 'screen' && watching !== sid) watchStream(sid); }
-    else if (watching !== sid) toast(`${esc(name)} yayın başlattı · izlemek için yanındaki CANLI rozetine tıkla`);
+    else if (watching !== sid) toast(`${esc(name)} yayın başlattı · izlemek için adına tıkla`);
   }
   renderStage();
 });
@@ -20933,7 +20946,7 @@ function showOnbWelcome() {
 let mt = null;
 function joinVoice(chId) {
   if (myVoice === chId) return Promise.resolve(true);
-  if (!String(chId).startsWith('call:') && !store.get('kanka-mictest') && navigator.mediaDevices?.getUserMedia) return micTest(chId);
+  if (!myVoice && !String(chId).startsWith('call:') && !store.get('kanka-mictest') && navigator.mediaDevices?.getUserMedia) return micTest(chId);
   return joinVoiceNow(chId);
 }
 function micTest(chId, back) {
