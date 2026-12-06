@@ -3588,8 +3588,17 @@ function notifyUser(name, n) {
     tag: n.channelId || (n.friend ? 'friends' : 'kanka'), ch: n.channelId || null, from: n.from, dm: !!n.dm, friend: !!n.friend, mid: n.mid || undefined, badge: badgeOf(db.users[name] || {}),
     e: n.e && n.e.enc.ct.length <= 2400 ? n.e : undefined }); // bildirim boyutu sınırlı: kısa şifreli mesaj telefonda çözülüp gösterilir
 }
-const presenceList = () => [...onlineNames().map(n => { const st = statusOf(n); return st && onMobile(n) ? [n, st, 'm'] : [n, st]; }).filter(x => x[1]),
+const presenceList0 = () => [...onlineNames().map(n => { const st = statusOf(n); return st && onMobile(n) ? [n, st, 'm'] : [n, st]; }).filter(x => x[1]),
   ...botsOnline().map(n => [n, db.users[n]?.presence || 'online']).filter(x => x[1] !== 'invisible')]; // geliştirici botları: ağ geçidine bağlıyken çevrimiçi
+// Güncelleme sonrası: sunucu yeniden başlayınca çevrimiçi listesi boş başlar ve herkes geri bağlandıkça dolar; sağdaki üye listesi
+// "herkes çevrimdışı → tek tek geri" diye gidip geliyordu. Kapanırken listeyi saklarız; açılışta 45 sn, henüz bağlanmayanları önceki durumuyla gösteririz.
+const VARLIK_FILE = path.join(DATA_DIR, 'varlik-kapanis.json');
+let varlikTut = null; // { until, list: [[ad, durum, 'm'?], ...] }
+try { const j = JSON.parse(fs.readFileSync(VARLIK_FILE, 'utf8')); fs.unlinkSync(VARLIK_FILE);
+  if (Date.now() - j.at < 3 * 60e3 && Array.isArray(j.l)) { varlikTut = { until: Date.now() + 45e3, list: j.l.filter(x => Array.isArray(x) && typeof x[0] === 'string' && db.users[x[0]]) };
+    setTimeout(() => { varlikTut = null; try { pushPresence(); } catch {} }, 45e3 + 200); } } catch {}
+const presenceList = () => { const l = presenceList0(); if (!varlikTut || Date.now() > varlikTut.until) return l;
+  const var_ = new Set(l.map(x => x[0])); for (const x of varlikTut.list) if (!var_.has(x[0]) && db.users[x[0]]?.presence !== 'invisible') l.push(x); return l; };
 function botsOnline() { const out = []; try { for (const [appId, set] of botConns) if ([...set].some(c => c.ready) && db.apps?.[appId]?.bot) out.push(db.apps[appId].bot); } catch {} return out; }
 // ---------- Yıllık sayaçlar (Kanka Wrapped ve zevk eşleşmesi için) ----------
 // Sadece toplam sayılar tutulur (hangi şarkıyı kaç dakika dinledin, kiminle kaç dakika seste kaldın…); mesaj içeriği tutulmaz.
@@ -5598,6 +5607,7 @@ function gracefulShutdown(why = 'güncelleme') {
   try { const o = {}; for (const [k, v] of botSessions) o[k] = { app: v.app, seq: v.seq }; fs.writeFileSync(GW_SESS_FILE, JSON.stringify({ at: Date.now(), s: o })); } catch {}
   // Kullanıcılara: birkaç saniyelik kesinti (uygulama "güncelleniyor" der, sesli oda kendiliğinden geri bağlanır)
   try { io.emit('serverRestart', { ms: 5000 }); } catch {}
+  try { fs.writeFileSync(VARLIK_FILE, JSON.stringify({ at: Date.now(), l: presenceList0() })); } catch {}
   // Botlara: op 7 = yeniden bağlan (oturum korunur), 1012 = sunucu yeniden başlıyor
   for (const set of botConns.values()) for (const conn of set) { gwSend(conn, { op: 7, d: { bekle: 4000, sebep: 'Sunucu güncelleniyor' } }); try { conn.ws.close(1012, 'Sunucu güncelleniyor, birkaç saniye sonra yeniden bağlan'); } catch {} }
   try { flushDb(); } catch (e) { console.error('Kapanışta kayıt:', e.message); }
@@ -7437,9 +7447,10 @@ io.on('connection', socket => {
     if (i < 0 || list[i].ephemeral || list[i].deleted) return cb(NO);
     cb({ ok: true, sunucu: f?.s.id || null, geri: list.length - i });
   });
-  socket.on('history', ({ before } = {}, cb = () => {}) => {
+  socket.on('history', ({ before, son } = {}, cb = () => {}) => {
     if (!canAccess(me, cur)) return cb({ messages: [] });
     { const f = findChannel(cur); if (f && !chPerm(f.s, f.c, me, 'history')) return cb({ messages: [], more: false }); }
+    if (son) { const list = db.messages[cur] || []; return cb({ messages: list.slice(-50), more: list.length > 50 }); } // toplu silmeden sonra ekran boşaldıysa son mesajlar
     const list = db.messages[cur] || [], i = list.findIndex(m => m.id === before);
     if (i <= 0) return cb({ messages: [], more: false });
     cb({ messages: list.slice(Math.max(0, i - 100), i), more: i > 100 });
