@@ -8341,12 +8341,22 @@ function railFolder(f) {
     : `<span class="rf-grid">${list.slice(0, 4).map(s => `<i>${s.iconImg ? `<img src="${esc(s.iconImg)}" alt="">` : esc(s.icon)}</i>`).join('')}</span>`}${!open && unread ? '<span class="upill"></span>' : ''}${!open && ment ? `<span class="mcnt">${ment > 9 ? '9+' : ment}</span>` : ''}${!open && voice ? `<span class="rvc" title="Seste ${voice} kişi">${ic('volume')}</span>` : ''}</button>`;
   return `<div class="rfold ${open ? 'open' : ''}" data-f="${esc(f.id)}" style="--fc:${folderCol(f)}">${head}${open ? list.map(railSrv).join('') : ''}</div>`;
 }
+// Sol şerit her değişiklikte (okunmamış, ses, durum…) baştan çiziliyordu: simgeler yeniden yükleniyor, GIF'ler bir an oynayıp
+// donuyor, üstündeki fare/ipucu kayboluyor, animasyonlar tekrar oynuyordu ("git gel yapıyor"). Artık sadece değişen öğe yenilenir.
+function setRail(html) {
+  const rail = $('#rail'); if (rail.__h === html) return; rail.__h = html;
+  const tpl = document.createElement('template'); tpl.innerHTML = html;
+  const pool = new Map(); for (const n of rail.children) { const k = n.__h; if (k == null) continue; (pool.get(k) || pool.set(k, []).get(k)).push(n); }
+  const next = [...tpl.content.children].map(n => { const k = n.outerHTML, old = pool.get(k)?.shift(); if (old) return old; n.__h = k; return n; });
+  const keep = new Set(next); [...rail.childNodes].forEach(n => { if (!keep.has(n)) n.remove(); });
+  next.forEach((n, i) => { if (rail.children[i] !== n) rail.insertBefore(n, rail.children[i] || null); });
+}
 function renderRail() {
   updTitle();
-  $('#rail').innerHTML =
+  setRail(
     `<button class="srv home ${S.view === 'dm' ? 'active' : ''}" id="home" title="Arkadaşlar ve özel mesajlar">${ic('logo')}${S.unreadDM ? '<span class="dot"></span>' : ''}</button>${railCalls()}${railDMs()}<div class="rsep"></div>` +
     railUnits().map(u => u.f ? railFolder(u.f) : railSrv(S.servers.find(s => s.id === u.id))).join('') +
-    `<button class="srv dash" id="add-srv" title="Sunucu oluştur" aria-label="Sunucu oluştur">${ic('plus')}</button><button class="srv dash" id="join-srv" title="Davet koduyla katıl" aria-label="Davet koduyla katıl">${ic('link')}</button><button class="srv dash ${S.view === 'discover' ? 'active' : ''}" id="disc-srv" title="Sunucuları keşfet" aria-label="Sunucuları keşfet">${ic('rcompass')}</button>`;
+    `<button class="srv dash" id="add-srv" title="Sunucu oluştur" aria-label="Sunucu oluştur">${ic('plus')}</button><button class="srv dash" id="join-srv" title="Davet koduyla katıl" aria-label="Davet koduyla katıl">${ic('link')}</button><button class="srv dash ${S.view === 'discover' ? 'active' : ''}" id="disc-srv" title="Sunucuları keşfet" aria-label="Sunucuları keşfet">${ic('rcompass')}</button>`);
   $('#disc-srv').onclick = () => { if (S.view === 'discover' && $('#discover .dc-wrap')) { document.body.classList.remove('drawer'); return; } showDiscover(); };
   $('#disc-srv').classList.toggle('hint', !S.servers.some(s => s.id !== 's1') && S.view !== 'discover');
   renderOnb();
