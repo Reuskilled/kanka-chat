@@ -5371,6 +5371,10 @@ body.has-tb.has-eb #toasts,body.has-tb.has-eb #updbar{top:86px}
      2) Listelerde (üyeler, mesajlar, sohbet listesi, sunucu çubuğu) rozet ve isim efektleri sadece üstüne gelince oynar (Discord gibi);
         bunlar SVG / arka plan / filtre animasyonu olduğu için her karede işlemcide yeniden çiziliyordu. Profil kartlarında her zaman oynar. */
   body.calm *, body.calm *::before, body.calm *::after { animation-play-state: paused !important; }
+  /* Giriş animasyonları (opacity 0'dan başlayanlar) duraklatılırsa öğe görünmez kalır: pencere odakta değilken
+     (oyun yan monitörde) gelen mesajlar tıklanana kadar görünmüyordu. Bunlar animasyonsuz, direkt görünsün. */
+  body.calm :is(.row.new, .row.new .reacts button, .sys, .daily, .toast, .srv.rdm, .srv.rcall, #dmcall .dc-p .av, .pop, .pop.emo button, #replybar, #menu, #suggest, .lb-row, .estate, .fr, .pf-body section, #auth-body > *),
+  body:has(.vpop.sheet) #messages :is(.row.new, .row.new .reacts button, .sys, .daily) { animation: none !important; }
   :is(#members, #messages, #side-list, #rail, #stage, #thread) :is(.kb-spin, .kb-spin-slow, .kb-radar, .kb-pulse, .kb-sway-l, .kb-sway-r, .kb-float1, .kb-float2, .kb-flow, .kb-twinkle1, .kb-twinkle2, .kb-blink, .kb-brk-l, .kb-brk-r, .kb-orb, .dn-st) { animation-play-state: paused; }
   :is(#members .mem, #messages .row, #side-list .room, #rail .srv, #stage .tile, #thread .row):hover :is(.kb-spin, .kb-spin-slow, .kb-radar, .kb-pulse, .kb-sway-l, .kb-sway-r, .kb-float1, .kb-float2, .kb-flow, .kb-twinkle1, .kb-twinkle2, .kb-blink, .kb-brk-l, .kb-brk-r, .kb-orb, .dn-st) { animation-play-state: running; }
   body.lowfx *, body.lowfx *::before, body.lowfx *::after { animation-duration: 0s !important; animation-iteration-count: 1 !important; transition-duration: 0s !important; }
