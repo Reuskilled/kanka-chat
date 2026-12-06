@@ -4590,7 +4590,7 @@ function cleanEmbeds(list) {
   if (!Array.isArray(list)) return [];
   return list.slice(0, 5).map(e => { if (!e || typeof e !== 'object') return null;
     const k = { baslik: refFix(noPing(clean(e.baslik ?? e.title, 200))), aciklama: refFix(noPing(clean(e.aciklama ?? e.description, 3000))), renk: hexColor(e.renk ?? e.color), url: httpsUrl(e.url),
-      alanlar: (Array.isArray(e.alanlar ?? e.fields) ? (e.alanlar ?? e.fields) : []).slice(0, 15).map(f => ({ ad: refFix(noPing(clean(f?.ad ?? f?.name, 100))), deger: refFix(noPing(clean(f?.deger ?? f?.value, 800))), satir: !!(f?.satir ?? f?.inline) })).filter(f => f.ad || f.deger),
+      alanlar: (Array.isArray(e.alanlar ?? e.fields) ? (e.alanlar ?? e.fields) : []).slice(0, 15).map(f => ({ ad: refFix(noPing(clean(f?.ad ?? f?.name, 100))), deger: refFix(noPing(clean(f?.deger ?? f?.value, 800))), satir: !!(f?.satir ?? f?.yanYana ?? f?.inline) })).filter(f => f.ad || f.deger),
       resim: cardImg(e.resim ?? e.image?.url ?? e.image, 'resim'), kucukResim: cardImg(e.kucukResim ?? e.thumbnail?.url ?? e.thumbnail, 'kucukResim'), altyazi: noPing(clean(e.altyazi ?? e.footer?.text ?? e.footer, 200)) };
     return k.baslik || k.aciklama || k.alanlar.length || k.resim ? k : null; }).filter(Boolean);
 }
