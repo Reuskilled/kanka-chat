@@ -13573,9 +13573,15 @@ socket.on('update', viaE2E(({ channelId, msg }) => {
     if (before !== JSON.stringify(msg.reactions || {})) document.querySelectorAll(`.row[data-id="${msg.id}"] .reacts button`).forEach(b => b.classList.add('bump'));
   }
 }));
+// Toplu silmede (/temizle 100) yüzlerce "remove" art arda gelir: her birinde baştan çizmek ekranı titretiyordu. Topla, bir kez çiz.
+let rmBekle = null;
 socket.on('remove', ({ channelId, msgId }) => {
   if (channelId !== S.channel?.id) return;
-  S.msgs = S.msgs.filter(m => m.id !== msgId); renderMessages();
+  if (!rmBekle) { rmBekle = { ch: channelId, ids: new Set() }; setTimeout(() => { const b = rmBekle; rmBekle = null; if (b.ch !== S.channel?.id) return; const n = S.msgs.length; S.msgs = S.msgs.filter(m => !b.ids.has(m.id)); if (S.msgs.length === n) return;
+    if (b.ids.size >= 5 && S.msgs.length < 15) return socket.emit('history', { son: true }, async r => { if (S.channel?.id !== b.ch || !r?.messages) return renderMessages(); // ekranda az kaldı: daha eskileri getir
+      if (r.messages.some(m => m.enc)) await E2E.prep(b.ch, r.messages, []).catch(() => {}); S.msgs = r.messages; histMore = !!r.more; renderMessages(); });
+    renderMessages(); }, 60); }
+  if (rmBekle.ch === channelId) rmBekle.ids.add(msgId);
 });
 socket.on('playlist', ({ channelId, playlist }) => { if (channelId === S.channel?.id) S.playlist = playlist; });
 
