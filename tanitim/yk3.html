@@ -1,0 +1,241 @@
+<!DOCTYPE html><html lang="tr"><head><meta charset="utf-8">
+<!-- Yorumlarla Kanka #3: yayın güncellemesi (pazar gecesi). Yorum gerçek: sweanzy, Kanka HQ, 6 Aralık 2026.
+     Ekranlar k/yayin/: yerel test sunucusundan Playwright ile çekildi; yayındaki oyun uydurma (tuvalde çizilmiş neon yarış). -->
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+html,body{width:1080px;height:1920px;overflow:hidden;background:#060608;font-family:'Inter Display','Inter',sans-serif;color:#f4f4f6}
+.L{position:absolute;inset:0}
+.blob{position:absolute;border-radius:50%;filter:blur(110px)}
+#bR{width:1000px;height:1000px;background:#ff2e88;opacity:.16}
+#bB{width:1000px;height:1000px;background:#3df5ff;opacity:.14}
+#bG{width:800px;height:800px;background:#d4ff00;opacity:.07}
+#grid{background-image:linear-gradient(#ffffff07 2px,transparent 2px),linear-gradient(90deg,#ffffff07 2px,transparent 2px);background-size:96px 96px;-webkit-mask-image:radial-gradient(900px 1400px at 50% 50%,#000 25%,transparent 75%)}
+#strobeR{background:linear-gradient(90deg,#ff2e88 0%,#ff2e8800 60%);opacity:0;z-index:70;mix-blend-mode:screen;pointer-events:none}
+#strobeB{background:linear-gradient(270deg,#3df5ff 0%,#3df5ff00 60%);opacity:0;z-index:70;mix-blend-mode:screen;pointer-events:none}
+#grain{background-image:radial-gradient(#ffffff0b 1px,transparent 1px);background-size:4px 4px;opacity:.6;z-index:90;pointer-events:none}
+#vign{background:radial-gradient(1200px 1800px at 50% 50%,transparent 55%,#000d 100%);z-index:89;pointer-events:none}
+#flash{background:#fff;opacity:0;z-index:95;pointer-events:none}
+#lflash{background:radial-gradient(circle at 50% 45%,#e8ff6a,#d4ff00 30%,#d4ff0000 75%);opacity:0;z-index:94;pointer-events:none;mix-blend-mode:screen}
+#stage{position:absolute;inset:0}
+.sc{position:absolute;inset:0;opacity:0}
+.kick{position:absolute;left:0;right:0;text-align:center;font-weight:800;font-size:32px;letter-spacing:8px;color:#d4ff00}
+.h{position:absolute;left:40px;right:40px;text-align:center;font-weight:900;font-size:104px;letter-spacing:-4px;line-height:1}
+.h .w{display:inline-block;overflow:hidden;vertical-align:bottom;padding:0 6px 10px}
+.h .w>span{display:inline-block}
+.lime{color:#d4ff00}.red{color:#ff3b5c}
+.slam{position:absolute;left:0;right:0;text-align:center;font-weight:900;letter-spacing:-6px;line-height:.92;text-transform:uppercase}
+.sub{position:absolute;left:90px;right:90px;text-align:center;font-weight:600;font-size:40px;color:#a8a8b4;line-height:1.3}
+.chip{position:absolute;display:flex;align-items:center;gap:16px;padding:22px 34px;border-radius:999px;background:#15151b;border:2px solid #ffffff18;font-weight:800;font-size:40px;white-space:nowrap;box-shadow:0 20px 60px #000a}
+.chip.l{background:#d4ff00;color:#0b0b0e;border-color:#d4ff00;box-shadow:0 20px 60px #d4ff0040}
+/* Kanka mesajı olarak yorum */
+.cmt{position:absolute;left:60px;right:60px;top:930px;border-radius:40px;background:#16161b;border:2px solid #ffffff14;padding:46px 44px 40px;box-shadow:0 50px 140px #000d}
+.cmt .rp{position:absolute;left:44px;top:-40px;background:#d4ff00;color:#0b0b0e;font-weight:900;font-size:30px;padding:14px 26px;border-radius:18px;letter-spacing:1px;box-shadow:0 14px 40px #0008}
+.cmt .row{display:flex;gap:26px}
+.cmt .av{flex:none;width:100px;height:100px;border-radius:50%;background:linear-gradient(135deg,#ff2e88,#7d5bff);display:grid;place-items:center;font-size:50px;font-weight:900;color:#fff}
+.cmt .u{font-size:34px;font-weight:800;color:#f4f4f6;margin-bottom:10px}.cmt .u small{font-size:26px;font-weight:700;color:#7a7a86;margin-left:12px}
+.cmt .t{font-size:46px;font-weight:600;line-height:1.24;letter-spacing:-.5px;color:#e6e6ea}
+.cmt .t mark{background:none;color:#ff5f7a;font-weight:800}
+/* monitör */
+.mon{position:absolute;border-radius:22px;background:#0b0b0e;padding:16px 16px 18px;box-shadow:0 0 0 3px #2c2c34,0 50px 140px #000c}
+.mon .scr{position:relative;width:100%;height:100%;border-radius:10px;overflow:hidden;background:#000}
+.mon .scr img{position:absolute;left:0;top:0;width:100%;height:100%;object-fit:cover;display:block}
+.mon .neck{position:absolute;left:50%;bottom:-70px;width:90px;height:70px;margin-left:-45px;background:linear-gradient(#1b1b21,#101014)}
+.mon .foot{position:absolute;left:50%;bottom:-86px;width:300px;height:18px;margin-left:-150px;border-radius:12px;background:#17171c}
+.mon .gl{position:absolute;inset:0;background:linear-gradient(125deg,#ffffff12,transparent 35%);pointer-events:none}
+.win{position:absolute;border-radius:10px;overflow:hidden;box-shadow:0 30px 80px #000d,0 0 0 2px #ffffff22;background:#000}
+.win .bar{height:26px;background:#1c1c22;display:flex;align-items:center;gap:8px;padding:0 10px;font-size:15px;font-weight:700;color:#bbb}
+.win .bar i{width:10px;height:10px;border-radius:50%;background:#444}
+.win img{display:block;width:100%}
+.key{position:absolute;width:150px;height:150px;border-radius:30px;background:#e9e9ee;color:#15151a;display:grid;place-items:center;font-weight:900;font-size:84px;box-shadow:0 14px 0 #9a9aa4,0 30px 60px #000c;opacity:0}
+/* telefon */
+.phone{position:absolute;width:560px;height:1210px;border-radius:84px;background:#0d0d11;padding:20px;box-shadow:0 0 0 3px #2c2c34,0 0 0 9px #111116,0 60px 160px #000c}
+.phone .scr{position:relative;width:100%;height:100%;border-radius:64px;overflow:hidden;background:#000}
+.phone .scr img{position:absolute;display:block}
+.phone .gl{position:absolute;inset:0;border-radius:64px;background:linear-gradient(125deg,#ffffff14,transparent 35%);pointer-events:none;z-index:2}
+.rot{position:absolute;width:150px;height:150px;border-radius:50%;border:6px dashed #d4ff00;opacity:0;z-index:6}
+.logo{position:absolute;left:50%;width:240px;height:240px;margin-left:-120px;border-radius:68px;background:#0d0d11;display:grid;place-items:center;box-shadow:0 0 0 3px #ffffff14,0 40px 120px #000,0 0 160px #d4ff0030}
+.logo img{width:180px;height:180px}
+.url{position:absolute;left:0;right:0;text-align:center;font-weight:900;font-size:118px;letter-spacing:-4px}
+.url .c,.inp .c{display:inline-block;width:8px;background:#d4ff00;margin-left:8px}
+.inp{position:absolute;left:80px;right:80px;border-radius:999px;background:#16161c;border:3px solid #d4ff00;padding:34px 48px;font-size:44px;font-weight:600;color:#f4f4f6;box-shadow:0 0 80px #d4ff0030}
+.inp .ph{color:#777784}
+.top{position:absolute;top:96px;left:0;right:0;display:flex;justify-content:center;z-index:80}
+.tag{display:flex;align-items:center;gap:14px;padding:14px 28px;border-radius:999px;background:#111116cc;border:2px solid #ffffff18;font-weight:900;font-size:30px;letter-spacing:4px;color:#f4f4f6}
+.tag img{width:40px;height:40px}.tag i{font-style:normal;color:#d4ff00}
+.prog{position:absolute;left:80px;right:80px;bottom:90px;height:8px;border-radius:6px;background:#ffffff12;overflow:hidden;z-index:80}
+.prog i{display:block;height:100%;background:#d4ff00;box-shadow:0 0 14px #d4ff00}
+.spark{position:absolute;width:14px;height:14px;border-radius:3px;background:#d4ff00;z-index:60}
+.lock{position:absolute;width:150px;height:150px;border-radius:44px;background:#d4ff00;display:grid;place-items:center;font-size:84px;box-shadow:0 20px 70px #d4ff0060;opacity:0;z-index:6}
+</style></head><body>
+<div class="L"><div class="blob" id="bR"></div><div class="blob" id="bB"></div><div class="blob" id="bG"></div></div>
+<div class="L" id="grid"></div>
+<div id="stage">
+<div class="sc" id="s1">
+  <div class="slam" id="w1" style="top:250px;font-size:170px">YAYIN AÇTIN</div>
+  <div class="slam red" id="w2" style="top:440px;font-size:160px">SES SEKİYOR</div>
+  <div class="slam red" id="w3" style="top:620px;font-size:150px">EKRAN SİYAH</div>
+  <div class="cmt" id="cmt"><div class="rp">@sweanzy yorumuna yanıt</div>
+    <div class="row"><div class="av">S</div><div><div class="u">sweanzy<small>Kanka HQ</small></div><div class="t">birde mesela gta 6 yayını veriyorum arkadaşlara <mark>ses sekiyor</mark> ve dc deki gibi yayını <mark>sinema modu gibi farklı ekrana alma yok</mark></div></div></div>
+  </div>
+</div>
+<div class="sc" id="s2">
+  <div class="slam" id="t1" style="top:540px;font-size:150px">Tamam kanka.</div>
+  <div class="slam lime" id="t2" style="top:800px;font-size:280px">YAPTIK.</div>
+  <div class="sub" id="t3" style="top:1180px;font-size:44px;color:#cfcfd6">🎮 Yayın güncellemesi · bu gece canlıda</div>
+</div>
+<div class="sc" id="s3">
+  <div class="kick" style="top:230px">TAM EKRAN OYUN</div>
+  <div class="h" style="top:290px" id="s3h"><span class="w"><span>Oyun</span></span> <span class="w"><span>tam</span></span> <span class="w"><span>ekranda.</span></span><br><span class="w"><span class="lime">Yayında</span></span> <span class="w"><span class="lime">da.</span></span></div>
+  <div class="mon" id="m3" style="left:40px;top:640px;width:1000px;height:634px"><div class="scr"><img src="k/yayin/pc-odak.jpg" id="i3a"><img src="k/yayin/pc-durak.jpg" id="i3b" style="opacity:0"><div class="gl"></div></div><div class="neck"></div><div class="foot"></div></div>
+  <div class="lock" id="lk3" style="left:880px;top:580px">🔒</div>
+  <div class="chip" id="c3a" style="left:60px;top:1440px">🎮 Oyunu seç, gerisi Kanka'da</div>
+  <div class="chip l" id="c3b" style="left:60px;top:1580px">🔒 Alta aldın mı? Yayın duraklar</div>
+</div>
+<div class="sc" id="s4">
+  <div class="kick" style="top:230px">SİNEMA MODU</div>
+  <div class="h" style="top:290px" id="s4h"><span class="w"><span>Kenarlar</span></span> <span class="w"><span class="lime">gitsin.</span></span></div>
+  <div class="mon" id="m4" style="left:40px;top:560px;width:1000px;height:634px"><div class="scr"><img src="k/yayin/pc-odak.jpg" id="i4a"><img src="k/yayin/pc-sinema.jpg" id="i4b" style="opacity:0"><div class="gl"></div></div><div class="neck"></div><div class="foot"></div></div>
+  <div class="key" id="k4" style="left:465px;top:1380px">T</div>
+  <div class="chip l" id="c4" style="left:50%;top:1600px">⌨️ Bir tuş, sadece oyun</div>
+</div>
+<div class="sc" id="s5">
+  <div class="kick" style="top:230px">AYRI PENCERE</div>
+  <div class="h" style="top:290px" id="s5h"><span class="w"><span>Yayın</span></span> <span class="w"><span class="lime">ikinci</span></span> <span class="w"><span class="lime">ekranda.</span></span></div>
+  <div class="mon" id="m5a" style="left:20px;top:720px;width:500px;height:320px"><div class="scr"><img src="k/yayin/pc-ayri.jpg"><div class="gl"></div></div><div class="neck" style="width:50px;margin-left:-25px;height:46px;bottom:-46px"></div><div class="foot" style="width:160px;margin-left:-80px;bottom:-56px;height:12px"></div></div>
+  <div class="mon" id="m5b" style="left:560px;top:720px;width:500px;height:320px"><div class="scr" style="background:radial-gradient(400px 300px at 30% 20%,#1d3a6b,#0b1022)"><div class="gl"></div></div><div class="neck" style="width:50px;margin-left:-25px;height:46px;bottom:-46px"></div><div class="foot" style="width:160px;margin-left:-80px;bottom:-56px;height:12px"></div></div>
+  <div class="win" id="w5" style="left:0;top:0;width:420px;z-index:5"><div class="bar"><i></i><i></i><i></i>Mert yayını · Kanka Chat</div><img src="k/yayin/pencere.jpg"></div>
+  <div class="chip" id="c5a" style="left:60px;top:1260px">🖱️ Sürükle bırak</div>
+  <div class="chip l" id="c5b" style="right:60px;top:1420px">📺 Tam ekran yap</div>
+</div>
+<div class="sc" id="s6">
+  <div class="kick" style="top:230px">TELEFONDA</div>
+  <div class="h" style="top:290px;z-index:5" id="s6h"><span class="w"><span>Yan</span></span> <span class="w"><span class="lime">çevir.</span></span></div>
+  <div class="phone" id="p6" style="left:260px;top:470px"><div class="scr" id="ps6"><img src="k/yayin/tel-dik.jpg" id="i6a" style="left:0;top:0;width:100%;height:100%;object-fit:cover"><img src="k/yayin/tel-yatay.jpg" id="i6b" style="opacity:0"><div class="gl"></div></div></div>
+  <div class="rot" id="rt6" style="left:465px;top:1010px"></div>
+  <div class="chip l" id="c6" style="left:50%;top:1620px">📱 Uygulamada da, tarayıcıda da</div>
+</div>
+<div class="sc" id="s7">
+  <div class="kick" style="top:300px">VE DAHA FAZLASI</div>
+  <div class="chip" id="c7a" style="left:50%;top:560px;font-size:46px">🎧 Oyun sesi 4 kat daha net</div>
+  <div class="chip" id="c7b" style="left:50%;top:760px;font-size:46px">👆 Yayınlar arası tek tık</div>
+  <div class="chip" id="c7c" style="left:50%;top:960px;font-size:46px">🛡️ Ekran siyahsa haber verir</div>
+  <div class="chip l" id="c7d" style="left:50%;top:1160px;font-size:46px">🖥️ Masaüstü kendini günceller</div>
+</div>
+<div class="sc" id="s8">
+  <div class="logo" id="lg" style="top:300px"><img src="k/logo.png"></div>
+  <div class="h" style="top:600px;font-size:106px" id="s8h"><span class="w"><span>Pazar</span></span> <span class="w"><span>gecesi</span></span> <span class="w"><span>yayını</span></span><br><span class="w"><span class="lime">Kanka'da</span></span> <span class="w"><span class="lime">aç.</span></span></div>
+  <div class="url" id="url" style="top:870px"><span id="ut"></span><span class="c" id="uc" style="height:100px;vertical-align:-8px"></span></div>
+  <div class="kick" style="top:1140px;color:#f4f4f6;letter-spacing:4px;font-size:40px" id="nx">SIRADAKİ BÖLÜM SENİN YORUMUN 👇</div>
+  <div class="inp" id="inp" style="top:1240px"><span id="it"></span><span class="c" id="ic" style="height:50px;vertical-align:-8px"></span></div>
+</div>
+</div>
+<div id="sparks"></div>
+<div class="top" id="top"><div class="tag"><img src="k/logo.png">YORUMLARLA KANKA <i>#3</i></div></div>
+<div class="prog"><i id="progi"></i></div>
+<div class="L" id="strobeR"></div><div class="L" id="strobeB"></div>
+<div class="L" id="lflash"></div><div class="L" id="flash"></div>
+<div class="L" id="vign"></div><div class="L" id="grain"></div>
+<script>
+const $=s=>document.querySelector(s);
+const cl=(x,a=0,b=1)=>Math.max(a,Math.min(b,x)), seg=(t,a,b)=>cl((t-a)/(b-a));
+const eo=x=>1-Math.pow(1-x,3), eio=x=>x<.5?4*x*x*x:1-Math.pow(-2*x+2,3)/2, eb=x=>{const c1=1.7,c3=c1+1;return 1+c3*Math.pow(x-1,3)+c1*Math.pow(x-1,2)};
+const B=60/128, bt=n=>+(n*B).toFixed(3);
+// sahneler (vuruşa oturtulmuş): kanca, YAPTIK, tam ekran, sinema, ayrı pencere, telefon (düşüş), liste, kapanış
+const SC=[['s1',0,bt(6)],['s2',bt(6),bt(10)],['s3',bt(10),bt(18)],['s4',bt(18),bt(24)],['s5',bt(24),bt(30)],['s6',bt(30),bt(38)],['s7',bt(38),bt(42)],['s8',bt(42),bt(52)]];
+const TOT=bt(52);
+const GO=bt(33), PAUSE=bt(14.5), TKEY=bt(20), DRAG=bt(26);
+const MARKS={whoosh:[],pop:[],type:[],slam:[0,bt(1),bt(2),bt(6)],go:[GO],hit:[bt(6),GO,bt(42)],stamp:[bt(8),PAUSE],tap:[TKEY],riser:[bt(30)],glitch:[bt(1),bt(2)]};
+SC.forEach(([,a])=>{if(a>0)MARKS.whoosh.push(a)});
+[bt(13),bt(15.5),bt(22),bt(27.5),bt(28.5),bt(35),bt(38.5),bt(39.3),bt(40.1),bt(40.9),bt(44.5)].forEach(x=>MARKS.pop.push(x));
+MARKS.whoosh.push(DRAG+.2);
+const URL='kankahq.com', UT=bt(44); for(let i=0;i<URL.length;i++)MARKS.type.push(UT+i*.08);
+const CM='#4 ne olsun? yaz, yapalım 🔥', CT=bt(47); for(let i=0;i<[...CM].length;i++)MARKS.type.push(CT+i*.06);
+const SP=[];for(let i=0;i<60;i++){const e=document.createElement('div');e.className='spark';$('#sparks').appendChild(e);const a=Math.random()*Math.PI*2,v=600+Math.random()*1500;SP.push({e,vx:Math.cos(a)*v,vy:Math.sin(a)*v-500,r:Math.random()*720,s:.6+Math.random()*1.6})}
+function words(id,t,a,step=.08){document.querySelectorAll('#'+id+' .w>span').forEach((s,i)=>{const k=eo(seg(t,a+i*step,a+i*step+.4));s.style.transform=`translateY(${(1-k)*110}%)`})}
+function pop(el,t,a,base=''){const k=seg(t,a,a+.38),b=eb(k);el.style.opacity=cl(k*3);el.style.transform=`${base} scale(${.3+.7*b})`}
+function slam(el,t,a){const k=seg(t,a,a+.16);el.style.opacity=k>0?1:0;el.style.transform=`scale(${3.2-2.2*eo(k)})`;el.style.filter=k<1?`blur(${(1-k)*14}px)`:'none'}
+function rise(el,t,a,extra=''){const k=eo(seg(t,a,a+.6));el.style.transform=`perspective(2400px) translateY(${(1-k)*700}px) rotateX(${(1-k)*22}deg) ${extra}`;el.style.opacity=cl(k*2)}
+const af=(t,h,d,g=1)=>t>=h&&t<h+d?(1-(t-h)/d)*g:0;
+// telefon: yatay görüntü, telefon -90° döndüğünde dik görünecek şekilde içeride +90° döndürülmüş
+(()=>{const W=520,H=1170,i=$('#i6b');Object.assign(i.style,{width:H+'px',height:W+'px',left:(W-H)/2+'px',top:(H-W)/2+'px',transform:'rotate(90deg)',objectFit:'cover'})})();
+function setT(t){
+  const ps=t<bt(6)?1:(t>bt(30)&&t<GO?.8:.3);
+  $('#bR').style.transform=`translate(${-300+Math.sin(t*.6)*200}px,${200+Math.cos(t*.5)*300}px)`;
+  $('#bB').style.transform=`translate(${400+Math.cos(t*.55)*200}px,${800+Math.sin(t*.45)*300}px)`;
+  $('#bG').style.transform=`translate(${150+Math.sin(t*.4)*200}px,${500+Math.cos(t*.35)*300}px)`;
+  const ph=Math.floor(t/(B/2))%2;
+  $('#bR').style.opacity=.12+.22*ps*(ph?1:.2); $('#bB').style.opacity=.1+.2*ps*(ph?.2:1);
+  $('#grid').style.backgroundPosition=`0 ${t*40}px`;
+  const st=(t<bt(6))||(t>bt(31)&&t<GO);const sp=Math.floor(t/(B/4))%4;
+  $('#strobeR').style.opacity=st?(sp===0?.45:sp===1?.15:0):0; $('#strobeB').style.opacity=st?(sp===2?.45:sp===3?.15:0):0;
+  $('#progi').style.width=(t/TOT*100)+'%';
+  $('#top').style.opacity=t<bt(6)?0:cl((t-bt(6))/.4)*(t>bt(42)?cl(1-(t-bt(42))/.4):1);
+  SC.forEach(([id,a,b],i)=>{const e=$('#'+id);if(t<a-.01||t>b+.01){e.style.opacity=0;return}
+    const vin=i===0?1:seg(t,a,a+.22),vout=i===SC.length-1?0:seg(t,b-.2,b);
+    e.style.opacity=Math.min(vin,1-vout);e.style.transform=`translateY(${-eo(vout)*240}px) scale(${1+(1-eo(vin))*.2+vout*.06})`;
+    const bl=(1-vin)*16+vout*20;e.style.filter=bl>.3?`blur(${bl}px)`:'none'});
+  let fl=Math.max(af(t,0,.2,.6),af(t,bt(1),.15,.35),af(t,bt(2),.15,.35),af(t,bt(6),.2,.4),af(t,bt(8),.18,.3),af(t,GO,.35,.9),af(t,bt(42),.25,.5),af(t,PAUSE,.15,.2));
+  SC.forEach(([,a])=>{if(a>bt(7))fl=Math.max(fl,af(t,a,.2,.15))});
+  $('#flash').style.opacity=fl; $('#lflash').style.opacity=af(t,GO,1.1,1);
+  let sk=Math.max(af(t,0,.3,1),af(t,bt(1),.25,.8),af(t,bt(2),.3,1),af(t,bt(8),.3,.8),af(t,GO,.8,1.4));
+  $('#stage').style.transform=sk>0?`translate(${Math.sin(t*97)*26*sk}px,${Math.cos(t*83)*26*sk}px) rotate(${Math.sin(t*61)*1.2*sk}deg)`:'none';
+  // 1: kanca + yorum
+  if(t<bt(6)+.05){slam($('#w1'),t,0);slam($('#w2'),t,bt(1));slam($('#w3'),t,bt(2));
+    const gl=Math.max(af(t,bt(1),.25),af(t,bt(2),.25));['#w2','#w3'].forEach(s=>{if(gl>0)$(s).style.transform+=` translateX(${Math.sin(t*180)*18*gl}px) skewX(${Math.sin(t*140)*8*gl}deg)`});
+    const k=seg(t,bt(3),bt(3)+.35),b=eb(k);const c=$('#cmt');c.style.opacity=cl(k*3);c.style.transform=`translateY(${(1-b)*300}px) rotate(${(1-b)*-8+Math.sin(t*3)*.6}deg) scale(${.7+.3*b})`;}
+  // 2: YAPTIK
+  if(t>bt(6)-.05&&t<bt(10)+.05){const L=t-bt(6);
+    const k=eo(seg(L,0,.3));$('#t1').style.opacity=k;$('#t1').style.transform=`translateY(${(1-k)*60}px)`;
+    slam($('#t2'),t,bt(8));if(t>=bt(8))$('#t2').style.transform+=` rotate(-4deg)`;
+    $('#t3').style.opacity=seg(t,bt(8.6),bt(9.2));}
+  // 3: tam ekran oyun → alta alınca duraklar
+  if(t>bt(10)-.05&&t<bt(18)+.05){words('s3',t,bt(10)+.05);rise($('#m3'),t,bt(10)+.1,`rotateY(${Math.sin(t*.8)*2}deg)`);
+    const z=eio(seg(t,bt(11),bt(14)));$('#i3a').style.transformOrigin='62% 50%';$('#i3a').style.transform=`scale(${1+z*.18})`;
+    const sw=seg(t,PAUSE,PAUSE+.25);$('#i3b').style.opacity=sw;
+    const lk=$('#lk3');const q=eb(seg(t,PAUSE+.1,PAUSE+.5));lk.style.opacity=t>PAUSE?cl(q*3)*(1-seg(t,bt(17),bt(17.6))):0;lk.style.transform=`scale(${.3+.7*q}) rotate(${(1-q)*-20}deg)`;
+    pop($('#c3a'),t,bt(13));pop($('#c3b'),t,bt(15.5));
+    ['#c3a','#c3b'].forEach((s,i)=>$(s).style.transform+=` translateY(${Math.sin(t*2+i)*7}px)`);}
+  // 4: sinema modu
+  if(t>bt(18)-.05&&t<bt(24)+.05){words('s4',t,bt(18)+.05);rise($('#m4'),t,bt(18)+.1,`rotateY(${Math.sin(t*.8)*2}deg)`);
+    const kp=seg(t,TKEY-.5,TKEY-.2);const press=af(t,TKEY,.25,1);const k=$('#k4');k.style.opacity=cl(kp*3)*(1-seg(t,bt(23),bt(23.5)));
+    k.style.transform=`translateY(${(1-eo(kp))*120+press*12}px) scale(${1-press*.06})`;k.style.boxShadow=`0 ${14-press*10}px 0 #9a9aa4,0 30px 60px #000c`;
+    const sw=eio(seg(t,TKEY+.05,TKEY+.45));$('#i4b').style.opacity=sw;$('#i4a').style.transform=`scale(${1+sw*.25})`;$('#i4a').style.transformOrigin='62% 50%';
+    $('#m4').style.transform+=` scale(${1+af(t,TKEY+.05,.35,.04)})`;
+    pop($('#c4'),t,bt(22),'translateX(-50%)');}
+  // 5: ayrı pencere: soldaki ekrandan sağdakine
+  if(t>bt(24)-.05&&t<bt(30)+.05){words('s5',t,bt(24)+.05);
+    [['#m5a',bt(24)+.1],['#m5b',bt(24)+.25]].forEach(([s,a])=>rise($(s),t,a));
+    const ap=eb(seg(t,bt(25),bt(25)+.35)),dg=eio(seg(t,DRAG,DRAG+.9));const w=$('#w5');
+    const x0=70,y0=780,x1=600,y1=748;const sc=1+dg*.0;const lift=Math.sin(dg*Math.PI);
+    w.style.opacity=t<bt(25)?0:cl(ap*3);w.style.width=(420+dg*0)+'px';
+    w.style.transform=`translate(${x0+(x1-x0)*dg}px,${y0+(y1-y0)*dg-lift*70}px) scale(${(.4+.6*ap)*(1+lift*.08)}) rotate(${lift*-3}deg)`;
+    const full=eio(seg(t,bt(27.4),bt(27.4)+.35));if(full>0){w.style.width=(420+full*(468-420))+'px';w.style.transform=`translate(${x1+(576-x1)*full}px,${y1+(747-y1)*full}px)`;w.querySelector('.bar').style.height=(26*(1-full))+'px';w.querySelector('.bar').style.opacity=1-full}
+    else{w.querySelector('.bar').style.height='26px';w.querySelector('.bar').style.opacity=1}
+    pop($('#c5a'),t,bt(27.5));pop($('#c5b'),t,bt(28.5));
+    ['#c5a','#c5b'].forEach((s,i)=>$(s).style.transform+=` translateY(${Math.sin(t*2+i)*7}px)`);}
+  // 6: telefon: yan çevir (düşüş)
+  if(t>bt(30)-.05&&t<bt(38)+.05){words('s6',t,bt(30)+.05);
+    const k=eo(seg(t,bt(30)+.1,bt(30)+.7)),r=eio(seg(t,GO-.45,GO+.2));
+    const p=$('#p6');p.style.opacity=cl(k*2);
+    p.style.transform=`translateY(${(1-k)*900+r*60}px) rotate(${-90*r}deg) scale(${1-r*.12+af(t,GO+.2,.35,.05)})`;
+    $('#i6b').style.opacity=seg(r,.35,.75);$('#i6a').style.opacity=1-seg(r,.35,.75);
+    const rt=$('#rt6');const rq=seg(t,bt(31.2),GO-.45);rt.style.opacity=rq>0&&rq<1?.9:0;rt.style.transform=`rotate(${-rq*270}deg) scale(${.8+rq*.4})`;
+    pop($('#c6'),t,bt(35),'translateX(-50%)');}
+  const g=t-GO;SP.forEach(p=>{if(g<0||g>1.6){p.e.style.opacity=0;return}p.e.style.opacity=1-g/1.6;p.e.style.transform=`translate(${540+p.vx*g}px,${1000+p.vy*g+900*g*g}px) rotate(${p.r*g}deg) scale(${p.s})`});
+  // 7: liste
+  if(t>bt(38)-.05&&t<bt(42)+.05){[['#c7a',bt(38.5)],['#c7b',bt(39.3)],['#c7c',bt(40.1)],['#c7d',bt(40.9)]].forEach(([s,a],i)=>{pop($(s),t,a,'translateX(-50%)');$(s).style.transform+=` translateY(${Math.sin(t*2+i)*6}px)`})}
+  // 8: kapanış
+  if(t>bt(42)-.05){const L=t-bt(42);
+    const k=eb(seg(L,0,.45));$('#lg').style.transform=`scale(${k}) rotate(${(1-k)*-20}deg)`;$('#lg').style.opacity=cl(L*4);
+    words('s8',t,bt(42)+.2,.1);
+    const n=Math.floor(seg(t,UT,UT+URL.length*.08)*URL.length);$('#ut').innerHTML=URL.slice(0,n).replace('kankahq','kanka<span class="lime">hq</span>');
+    $('#uc').style.opacity=(Math.floor(t*2.4)%2===0&&t<CT)?1:0;$('#url').style.opacity=seg(t,UT-.1,UT);
+    pop($('#nx'),t,bt(45.5));pop($('#inp'),t,bt(46));
+    const m=[...CM];const q=Math.floor(seg(t,CT,CT+m.length*.06)*m.length);$('#it').innerHTML=q?m.slice(0,q).join(''):'<span class="ph">Yorum ekle…</span>';
+    $('#ic').style.opacity=(Math.floor(t*2.4)%2===0)&&t>=CT?1:0;
+    const out=seg(t,TOT-.5,TOT);document.body.style.filter=out>0?`brightness(${1-out})`:'none';
+  } else document.body.style.filter='none';
+}
+MARKS.pop.push(bt(45.5),bt(46));
+setT(0);
+</script></body></html>

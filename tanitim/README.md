@@ -12,6 +12,7 @@ ffmpeg -i out/yk2-v.mp4 -i out/yk2.wav -map 0:v -map 1:a -c:v copy -c:a aac -b:a
 
 - `rr-yorum.html` + `mixr.py`: Yorumlarla Kanka #1 (Rob Run)
 - `yk2.html` + `mix2.py`: Yorumlarla Kanka #2 (telefon uygulaması)
+- `yk3.html` + `mixyk3.py`: Yorumlarla Kanka #3 (yayın güncellemesi, pazar gecesi, 24,4 sn): gerçek yorum (sweanzy: ses sekiyor, sinema modu / farklı ekrana alma yok) → YAPTIK → tam ekran oyun + alta alınca duraklama → sinema modu (T) → ayrı pencere ikinci ekrana → telefonu yan çevir (düşüş) → liste → kankahq.com. Ekranlar `k/yayin/`: yerel test sunucusundan Playwright ile (1,5x / telefon 3x); yayındaki oyun tuvalde çizilmiş uydurma neon yarış
 - `rozet3.html` + `mixr3.py`: "Sende kaç tane var?" 16 rozet, 16 sn döngü (son kare = ilk kare, ses kuyrukları başa sarılır)
 - `beta50.html` + `mixb50.py`: "Kendi Discord'umuzu yaptık" → Beta Tester rozeti için 50 yer kaldı (15 sn)
 - `beta50s.html` + `mixb50s.py`: aynı videonun ElevenLabs seslendirmeli sürümü (22,5 sn). Sahne zamanları dosyanın başındaki sabitlerde; ses `sidechaincompress` ile müziğin üstüne bindirilir
