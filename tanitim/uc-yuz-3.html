@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="tr"><head><meta charset="utf-8">
+<!-- "Son rozet gitti" SESLENDİRMELİ (ElevenLabs, Furkan): 22 sn; sahneler ve yazılar seslendirmedeki cümlelerin başladığı anlara göre. Önceki sürüm: uc-yuz-2.html (16,5 sn), 1080×1920.
+     Bildirim "300. kanka katıldı" → SON ROZET GİTTİ (glitch) → Beta Tester 300/300 KONTENJAN DOLDU → "Peki ne kaçırdın?" →
+     gerçek uygulama ekranları (k/ekran: ses, okey, bot, sohbet; yerel test sunucusundan Playwright ile, 2x) → sıradaki rozet Cep Öncüsü → kankahq.com.
+     Gerçek: Beta Tester ilk 300 kişiye; Cep Öncüsü telefon uygulamasına mağazadan önce girenlere otomatik veriliyor. -->
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+html,body{width:1080px;height:1920px;overflow:hidden;background:#07070a;font-family:'Inter Display','Inter',sans-serif;color:#fff}
+.L{position:absolute;inset:0;overflow:hidden;display:none}
+.emo{font-family:'Noto Color Emoji';font-style:normal}
+#fl{position:absolute;inset:0;background:#fff;opacity:0;pointer-events:none;z-index:50}
+#cap{position:absolute;left:40px;right:40px;z-index:40;text-align:center;font:900 96px/1.05 'Inter Display';letter-spacing:-2px;text-shadow:0 6px 0 #000,0 0 40px #000c}
+#cap span{display:inline-block;margin:0 12px}#cap span.y{color:#D4FF00}#cap span.r{color:#ff3b5c}
+/* 1) kanca */
+#hk{background:#07070a}
+#nt{position:absolute;left:50px;right:50px;top:120px;border-radius:44px;background:#1c1c22ee;padding:30px 34px;display:flex;gap:26px;align-items:center;box-shadow:0 30px 60px #000a,0 0 0 2px #2a2a33;z-index:3}
+#nt img{width:110px;height:110px;border-radius:28px}
+#nt b{display:block;font:900 40px 'Inter Display'}#nt span{display:block;font:700 36px 'Inter';color:#c9c9d1;margin-top:4px}#nt small{margin-left:auto;align-self:flex-start;font:700 30px 'Inter';color:#8b8b95}
+.big{position:absolute;left:0;right:0;text-align:center;font:900 250px/0.9 'Inter Display';letter-spacing:-8px}
+#b1{top:470px}#b3{top:720px}#b2{top:990px;color:#ff3b5c}
+.gl{position:absolute;inset:0;mix-blend-mode:screen;pointer-events:none}
+/* 2) rozet */
+#bd{background:radial-gradient(900px 900px at 50% 40%,#2a0d14 0%,#07070a 70%)}
+#badge{position:absolute;left:50%;top:330px;width:700px;margin-left:-350px;text-align:center}
+#badge .m{display:block;width:460px;height:460px;margin:-40px auto -30px;filter:drop-shadow(0 0 60px #818cf888) drop-shadow(0 30px 50px #000a)}
+#badge b{display:block;margin-top:40px;font:900 90px 'Inter Display';letter-spacing:-2px}
+#bar{margin:34px auto 0;width:640px;height:40px;border-radius:999px;background:#ffffff14;overflow:hidden}
+#bar i{display:block;height:100%;border-radius:999px;background:linear-gradient(90deg,#D4FF00,#ff3b5c)}
+#cnt{margin-top:18px;font:900 64px 'Inter Display';font-variant-numeric:tabular-nums}
+#stamp{position:absolute;left:50%;top:1240px;transform:translateX(-50%) rotate(-8deg);border:12px solid #ff3b5c;color:#ff3b5c;border-radius:28px;padding:18px 40px;font:900 78px 'Inter Display';white-space:nowrap;text-shadow:0 0 30px #ff3b5c55;box-shadow:inset 0 0 40px #ff3b5c33;background:#07070acc}
+/* 3) soru */
+#qq{background:#D4FF00}
+#qq div{position:absolute;left:0;right:0;top:760px;text-align:center;color:#111;font:900 128px/1.05 'Inter Display';letter-spacing:-4px}
+/* 4) ekranlar */
+#mt{background:radial-gradient(1100px 1100px at 50% 45%,#141a24 0%,#07070a 70%)}
+#lab{position:absolute;left:0;right:0;top:200px;text-align:center;z-index:4}
+#lab b{display:inline-block;font:900 120px/1 'Inter Display';letter-spacing:-4px;background:#D4FF00;color:#111;padding:14px 40px 22px;border-radius:30px;transform:rotate(-2deg)}
+#scr{position:absolute;left:30px;right:30px;top:400px;height:1150px;border-radius:36px;overflow:hidden;box-shadow:0 0 0 6px #2a2a33,0 60px 120px #000c}
+#scr img{position:absolute;top:0;height:100%;width:auto}
+/* 5) sıradaki rozet */
+#nx{background:radial-gradient(900px 900px at 50% 40%,#1b2410 0%,#07070a 70%)}
+#nxh{position:absolute;left:0;right:0;top:250px;text-align:center;font:900 80px 'Inter Display';color:#a1a1aa}
+#nxb{position:absolute;left:50%;top:420px;width:760px;margin-left:-380px;text-align:center}
+#nxb .m{display:block;width:440px;height:440px;margin:-30px auto -20px;filter:drop-shadow(0 0 60px #4ade8088) drop-shadow(0 30px 50px #000a)}
+#nxb b{display:block;margin-top:40px;font:900 96px 'Inter Display';letter-spacing:-2px}
+#nxb small{display:block;margin-top:12px;font:800 44px/1.25 'Inter';color:#d4d4d8}
+/* 6) çağrı */
+#cta{background:radial-gradient(1100px 1000px at 50% 50%,#1d2a05 0%,#07070a 70%)}
+#cta img{position:absolute;left:50%;top:420px;width:300px;height:300px;margin-left:-150px;border-radius:76px;box-shadow:0 40px 120px #000c,0 0 160px #D4FF0055}
+#cta .h{position:absolute;left:60px;right:60px;top:820px;text-align:center;font:900 140px/1 'Inter Display';letter-spacing:-4px}
+#cta .h em{font-style:normal;color:#D4FF00}
+#url{position:absolute;left:50%;top:1190px;transform:translateX(-50%);background:#D4FF00;color:#111;border-radius:999px;padding:30px 64px;font:900 80px 'Inter Display';white-space:nowrap;box-shadow:0 30px 70px #D4FF0040}
+#cta .s{position:absolute;left:0;right:0;top:1400px;text-align:center;font:800 46px 'Inter';color:#a1a1aa}
+</style></head><body>
+<div id="hk" class="L"><div id="nt"><img src="k/logo.png"><div><b>Kanka HQ</b><span>🎉 Yeni üye katıldı · <b style="display:inline;color:#D4FF00">300. kanka</b></span></div><small>şimdi</small></div>
+  <div class="big" id="b1">SON</div><div class="big" id="b3">ROZET</div><div class="big" id="b2">GİTTİ.</div><canvas class="gl" id="gl" width="1080" height="1920"></canvas></div>
+<div id="bd" class="L"><div id="badge"><img class="m" src="k/rozet-beta.png"><b>Beta Tester</b><div id="bar"><i></i></div><div id="cnt">0 / 300</div></div><div id="stamp">KONTENJAN DOLDU</div></div>
+<div id="qq" class="L"><div>Peki ne<br>kaçırdın? <span class="emo">👀</span></div></div>
+<div id="mt" class="L"><div id="lab"><b></b></div><div id="scr"><img id="im"></div></div>
+<div id="nx" class="L"><div id="nxh">Sıradaki rozet:</div><div id="nxb"><img class="m" src="k/rozet-mobil.png"><b>Cep Öncüsü</b><small>Telefon uygulamasını mağazaya<br>çıkmadan deneyenlere</small></div></div>
+<div id="cta" class="L"><img src="k/logo.png"><div class="h">301. kanka<br><em>sen ol.</em></div><div id="url">kankahq.com</div><div class="s">Sohbet, ses ve oyun · ücretsiz</div></div>
+<div id="cap"></div><div id="fl"></div>
+<script>
+const TOT=22, BD=2.0, QQ=6.2, MT=7.7, NX=13.8, CT=17.2;
+// seslendirme anları: SON .16, ROZET .6, GİTTİ 1.2 · Beta Tester 2.17 · İlk üç yüz kişi 3.28 · Bir daha kimse 4.56 · Peki 6.36 · Arkadaşlarınla 7.86 · seste okey 9.95 · kendi botun 11.14 · ve hepsi ücretsiz 12.12 · Sıradaki rozet 13.93 · Bu sefer kaçırma 16.08 · Üç yüz birinci 17.32 · sen ol / kanka hq 19.27
+const ST=[7.7,9.9,11.0,12.0], S1=.16, S2=.6, S3=1.2;
+const $=id=>document.getElementById(id);
+const cl=(x,a=0,b=1)=>Math.max(a,Math.min(b,x));
+const eo=x=>1-Math.pow(1-cl(x),3);
+const eio=x=>{x=cl(x);return x<.5?4*x*x*x:1-Math.pow(-2*x+2,3)/2};
+const back=x=>{x=cl(x);const c=1.9;return 1+(c+1)*Math.pow(x-1,3)+c*Math.pow(x-1,2)};
+const shake=(t,t0,a,d=.22)=>t>=t0&&t<t0+d?Math.sin((t-t0)*95)*a*(1-(t-t0)/d):0;
+// ekranlar: [dosya, etiket, odak x,y (1280×800 içinde), yakınlaşma]
+const SC=[['ses','SESLİ ODA',640,430,1.55],['okey','SESTE OKEY',684,560,1.9],['bot','BOTLAR',470,330,1.35],['sohbet','SOHBET',680,300,1.5]];
+SC.forEach(s=>{const i=new Image();i.src='k/ekran/'+s[0]+'.jpg'});
+const MARKS=[{t:0,k:'ding'},{t:S1,k:'slam'},{t:S2,k:'slam'},{t:S3,k:'slam2'},{t:BD,k:'whoosh'}];
+for(let i=0;i<10;i++)MARKS.push({t:3.3+i*.1,k:'tick',i});
+MARKS.push({t:4.56,k:'stamp'},{t:QQ,k:'swipe'},{t:QQ+.12,k:'hit'});
+SC.forEach((_,i)=>MARKS.push({t:ST[i],k:'cut',i}));
+MARKS.push({t:NX,k:'whoosh'},{t:NX+.2,k:'badge'},{t:CT,k:'cta'},{t:20.4,k:'end'});
+const CAP=[[[' ',0]],[['Beta',2.17],['Tester.',2.45]],[['İlk',3.28],['üç',3.5],['yüz',3.65],['kişi.',3.85]],[['!Bir',4.56],['!daha',4.7],['!kimse',4.85],['alamayacak.',5.1]],[[' ',QQ]],
+ [['Arkadaşlarınla',7.86],['sesli',8.7],['sohbet,',9.1]],[['seste',9.95],['!okey,',10.3]],[['kendi',11.14],['!botun,',11.4]],[['ve',12.12],['hepsi',12.3],['!ücretsiz.',12.7]],
+ [[' ',NX]],[['Bu',16.08],['sefer',16.25],['!kaçırma.',16.5]],[[' ',CT]]];
+const CAPY=t=>t<BD?1650:t<QQ?1660:t<NX?1620:1560;
+function capAt(t){let ci=-1;for(let k=0;k<CAP.length;k++)if(t>=CAP[k][0][1])ci=k;const c=$('cap');
+  // ekran geçişinde eski yazı yeni ekranda kalmasın
+  if(ci<0){c.innerHTML='';return}const g=CAP[ci];c.style.top=CAPY(t)+'px';
+  c.innerHTML=g.filter(w=>t>=w[1]).map(w=>{const y=w[0][0]==='!',s=back((t-w[1])/.14);return `<span class="${y?'y':''}" style="transform:scale(${s})">${y?w[0].slice(1):w[0]}</span>`}).join('')}
+const gx=$('gl').getContext('2d');
+function setT(t){
+  let fl=0;const flash=(t0,a,d=.14)=>{const x=t-t0;if(x>=0&&x<d)fl=Math.max(fl,a*(1-x/d))};
+  const show=(id,on)=>{$(id).style.display=on?'block':'none'};
+  // 1) kanca
+  show('hk',t<BD);
+  if(t<BD){$('nt').style.transform=`translateY(${(1-eo(t/.25))*-300}px)`;
+    const sl=t0=>t>=t0?2.2-1.2*eo((t-t0)/.12):0;
+    $('b1').style.transform=`scale(${t<S1?1:sl(S1)}) rotate(-3deg)`;$('b3').style.transform=`scale(${sl(S2)}) rotate(2deg)`;$('b2').style.transform=`scale(${sl(S3)}) rotate(-2deg)`;
+    $('hk').style.transform=`translate(${shake(t,S2,30)+shake(t,S3,44)}px,${shake(t,S3,18)}px)`;
+    // glitch: kırmızı/camgöbeği kayık şeritler
+    gx.clearRect(0,0,1080,1920);if((t>S3&&t<S3+.28)||(t>1.75&&t<1.85)){for(let k=0;k<7;k++){const y=460+((k*197+Math.floor(t*60)*53)%700),h=18+((k*31)%40);gx.fillStyle=k%2?'#ff004c55':'#00e5ff55';gx.fillRect(((k*71+Math.floor(t*60)*37)%60)-30,y,1080,h)}}}
+  flash(S2,.45,.1);flash(S3,.7,.12);
+  // 2) rozet 300/300
+  show('bd',t>=BD&&t<QQ);
+  if(t>=BD&&t<QQ){const lt=t-BD,p=eo((t-3.28)/1.1),n=Math.round(300*p);$('badge').style.transform=`scale(${back(lt/.3)})`;
+    $('bar').firstElementChild.style.width=(p*100)+'%';$('cnt').textContent=`${n} / 300`;$('cnt').style.color=n>=300?'#ff3b5c':'#fff';
+    const st=t-4.56;$('stamp').style.display=st>=0?'block':'none';$('stamp').style.transform=`translateX(-50%) rotate(-8deg) scale(${st>=0?2.4-1.4*eo(st/.14):1})`;
+    $('bd').style.transform=`translateX(${shake(t,4.56,30)}px)`}
+  flash(BD,.3,.1);flash(4.56,.45,.1);
+  // 3) soru
+  show('qq',t>=QQ&&t<MT);
+  if(t>=QQ&&t<MT){const lt=t-QQ;$('qq').style.clipPath=`inset(0 ${(1-eo(lt/.15))*100}% 0 0)`;$('qq').firstElementChild.style.transform=`scale(${back((lt-.08)/.2)}) rotate(-3deg)`}
+  // 4) ekranlar
+  show('mt',t>=MT&&t<NX);
+  if(t>=MT&&t<NX){let i=0;while(i<SC.length-1&&t>=ST[i+1])i++;const lt=t-ST[i],dur=(ST[i+1]||NX)-ST[i],[f,l,fx,fy,z]=SC[i];
+    if($('im').dataset.f!==f){$('im').src='k/ekran/'+f+'.jpg';$('im').dataset.f=f}
+    $('lab').firstElementChild.textContent=l;$('lab').firstElementChild.style.transform=`rotate(-2deg) scale(${back(lt/.2)})`;
+    const W=1150*1.6,cw=1020,left=cl(cw/2-fx*W/1280,cw-W,0),zz=1+(z-1)*.7*eio((lt-.3)/Math.max(.6,dur-.4));$('im').style.left=left+'px';$('im').style.transformOrigin=`${fx/1280*100}% ${fy/800*100}%`;$('im').style.transform=`scale(${zz})`;
+    $('scr').style.transform=`perspective(1800px) rotateY(${(i%2?-1:1)*(1-eo(lt/.35))*28}deg) rotateX(${6*(1-eo(lt/.35))}deg) scale(${.82+.18*eo(lt/.3)})`;
+    $('mt').style.transform=`translateX(${shake(t,ST[i],16,.15)}px)`}
+  for(let i=0;i<SC.length;i++)flash(ST[i],.4,.1);
+  // 5) sıradaki rozet
+  show('nx',t>=NX&&t<CT);
+  if(t>=NX&&t<CT){const lt=t-NX;$('nxh').style.opacity=cl(lt/.2);$('nxb').style.transform=`scale(${back((lt-.15)/.35)}) rotate(${(1-eo((lt-.15)/.5))*20}deg)`;
+    $('nxb').querySelector('.m').style.transform=`rotate(${Math.sin(lt*4)*4}deg)`}
+  flash(NX,.25,.1);
+  // 6) çağrı
+  show('cta',t>=CT);
+  if(t>=CT){const lt=t-CT;$('cta').querySelector('img').style.transform=`scale(${back(lt/.35)})`;const h=$('cta').querySelector('.h');h.style.transform=`translateY(${(1-eo((lt-.15)/.35))*150}px)`;h.style.opacity=cl((lt-.15)/.2);
+    const U='kankahq.com',n=Math.round(cl((t-19.9)/.9)*U.length);$('url').textContent=U.slice(0,n)||' ';$('url').style.transform=`translateX(-50%) scale(${t>=20.8?1+.05*Math.abs(Math.sin((t-20.8)*4)):back((t-19.7)/.25)})`;
+    $('cta').querySelector('.s').style.opacity=cl((t-20.9)/.3)}
+  flash(CT,.35,.12);
+  capAt(t);$('fl').style.opacity=fl;
+}
+setT(0);
+</script></body></html>

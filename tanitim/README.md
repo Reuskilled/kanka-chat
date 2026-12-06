@@ -26,6 +26,7 @@ ffmpeg -i out/yk2-v.mp4 -i out/yk2.wav -map 0:v -map 1:a -c:v copy -c:a aac -b:a
 - `cumartesi.html` + `mixcmt.py`: "Cumartesi Masası" (21 sn): grup sohbeti kancası ("okey?" "taş da yok masa da yok") → sesli odada 2.5D okey masası (dağıtma, soldan taş alma, ıstakayı dizme, okey, BİTTİ) → özellikler → kankahq.com. Bitiş eli geçerli: kırmızı 3-6, sarı 9-12, üç 8, siyah 1-2 + okey (gösterge mavi 6)
 - `uc-yuz.html` + `mix300.py`: "300 Kanka" (18,5 sn): sayaç 300'e çıkar (300 nokta) → Beta Tester rozeti "KONTENJAN DOLDU" (gerçek: rozet ilk 300 kişiye) → betada yapılanlar → 300 noktalık kalp → "301. kanka sen ol"
 - `uc-yuz-2.html` + `mix300b.py`: "Son rozet gitti" (300 Kanka, kancalı, 16,5 sn): bildirim + SON ROZET GİTTİ (glitch) → Beta Tester 300/300 KONTENJAN DOLDU → "Peki ne kaçırdın?" → gerçek uygulama ekranları (`k/ekran/`: yerel test sunucusundan Playwright ile 2x çekildi; bildirim ve ipucu baloncukları gizlenerek) → sıradaki rozet Cep Öncüsü → kankahq.com
+- `uc-yuz-3.html`: "Son rozet gitti" seslendirmeli (22 sn). Seslendirme ElevenLabs (Furkan, Bilingual Turkish Narrator), repoda yok: `out/vo.mp3` olarak koy. Sahne ve yazı anları seslendirmedeki cümle başlangıçlarına göre (dosyanın başındaki not). Müzik `mix300b.py`, sonra ffmpeg ile ses gelince müzik kısılır (sidechaincompress) ve seslendirme eklenir
 - `k/` logo, `e2/` telefon uygulaması ekran görüntüleri, `f2/` eski web ekranları
 - #1'in `rr/` ekran görüntüleri büyük olduğu için repoda yok.
 
