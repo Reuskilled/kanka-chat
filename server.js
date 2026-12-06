@@ -4511,9 +4511,19 @@ const evadeText = (u, by = 'dev') => by === 'ip' ? 'Bu bağlantıdan kısa süre
 const mailKey = e => { const [a, d] = String(e || '').toLowerCase().split('@'); if (!d) return e; const dd = d === 'googlemail.com' ? 'gmail.com' : d; return (dd === 'gmail.com' ? a.split('+')[0].replace(/\./g, '') : a.split('+')[0]) + '@' + dd; };
 // Aynı cihazı ya da bağlantıyı kullanmış diğer hesaplar (ekip görür)
 function linkedOf(u) {
-  const d = new Set((u.idSeen?.d || []).map(x => x.h)), i = new Set((u.idSeen?.i || []).map(x => x.h)), out = [];
-  for (const o of Object.values(db.users)) { if (o === u || o.bot) continue; const sd = (o.idSeen?.d || []).some(x => d.has(x.h)), si = (o.idSeen?.i || []).some(x => i.has(x.h)); if (sd || si) out.push({ name: o.name, cihaz: sd, ag: si, askida: !!o.siteBan && isBanned(o) }); }
-  return out.slice(0, 20);
+  // Ağ (IP) eşleşmesi tek başına zayıf: mobil operatör, okul, yurt yüzlerce kişiyi aynı IP'ye koyar. Yetkili ayırt edebilsin diye her eşleşmeye
+  // ipuçları eklenir: ortak IP'yi kaç hesabın kullandığı (kalabalık = operatör/okul), aynı saatlerde mi bağlandıkları, aynı kişinin daveti, kayıt yakınlığı.
+  const d = new Set((u.idSeen?.d || []).map(x => x.h)), iMap = new Map((u.idSeen?.i || []).map(x => [x.h, x.at])), out = [];
+  const crowd = new Map(); for (const o of Object.values(db.users)) if (!o.bot) for (const x of o.idSeen?.i || []) if (iMap.has(x.h)) crowd.set(x.h, (crowd.get(x.h) || 0) + 1);
+  for (const o of Object.values(db.users)) { if (o === u || o.bot) continue;
+    const sd = (o.idSeen?.d || []).some(x => d.has(x.h)), ortak = (o.idSeen?.i || []).filter(x => iMap.has(x.h)); if (!sd && !ortak.length) continue;
+    const kalabalik = ortak.length ? Math.min(...ortak.map(x => crowd.get(x.h) || 0)) : 0; // en az kalabalık ortak IP: küçükse güçlü işaret
+    const yakin = ortak.some(x => Math.abs(x.at - iMap.get(x.h)) < 6 * 3600e3); // son görülmeleri 6 saat içinde
+    const davet = !!(u.invitedBy && o.invitedBy === u.invitedBy) || o.invitedBy === u.name || u.invitedBy === o.name;
+    const kayit = u.createdAt && o.createdAt ? Math.abs(u.createdAt - o.createdAt) < 864e5 : false;
+    const puan = (sd ? 10 : 0) + (ortak.length && kalabalik <= 5 ? 3 : 0) + (yakin ? 2 : 0) + (davet ? 2 : 0) + (kayit ? 1 : 0);
+    out.push({ name: o.name, cihaz: sd, ag: !!ortak.length, kalabalik, yakin, davet, kayit, davetEden: o.invitedBy || null, puan, askida: !!o.siteBan && isBanned(o) }); }
+  return out.sort((a, b) => b.puan - a.puan).slice(0, 30);
 }
 
 setInterval(() => { // eski şikayetleri ve süresi dolan sıfırlama linklerini temizle (gizlilik politikasında yazan süreler)
