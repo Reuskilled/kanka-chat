@@ -2103,7 +2103,8 @@ function dcConvert(t) {
   items.sort((a, b) => a.ci - b.ci || (voiceLike(a.ch.type) ? 1 : 0) - (voiceLike(b.ch.type) ? 1 : 0) || (a.src.position || 0) - (b.src.position || 0) || (a.src.id || 0) - (b.src.id || 0));
   const afkSrc = g.afk_channel_id != null && items.find(x => String(x.src.id) === String(g.afk_channel_id) && x.ch.type === 'voice');
   const afk = afkSrc ? { ch: afkSrc.ch.id, min: nearest([1, 5, 10, 15, 30, 60], (g.afk_timeout || 600) / 60) } : null;
-  return { name: clean(t.name || g.name, 40), roles, categories, channels: items.map(x => x.ch), afk, skipped, lockChannels: !has(evP, 4n) && !has(evP, 3n) };
+  const sysSrc = g.system_channel_id != null && items.find(x => String(x.src.id) === String(g.system_channel_id) && (x.ch.type || 'text') === 'text');
+  return { name: clean(t.name || g.name, 40), roles, categories, channels: items.map(x => x.ch), afk, sysCh: sysSrc ? sysSrc.ch.id : null, skipped, lockChannels: !has(evP, 4n) && !has(evP, 3n) };
 }
 function dcPreview(c, code) {
   const row = ch => ({ name: ch.name, type: ch.type, news: !!ch.news, private: ovOfPreview(c, ch) });
@@ -2347,7 +2348,7 @@ const serverView = (s, viewer) => (dedupeSrv(s), s.customRoles ||= [], s.memberR
   badges: srvBadges(s), createdAt: s.createdAt || null, siteAdmin: siteAdmin(viewer), partnerCamp: !!s.partnerCamp && (s.owner === viewer || siteAdmin(viewer)), lockChannels: !!s.lockChannels,
   discoverable: !!s.discoverable, description: s.description || '', category: s.category || null,
   setup: viewer && s.owner === viewer ? setupOf(s) : null,
-  afk: s.afk || null,
+  afk: s.afk || null, sys: sysCfg(s),
   tplUndo: viewer && (s.owner === viewer || can(s, viewer, 'administrator')) && s.tplUndo && Date.now() - s.tplUndo.t < TPL_UNDO_MS ? { t: s.tplUndo.t, channels: s.tplUndo.added.channels.length, categories: s.tplUndo.added.categories.length, roles: s.tplUndo.added.roles.length } : null,
   bot: viewer && can(s, viewer, 'manageServer') ? botCfg(s) : { added: !!s.bot?.added, mod: { on: botOn(s, 'mod') }, welcome: { on: botOn(s, 'welcome') }, ticket: { on: botOn(s, 'ticket'), askReason: s.bot?.ticket?.askReason !== false }, muzik: { on: botOn(s, 'muzik'), oylama: s.bot?.muzik?.oylama !== false } },
   myTicketStaff: viewer ? isTicketStaff(s, viewer) : false, appCmds: cmdsFor(s, viewer),
@@ -2925,6 +2926,44 @@ setInterval(() => { // gecikmeli oto-rol
     for (const [n, t] of Object.entries(p)) if (t <= now) { delete p[n]; if (botOn(s, 'autorole') && s.members.includes(n)) autoRoleGive(s, n); } }
 }, 30e3);
 for (const sv of db.servers || []) if (sv.bot?.welcome?.role) botCfg(sv); // karşılamadaki eski tek rolü oto-role taşı
+// ---- Sistem mesajları: biri katılınca / uygulama eklenince seçilen odaya tek satır (bot gerekmez) ----
+// s.sys = { join, ch, apps, wave }. Yeni sunucularda açık, eski sunucularda sahibi açana kadar kapalı.
+const SYS_YENI = { join: true, ch: null, apps: true, wave: true };
+const sysCfg = s => ({ join: false, ch: null, apps: false, wave: true, ...(s.sys || {}) });
+const SYS_GELDI = ['{ad} geldi, herkes bir selam çaksın!', '{ad} kapıdan girdi, çaylar ondan!', 'Bir {ad} ekibe katıldı.', '{ad} aramıza katıldı, yer açın kankalar!',
+  'Selam {ad}, hoş geldin!', '{ad} ışınlandı. Hoş geldin!', '{ad} geldi, sohbet şenlendi.', 'Kapı çaldı, gelen {ad}!', '{ad} sunucuya adım attı.', 'Bakın kim geldi: {ad}!',
+  '{ad} uğradı, kalsın bence.', '{ad} burada, parti başlasın!', 'Hoş geldin {ad}, kendini evinde hisset.', '{ad} yolu bulmuş, hoş geldin!', 'Ekibe yeni oyuncu: {ad}.',
+  '{ad} lobiye katıldı.', '{ad} geldi, simitler bizden!', 'Yeni kanka alarmı: {ad}!', '{ad} paraşütle indi.', '{ad} sahneye çıktı, alkışlar!',
+  'Hoş geldin {ad}, umarız çekirdek getirmişsindir.', '{ad} geldi, şimdi tam olduk.', 'Merhaba {ad}! Seni bekliyorduk.', '{ad} sunucuya giriş yaptı.', '{ad} aramızda, gözünüz aydın!',
+  'Bir kanka daha: {ad}.', '{ad} geldi, ortam ısındı.', '{ad} kervana katıldı.', 'İşte geldi: {ad}!', '{ad} sohbete daldı, hoş geldin!'];
+function sysKanal(s) {
+  const txt = c => c && (c.type || 'text') === 'text' && !c.ticket && !everyoneDenied(ovOf(s, c), 'view');
+  const c = sysCfg(s).ch && s.channels.find(x => x.id === sysCfg(s).ch);
+  return txt(c) ? c : s.channels.find(x => txt(x) && /^genel$/i.test(x.name)) || s.channels.find(x => txt(x) && !x.news && !everyoneDenied(ovOf(s, x), 'send')) || s.channels.find(txt) || null;
+}
+function sysPost(chId, sj, text) {
+  const msg = { id: id(), kind: 'system', time: Date.now(), text: clean(text, 300), sj, reactions: {} };
+  const list = (db.messages[chId] ||= []); list.push(msg); if (list.length > 2000) list.shift();
+  save(); io.to(chId).emit('message', { channelId: chId, msg });
+}
+const sysBurst = new Map(); // baskın: 10 sn'de 4'ten fazla katılım tek satırda toplanır
+function sysJoin(s, name) {
+  const c = sysCfg(s); if (!c.join || !name || name === BOT_NAME || db.users[name]?.bot) return;
+  const ch = sysKanal(s); if (!ch) return;
+  if (botOn(s, 'welcome') && welcomeChannel(s, s.bot.welcome)?.id === ch.id) return; // Kanka Bot aynı odada kartla karşılıyor
+  const b = sysBurst.get(s.id) || { at: [], pend: [], t: null }; sysBurst.set(s.id, b);
+  const now = Date.now(); b.at = b.at.filter(t => now - t < 10e3);
+  if (b.at.length < 4 && !b.t) { b.at.push(now); const t = SYS_GELDI[Math.floor(Math.random() * SYS_GELDI.length)]; return sysPost(ch.id, { n: name, t }, t.replace('{ad}', name)); }
+  b.pend.push(name);
+  b.t ||= setTimeout(() => { const list = b.pend.splice(0); b.t = null; b.at = []; if (!list.length) return; const ch2 = sysKanal(s); if (!ch2) return;
+    if (list.length === 1) { const t = SYS_GELDI[Math.floor(Math.random() * SYS_GELDI.length)]; return sysPost(ch2.id, { n: list[0], t }, t.replace('{ad}', list[0])); }
+    const ilk = list.slice(0, 3), more = list.length - ilk.length;
+    sysPost(ch2.id, { list: ilk, more }, `${ilk.join(', ')}${more ? ` ve ${more} kişi daha` : ''} geldi.`); }, 10e3);
+}
+function sysApp(s, botName) {
+  const c = sysCfg(s); if (!c.apps) return; const ch = sysKanal(s); if (!ch) return;
+  sysPost(ch.id, { n: botName, app: true }, `${botName} uygulaması sunucuya eklendi.`);
+}
 function botWelcome(s, name, arGave = []) {
   if (!botOn(s, 'welcome') || name === BOT_NAME) return;
   const w = s.bot.welcome, ch = welcomeChannel(s, w); if (!ch) return;
@@ -3001,7 +3040,7 @@ function botAddTo(s, by, withMod = true) {
   s.customRoles ||= [];
   if (!botRole(s)) s.customRoles.unshift({ id: id(), name: 'Kanka Bot', color: '#ff8a4c', perms: [], hoist: false, bot: true });
   setupOf(s).bot = true;
-  audit(s, by, 'Kanka Bot\'u ekledi', withMod ? 'Mod modülü açık' : '');
+  audit(s, by, 'Kanka Bot\'u ekledi', withMod ? 'Mod modülü açık' : ''); sysApp(s, BOT_NAME);
   const ch = s.channels.find(c => (c.type || 'text') === 'text' && !everyoneDenied(ovOf(s, c), 'send')) || s.channels.find(c => (c.type || 'text') === 'text');
   if (ch) botPost(ch.id, { title: '🤖 Kanka Bot sunucuya katıldı!', text: `Selam ${s.name}! ${by} beni ekledi. Komutlarımı görmek için /yardım yaz${withMod ? ', moderasyon benden 🛡️' : ''}.`, tone: 'ok' });
   return true;
@@ -3019,6 +3058,10 @@ for (const s0 of db.servers) if (s0.bot?.mod?.on && s0.bot.added === undefined) 
   hq.hqBotV1 = true; save();
   if (b.welcome.ch) setTimeout(() => botPost(b.welcome.ch, { title: '🤖 Kanka Bot burada!', text: 'Bundan sonra Kanka HQ\'ya gelen her yeni kankayı ben karşılayacağım. Sunucuna eklemek için: Keşfet → Botlar.', tone: 'ok' }), 3000);
 })();
+// Kanka HQ karşılamada sade sistem satırına geçti (6 Aralık 2026): Kanka Bot kartı kapanır, aynı odaya tek satır düşer (bir kez)
+(() => { const hq = db.servers.find(x => x.id === 's1'); if (!hq || hq.sysV1) return; hq.sysV1 = true;
+  const b = botCfg(hq), ch = b.welcome.on ? welcomeChannel(hq, b.welcome)?.id : null;
+  hq.sys = { join: true, ch: ch || null, apps: true, wave: true }; b.welcome.on = false; save(); })();
 function botPost(chId, { title, text, tone = 'info', fields } = {}) {
   const msg = { id: id(), author: BOT_NAME, kind: 'bot', time: Date.now(), bot: { title: clean(title, 80), text: clean(text, 900), tone, fields: (fields || []).slice(0, 6).map(([a, b]) => [clean(a, 40), clean(b, 120)]) }, reactions: {} };
   const list = (db.messages[chId] ||= []); list.push(msg); if (list.length > 2000) list.shift();
@@ -6450,7 +6493,7 @@ function botJoin(a, s, perms, by) {
   s.members.push(a.bot); (s.joinedAt ||= {})[a.bot] = Date.now();
   const role = { id: id(), name: a.bot, color: '#8b93ff', perms: perms.filter(p => BOT_PERMS.includes(p)), hoist: false, managed: a.id, mentionable: false };
   (s.customRoles ||= []).push(role); (s.memberRoles ||= {})[a.bot] = [role.id];
-  audit(s, by, 'Bot ekledi', a.bot); (s.botBy ||= {})[a.bot] = { by, at: Date.now() };
+  audit(s, by, 'Bot ekledi', a.bot); (s.botBy ||= {})[a.bot] = { by, at: Date.now() }; sysApp(s, a.bot);
   gwDispatch(a.id, 'SUNUCUYA_EKLENDI', botServerView(a, s));
   devStatsSync(a.owner);
 }
@@ -6595,7 +6638,7 @@ io.on('connection', socket => {
     pushUsers();
     pushServers(onlineNames()); // herkese açık sunucunun üye listesi değişti
     cb(start(name));
-    for (const sv of db.servers) if (sv.public) setTimeout(() => botWelcome(sv, name), 1500);
+    for (const sv of db.servers) if (sv.public) setTimeout(() => { botWelcome(sv, name); sysJoin(sv, name); }, 1500);
   });
   socket.on('betaInfo', (cb = () => {}) => cb(betaInfo()));
   socket.on('checkCode', (code, cb = () => {}) => {
@@ -7749,6 +7792,14 @@ io.on('connection', socket => {
     if (s.memberRoles) delete s.memberRoles[BOT_NAME];
     audit(s, me, 'Kanka Bot\'u sunucudan attı');
     pushSrv(s); cb({ ok: true });
+  });
+  socket.on('sysSave', ({ serverId, join, ch, apps, wave } = {}, cb = () => {}) => {
+    if (typeof cb !== 'function') cb = () => {};
+    const s = permServer(serverId, 'manageServer'); if (!s) return cb({ error: 'Sistem mesajları için sunucuyu yönetme yetkin olmalı' });
+    const c = sysCfg(s);
+    if (typeof join === 'boolean') c.join = join; if (typeof apps === 'boolean') c.apps = apps; if (typeof wave === 'boolean') c.wave = wave;
+    if (ch !== undefined) c.ch = s.channels.some(x => x.id === ch && (x.type || 'text') === 'text') ? ch : null;
+    s.sys = c; audit(s, me, 'Sistem mesajlarını değiştirdi', c.join ? 'katılma mesajı açık' : 'katılma mesajı kapalı'); pushSrv(s); cb({ ok: true });
   });
   socket.on('botSave', ({ serverId, module, cfg } = {}, cb = () => {}) => {
     const s = permServer(serverId, 'manageServer'); if (!s) return cb({ error: 'Kanka Bot ayarları için sunucuyu yönetme yetkin olmalı' });
@@ -9301,7 +9352,7 @@ io.on('connection', socket => {
     const tpl = TEMPLATES[opts.template] || TEMPLATES.bos;
     const s = {
       id: id(), name, icon: [...name][0].toUpperCase(), owner: me, members: [me], joinedAt: { [me]: Date.now() }, createdAt: Date.now(), setup: {}, roles: {}, customRoles: [], memberRoles: {}, bans: {}, timeouts: {}, invite: newInviteCode(),
-      channels: [], template: opts.template in TEMPLATES ? opts.template : 'bos'
+      channels: [], template: opts.template in TEMPLATES ? opts.template : 'bos', sys: { ...SYS_YENI }
     };
     const finish = () => { db.servers.push(s); save(); pushServers([me]); cb(serverView(s, me)); };
     if (opts.discord) {
@@ -9311,6 +9362,7 @@ io.on('connection', socket => {
         const c = dcConvert(t);
         Object.assign(s, { customRoles: c.roles, categories: c.categories, channels: c.channels, template: 'discord', discordTemplate: code });
         if (c.afk) s.afk = c.afk;
+        if (c.sysCh) s.sys = { ...SYS_YENI, ch: c.sysCh };
         if (c.lockChannels) s.lockChannels = true;
         finish();
       }).catch(e => { console.error('Discord şablonu aktarılamadı', e); cb({ error: 'Şablon aktarılamadı, biraz sonra tekrar dene' }); });
@@ -9596,7 +9648,7 @@ io.on('connection', socket => {
     if (!fi?.vanity) { inviteGuard('u:' + me, !!s); inviteGuard('ip:' + ip, !!s); } // özel link (kankahq.com/isim) tahmin sayılmaz
     if (!s) return cb({ error: fi?.expired ? 'Bu davetin süresi dolmuş ya da kullanım sınırına ulaşmış' : 'Davet kodu geçersiz. Linki ya da kodu tam kopyaladığından emin ol.' });
     if (s.bans?.[me]) return cb({ error: 'Bu sunucudan yasaklandın' });
-    if (!s.public && !s.members.includes(me)) { wipeMember(s, me); s.members.push(me); (s.joinedAt ||= {})[me] = Date.now(); if (s.partnerCamp && Date.now() >= s.partnerCamp.start && Date.now() <= s.partnerCamp.end) (s.partnerJoins ||= {})[me] ||= Date.now(); if (inv) { inv.uses = (inv.uses || 0) + 1; if (inv.temp) (s.temp ||= {})[me] = Date.now(); } (s.joinVia ||= {})[me] = inv ? inv.code : 'ana'; const ar = autoRoleOnJoin(s, me); if (s.id === db.devServer) devRoleSync(me); save(); pushServers(s.members); botWelcome(s, me, ar); botMember(s, me, 'join'); }
+    if (!s.public && !s.members.includes(me)) { wipeMember(s, me); s.members.push(me); (s.joinedAt ||= {})[me] = Date.now(); if (s.partnerCamp && Date.now() >= s.partnerCamp.start && Date.now() <= s.partnerCamp.end) (s.partnerJoins ||= {})[me] ||= Date.now(); if (inv) { inv.uses = (inv.uses || 0) + 1; if (inv.temp) (s.temp ||= {})[me] = Date.now(); } (s.joinVia ||= {})[me] = inv ? inv.code : 'ana'; const ar = autoRoleOnJoin(s, me); if (s.id === db.devServer) devRoleSync(me); save(); pushServers(s.members); botWelcome(s, me, ar); sysJoin(s, me); botMember(s, me, 'join'); }
     cb(serverView(s, me));
   });
 

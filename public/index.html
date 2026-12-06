@@ -1479,6 +1479,10 @@
   #dinle .dn-list { max-height: 180px; overflow-y: auto; display: grid; gap: 4px; }
   #dinle .dn-it { display: flex; align-items: center; gap: 10px; padding: 6px 4px; border-radius: 10px; } #dinle .dn-it:hover { background: var(--hover); }
   #dinle .dn-it .n { width: 18px; text-align: center; font-size: 12px; color: var(--muted); font-weight: 800; } #dinle .dn-it div { flex: 1; min-width: 0; } #dinle .dn-it b { display: block; font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } #dinle .dn-it small { font-size: 11.5px; color: var(--muted); }
+  .sysj { display: flex; align-items: center; gap: 12px; padding: 4px 16px 4px 22px; color: var(--muted); font-size: 14px; line-height: 1.45; } .sysj > .ic { width: 18px; height: 18px; color: #3fcf8e; flex: none; }
+  .sysj > span { min-width: 0; } .sysj .sj-n { color: var(--ink); font-weight: 800; cursor: pointer; } .sysj .sj-n:hover { text-decoration: underline; } .sysj small { font-size: 11.5px; color: var(--muted); margin-left: 4px; opacity: .8; }
+  .sysj .botbadge { vertical-align: 1px; } .sysj .sj-wave { flex: none; margin-left: auto; padding: 5px 11px; border-radius: 9px; background: var(--card); border: 1px solid var(--line); font-size: 12.5px; font-weight: 800; color: var(--ink); }
+  .sysj .sj-wave:hover { border-color: #3fcf8e; } .sysj-prev { padding: 8px 10px; margin-top: 8px; border-radius: 10px; background: var(--bg); }
   .dncard { display: flex; gap: 12px; max-width: 460px; margin: 6px 0 2px; padding: 10px; border-radius: 12px; background: var(--card); border: 1px solid var(--line); border-left: 4px solid #3fcf8e; }
   .dncard .dc-th { width: 120px; height: 68px; border-radius: 8px; object-fit: cover; flex: none; background: var(--bg); } .dncard .dc-b { flex: 1; min-width: 0; display: grid; gap: 2px; align-content: start; }
   .dncard .dc-k { display: flex; align-items: center; gap: 5px; font-size: 11.5px; font-weight: 800; color: #3fcf8e; text-transform: uppercase; letter-spacing: .03em; } .dncard .dc-k .ic { width: 13px; height: 13px; }
@@ -7100,6 +7104,7 @@ const ICON = {
   sparkle: '<path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z"/><path d="M19 16l.8 2.2L22 19l-2.2.8L19 22l-.8-2.2L16 19l2.2-.8z"/>',
   usersPlus: '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0M19 8v6M16 11h6"/>',
   arrowDown: '<path d="M12 5v14M6 13l6 6 6-6"/>',
+  arrowRight: '<path d="M5 12h14M13 6l6 6-6 6"/>',
   arrowOut: '<path d="M7 17 17 7M8 7h9v9"/>',
   arrowIn: '<path d="M17 7 7 17M16 17H7V8"/>',
   bellOff: '<path d="M6 16v-5a6 6 0 0 1 9.2-5.1M18 11v5l2 2H8M10 21h4M3 3l18 18"/>',
@@ -10174,6 +10179,14 @@ function showServerSettings(s, tab, focus) {
         <label class="switch">Yavaş mod (üyeler için mesaj arası bekleme)<select class="field" id="sv-slow" style="width:120px;margin:0">${[[0, 'Kapalı'], [5, '5 sn'], [10, '10 sn'], [30, '30 sn'], [60, '1 dk'], [300, '5 dk']].map(([v, t]) => `<option value="${v}" ${s.slow === v ? 'selected' : ''}>${t}</option>`).join('')}</select></label>
         <label class="switch">AFK odası (hareketsiz kalanlar taşınır)<select class="field" id="sv-afk" style="width:170px;margin:0"><option value="">Kapalı</option>${s.channels.filter(c => c.type === 'voice').map(c => `<option value="${c.id}" ${s.afk?.ch === c.id ? 'selected' : ''}>${esc(c.name)}</option>`).join('')}</select></label>
         <label class="switch">AFK süresi<select class="field" id="sv-afkm" style="width:120px;margin:0">${[1, 5, 10, 15, 30, 60].map(v => `<option value="${v}" ${(s.afk?.min || 10) === v ? 'selected' : ''}>${v} dk</option>`).join('')}</select></label></div>
+        ${(() => { const y = s.sys || {}, txt = s.channels.filter(c => (c.type || 'text') === 'text' && !c.ticket);
+          return `<div class="st-field"><label>Sistem mesajları</label>
+          <label class="switch">Biri katılınca karşılama satırı gönder<input type="checkbox" id="sys-join" ${y.join ? 'checked' : ''}></label>
+          <label class="switch">Mesajların gideceği oda<select class="field" id="sys-ch" style="width:170px;margin:0"><option value="">Otomatik (#genel)</option>${txt.map(c => `<option value="${c.id}" ${y.ch === c.id ? 'selected' : ''}>#${esc(c.name)}</option>`).join('')}</select></label>
+          <label class="switch">Bot ya da uygulama eklenince haber ver<input type="checkbox" id="sys-apps" ${y.apps ? 'checked' : ''}></label>
+          <label class="switch">Karşılama satırında "👋 Selam ver" düğmesi<input type="checkbox" id="sys-wave" ${y.wave !== false ? 'checked' : ''}></label>
+          <div class="sysj sysj-prev" aria-hidden="true">${ic('arrowRight')}<span><b>${esc(dn(S.me))}</b> geldi, herkes bir selam çaksın!</span></div>
+          <p class="hint" style="margin-top:6px">Gelen herkese rastgele, kısa bir karşılama satırı düşer; kimseyi etiketlemez, bildirim göndermez. Aynı odada Kanka Bot'un karşılama kartı açıksa satır gönderilmez.</p></div>`; })()}
         ${s.public ? '' : `<div class="st-field"><label>Davet linki</label><div style="display:flex;gap:8px"><input class="field" readonly value="${s.vanity ? `${PUB}/${esc(s.vanity)}` : `${PUB}/davet/${esc(s.invite)}`}" style="margin:0" onclick="this.select()"><button class="lrow" id="sv-copy" style="margin:0">${ic('link')}Kopyala</button></div></div>`}
         ${!s.public && s.owner === S.me ? `<div class="st-sec danger" style="margin-top:22px">Tehlikeli bölge</div>
           <div class="acc-danger"><span><b>Sahipliği devret</b>Sunucuyu başka bir üyeye verirsin. Sen yönetici olarak kalmazsın, istersen yeni sahip sana rol verir.</span><button class="btns2" id="sv-xfer">Devret</button></div>
@@ -10217,6 +10230,9 @@ function showServerSettings(s, tab, focus) {
       $('#sv-filter').onchange = e => socket.emit('updateServer', { serverId: s.id, filter: e.target.checked }, r => r.error ? toast(r.error) : toast(e.target.checked ? 'Küfür filtresi açıldı' : 'Küfür filtresi kapandı'));
       const afkSave = () => socket.emit('updateServer', { serverId: s.id, afkCh: $('#sv-afk').value || null, afkMin: +$('#sv-afkm').value }, r => r.error ? toast(r.error) : toast($('#sv-afk').value ? 'AFK odası ayarlandı' : 'AFK kapatıldı'));
       $('#sv-afk').onchange = afkSave; $('#sv-afkm').onchange = afkSave;
+      { const sysS = p => socket.emit('sysSave', { serverId: s.id, ...p }, r => r?.error ? toast(r.error) : toast('Sistem mesajları kaydedildi'));
+        $('#sys-join').onchange = e => sysS({ join: e.target.checked }); $('#sys-apps').onchange = e => sysS({ apps: e.target.checked });
+        $('#sys-wave').onchange = e => sysS({ wave: e.target.checked }); $('#sys-ch').onchange = e => sysS({ ch: e.target.value || null }); }
       $('#sv-slow').onchange = e => socket.emit('updateServer', { serverId: s.id, slow: +e.target.value }, r => r.error ? toast(r.error) : toast('Yavaş mod güncellendi'));
       if ($('#sv-copy')) $('#sv-copy').onclick = () => navigator.clipboard?.writeText(s.vanity ? `${PUB}/${s.vanity}` : `${PUB}/davet/${s.invite}`).then(() => toast('Link kopyalandı'));
     },
@@ -12615,6 +12631,7 @@ const dayLabel = t => {
 let lastMsgUsersSig = '';
 const msgUsersSig = () => JSON.stringify([...new Set(S.msgs.map(m => m.author).filter(Boolean))].sort().map(n => { const u = S.users[n] || {}; return [n, u.displayName, u.color, u.avatar, u.frame, u.level, u.nameColor, u.avatarDeco, u.nameStyle, u.tg]; }));
 let roomLoading = null;
+const wavedSet = () => { try { return new Set(JSON.parse(store.get('kanka-waved') || '[]')); } catch { return new Set(); } };
 function renderMessages(toBottom) {
   // Yuva, arkadaşlar, keşfet gibi bir sayfadayken (oda açık değil) arkada gelen bir güncelleme (biri yazdı, profili değişti…)
   // eski odanın mesajlarını o sayfanın üstüne çizip seni odaya geri götürüyordu
@@ -12985,6 +13002,13 @@ function msgHTML(m, prev) {
   const newDay = !prev || new Date(prev.time).toDateString() !== new Date(m.time).toDateString();
   const day = newDay ? `<div class="day">${dayLabel(m.time)}</div>` : '';
   if (m.author && uIgnored.has(m.author)) return day + `<div class="sys" style="opacity:.6">${ic('ban')}${esc(dn(m.author))} yok sayıldığı için mesaj gizlendi</div>`;
+  if (m.kind === 'system' && m.sj) { const j = m.sj, srv = S.view === 'server' ? S.server : null;
+    const nm = n => `<b class="sj-n" data-prof="${esc(n)}" style="${srv ? `color:${roleColor(srv, n) || 'inherit'}` : ''}">${esc(dn(n))}</b>`;
+    let t; if (j.list) t = `${j.list.map(nm).join(', ')}${j.more ? ` ve ${j.more} kişi daha` : ''} geldi.`;
+    else if (j.app) t = `${nm(j.n)} <span class="botbadge">UYG</span> uygulaması sunucuya eklendi.`;
+    else { const [a, b] = String(j.t || '{ad} geldi.').split('{ad}'); t = `${esc(a)}${nm(j.n)}${esc(b ?? '')}`; }
+    const wave = j.n && !j.app && j.n !== S.me && srv?.sys?.wave !== false && Date.now() - m.time < 3 * 864e5 && !wavedSet().has(m.id);
+    return day + `<div class="sysj" data-id="${esc(m.id)}">${ic('arrowRight')}<span>${t} <small>${hm(m.time)}</small></span>${wave ? `<button type="button" class="sj-wave" data-wave="${esc(m.id)}" data-wave-n="${esc(j.n)}">👋 Selam ver</button>` : ''}</div>`; }
   if (m.kind === 'system') return day + `<div class="sys" data-id="${esc(m.id)}">${ic('star')}${esc(m.text.replace(/\s*\p{Extended_Pictographic}\ufe0f?/gu, ''))}</div>`;
   if (m.kind === 'birthday') return day + `<div class="bday" data-id="${m.id}"><span class="big">${ic('cake')}</span><p>Bugün ${esc(m.text)} kankamızın doğum günü!</p><span class="hint">İyi ki doğdun ${esc(m.text)} 🎉 Kutlamayı unutmayın!</span></div>`;
   if (m.kind === 'daily') return day + `<div class="daily" data-id="${m.id}"><div class="kt">${ic('sun')}GÜNÜN SORUSU</div><p>${esc(m.text)}</p></div>`;
@@ -13438,6 +13462,8 @@ $('#messages').onclick = e => {
   else if (t.dataset.arcj) arJoin(t.dataset.arcj, S.channel?.id);
   else if (t.dataset.arcw) openArena(t.dataset.arcw);
   else if (t.dataset.plan) socket.emit('planToggle', t.dataset.plan);
+  else if (t.dataset.wave) { const id = t.dataset.wave, n = t.dataset.waveN; const w = wavedSet(); w.add(id); store.set('kanka-waved', JSON.stringify([...w].slice(-200))); t.remove();
+    send({ kind: 'text', text: `@${n} 👋 hoş geldin!` }); }
   else if (t.dataset.dnGit) { const ch = t.dataset.dnGit; if (myVoice === ch) { dnAc(); } else joinVoiceNow(ch); }
   else if (t.dataset.ticketNew) {
     const open = reason => socket.emit('ticketOpen', { serverId: S.server.id, reason }, r => {
