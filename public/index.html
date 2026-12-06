@@ -558,13 +558,25 @@
   .on-dot::after { content: ''; position: absolute; right: -3px; bottom: -3px; width: 11px; height: 11px; border-radius: 50%; background: var(--green); border: 2px solid var(--panel); }
 
   /* ---------- Modal / bildirim ---------- */
-  #modal { position: fixed; inset: 0; z-index: 30; background: rgba(0,0,0,.6); align-items: center; justify-content: center; }
-  #modal .box { background: var(--panel); border: 1px solid var(--line); border-radius: 24px; padding: 26px; width: 440px; max-height: 80vh; overflow-y: auto; }
-  #modal h3 { font-size: 20px; margin-bottom: 4px; }
-  #modal .hint { color: var(--muted); font-size: 13px; margin-bottom: 14px; }
-  #modal .rowb { display: flex; gap: 8px; margin-top: 10px; }
-  #modal .rowb button { flex: 1; padding: 12px; border-radius: 14px; font-weight: 800; background: var(--card); }
-  #modal .rowb .primary { margin: 0; }
+  #modal { position: fixed; inset: 0; z-index: 30; background: rgba(0,0,0,.68); backdrop-filter: blur(4px); align-items: center; justify-content: center; }
+  #modal .box { background: var(--panel); border: 1px solid rgba(255,255,255,.1); border-radius: 20px; padding: 24px; width: 420px; max-width: 92vw; max-height: 80vh; overflow-y: auto; box-shadow: 0 28px 72px rgba(0,0,0,.72); }
+  body.light #modal .box { border-color: var(--line); box-shadow: 0 22px 56px rgba(0,0,0,.16); }
+  #modal h3 { font-size: 19px; font-weight: 900; letter-spacing: -.015em; margin-bottom: 6px; }
+  #modal .hint { color: var(--muted); font-size: 13.5px; line-height: 1.5; margin-bottom: 16px; }
+  #modal .rowb { display: flex; gap: 8px; margin-top: 14px; }
+  #modal .rowb button { flex: 1; height: 42px; padding: 0 14px; border-radius: 11px; font-weight: 800; font-size: 14px; background: rgba(255,255,255,.065); border: 1px solid rgba(255,255,255,.1); color: var(--ink); display: inline-flex; align-items: center; justify-content: center; gap: 6px; transition: background .14s, border-color .14s, transform .12s, filter .14s; }
+  #modal .rowb button:hover { background: rgba(255,255,255,.12); border-color: rgba(255,255,255,.18); }
+  body.light #modal .rowb button { background: var(--card); border-color: var(--line); }
+  #modal .rowb button.primary { margin: 0; background: var(--mine); border-color: transparent; color: var(--on-accent); box-shadow: 0 6px 20px rgba(212,255,0,.18); }
+  #modal .rowb button.primary:hover { filter: brightness(1.06); transform: translateY(-1px); background: var(--mine); border-color: transparent; }
+  #modal .rowb button.danger-btn { border-color: transparent; box-shadow: 0 6px 20px rgba(255,30,66,.26); }
+  #modal .rowb button.danger-btn:hover { filter: brightness(1.08); transform: translateY(-1px); }
+  .cbox-h { display: flex; align-items: flex-start; gap: 12px; margin-bottom: 18px; }
+  .cbox-ic { width: 40px; height: 40px; border-radius: 12px; display: grid; place-items: center; flex-shrink: 0; background: var(--accent-soft); border: 1px solid rgba(212,255,0,.28); color: var(--accent); }
+  .cbox-ic.bad { background: rgba(255,30,66,.13); border-color: rgba(255,30,66,.32); color: #ff4d6d; }
+  .cbox-ic .ic { width: 19px; height: 19px; }
+  .cbox-h h3 { margin: 0 0 4px; }
+  .cbox-h .hint { margin: 0; }
   .song { display: flex; gap: 10px; align-items: center; padding: 10px; border-radius: 14px; background: var(--card); margin-bottom: 6px; }
   .song .n { width: 28px; height: 28px; border-radius: 8px; background: var(--accent-soft); color: var(--accent); display: flex; align-items: center; justify-content: center; font-weight: 800; flex-shrink: 0; }
   .song a { font-weight: 800; text-decoration: none; word-break: break-all; }
@@ -24332,7 +24344,8 @@ function form(title, hint, fields, onOk) {
   };
 }
 function confirmBox(text, onOk) {
-  modal(`<h3>Emin misin?</h3><p class="hint">${esc(text)}</p><div class="rowb"><button id="mx">Vazgeç</button><button class="primary" id="ok">Evet</button></div>`);
+  const bad = /(sil|atıl|yasakla|engelle|kaldır|çıkar|kapat|geri al|sıfırla|terk)/i.test(text || '');
+  modal(`<div class="cbox-h"><span class="cbox-ic ${bad ? 'bad' : ''}">${ic(bad ? 'alert' : 'check')}</span><div><h3>Emin misin?</h3><p class="hint">${esc(text)}</p></div></div><div class="rowb"><button id="mx">Vazgeç</button><button class="${bad ? 'danger-btn' : 'primary'}" id="ok">${bad && /sil/i.test(text || '') ? 'Evet, sil' : 'Evet'}</button></div>`);
   $('#mx').onclick = closeModal; $('#ok').onclick = () => { closeModal(); onOk(); };
 }
 // ---------- Bildirimler 2.0: türe göre renk ve simge, ilerleme çubuğu, üstüne gelince durur ----------
