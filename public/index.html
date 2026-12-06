@@ -1458,6 +1458,42 @@
   .fs-ui button { pointer-events: none; width: 42px; height: 42px; border: 1px solid rgba(255,255,255,.12); border-radius: 50%; display: grid; place-items: center; background: rgba(20,13,10,.7); color: #fff; backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); }
   #stage.vfs.vfsui .fs-ui button { pointer-events: auto; }
   .fs-ui button[hidden] { display: none; }
+  /* Birlikte dinle paneli: YouTube oynatıcısı görünür kalmalı (en az 200×200) */
+  #dinle { position: fixed; right: 16px; bottom: 16px; z-index: 86; width: 384px; border-radius: 18px; background: var(--card); border: 1px solid var(--line); box-shadow: 0 20px 60px rgba(0,0,0,.55); overflow: hidden; animation: popIn .2s var(--ease-out); }
+  #dinle[hidden] { display: none; }
+  #dinle .dn-vid { position: relative; width: 100%; height: 216px; background: #000; }
+  #dinle .dn-vid[hidden] { display: none; } #dinle .dn-vid iframe, #dinle #dn-yt { width: 100%; height: 100%; display: block; border: 0; }
+  #dinle .dn-tap { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; gap: 8px; background: rgba(0,0,0,.6); color: #fff; font-weight: 800; font-size: 15px; }
+  #dinle .dn-tap[hidden] { display: none; }
+  #dinle .dn-body { padding: 12px 14px 14px; }
+  #dinle .dn-head { display: flex; align-items: center; gap: 10px; } #dinle .dn-ic { width: 34px; height: 34px; border-radius: 10px; background: var(--accent-soft); color: var(--accent); display: grid; place-items: center; flex-shrink: 0; } #dinle .dn-ic .ic { width: 18px; height: 18px; }
+  #dinle .dn-tt { flex: 1; min-width: 0; } #dinle .dn-t { display: block; font-size: 14.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } #dinle .dn-s { display: block; font-size: 12px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #dinle .dn-x { width: 32px; height: 32px; border-radius: 10px; display: grid; place-items: center; color: var(--muted); flex-shrink: 0; } #dinle .dn-x:hover { background: var(--hover); color: var(--ink); }
+  #dinle .dn-pr[hidden], #dinle .dn-btns[hidden], #dinle .dn-q[hidden], #dinle [data-dn][hidden] { display: none; }
+  #dinle .dn-bar { height: 4px; border-radius: 3px; background: var(--hover); margin-top: 10px; overflow: hidden; } #dinle .dn-bar i { display: block; height: 100%; background: var(--accent); }
+  #dinle .dn-tm { display: flex; justify-content: space-between; font-size: 11px; color: var(--muted); margin-top: 4px; font-variant-numeric: tabular-nums; }
+  #dinle .dn-btns { display: flex; align-items: center; gap: 6px; margin-top: 8px; } #dinle .dn-btns button { display: flex; align-items: center; gap: 6px; height: 34px; padding: 0 10px; border-radius: 10px; background: var(--hover); font-weight: 800; font-size: 12.5px; }
+  #dinle .dn-btns button.on { background: var(--accent); color: #111; } #dinle .dn-btns .ic { width: 15px; height: 15px; }
+  #dinle .dn-vol { flex: 1; display: flex; align-items: center; gap: 6px; min-width: 70px; color: var(--muted); } #dinle .dn-vol input { width: 100%; } #dinle .dn-vol .ic { width: 15px; height: 15px; flex-shrink: 0; }
+  #dinle .dn-q { margin-top: 12px; border-top: 1px solid var(--line); padding-top: 10px; } #dinle.bos .dn-q { border-top: 0; margin-top: 8px; padding-top: 0; }
+  #dinle .dn-list { max-height: 180px; overflow-y: auto; display: grid; gap: 4px; }
+  #dinle .dn-it { display: flex; align-items: center; gap: 10px; padding: 6px 4px; border-radius: 10px; } #dinle .dn-it:hover { background: var(--hover); }
+  #dinle .dn-it .n { width: 18px; text-align: center; font-size: 12px; color: var(--muted); font-weight: 800; } #dinle .dn-it div { flex: 1; min-width: 0; } #dinle .dn-it b { display: block; font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } #dinle .dn-it small { font-size: 11.5px; color: var(--muted); }
+  #dinle .dn-it button { width: 28px; height: 28px; border-radius: 8px; display: grid; place-items: center; color: var(--muted); } #dinle .dn-it button .ic { width: 14px; height: 14px; }
+  #dinle .dn-bos { font-size: 13px; color: var(--muted); margin: 2px 4px 6px; }
+  #dinle .dn-add { display: flex; gap: 6px; margin-top: 8px; } #dinle .dn-add input { flex: 1; min-width: 0; height: 38px; border-radius: 10px; padding: 0 12px; background: var(--bg); border: 1px solid var(--line); color: var(--ink); font: inherit; font-size: 13px; }
+  #dinle .dn-add .primary { display: flex; align-items: center; gap: 4px; height: 38px; padding: 0 12px; width: auto; margin: 0; font-size: 13px; } #dinle .dn-add .ic { width: 15px; height: 15px; }
+  #dinle .dn-jam { margin-top: 10px; display: flex; align-items: center; gap: 8px; } #dinle .dn-jamf { flex: 1; display: flex; align-items: center; gap: 6px; color: #1ed760; } #dinle .dn-jamf input { flex: 1; min-width: 0; height: 34px; border-radius: 10px; padding: 0 10px; background: var(--bg); border: 1px solid var(--line); color: var(--ink); font: inherit; font-size: 12.5px; } #dinle .dn-jamf button { height: 34px; padding: 0 10px; border-radius: 10px; background: var(--hover); font-weight: 800; font-size: 12.5px; color: var(--ink); }
+  #dinle .dn-jamc { flex: 1; display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 12px; background: rgba(30,215,96,.12); color: #1ed760; text-decoration: none; } #dinle .dn-jamc span { flex: 1; min-width: 0; } #dinle .dn-jamc b { display: block; font-size: 13px; } #dinle .dn-jamc small { font-size: 11.5px; opacity: .8; } #dinle .dn-jamc em { font-style: normal; font-weight: 800; font-size: 13px; }
+  #dinle .dn-jam .ic { width: 18px; height: 18px; flex-shrink: 0; }
+  #dinle .dn-not { font-size: 11.5px; color: var(--muted); margin: 10px 2px 0; line-height: 1.4; }
+  .vv-muz.on, #vmuz.on, #vd-muz.on { color: var(--accent) !important; }
+  @media (max-width: 760px), (pointer: coarse) and (max-height: 520px), (pointer: coarse) and (max-width: 900px) {
+    #dinle { left: 8px; right: 8px; width: auto; bottom: calc(10px + env(safe-area-inset-bottom)); }
+    body.invoice #dinle { bottom: calc(var(--cmpH, 62px) + 84px + env(safe-area-inset-bottom)); }
+    body.vview #dinle { bottom: calc(88px + env(safe-area-inset-bottom)); }
+    #dinle .dn-vid { height: auto; aspect-ratio: 16 / 9; min-height: 200px; }
+  }
   /* Tam ekran oyun yayında siyah görünüyor uyarısı (yayıncı ve izleyen) */
   .bw-note { position: fixed; left: 50%; bottom: 22px; transform: translateX(-50%); z-index: 200; display: flex; align-items: center; gap: 12px; width: min(620px, calc(100vw - 24px)); padding: 12px 12px 12px 16px; border-radius: 16px; background: var(--card); border: 1px solid #e5484d; box-shadow: 0 18px 50px rgba(0,0,0,.55); animation: popIn .2s var(--ease-out); }
   .bw-note > .ic { width: 22px; height: 22px; color: #e5484d; flex-shrink: 0; } .bw-note > div { flex: 1; min-width: 0; } .bw-note b { display: block; font-size: 14px; } .bw-note small { display: block; color: var(--muted); font-size: 12.5px; line-height: 1.4; margin-top: 2px; } .bw-note small b { display: inline; font-size: inherit; color: var(--ink); }
@@ -4497,7 +4533,7 @@
     #vdock .vd-b .ic { width: 20px; height: 20px; } #vdock .vd-b.off { background: rgba(255,107,107,.18); color: var(--red); } #vdock .vd-b.on { background: var(--accent); color: #1a0f0a; }
     #vdock .vd-leave { background: #e5484d; color: #fff; } #vdock .vd-x { display: none; }
     body.vview #vdock { bottom: calc(14px + env(safe-area-inset-bottom)); left: 50%; right: auto; transform: translateX(-50%); padding: 8px 10px; gap: 10px; border-radius: 26px; }
-    body.vview #vdock .vd-info { display: none; } body.vview #vdock .vd-x { display: grid; } body.vview #vdock .vd-b { width: min(52px, calc((100vw - 70px) / 8)); height: min(52px, calc((100vw - 70px) / 8)); } body.vview #vdock .vd-x.na { display: none; }
+    body.vview #vdock .vd-info { display: none; } body.vview #vdock .vd-x { display: grid; } body.vview #vdock .vd-b { width: min(52px, calc((100vw - 78px) / 9)); height: min(52px, calc((100vw - 78px) / 9)); } body.vview #vdock .vd-x.na { display: none; }
     /* büyük yayında ses çubuğu görüntünün üstünü kapatmasın: dokununca görünür, 2-3 sn sonra kaybolur (yan çevirince yayının üçte birini örtüyordu) */
     body.vview.vfs #vdock { transition: opacity .18s, transform .18s; }
     body.vview.vfs:not(.vfsui) #vdock { opacity: 0; pointer-events: none; transform: translate(-50%, 24px); }
@@ -6819,7 +6855,7 @@ html.native input, html.native textarea, html.native [contenteditable], html.nat
     <div id="side-list"></div>
     <div id="me">
       <div id="voicebar"><div class="vt"><svg class="ic " viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9z"/><path d="M16.5 9a4 4 0 0 1 0 6M19.5 6a8 8 0 0 1 0 12"/></svg>Sesli bağlı<span id="vtime" class="vtime"></span><span id="vq" class="vq" role="button" tabindex="0" aria-label="Ses bağlantısı ayrıntıları" hidden><svg viewBox="0 0 16 14" aria-hidden="true"><rect x="0" y="9" width="3.4" height="5" rx="1"/><rect x="6.3" y="5" width="3.4" height="9" rx="1"/><rect x="12.6" y="0" width="3.4" height="14" rx="1"/></svg><em></em></span></div><div class="vc" id="vname"></div>
-        <div class="btns"><button type="button" class="vb-chat2" aria-label="Oda sohbeti" id="vb-chat" title="Bu sesli odanın yazı sohbeti"><svg class="ic " viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v11H8l-4 4z"/></svg></button><button id="vcam" title="Kamera" aria-label="Kamera"><svg class="ic " viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="6" width="14" height="12" rx="3"/><path d="m16 10 6-3v10l-6-3"/></svg></button><button id="vscreen" title="Ekran paylaş" aria-label="Ekran paylaş"><svg class="ic " viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="4" width="20" height="13" rx="2"/><path d="M8 21h8M12 17v4M9 10.5l3-3 3 3M12 7.5V13"/></svg></button><button id="var" title="Kanka Arena" aria-label="Kanka Arena" data-arcount=""><svg class="ic " viewBox="0 0 24 24" aria-hidden="true"><rect x="2.5" y="7" width="19" height="11" rx="5.5"/><path d="M7 10.5v4M5 12.5h4M15.5 11.5h.01M18 13.5h.01"/></svg></button><button id="vsb" title="Ses paneli" aria-label="Ses paneli" data-sbopen><svg class="ic " viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7.5" height="7.5" rx="2"/><rect x="13.5" y="3" width="7.5" height="7.5" rx="2"/><rect x="3" y="13.5" width="7.5" height="7.5" rx="2"/><path d="M15 15.5v3M17.25 14v6M19.5 16v2"/></svg></button><button class="leave" id="vleave" title="Ayrıl" aria-label="Sesli odadan ayrıl"><svg class="ic " viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 14.5c-1-1-1-2.5 0-3.5 4.7-4.2 12.3-4.2 17 0 1 1 1 2.5 0 3.5l-1.6 1.2c-.6.5-1.5.4-2-.2l-1-1.4a1.6 1.6 0 0 1-.3-1.3l.3-1.2c-2-.7-4.8-.7-6.8 0l.3 1.2c.1.5 0 1-.3 1.3l-1 1.4c-.5.6-1.4.7-2 .2z"/></svg></button><button id="vns" hidden title="Gürültü engelleme" aria-label="Gürültü engelleme"><svg class="ic " viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h2M7 8v8M11 5v14M15 9v6M19 11v2M21 12h0"/></svg></button></div></div>
+        <div class="btns"><button type="button" class="vb-chat2" aria-label="Oda sohbeti" id="vb-chat" title="Bu sesli odanın yazı sohbeti"><svg class="ic " viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v11H8l-4 4z"/></svg></button><button id="vcam" title="Kamera" aria-label="Kamera"><svg class="ic " viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="6" width="14" height="12" rx="3"/><path d="m16 10 6-3v10l-6-3"/></svg></button><button id="vscreen" title="Ekran paylaş" aria-label="Ekran paylaş"><svg class="ic " viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="4" width="20" height="13" rx="2"/><path d="M8 21h8M12 17v4M9 10.5l3-3 3 3M12 7.5V13"/></svg></button><button id="var" title="Kanka Arena" aria-label="Kanka Arena" data-arcount=""><svg class="ic " viewBox="0 0 24 24" aria-hidden="true"><rect x="2.5" y="7" width="19" height="11" rx="5.5"/><path d="M7 10.5v4M5 12.5h4M15.5 11.5h.01M18 13.5h.01"/></svg></button><button id="vmuz" title="Birlikte dinle" aria-label="Birlikte dinle"><svg class="ic " viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18V5l11-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="16" r="3"/></svg></button><button id="vsb" title="Ses paneli" aria-label="Ses paneli" data-sbopen><svg class="ic " viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7.5" height="7.5" rx="2"/><rect x="13.5" y="3" width="7.5" height="7.5" rx="2"/><rect x="3" y="13.5" width="7.5" height="7.5" rx="2"/><path d="M15 15.5v3M17.25 14v6M19.5 16v2"/></svg></button><button class="leave" id="vleave" title="Ayrıl" aria-label="Sesli odadan ayrıl"><svg class="ic " viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 14.5c-1-1-1-2.5 0-3.5 4.7-4.2 12.3-4.2 17 0 1 1 1 2.5 0 3.5l-1.6 1.2c-.6.5-1.5.4-2-.2l-1-1.4a1.6 1.6 0 0 1-.3-1.3l.3-1.2c-2-.7-4.8-.7-6.8 0l.3 1.2c.1.5 0 1-.3 1.3l-1 1.4c-.5.6-1.4.7-2 .2z"/></svg></button><button id="vns" hidden title="Gürültü engelleme" aria-label="Gürültü engelleme"><svg class="ic " viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h2M7 8v8M11 5v14M15 9v6M19 11v2M21 12h0"/></svg></button></div></div>
       <div class="row1"><div id="me-av"></div><div><div class="n" id="me-name"></div><div class="s" id="me-lvl"></div></div>
         <button class="ibtn mebtn" id="mute" title="Sustur" aria-label="Mikrofon"><svg class="ic " viewBox="0 0 24 24" aria-hidden="true"><rect class="v-mic-body" x="9" y="2.5" width="6" height="11" rx="3"/><path class="v-mic-arc" d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21M9 21h6"/></svg></button><button class="ibtn mebtn" id="deaf" title="Hoparlörü kapat" aria-label="Hoparlörü kapat"><svg class="ic " viewBox="0 0 24 24" aria-hidden="true"><path class="v-hs-band" d="M4 14v-2a8 8 0 0 1 16 0v2"/><rect class="v-hs-cup l" x="3" y="13.5" width="4.5" height="7" rx="2"/><rect class="v-hs-cup r" x="16.5" y="13.5" width="4.5" height="7" rx="2"/></svg></button><button class="ibtn" id="settings" title="Ayarlar" aria-label="Ayarlar"><svg class="ic " viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M2 12h3M19 12h3M4.9 19.1 7 17M17 7l2.1-2.1"/><circle cx="12" cy="12" r="7"/></svg></button></div>
     </div>
@@ -6875,7 +6911,7 @@ html.native input, html.native textarea, html.native [contenteditable], html.nat
     <div class="ib-f" id="ib-f"><button type="button" data-f="" class="on">Tümü</button><button type="button" data-f="direct">Bahsetmeler</button><button type="button" data-f="dm">Mesajlar</button><button type="button" data-f="reply">Yanıtlar</button><button type="button" data-f="friend">İstekler</button></div>
     <div class="ib-l" id="ib-l"></div>
   </div>
-  <div id="vdock" aria-label="Ses kontrolleri"><button class="vd-info" id="vd-info"><span class="vd-dot"></span><span class="vd-t"><b id="vd-name">Seste</b><small id="vd-sub">Dokun: odayı aç</small></span></button><button class="vd-b" id="vd-mute" aria-label="Mikrofon"></button><button class="vd-b vd-x" id="vd-cam" aria-label="Kamera"></button><button class="vd-b vd-x" id="vd-scr" aria-label="Ekran paylaş"></button><button class="vd-b vd-x" id="vd-ar" aria-label="Kanka Arena" data-arcount=""></button><button class="vd-b vd-x" id="vd-sb" aria-label="Ses paneli" data-sbopen></button><button class="vd-b vd-x" id="vd-chat" aria-label="Oda sohbeti"></button><button class="vd-b vd-leave" id="vd-leave" aria-label="Ayrıl"></button></div>
+  <div id="vdock" aria-label="Ses kontrolleri"><button class="vd-info" id="vd-info"><span class="vd-dot"></span><span class="vd-t"><b id="vd-name">Seste</b><small id="vd-sub">Dokun: odayı aç</small></span></button><button class="vd-b" id="vd-mute" aria-label="Mikrofon"></button><button class="vd-b vd-x" id="vd-cam" aria-label="Kamera"></button><button class="vd-b vd-x" id="vd-scr" aria-label="Ekran paylaş"></button><button class="vd-b vd-x" id="vd-ar" aria-label="Kanka Arena" data-arcount=""></button><button class="vd-b vd-x" id="vd-muz" aria-label="Birlikte dinle"></button><button class="vd-b vd-x" id="vd-sb" aria-label="Ses paneli" data-sbopen></button><button class="vd-b vd-x" id="vd-chat" aria-label="Oda sohbeti"></button><button class="vd-b vd-leave" id="vd-leave" aria-label="Ayrıl"></button></div>
   <div id="msheet" aria-hidden="true"><div class="ms-bg"></div><div class="ms-p" role="dialog" aria-label="Mesaj işlemleri"></div></div>
 </div>
 
@@ -6952,6 +6988,9 @@ const ICON = {
   key: '<circle cx="8" cy="15" r="4"/><path d="m11 12 9-9M17 6l3 3M15 8l2 2"/>',
   tv: '<rect x="3" y="5" width="18" height="12" rx="2"/><path d="M8 21h8M12 17v4"/><path d="m10.5 9 3.5 2-3.5 2z"/>',
   music: '<path d="M9 18V5l11-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="16" r="3"/>',
+  pause: '<path d="M8 5v14M16 5v14"/>',
+  skip: '<path d="M5 5v14l10-7zM19 5v14"/>',
+  queue: '<path d="M4 6h12M4 12h12M4 18h8M18 14v6l4-3z"/>',
   trophy: '<path d="M8 21h8M12 16v5M7 4h10v5a5 5 0 0 1-10 0z"/><path d="M17 5h3v2a3 3 0 0 1-3 3M7 5H4v2a3 3 0 0 0 3 3"/>',
   gear: '<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M2 12h3M19 12h3M4.9 19.1 7 17M17 7l2.1-2.1"/><circle cx="12" cy="12" r="7"/>',
   mic: '<rect class="v-mic-body" x="9" y="2.5" width="6" height="11" rx="3"/><path class="v-mic-arc" d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21M9 21h6"/>',
@@ -9729,7 +9768,7 @@ $('#head-more').onclick = e => {
 // --- Telefonda ses kontrolleri (sol paneldeki ses çubuğunun kopyası, her ekranda elde) ---
 (() => {
   const B = document.body, set = (id, icn) => $(id).innerHTML = ic(icn);
-  set('#vd-cam', 'video'); set('#vd-scr', 'screen'); set('#vd-chat', 'chat'); set('#vd-leave', 'hangup'); set('#vd-sb', 'sboard'); set('#vd-ar', 'gamepad');
+  set('#vd-cam', 'video'); set('#vd-scr', 'screen'); set('#vd-chat', 'chat'); set('#vd-leave', 'hangup'); set('#vd-sb', 'sboard'); set('#vd-ar', 'gamepad'); set('#vd-muz', 'music');
   const sync = () => {
     const on = $('#voicebar').style.display === 'block'; B.classList.toggle('invoice', on); if (!on) return;
     $('#vd-mute').innerHTML = $('#mute').innerHTML; $('#vd-mute').classList.toggle('off', $('#mute').classList.contains('off'));
@@ -9748,6 +9787,7 @@ $('#head-more').onclick = e => {
   $('#vd-chat').onclick = () => $('#vb-chat')?.click();
   $('#vd-sb').onclick = e => openSoundboard(e.currentTarget);
   $('#vd-ar').onclick = () => openArena();
+  $('#vd-muz').onclick = () => dnAc();
   $('#vd-leave').onclick = () => { buzz(15); $('#vleave').click(); setTimeout(sync, 100); };
   $('#vd-info').onclick = () => { const f = vch(); if (f && (S.view !== 'server' || S.server?.id !== f.s.id)) selectServer(f.s.id); setTimeout(() => setVView(true), f ? 120 : 0); };
   sync();
@@ -14157,7 +14197,7 @@ function actCards(u) {
   if (a.music) { const m = a.music, q = encodeURIComponent(((m.artist || '') + ' ' + m.title).trim());
     h += `<div class="act-card"><div class="act-art" style="background:#1d3b2a">${m.art ? `<img src="${esc(m.art)}" alt="" style="width:100%;height:100%;object-fit:cover">` : ic('music')}<span class="badge-sp">${ic('spotify')}</span></div><div class="act-info"><small>Spotify'da dinliyor <span class="eq"><i></i><i></i><i></i></span></small><b>${esc(m.title)}</b>${m.artist ? `<span>${esc(m.artist)}${m.album ? ' · ' + esc(m.album) : ''}</span>` : ''}
       ${m.dur ? `<div class="mprog2" data-ms="${m.start}" data-dur="${m.dur}"><i style="width:${Math.min(100, (Date.now() - m.start) / m.dur * 100)}%"></i></div><div class="mtimes"><span data-mcur="${m.start}">${mmss(Math.min(m.dur, Date.now() - m.start))}</span><span>${mmss(m.dur)}</span></div>`
-        : `<a class="elapsed" style="display:inline-block;color:#1ed760" href="https://open.spotify.com/search/${q}" target="_blank" rel="noopener">Spotify'da aç ↗</a>`}</div></div>`; }
+        : ''}<a class="elapsed" style="display:inline-block;color:#1ed760;font-weight:800" href="https://open.spotify.com/search/${q}" target="_blank" rel="noopener" title="Aynı şarkıyı kendi Spotify'ında aç">Spotify'da dinle ↗</a></div></div>`; }
   return h ? `<div class="pc-sec"><h5>Şu an</h5>${h}</div>` : '';
 }
 setInterval(() => document.querySelectorAll('.mprog2[data-ms]').forEach(e => { const st = +e.dataset.ms, d = +e.dataset.dur; e.firstElementChild.style.width = Math.min(100, (Date.now() - st) / d * 100) + '%'; const c = e.parentElement.querySelector('[data-mcur]'); if (c) c.textContent = mmss(Math.min(d, Date.now() - st)); }), 1000);
@@ -16137,7 +16177,7 @@ async function joinVoiceNow0(chId, keep = null) {
       if (KCALL && prev.startsWith('call:')) KCALL.end({ chId: prev.slice(5) });
       srvMutedNow = false; cleanupVoice(); bgRaw = false;
     }
-    myVoice = chId; myVoiceAt = Date.now(); tickVoiceTimes();
+    myVoice = chId; myVoiceAt = Date.now(); tickVoiceTimes(); try { dnKatildi(); } catch {}
     if (kept) { muted = kept.muted || kept.deaf; deaf = kept.deaf; deafWasMuted = kept.deafWasMuted; applyDeaf(); } else muted = false;
     if (r.stage) stageSt[chId] = r.stage;
     { const f = vch(); if (f?.c.type === 'stage' && f.c.canManage && !r.stage?.speakers?.includes(S.me)) socket.emit('stageSpeaker', { name: S.me, on: true }, () => {});
@@ -18855,7 +18895,7 @@ function leaveVoice(switching) {
   socket.emit('voiceLeave'); cleanupVoice(); bgRaw = false;
   if (!switching) {
     stopVideo(true); localStream?.getTracks().forEach(t => t.stop()); localStream = null; stopMic(); stopSpeakDetect();
-    $('#voicebar').style.display = 'none'; playSound(wasCall ? 'callEnd' : 'vOut'); voiceMediaSession(null);
+    $('#voicebar').style.display = 'none'; playSound(wasCall ? 'callEnd' : 'vOut'); voiceMediaSession(null); try { dnAyrildi(); } catch {}
   }
   renderStage();
   if (S.view === 'server') renderSide();
@@ -19341,6 +19381,7 @@ const micLive = () => !muted && (!pttOn() || pttDown) && canSpeakNow();
 let deaf = false, deafWasMuted = false;
 const deafOn = () => deaf;
 function applyDeaf() {
+  try { if (DN.yt) deaf ? DN.yt.mute() : DN.yt.unMute(); } catch {}
   document.querySelectorAll('audio[id^="a-"], audio[id^="as-"], video').forEach(a => { if (deaf) { a.dataset.dm = a.muted ? '1' : ''; a.muted = true; } else if ('dm' in a.dataset) { a.muted = a.dataset.dm === '1'; delete a.dataset.dm; } });
   const b = $('#deaf'); if (b) { b.innerHTML = ic(deaf ? 'headsetoff' : 'headset'); b.classList.toggle('off', deaf); b.title = deaf ? 'Hoparlörü aç' : 'Hoparlörü kapat'; }
 }
@@ -19380,6 +19421,7 @@ const streamOk = k => { const c = vch()?.c; if (k === 'cam' ? (c?.canVideo ?? c?
 $('#vcam').onclick = () => streamOk('cam') && startVideo('cam');
 $('#vscreen').onclick = () => streamOk('screen') && startVideo('screen');
 $('#vsb').onclick = e => openSoundboard(e.currentTarget);
+$('#vmuz').onclick = () => dnAc();
 $('#var').onclick = () => openArena();
 function updateVoiceBtns() { $('#vcam').classList.toggle('on', videoKind === 'cam'); $('#vscreen').classList.toggle('on', videoKind === 'screen'); fsSync(); }
 
@@ -19737,9 +19779,10 @@ function renderStage() {
   let bar = st.querySelector('.vv-bar');
   if (!bar) { bar = document.createElement('div'); bar.className = 'vv-bar'; st.prepend(bar); }
   const gmv = arGameOf(myVoice);
-  bar.innerHTML = `<b>${gmv ? `<span class="vv-game" title="${esc(gmv.t)}">${gmv.e}</span>` : ic('volume')}${esc($('#vname')?.textContent || 'Sesli oda')}</b><button class="vv-mem" title="${hideMem ? 'Üyeleri göster' : 'Üyeleri gizle'}" aria-label="${hideMem ? 'Üyeleri göster' : 'Üyeleri gizle'}">${ic(hideMem ? 'eye' : 'eyeOff')} ${hideMem ? 'Üyeleri göster' : 'Üyeleri gizle'}</button><button class="vv-ar" title="Kanka Arena" aria-label="Kanka Arena" data-arcount="${myVoice ? arCount(myVoice) || '' : ''}">${ic('gamepad')} Arena</button><button class="vv-sb" title="Ses paneli" aria-label="Ses paneli" data-sbopen>${ic('sboard')} Ses paneli</button><button class="vv-chat" title="Oda sohbeti" aria-label="Oda sohbeti">${ic('chat')} Oda sohbeti</button><button class="vv-back" title="Geri dön" aria-label="Geri dön">${ic('x')} Geri dön</button>`;
+  bar.innerHTML = `<b>${gmv ? `<span class="vv-game" title="${esc(gmv.t)}">${gmv.e}</span>` : ic('volume')}${esc($('#vname')?.textContent || 'Sesli oda')}</b><button class="vv-mem" title="${hideMem ? 'Üyeleri göster' : 'Üyeleri gizle'}" aria-label="${hideMem ? 'Üyeleri göster' : 'Üyeleri gizle'}">${ic(hideMem ? 'eye' : 'eyeOff')} ${hideMem ? 'Üyeleri göster' : 'Üyeleri gizle'}</button><button class="vv-ar" title="Kanka Arena" aria-label="Kanka Arena" data-arcount="${myVoice ? arCount(myVoice) || '' : ''}">${ic('gamepad')} Arena</button><button class="vv-muz ${dnCalar() ? 'on' : ''}" title="Birlikte dinle" aria-label="Birlikte dinle" data-dnopen>${ic('music')} Müzik</button><button class="vv-sb" title="Ses paneli" aria-label="Ses paneli" data-sbopen>${ic('sboard')} Ses paneli</button><button class="vv-chat" title="Oda sohbeti" aria-label="Oda sohbeti">${ic('chat')} Oda sohbeti</button><button class="vv-back" title="Geri dön" aria-label="Geri dön">${ic('x')} Geri dön</button>`;
   bar.querySelector('.vv-chat').onclick = openVoiceChat;
   bar.querySelector('.vv-sb').onclick = e => openSoundboard(e.currentTarget);
+  bar.querySelector('.vv-muz').onclick = () => dnAc();
   bar.querySelector('.vv-ar').onclick = () => openArena();
   bar.querySelector('.vv-back').onclick = () => setVView(false);
   bar.querySelector('.vv-mem').onclick = () => { hideMem = !hideMem; store.set('kanka-vmems', hideMem ? '1' : null); renderStage(); };
@@ -20733,7 +20776,7 @@ function offerInstall() {
 
 // ================= Birlikte izle =================
 let yt = null, ytReady = false, watchState = null, applying = false, pendingWatch = null;
-window.onYouTubeIframeAPIReady = () => { ytReady = true; if (pendingWatch !== null) setWatch(pendingWatch); };
+window.onYouTubeIframeAPIReady = () => { ytReady = true; if (pendingWatch !== null) setWatch(pendingWatch); (window.__ytw || []).splice(0).forEach(f => { try { f(); } catch {} }); };
 function startWatch() {
   if (!S.channel) return;
   if (S.view === 'server') return toast('Birlikte izleme sadece özel mesajlarda ve gruplarda var');
@@ -20779,6 +20822,139 @@ socket.on('watch', ({ channelId, state }) => {
   if (state) $('#watch-info').innerHTML = `${ic('tv')} ${esc(state.by)} ${state.playing ? 'oynattı' : 'durdurdu'}`;
   setWatch(state);
 });
+
+// ================= Birlikte dinle (sesli oda) =================
+// Telif: Kanka ses çalmaz, YouTube'dan ses çekmez. Herkes kendi cihazındaki resmi YouTube oynatıcısıyla dinler; oynatıcı
+// görünür kalır (YouTube kuralı: en az 200×200), reklamlar YouTube'un. Sunucu sadece sırayı ve "şu şarkı, şu saniye"yi tutar.
+// Paneli kapatan dinlemeyi bırakır (gizli oynatıcıda çalmak yok). Spotify için sadece kullanıcının Jam bağlantısı paylaşılır.
+var DN = { d: null, off: 0, yt: null, gizli: false, acik: false, userPaused: false, durSent: null, t: 0, hata: null };
+function dnCalar() { return !!(DN.d && DN.d.cur); }
+const dnSes = () => { const v = +store.get('kanka-dinle-ses'); return Number.isFinite(v) && store.get('kanka-dinle-ses') !== null ? v : 40; };
+const dnPos = () => { const c = DN.d?.cur; if (!c) return 0; return c.paused ? c.pos : (Date.now() + DN.off - c.start) / 1000; };
+function dnYetkili() { const f = vch(); return !!f && (f.s.owner === S.me || perm(f.s, 'voiceMove') || perm(f.s, 'manageChannels')); }
+function ytApi() { return new Promise(res => { if (ytReady && window.YT?.Player) return res(); (window.__ytw ||= []).push(res);
+  if (!document.getElementById('yt-api')) { const sc = document.createElement('script'); sc.id = 'yt-api'; sc.src = 'https://www.youtube.com/iframe_api'; sc.async = true; document.head.appendChild(sc); } }); }
+function dnEl() {
+  let el = $('#dinle'); if (el) return el;
+  el = document.createElement('div'); el.id = 'dinle'; el.hidden = true; el.setAttribute('role', 'region'); el.setAttribute('aria-label', 'Birlikte dinle');
+  el.innerHTML = `<div class="dn-vid"><div id="dn-yt"></div><button type="button" class="dn-tap" hidden>${ic('play')}Dinlemek için dokun</button></div>
+    <div class="dn-body"><div class="dn-head"><span class="dn-ic">${ic('music')}</span><div class="dn-tt"><b class="dn-t">Birlikte dinle</b><small class="dn-s"></small></div><button type="button" class="dn-x" data-dn="kapat" title="Dinlemeyi bırak" aria-label="Dinlemeyi bırak">${ic('x')}</button></div>
+    <div class="dn-pr"><div class="dn-bar"><i></i></div><div class="dn-tm"><span></span><span></span></div></div>
+    <div class="dn-btns"><button type="button" data-dn="atla">${ic('skip')}<span>Atla</span></button><button type="button" data-dn="dur">${ic('pause')}<span>Durdur</span></button><label class="dn-vol" title="Benim için ses">${ic('volume')}<input type="range" class="krange" min="0" max="100" step="1" aria-label="Benim için ses"></label><button type="button" data-dn="sira">${ic('queue')}<span>Sıra</span></button></div>
+    <div class="dn-q" hidden><div class="dn-list"></div>
+      <form class="dn-add"><input type="text" placeholder="YouTube ya da YouTube Music linki" aria-label="Sıraya şarkı ekle" maxlength="300"><button type="submit" class="primary">${ic('plus')}Ekle</button></form>
+      <div class="dn-jam"></div>
+      <p class="dn-not">Herkes kendi YouTube oynatıcısıyla dinler, Kanka ses çalmaz. Sesini sadece kendin için ayarlarsın.</p></div></div>`;
+  document.body.appendChild(el);
+  el.querySelector('.dn-vol input').value = dnSes();
+  el.querySelector('.dn-vol input').oninput = e => { const v = +e.target.value; store.set('kanka-dinle-ses', String(v)); try { DN.yt?.setVolume?.(v); } catch {} };
+  el.querySelector('.dn-tap').onclick = () => { DN.userPaused = false; el.querySelector('.dn-tap').hidden = true; try { DN.yt?.playVideo(); } catch {} dnApply(); };
+  el.querySelector('.dn-add').onsubmit = e => { e.preventDefault(); const i = e.target.querySelector('input'), q = i.value.trim(); if (!q || !myVoice) return;
+    const b = e.target.querySelector('button'); b.disabled = true;
+    socket.emit('dinleEkle', { ch: myVoice, q }, r => { b.disabled = false; if (r?.error) return toast(r.error); i.value = ''; toast(`Sıraya eklendi: ${esc(r.t || '')}`); }); };
+  el.onclick = e => {
+    const b = e.target.closest('[data-dn]'); if (!b) return; const k = b.dataset.dn, ch = myVoice; if (!ch) return;
+    if (k === 'kapat') { if (dnCalar()) { DN.gizli = true; toast('Müziği kapattın. Tekrar dinlemek için Müzik düğmesine bas.'); } DN.acik = false; dnRender(); dnSync(); }
+    else if (k === 'sira') { DN.acik = !DN.acik; dnRender(); if (DN.acik) setTimeout(() => el.querySelector('.dn-add input')?.focus(), 50); }
+    else if (k === 'atla') socket.emit('dinleAtla', { ch }, r => { if (r?.error) return toast(r.error); if (!r.atlandi) toast(r.verdin ? `Atlama oyu verdin (${r.oy}/${r.gerek})` : 'Oyunu geri aldın'); });
+    else if (k === 'dur') socket.emit('dinleDurdur', { ch }, r => r?.error && toast(r.error));
+    else if (k === 'sil') socket.emit('dinleSil', { ch, id: b.dataset.id }, r => r?.error && toast(r.error));
+    else if (k === 'jamsil') socket.emit('dinleJam', { ch, url: null }, r => r?.error && toast(r.error));
+    else if (k === 'jamekle') { const i = el.querySelector('.dn-jam input'), url = i?.value.trim(); if (!url) return i?.focus(); socket.emit('dinleJam', { ch, url }, r => { if (r?.error) return toast(r.error); toast('Spotify Jam bağlantın odada paylaşıldı'); }); }
+  };
+  return el;
+}
+// Müzik düğmesi: paneli aç (dinlemeyi bırakmışsan yeniden başlar), sıra açılır
+function dnAc() {
+  if (!myVoice) return toast('Önce bir sesli odaya gir');
+  const el = dnEl(), vis = !el.hidden;
+  if (vis && DN.acik && !DN.gizli) { DN.acik = false; if (!dnCalar()) el.hidden = true; dnRender(); return; }
+  DN.gizli = false; DN.acik = true; dnRender(); dnSync();
+  setTimeout(() => el.querySelector('.dn-add input')?.focus(), 80);
+}
+const mmssS = sec => { sec = Math.max(0, Math.floor(sec)); const h = Math.floor(sec / 3600), m = Math.floor(sec / 60) % 60, x = sec % 60; return (h ? h + ':' + String(m).padStart(2, '0') : m) + ':' + String(x).padStart(2, '0'); };
+function dnRender() {
+  const el = dnEl(), d = DN.d, c = d?.cur;
+  const show = !!myVoice && ((c && !DN.gizli) || DN.acik);
+  el.hidden = !show; document.body.classList.toggle('dn-on', show);
+  document.querySelectorAll('.vv-muz, #vd-muz, #vmuz').forEach(b => b.classList.toggle('on', !!c));
+  if (!show) return;
+  el.classList.toggle('bos', !c); el.querySelector('.dn-vid').hidden = !c;
+  const yet = dnYetkili(), mine = c && c.by === S.me;
+  el.querySelector('.dn-t').textContent = c ? c.t : 'Birlikte dinle';
+  el.querySelector('.dn-s').textContent = c ? `${dn(c.by)} ekledi${c.kanal ? ' · ' + c.kanal : ''}${c.paused ? ' · durduruldu' : ''}${DN.hata ? ' · ' + DN.hata : ''}` : 'Odadakilerle aynı anda dinle: YouTube linki ekle';
+  el.querySelector('.dn-pr').hidden = !c; el.querySelector('.dn-btns').hidden = !c;
+  if (c) {
+    const atla = el.querySelector('[data-dn="atla"]'), oy = d.oy || [];
+    atla.querySelector('span').textContent = mine || yet ? 'Atla' : `Atla ${oy.length}/${d.gerek}`; atla.classList.toggle('on', oy.includes(S.me));
+    const dur = el.querySelector('[data-dn="dur"]'); dur.hidden = !(mine || yet); dur.innerHTML = c.paused ? `${ic('play')}<span>Devam</span>` : `${ic('pause')}<span>Durdur</span>`;
+    el.querySelector('[data-dn="sira"] span').textContent = d.q.length ? `Sıra ${d.q.length}` : 'Sıra';
+  }
+  el.querySelector('.dn-q').hidden = !(DN.acik || !c);
+  el.querySelector('.dn-list').innerHTML = d?.q?.length ? d.q.map((x, i) => `<div class="dn-it"><span class="n">${i + 1}</span><div><b>${esc(x.t)}</b><small>${esc(dn(x.by))}</small></div>${x.by === S.me || yet ? `<button type="button" data-dn="sil" data-id="${esc(x.id)}" title="Sıradan çıkar" aria-label="Sıradan çıkar">${ic('x')}</button>` : ''}</div>`).join('') : `<p class="dn-bos">${c ? 'Sırada şarkı yok. Sen ekle.' : 'Henüz çalan yok. İlk şarkıyı sen ekle.'}</p>`;
+  const j = d?.jam, jam = el.querySelector('.dn-jam');
+  const jamSig = j ? 'j' + j.url + j.by : 'yok';
+  if (jam.dataset.sig !== jamSig) { jam.dataset.sig = jamSig;
+    jam.innerHTML = j ? `<a class="dn-jamc" href="${esc(j.url)}" target="_blank" rel="noopener">${ic('spotify')}<span><b>${esc(dn(j.by))} Spotify'da Jam açtı</b><small>Spotify'da birlikte dinle</small></span><em>Katıl ↗</em></a>${j.by === S.me || yet ? `<button type="button" class="lnk" data-dn="jamsil">Kaldır</button>` : ''}`
+      : `<div class="dn-jamf">${ic('spotify')}<input type="text" placeholder="Spotify Jam bağlantısı (isteğe bağlı)" aria-label="Spotify Jam bağlantısı"><button type="button" data-dn="jamekle">Paylaş</button></div>`; }
+  dnTick();
+}
+function dnTick() {
+  const el = $('#dinle'), c = DN.d?.cur; if (!el || el.hidden || !c) return;
+  let dur = c.dur || 0; try { dur = DN.yt?.getDuration?.() || dur; } catch {}
+  const pos = Math.max(0, dnPos());
+  el.querySelector('.dn-bar i').style.width = dur ? Math.min(100, pos / dur * 100) + '%' : '0';
+  const t = el.querySelectorAll('.dn-tm span'); t[0].textContent = mmssS(pos); t[1].textContent = dur ? mmssS(dur) : '';
+}
+function dnStop() { try { DN.yt?.destroy?.(); } catch {} DN.yt = null; DN.durSent = null; const v = $('#dn-yt'); if (!v && $('#dinle')) $('#dinle .dn-vid').insertAdjacentHTML('afterbegin', '<div id="dn-yt"></div>'); }
+async function dnSync() {
+  const c = DN.d?.cur;
+  if (!c || DN.gizli || !myVoice) return dnStop();
+  dnEl(); await ytApi();
+  if (DN.d?.cur !== c || DN.gizli || !myVoice) return;
+  if (!DN.yt) {
+    if (!$('#dn-yt')) $('#dinle .dn-vid').insertAdjacentHTML('afterbegin', '<div id="dn-yt"></div>');
+    DN.yt = new YT.Player('dn-yt', { width: '100%', height: '100%', videoId: c.vid, playerVars: { autoplay: 1, rel: 0, playsinline: 1, start: Math.max(0, Math.floor(dnPos())) },
+      events: { onReady: e => { try { e.target.setVolume(dnSes()); } catch {} dnApply(); },
+        onStateChange: dnState, onAutoplayBlocked: () => { const b = $('#dinle .dn-tap'); if (b) b.hidden = false; },
+        onError: e => { DN.hata = 'bu video oynatılamıyor'; dnRender(); if (DN.d?.cur && (DN.d.cur.by === S.me || dnYetkili())) socket.emit('dinleAtla', { ch: myVoice }, () => {}); } } });
+    return;
+  }
+  dnApply();
+}
+let dnApplying = 0;
+function dnApply() {
+  const p = DN.yt, c = DN.d?.cur; if (!p?.getVideoData || !c) return;
+  dnApplying = Date.now();
+  try {
+    const pos = dnPos();
+    if (deaf) p.mute(); else p.unMute();
+    if (p.getVideoData()?.video_id !== c.vid) { DN.durSent = null; DN.hata = null; DN.userPaused = false; if (pos < 0) { p.cueVideoById(c.vid, 0); clearTimeout(DN.t); DN.t = setTimeout(dnApply, -pos * 1000 + 60); } else p.loadVideoById(c.vid, pos); return; }
+    if (c.paused) { p.pauseVideo(); return; }
+    if (pos < 0) { clearTimeout(DN.t); DN.t = setTimeout(dnApply, -pos * 1000 + 60); return; }
+    if (Math.abs((p.getCurrentTime() || 0) - pos) > 2.5) p.seekTo(pos, true);
+    if (!DN.userPaused && p.getPlayerState() !== 1 && p.getPlayerState() !== 3) p.playVideo();
+  } catch {}
+}
+function dnState(e) {
+  const c = DN.d?.cur, p = DN.yt; if (!c || !p) return;
+  if (e.data === 1) { // oynuyor: süreyi bildir (sıradakine geçiş zamanı için)
+    DN.userPaused = false; const b = $('#dinle .dn-tap'); if (b) b.hidden = true;
+    const dur = p.getDuration?.() || 0; if (dur > 0 && DN.durSent !== c.id) { DN.durSent = c.id; socket.emit('dinleSure', { ch: myVoice, vid: c.vid, dur }); }
+  } else if (e.data === 2 && !c.paused && Date.now() - dnApplying > 900) DN.userPaused = true; // kendi oynatıcısından durdurdu: sadece onun için durur
+}
+socket.on('dinle', ({ ch, d }) => {
+  if (ch !== myVoice) return;
+  const yeni = d?.cur && d.cur.id !== DN.d?.cur?.id, ilk = !DN.d?.cur && d?.cur;
+  DN.d = d; if (d) DN.off = d.now - Date.now();
+  if (ilk && !DN.gizli) toast(`${ic('music')} ${esc(dn(d.cur.by))} odada müzik açtı: <b>${esc(d.cur.t)}</b>`);
+  if (!d) { DN.acik = DN.acik && !!myVoice; }
+  dnRender(); dnSync(); if (yeni) dnTick();
+});
+function dnKatildi() { DN.d = null; DN.gizli = false; DN.acik = false; dnStop(); dnRender(); if (myVoice) socket.emit('dinleGet', myVoice, d => { if (!myVoice) return; DN.d = d; if (d) DN.off = d.now - Date.now(); dnRender(); dnSync(); }); }
+function dnAyrildi() { DN.d = null; DN.acik = false; DN.gizli = false; dnStop(); dnRender(); }
+setInterval(() => { if (!DN.yt || !DN.d?.cur) return; dnTick(); if (!DN.d.cur.paused) dnApply(); }, 3000);
+setInterval(dnTick, 1000);
 
 // ================= Küçük yardımcılar =================
 // ================= Başlangıç rehberi, karşılama, mikrofon testi, boş ekranlar =================

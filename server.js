@@ -2715,6 +2715,43 @@ function winnerOf(b) {
   return b.includes('.') ? null : 'draw';
 }
 const watch = new Map(); // kanal -> {videoId, playing, time, at, by}
+// ----- Birlikte dinle (sesli oda) -----
+// Telif: Kanka ses ÇALMAZ ve YouTube'dan ses çekmez. Herkes kendi cihazındaki resmi YouTube oynatıcısıyla dinler
+// (video görünür, reklamlar YouTube'un); sunucu sadece ortak sırayı ve "şu şarkı, şu saniye" bilgisini tutar.
+// Spotify için de sadece kullanıcının açtığı Spotify Jam bağlantısı paylaşılır.
+const dinle = new Map(); // ses odası -> { q: [{id, vid, t, kanal, by}], cur: {…, start, dur, paused, pos}, oy: Set, jam: {url, by}, tm }
+const DINLE_SIRA = 50, DINLE_KISI = 10;
+const dinleKim = ch => [...new Set(voice.get(ch)?.values() || [])].filter(n => db.users[n] && !db.users[n].bot);
+const dinleGerek = ch => Math.max(1, Math.ceil(dinleKim(ch).length / 2));
+function dinleOut(ch) { const d = dinle.get(ch); if (!d) return null; return { q: d.q, cur: d.cur, oy: [...d.oy], gerek: dinleGerek(ch), jam: d.jam || null, now: Date.now() }; }
+function dinleYay(ch) { io.to('v:' + ch).emit('dinle', { ch, d: dinleOut(ch) }); }
+function dinleBos(ch) { const d = dinle.get(ch); if (!d) return; clearTimeout(d.tm); dinle.delete(ch); dinleYay(ch); }
+function dinleZaman(ch) { const d = dinle.get(ch); if (!d?.cur) return; clearTimeout(d.tm); if (!d.cur.dur || d.cur.paused) return;
+  d.tm = setTimeout(() => dinleSonraki(ch), Math.max(500, d.cur.start + d.cur.dur * 1000 - Date.now() + 1500)); }
+function dinleSonraki(ch) {
+  const d = dinle.get(ch); if (!d) return; clearTimeout(d.tm); d.oy.clear();
+  const n = d.q.shift(); d.cur = n ? { ...n, start: Date.now() + 1500, dur: 0, paused: false, pos: 0 } : null; // 1,5 sn: herkesin oynatıcısı yüklensin
+  if (!d.cur && !d.jam) return dinleBos(ch);
+  dinleYay(ch);
+}
+function dinleCikti(ch, n) {
+  const d = dinle.get(ch); if (!d) return;
+  if (!dinleKim(ch).length) return dinleBos(ch);
+  if (!dinleKim(ch).includes(n)) { d.oy.delete(n); if (d.jam?.by === n) d.jam = null; }
+  if (!d.cur && !d.jam && !d.q.length) return dinleBos(ch);
+  if (d.cur && d.oy.size >= dinleGerek(ch)) return dinleSonraki(ch);
+  dinleYay(ch);
+}
+// Video adı (YouTube oEmbed, anahtar gerekmez). Sahibi başka sitelerde oynatılmasını kapattıysa 401/403 döner.
+async function ytBilgi(vid) {
+  try {
+    const r = await fetch('https://www.youtube.com/oembed?format=json&url=' + encodeURIComponent('https://www.youtube.com/watch?v=' + vid), { signal: AbortSignal.timeout(5000) });
+    if (r.status === 401 || r.status === 403) return { gomulemez: true };
+    if (r.status === 404 || r.status === 400) return { yok: true };
+    if (!r.ok) return null;
+    const j = await r.json(); return { t: clean(String(j.title || ''), 120), kanal: clean(String(j.author_name || ''), 60) };
+  } catch { return null; }
+}
 const AUDIO_RE = /^\/uploads\/[a-f0-9]+\.(webm|ogg|m4a|mp4)$/;
 // ---------- Ses paneli ----------
 // Hazır sesler herkese açık; her sunucu en çok SB_MAX ses ekleyebilir (en fazla 5 sn, WAV olarak yüklenir: tarayıcı kırpıp dönüştürür).
@@ -7903,6 +7940,64 @@ io.on('connection', socket => {
     io.to(cur).emit('watch', { channelId: cur, state: null });
   });
 
+  // ----- Birlikte dinle (sesli oda; bkz. dinle Map'i) -----
+  const dinleHata = ch => { if (!me || !ch || myVoice !== ch) return 'Önce bu sesli odaya gir'; const f = ch.startsWith('call:') ? null : findChannel(ch);
+    if (f && !chPerm(f.s, f.c, me, 'apps')) return 'Bu odada birlikte dinleme iznin yok'; return null; };
+  const dinleYetkili = ch => { const f = !ch.startsWith('call:') && findChannel(ch); return !!f && (f.s.owner === me || can(f.s, me, 'voiceMove') || can(f.s, me, 'manageChannels')); };
+  const dinleDurum = ch => dinle.get(ch) || dinle.set(ch, { q: [], cur: null, oy: new Set(), jam: null, tm: 0 }).get(ch);
+  let dinleSon = 0;
+  socket.on('dinleGet', (ch, cb = () => {}) => { if (typeof cb === 'function') cb(myVoice === ch ? dinleOut(ch) : null); });
+  socket.on('dinleEkle', async ({ ch, q } = {}, cb = () => {}) => {
+    if (typeof cb !== 'function') return; const e = dinleHata(ch); if (e) return cb({ error: e });
+    if (Date.now() - dinleSon < 2000) return cb({ error: 'Biraz yavaş kanka' }); dinleSon = Date.now();
+    const m = /(?:youtu\.be\/|v=|shorts\/|embed\/|music\.youtube\.com\/watch\?v=)([\w-]{11})/.exec(String(q || '')) || /^([\w-]{11})$/.exec(String(q || '').trim());
+    if (!m) return cb({ error: 'YouTube linki yapıştır (YouTube ya da YouTube Music)' });
+    { const d = dinle.get(ch); if (d && d.q.length >= DINLE_SIRA) return cb({ error: `Sıra dolu (en fazla ${DINLE_SIRA} şarkı)` });
+      if (d && d.q.filter(x => x.by === me).length >= DINLE_KISI) return cb({ error: `Sırada en fazla ${DINLE_KISI} şarkın olabilir` }); }
+    const info = await ytBilgi(m[1]);
+    if (info?.gomulemez) return cb({ error: 'Bu videonun sahibi başka uygulamalarda oynatılmasını kapatmış. Başka bir video dene.' });
+    if (info?.yok) return cb({ error: 'Video bulunamadı (silinmiş ya da gizli olabilir)' });
+    if (dinleHata(ch)) return cb({ error: dinleHata(ch) });
+    const d = dinleDurum(ch), it = { id: id(), vid: m[1], t: info?.t || 'YouTube videosu', kanal: info?.kanal || '', by: me };
+    d.q.push(it); if (!d.cur) dinleSonraki(ch); else dinleYay(ch);
+    cb({ ok: true, t: it.t });
+  });
+  // Videonun süresi oynatıcıdan gelir (sunucu YouTube'a sormaz); bitince sıradaki şarkıya geçmek için
+  socket.on('dinleSure', ({ ch, vid, dur } = {}) => {
+    const d = dinle.get(ch); if (!d?.cur || myVoice !== ch || d.cur.vid !== vid) return;
+    dur = +dur; if (!(dur >= 3 && dur <= 4 * 3600)) return;
+    if (dur > (d.cur.dur || 0) + 1) { d.cur.dur = Math.round(dur); dinleZaman(ch); }
+  });
+  socket.on('dinleAtla', ({ ch } = {}, cb = () => {}) => {
+    if (typeof cb !== 'function') return; const d = dinle.get(ch); if (!d?.cur || myVoice !== ch) return cb({ error: 'Çalan şarkı yok' });
+    if (d.cur.by === me || dinleYetkili(ch)) { dinleSonraki(ch); return cb({ ok: true, atlandi: true }); }
+    d.oy.has(me) ? d.oy.delete(me) : d.oy.add(me);
+    if (d.oy.size >= dinleGerek(ch)) { dinleSonraki(ch); return cb({ ok: true, atlandi: true }); }
+    dinleYay(ch); cb({ ok: true, oy: d.oy.size, gerek: dinleGerek(ch), verdin: d.oy.has(me) });
+  });
+  socket.on('dinleDurdur', ({ ch } = {}, cb = () => {}) => {
+    if (typeof cb !== 'function') return; const d = dinle.get(ch); if (!d?.cur || myVoice !== ch) return cb({ error: 'Çalan şarkı yok' });
+    if (d.cur.by !== me && !dinleYetkili(ch)) return cb({ error: 'Şarkıyı sadece ekleyen ya da odayı yönetenler durdurabilir. Kendin için sesini kısabilirsin.' });
+    const c = d.cur;
+    if (c.paused) { c.start = Date.now() - c.pos * 1000; c.paused = false; } else { c.pos = Math.max(0, (Date.now() - c.start) / 1000); c.paused = true; }
+    dinleZaman(ch); dinleYay(ch); cb({ ok: true, durdu: c.paused });
+  });
+  socket.on('dinleSil', ({ ch, id: qid } = {}, cb = () => {}) => {
+    if (typeof cb !== 'function') return; const d = dinle.get(ch); if (!d || myVoice !== ch) return cb({ error: 'Sıra yok' });
+    const it = d.q.find(x => x.id === qid); if (!it) return cb({ error: 'Şarkı sırada değil' });
+    if (it.by !== me && !dinleYetkili(ch)) return cb({ error: 'Sadece kendi eklediğin şarkıyı çıkarabilirsin' });
+    d.q = d.q.filter(x => x !== it); dinleYay(ch); cb({ ok: true });
+  });
+  // Spotify Jam: Kanka bir şey çalmaz, sadece Jam bağlantısını odadakilere gösterir
+  socket.on('dinleJam', ({ ch, url } = {}, cb = () => {}) => {
+    if (typeof cb !== 'function') return; const e = dinleHata(ch); if (e) return cb({ error: e });
+    const d = dinleDurum(ch);
+    if (!url) { if (d.jam && d.jam.by !== me && !dinleYetkili(ch)) return cb({ error: 'Jam bağlantısını sadece paylaşan kaldırabilir' }); d.jam = null; if (!d.cur && !d.q.length) dinleBos(ch); else dinleYay(ch); return cb({ ok: true }); }
+    url = String(url).trim().slice(0, 300);
+    if (!/^https:\/\/(spotify\.link\/[\w-]{4,40}|open\.spotify\.com\/(socialsession|jam)\/[\w-]{6,80})(\?[\w=&%.-]*)?$/.test(url)) return cb({ error: 'Spotify Jam bağlantısı değil. Spotify\'da Jam başlat › Davet et › Bağlantıyı kopyala.' });
+    d.jam = { url, by: me }; dinleYay(ch); cb({ ok: true });
+  });
+
   // ----- Bağlantılar (Last.fm üzerinden Spotify vb.) -----
   const connOut = u => ({ ok: true, hazir: !!lfmKey(), lastfm: u.conn?.lastfm ? { user: u.conn.lastfm.user, show: u.conn.lastfm.show !== false } : null });
   socket.on('connGet', (_, cb = () => {}) => { if (typeof cb !== 'function') return; const u = me && db.users[me]; cb(u ? connOut(u) : { error: 'Giriş yap' }); });
@@ -9442,6 +9537,7 @@ io.on('connection', socket => {
     socket.to('v:' + left).emit('voiceLeft', socket.id);
     socket.leave('v:' + myVoice);
     voiceMedia.delete(socket.id); voiceFlags.delete(socket.id); delete socket.data.vold;
+    dinleCikti(left, me);
     { const st = stage.get(myVoice); if (st && ![...(voice.get(myVoice)?.values() || [])].includes(me)) { st.speakers.delete(me); st.hands.delete(me); io.to('v:' + myVoice).emit('stage', { ch: myVoice, ...stageView(myVoice) }); } }
     myVoice = null;
     pushVoice();
