@@ -14,7 +14,7 @@ Telefon uygulaması artık `Reuskilled/kanka-chat-mobile` (Expo / React Native).
 6. **Demo hesap** (aşağıda, 4. bölüm).
 7. **Ülkeler:** Pricing and Availability › sadece **Türkiye**. ABD/AB yaş doğrulama yasaları ve Fransa'nın şifreleme belgesi böylece ilk sürüme uygulanmaz.
 
-Henüz yok (ilk sürüm için gerekmiyor): CallKit / PushKit (uygulama kapalıyken telefonun kendi arama ekranı) ve iOS ekran paylaşımı. Mağaza metninde ve inceleme notlarında bunlardan bahsetme.
+CallKit / PushKit (uygulama kapalıyken telefonun kendi arama ekranı) derlemede var: `UIBackgroundModes` içinde `voip` olduğu için inceleme notlarında anlatılıyor (yoksa 2.5.4 ile sorulur). iOS ekran paylaşımı (ReplayKit eklentisi) sadece App Group atanmışsa derlemeye girer; girmediyse uygulama Ekran düğmesini iPhone'da göstermez.
 
 ## 2. Uygulama bilgileri
 
@@ -35,7 +35,9 @@ Açıklama, anahtar kelimeler, tanıtım metni: `fastlane/metadata/tr/`. **Mağa
 
 ## 3. Şifreleme (Export Compliance)
 
-`app.json`'da `usesNonExemptEncryption: true` (ITSAppUsesNonExemptEncryption = YES). Özel mesajlar uçtan uca şifreleniyor (standart algoritmalar: ECDH + AES-GCM). App Store Connect'in sorduğu sorulara cevaplar:
+**Güncel (29 Kasım 2026):** `app.json`'da `usesNonExemptEncryption: false` (kullanıcı kararıyla; `true` iken Apple belge istedi, yükleme 90592 ile düştü). Aşağıdaki tablo `true` seçeneği içindir; beyan değişirse buna göre cevaplanır.
+
+Eski not: `usesNonExemptEncryption: true` (ITSAppUsesNonExemptEncryption = YES). Özel mesajlar uçtan uca şifreleniyor (standart algoritmalar: ECDH + AES-GCM). App Store Connect'in sorduğu sorulara cevaplar:
 
 | Soru | Cevap |
 |---|---|
@@ -65,10 +67,13 @@ DEMO ACCOUNTS (no 2FA)
   Account 1: appleinceleme / <şifre>
   Account 2: appleinceleme2 / <şifre>
 Sign in with Account 1 on the device and Account 2 on the web at https://kankahq.com/app to test messaging and calls between them.
+Registration is currently by invitation (an invite code or a server invite link is required), so please use the demo accounts above.
 
 NATIVE FEATURES
   - Native React Native app (not a web wrapper): voice rooms and private voice/video calls over WebRTC, with speaker / earpiece / Bluetooth route selection.
   - Push notifications (APNs) for private messages, mentions, calls and friend requests.
+  - Incoming private calls use PushKit VoIP pushes and are always reported to CallKit (native incoming call screen). This is why "voip" is in UIBackgroundModes. "audio" keeps an ongoing voice room or call alive in the background.
+  - To test: sign in with Account 2 on the web, open the private message with appleinceleme and press the call button while the app is in the background.
   - Face ID app lock (optional, Profile -> Hesap ve güvenlik).
   - Watch-together: in a private message, paste a YouTube link and choose "+ -> Birlikte izle"; playback stays in sync for both users (official YouTube embed).
   - Universal links for kankahq.com invite links.
@@ -81,6 +86,9 @@ USER-GENERATED CONTENT (Guideline 1.2)
 
 ACCOUNT DELETION (Guideline 5.1.1(v))
   "Sen" (Profile) tab -> scroll down -> "Hesabı sil" (Delete account).
+
+GAMES
+  Arena mini games (arm wrestling, pool, Pişti card game) are played for fun only. There is no betting, no virtual currency and nothing can be bought or won.
 
 AGE
   Minimum age 15 (date of birth asked at sign-up, required by Turkish law 5651). Users under 18 must confirm guardian consent.
@@ -117,6 +125,7 @@ Toplanmayanlar: konum, kişiler, sağlık, finans, tarama geçmişi, arama geçm
 | Kullanıcılar arası mesajlaşma ve sohbet | Evet |
 | Kısıtlamasız web erişimi | Hayır (sadece kankahq.com açılır) |
 | Şiddet, cinsellik, kumar, alkol/uyuşturucu, korku | Yok |
+| Simüle kumar | Hayır (Arena'daki Pişti bahissiz, para ya da sanal para yok) |
 | Yaş doğrulama / ebeveyn denetimi | Uygulama içinde yaş kapısı (15+), 18 altına veli onayı |
 | Paylaşılan konum | Hayır |
 | Flört / ilişki | Hayır |

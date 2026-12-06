@@ -1863,7 +1863,7 @@ for (const s of db.servers) migrateCats(s);
   const PLAN = [
     ['📌 BAŞLARKEN', [
       ['kurallar', 'text', 'Okumadan geçme. Kısa, söz.', RO, ['kurallar']],
-      ['duyurular', 'text', 'Kanka\'daki yenilikler ve beta haberleri', RO, ['duyurular']],
+      ['duyurular', 'text', 'Kanka\'daki yenilikler ve duyurular', RO, ['duyurular']],
       ['nasıl-kullanılır', 'text', 'Telefonda, masaüstünde ve tarayıcıda Kanka', RO, ['nasıl-kullanılır']],
     ]],
     ['💬 SOHBET', [
@@ -1877,7 +1877,7 @@ for (const s of db.servers) migrateCats(s);
       ['Oyun Odası 1', 'voice', '', null, ['oyun odası 1']],
       ['Oyun Odası 2', 'voice', '', null, ['oyun odası 2']],
     ]],
-    ['🧪 BETA', [
+    ['🧪 GELİŞTİRME', [
       ['yorumlarla-yapıyorum', 'text', 'Ne eklenmeli? Yaz, en çok tepki alan fikir sıradaki videoda yapılıyor', null, ['yorumlarla-yapıyorum', 'fikirler', 'öneriler']],
       ['hata-bildir', 'text', 'Bir şey bozuksa buraya: ne yaptın, ne oldu, telefon mu bilgisayar mı', null, ['hata-bildir', 'hatalar', 'bug']],
     ]],
@@ -1927,9 +1927,17 @@ for (const s of db.servers) migrateCats(s);
     '📱 **Telefon:** kankahq.com\'u tarayıcıda aç → Paylaş → "Ana Ekrana Ekle". Uygulama gibi açılır, bildirim gelir.',
     '💻 **Bilgisayar:** Tarayıcıdan kankahq.com ya da masaüstü uygulaması.',
     '🎙️ **Sesli oda:** Soldaki 🔊 odalara tıkla, bağlan. Ekran paylaşımı da orada.',
-    '🧪 **Beta:** İlk 300 kişiye kalıcı Beta Tester rozeti. Kankanı getir: kankahq.com/beta',
   ].join('\n'));
   s.hqLayoutV1 = true; save();
+})();
+// App Store incelemesi (6 Aralık 2026): Kanka HQ'da incelemecinin gördüğü "beta" ifadeleri (kategori adı, oda konusu, nasıl-kullanılır notu) bir kez sadeleşir
+(function hqIos() {
+  const s = db.servers.find(x => x.id === 's1'); if (!s || s.hqIosV1) return; s.hqIosV1 = true;
+  for (const k of s.categories || []) if (/^\s*(?:🧪)?\s*BETA\s*$/iu.test(k.name)) k.name = '🧪 GELİŞTİRME';
+  for (const c of s.channels) if (c.topic === 'Kanka\'daki yenilikler ve beta haberleri') c.topic = 'Kanka\'daki yenilikler ve duyurular';
+  const n = s.channels.find(c => c.name === 'nasıl-kullanılır');
+  for (const m of (n && db.messages[n.id]) || []) if (typeof m.text === 'string' && m.text.includes('🧪 **Beta:**')) m.text = m.text.split('\n').filter(l => !l.startsWith('🧪 **Beta:**')).join('\n');
+  save();
 })();
 // ---------- Sunucu şablonları ----------
 const MOD = ['manageChannels', 'manageMessages', 'kick', 'timeout', 'mentionEveryone'];
@@ -2981,7 +2989,7 @@ function botWelcome(s, name, arGave = []) {
 // Sadece soru gibi duran mesajlara cevap verir; aynı konuyu bir odada 3 dk, aynı kişiye 30 dk içinde tekrar anlatmaz.
 const HQ_FAQ = [
   { id: 'amac', q: /(amac[ıi]|ama[çc]\s*ne|ne\s*i[şs]e\s*yar|bura(s[ıi])?\s*(ne|neresi)|kanka\s*(chat\s*|hq\s*)?(ne|nedir|neyin)|bu\s*(site|uygulama|platform)\s*ne)/,
-    title: 'Kanka Chat ne? 🦝', text: 'Discord gibi düşün ama Türk yapımı: sesli odalar, ekran yayını, sunucular, arkadaşlar, botlar. Türkiye\'de VPN\'siz sorunsuz çalışır, tamamen ücretsiz. Şu an betada, yorumlara göre her gün geliştiriliyor. Nasıl kullanılacağı #nasıl-kullanılır odasında.' },
+    title: 'Kanka Chat ne? 🦝', text: 'Discord gibi düşün ama Türk yapımı: sesli odalar, ekran yayını, sunucular, arkadaşlar, botlar. Türkiye\'de VPN\'siz sorunsuz çalışır, tamamen ücretsiz. Yorumlara göre her gün geliştiriliyor. Nasıl kullanılacağı #nasıl-kullanılır odasında.' },
   { id: 'mobil', q: /(mobil|telefon|android|ios|iphone|play\s*store|app\s*store|apk)/,
     title: 'Telefonda var mı? 📱', text: 'Var! Telefonun tarayıcısından kankahq.com\'u aç, menüden "Ana ekrana ekle" de. Uygulama gibi açılır, bildirimler de gelir. Play Store sürümü beta bitince geliyor.' },
   { id: 'pc', q: /(windows|masa\s*[üu]st[üu]|bilgisayar\s*uygulama|pc\s*(uygulama|s[üu]r[üu]m)|\.exe|indir(ebilir|eyim|ece[ğg]|mek))/,
@@ -4095,12 +4103,12 @@ const betaInfo = () => ({ on: !!db.beta.on, full: betaFull(), left: db.beta.on ?
 // Kayıt kapısı: beta açıksa geçerli kod ya da özel bir sunucunun davet linki gerekir
 function betaGate(code, invite) {
   if (!db.beta.on) return { ok: true };
-  if (betaFull()) return { error: 'Beta şu an dolu. Bekleme listesine yazıl, yer açılınca haber verelim.', full: true };
+  if (betaFull()) return { error: 'Şu an yer yok. Bekleme listesine yazıl, yer açılınca haber verelim.', full: true };
   const c = code && normCode(code);
   if (c && codeFree(c)) return { ok: true, code: c };
   if (c) return { error: db.codes[c] ? 'Bu davet kodu daha önce kullanılmış.' : 'Davet kodu geçersiz. Büyük harflerle tekrar dene.' };
   if (invite && (f => f && !f.s.public)(findInvite(invite))) return { ok: true, via: 'invite' };
-  return { error: 'Kanka şu an kapalı betada. Kayıt için davet kodu gerekli.', needCode: true };
+  return { error: 'Kanka\'ya şu an davetle kayıt olunuyor. Kayıt için davet kodu ya da bir sunucunun davet linki gerekli.', needCode: true };
 }
 function myCodes(name) {
   const u = db.users[name]; if (!u) return [];
