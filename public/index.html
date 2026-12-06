@@ -1479,6 +1479,10 @@
   #dinle .dn-list { max-height: 180px; overflow-y: auto; display: grid; gap: 4px; }
   #dinle .dn-it { display: flex; align-items: center; gap: 10px; padding: 6px 4px; border-radius: 10px; } #dinle .dn-it:hover { background: var(--hover); }
   #dinle .dn-it .n { width: 18px; text-align: center; font-size: 12px; color: var(--muted); font-weight: 800; } #dinle .dn-it div { flex: 1; min-width: 0; } #dinle .dn-it b { display: block; font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } #dinle .dn-it small { font-size: 11.5px; color: var(--muted); }
+  #dinle .dn-ara { display: grid; gap: 2px; margin-top: 6px; } #dinle .dn-ara:empty { display: none; }
+  #dinle .dn-sr { display: flex; align-items: center; gap: 10px; width: 100%; padding: 6px; border-radius: 10px; text-align: left; color: var(--ink); } #dinle .dn-sr:hover, #dinle .dn-sr:focus-visible { background: var(--hover); }
+  #dinle .dn-sr img { width: 64px; height: 36px; border-radius: 6px; object-fit: cover; flex: none; background: var(--bg); } #dinle .dn-sr div { flex: 1; min-width: 0; } #dinle .dn-sr b { display: block; font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } #dinle .dn-sr small { display: block; font-size: 11.5px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #dinle .dn-sr .ic { width: 16px; height: 16px; color: var(--muted); flex: none; } #dinle .dn-sr[disabled] { opacity: .5; }
   #dinle .dn-it button { width: 28px; height: 28px; border-radius: 8px; display: grid; place-items: center; color: var(--muted); } #dinle .dn-it button .ic { width: 14px; height: 14px; }
   #dinle .dn-bos { font-size: 13px; color: var(--muted); margin: 2px 4px 6px; }
   #dinle .dn-add { display: flex; gap: 6px; margin-top: 8px; } #dinle .dn-add input { flex: 1; min-width: 0; height: 38px; border-radius: 10px; padding: 0 12px; background: var(--bg); border: 1px solid var(--line); color: var(--ink); font: inherit; font-size: 13px; }
@@ -7707,7 +7711,7 @@ function onAuth(res) {
   if (location.pathname !== APP_PATH && !location.pathname.startsWith('/kanal/')) try { history.replaceState(null, '', APP_PATH + location.search); } catch {}
   if (vcHold) setTimeout(voiceRejoin, 150); else if (vcResume) setTimeout(resumeVoice, 300);
   if (AR.lobby) setTimeout(() => AR.lobby && arOpenLobby(AR.lobby.id), 600); // güncellemeden sonra açık oyuna yeniden bağlan
-  S.minor = !!res.minor; if (PLAY_BILL) setTimeout(() => playRestore(false), 4000); if (res.needVeli) setTimeout(veliGate, 1500); S.inboxUnseen = res.inboxUnseen || 0; setTimeout(() => { try { mtabsSync(); } catch {} }, 0);
+  S.minor = !!res.minor; S.ytAra = !!res.ytAra; if (PLAY_BILL) setTimeout(() => playRestore(false), 4000); if (res.needVeli) setTimeout(veliGate, 1500); S.inboxUnseen = res.inboxUnseen || 0; setTimeout(() => { try { mtabsSync(); } catch {} }, 0);
   store.set('kanka-token', res.token);
   S.me = res.user.name; rememberAcct(res.user.name, res.token, res.user.displayName);
   if (document.wasDiscarded && !uykuShown) { uykuShown = true; setTimeout(uykuTip, 1800); }
@@ -13590,6 +13594,7 @@ $('#compose').onsubmit = e => {
   if (cmd === '/zar') return send({ kind: 'dice', sides: parseInt(arg) || 6 });
   if (cmd === '/yazitura' || cmd === '/yazıtura') return send({ kind: 'coin' });
   if (cmd === '/xox') return send({ kind: 'xox' });
+  if (/^\/(çal|cal|play|p)$/i.test(cmd)) return dnKomut(arg);
   if (cmd === '/izle') return S.view === 'server' ? toast('Birlikte izleme sadece özel mesajlarda ve gruplarda var') : arg ? socket.emit('watchSet', arg) : startWatch();
   send({ kind: 'text', text });
 };
@@ -13714,7 +13719,8 @@ let sugg = [], suggI = 0, suggCmd = false, suggCh = false;
 // Komut paleti: [komut, açıklama, ikon, renk, argümanlar, ayırıcı]
 const CMDS = [['/zar', 'Zar at, şansını dene', 'dice', '#f6c445', ['yüz sayısı']], ['/yazitura', 'Yazı mı tura mı?', 'coin', '#ffb347', []], ['/xox', 'XOX oyunu başlat, biri katılsın', 'grid', '#7ec8ff', []],
   ['/anket', 'Anket başlat, herkes oy versin', 'poll', '#a78bfa', ['soru', 'seçenek 1', 'seçenek 2'], '|'], ['/plan', 'Plan kur, kim geliyor görülsün', 'calendar', '#6fd39b', ['ne yapıyoruz', 'ne zaman'], '|'],
-  ['/şarkı', 'Çalma listesine şarkı ekle', 'music', '#f472b6', ['şarkı adı ya da link']], ['/izle', 'Birlikte YouTube izle', 'tv', '#ff6b6b', ['YouTube linki']], ['/yardım', "Kanka Bot'un tüm komutları", 'sparkle', '#ff8a4c', []]];
+  ['/şarkı', 'Çalma listesine şarkı ekle', 'music', '#f472b6', ['şarkı adı ya da link']], ['/izle', 'Birlikte YouTube izle', 'tv', '#ff6b6b', ['YouTube linki']],
+  ['/çal', 'Seste birlikte dinle: sıraya şarkı ekle', 'music', '#3fcf8e', ['şarkı adı ya da YouTube linki']], ['/play', 'Listen together in voice: add a song', 'music', '#3fcf8e', ['song name or YouTube link']], ['/yardım', "Kanka Bot'un tüm komutları", 'sparkle', '#ff8a4c', []]];
 const MOD_CMDS = [['/uyar', 'Üyeye uyarı ver, sınırda susturulur', 'flag', '#f6c445', ['@isim', 'sebep']], ['/sustur', 'Üyeyi belirli bir süre sustur', 'hourglass', '#ff8a4c', ['@isim', 'dakika', 'sebep']],
   ['/uyarılar', 'Üyenin uyarılarını gör', 'log', '#5aa9ff', ['@isim']], ['/uyarısil', 'Uyarıları sıfırla', 'refresh', '#6fd39b', ['@isim']], ['/temizle', 'Son mesajları topluca sil', 'trash', '#ff6b6b', ['sayı']],
   ['/kilitle', 'Odayı yazmaya kapat', 'lock', '#ef5a5a', []], ['/kilidiaç', 'Odayı yeniden aç', 'unlock', '#3fcf8e', []]];
@@ -20842,15 +20848,22 @@ function dnEl() {
     <div class="dn-pr"><div class="dn-bar"><i></i></div><div class="dn-tm"><span></span><span></span></div></div>
     <div class="dn-btns"><button type="button" data-dn="atla">${ic('skip')}<span>Atla</span></button><button type="button" data-dn="dur">${ic('pause')}<span>Durdur</span></button><label class="dn-vol" title="Benim için ses">${ic('volume')}<input type="range" class="krange" min="0" max="100" step="1" aria-label="Benim için ses"></label><button type="button" data-dn="sira">${ic('queue')}<span>Sıra</span></button></div>
     <div class="dn-q" hidden><div class="dn-list"></div>
-      <form class="dn-add"><input type="text" placeholder="YouTube ya da YouTube Music linki" aria-label="Sıraya şarkı ekle" maxlength="300"><button type="submit" class="primary">${ic('plus')}Ekle</button></form>
+      <form class="dn-add"><input type="text" placeholder="${S.ytAra ? 'Şarkı adı ya da YouTube linki' : 'YouTube ya da YouTube Music linki'}" aria-label="Sıraya şarkı ekle" maxlength="300"><button type="submit" class="primary">${S.ytAra ? ic('search') + 'Ara' : ic('plus') + 'Ekle'}</button></form>
+      <div class="dn-ara" role="list" aria-label="Arama sonuçları"></div>
       <div class="dn-jam"></div>
       <p class="dn-not">Herkes kendi YouTube oynatıcısıyla dinler, Kanka ses çalmaz. Sesini sadece kendin için ayarlarsın.</p></div></div>`;
   document.body.appendChild(el);
   el.querySelector('.dn-vol input').value = dnSes();
   el.querySelector('.dn-vol input').oninput = e => { const v = +e.target.value; store.set('kanka-dinle-ses', String(v)); try { DN.yt?.setVolume?.(v); } catch {} };
   el.querySelector('.dn-tap').onclick = () => { DN.userPaused = false; el.querySelector('.dn-tap').hidden = true; try { DN.yt?.playVideo(); } catch {} dnApply(); };
+  const araEl = el.querySelector('.dn-ara');
   el.querySelector('.dn-add').onsubmit = e => { e.preventDefault(); const i = e.target.querySelector('input'), q = i.value.trim(); if (!q || !myVoice) return;
     const b = e.target.querySelector('button'); b.disabled = true;
+    if (S.ytAra && !/^https?:\/\/|^[\w-]{11}$/.test(q)) return socket.emit('dinleAra', { ch: myVoice, q }, r => { b.disabled = false; araEl.innerHTML = '';
+      if (r?.error) return toast(r.error);
+      araEl.innerHTML = r.sonuc.map(x => `<button type="button" class="dn-sr" role="listitem" data-dn="secim" data-v="${esc(x.vid)}"><img src="https://i.ytimg.com/vi/${esc(x.vid)}/mqdefault.jpg" alt="" loading="lazy"><div><b>${esc(x.t)}</b><small>${esc(x.kanal)}</small></div>${ic('plus')}</button>`).join('');
+      araEl.querySelector('.dn-sr')?.focus(); });
+    araEl.innerHTML = '';
     socket.emit('dinleEkle', { ch: myVoice, q }, r => { b.disabled = false; if (r?.error) return toast(r.error); i.value = ''; toast(`Sıraya eklendi: ${esc(r.t || '')}`); }); };
   el.onclick = e => {
     const b = e.target.closest('[data-dn]'); if (!b) return; const k = b.dataset.dn, ch = myVoice; if (!ch) return;
@@ -20858,6 +20871,7 @@ function dnEl() {
     else if (k === 'sira') { DN.acik = !DN.acik; dnRender(); if (DN.acik) setTimeout(() => el.querySelector('.dn-add input')?.focus(), 50); }
     else if (k === 'atla') socket.emit('dinleAtla', { ch }, r => { if (r?.error) return toast(r.error); if (!r.atlandi) toast(r.verdin ? `Atlama oyu verdin (${r.oy}/${r.gerek})` : 'Oyunu geri aldın'); });
     else if (k === 'dur') socket.emit('dinleDurdur', { ch }, r => r?.error && toast(r.error));
+    else if (k === 'secim') { b.disabled = true; socket.emit('dinleEkle', { ch, q: b.dataset.v }, r => { b.disabled = false; if (r?.error) return toast(r.error); araEl.innerHTML = ''; el.querySelector('.dn-add input').value = ''; toast(`Sıraya eklendi: ${esc(r.t || '')}`); }); }
     else if (k === 'sil') socket.emit('dinleSil', { ch, id: b.dataset.id }, r => r?.error && toast(r.error));
     else if (k === 'jamsil') socket.emit('dinleJam', { ch, url: null }, r => r?.error && toast(r.error));
     else if (k === 'jamekle') { const i = el.querySelector('.dn-jam input'), url = i?.value.trim(); if (!url) return i?.focus(); socket.emit('dinleJam', { ch, url }, r => { if (r?.error) return toast(r.error); toast('Spotify Jam bağlantın odada paylaşıldı'); }); }
@@ -20865,6 +20879,14 @@ function dnEl() {
   return el;
 }
 // Müzik düğmesi: paneli aç (dinlemeyi bırakmışsan yeniden başlar), sıra açılır
+// Sohbette /çal (/play) şarkı adı ya da link: sesli odadaki ortak sıraya ekler
+function dnKomut(q) {
+  if (!myVoice) return toast('Önce bir sesli odaya gir');
+  if (!q) return dnAc();
+  if (!S.ytAra && !/^https?:\/\/|^[\w-]{11}$/.test(q)) return toast('İsimle arama henüz açık değil. YouTube linki yapıştır: /çal https://youtu.be/…');
+  socket.emit('dinleEkle', { ch: myVoice, q }, r => { if (r?.error) return toast(r.error);
+    DN.gizli = false; dnRender(); dnSync(); toast(`${dnCalar() && DN.d.cur?.t !== r.t ? 'Sıraya eklendi' : 'Çalıyor'}: ${esc(r.t || '')}`); });
+}
 function dnAc() {
   if (!myVoice) return toast('Önce bir sesli odaya gir');
   const el = dnEl(), vis = !el.hidden;
@@ -20882,7 +20904,7 @@ function dnRender() {
   el.classList.toggle('bos', !c); el.querySelector('.dn-vid').hidden = !c;
   const yet = dnYetkili(), mine = c && c.by === S.me;
   el.querySelector('.dn-t').textContent = c ? c.t : 'Birlikte dinle';
-  el.querySelector('.dn-s').textContent = c ? `${dn(c.by)} ekledi${c.kanal ? ' · ' + c.kanal : ''}${c.paused ? ' · durduruldu' : ''}${DN.hata ? ' · ' + DN.hata : ''}` : 'Odadakilerle aynı anda dinle: YouTube linki ekle';
+  el.querySelector('.dn-s').textContent = c ? `${dn(c.by)} ekledi${c.kanal ? ' · ' + c.kanal : ''}${c.paused ? ' · durduruldu' : ''}${DN.hata ? ' · ' + DN.hata : ''}` : (S.ytAra ? 'Odadakilerle aynı anda dinle: şarkı ara ya da link ekle' : 'Odadakilerle aynı anda dinle: YouTube linki ekle');
   el.querySelector('.dn-pr').hidden = !c; el.querySelector('.dn-btns').hidden = !c;
   if (c) {
     const atla = el.querySelector('[data-dn="atla"]'), oy = d.oy || [];
@@ -23296,6 +23318,10 @@ function adminPanel(el, sub = 'overview') {
       ${r.lastfm ? `<p class="hint">Açık · bağlayan üye: <b>${r.lastfm.bagli}</b>${r.lastfm.env ? ' · anahtar ortam değişkeninden (LASTFM_KEY)' : ` <button class="btns2" id="mp-lfx" style="margin-left:8px">Kaldır</button>`}</p>` : `<p class="hint">Anahtar girilene kadar üyeler Etkinlik ayarında bağlantı seçeneğini görmez.</p>`}
       <ol class="steps"><li>last.fm/api/account/create › uygulama adı "Kanka Chat", geri dönüş adresi boş kalabilir.</li><li>Çıkan <b>API key</b>'i (32 karakter) buraya yapıştır. Shared secret gerekmez.</li></ol>
       <div class="rowb" style="justify-content:flex-start;gap:8px"><input class="field" id="mp-lfk" placeholder="API key" maxlength="32" style="max-width:320px" autocomplete="off"><button class="primary" id="mp-lfs" style="width:auto;padding:11px 20px">Kaydet</button></div>
+      <h5 class="ax-h" style="margin-top:18px">YouTube arama (Birlikte dinle, /çal)</h5>
+      ${r.youtube ? `<p class="hint">Açık · bugün <b>${r.youtube.bugun}</b> arama YouTube'a gitti, <b>${r.youtube.onb}</b> önbellekten geldi${r.youtube.kota ? ' · <span style="color:#ff6b6b">günlük kota doldu</span>' : ''}${r.youtube.env ? ' · anahtar ortam değişkeninden (YT_KEY)' : ` <button class="btns2" id="mp-ytx" style="margin-left:8px">Kaldır</button>`}</p>` : `<p class="hint">Anahtar girilene kadar üyeler sadece YouTube linki yapıştırarak şarkı ekleyebilir.</p>`}
+      <ol class="steps"><li>console.cloud.google.com › yeni proje › "YouTube Data API v3"ü etkinleştir.</li><li>Kimlik bilgileri › API anahtarı oluştur; kısıtlamada sadece YouTube Data API v3 seç.</li><li>Anahtarı (AIza… diye başlar) buraya yapıştır. Ücretsiz kota günde yaklaşık 100 arama; aynı arama 24 saat önbellekten gelir.</li></ol>
+      <div class="rowb" style="justify-content:flex-start;gap:8px"><input class="field" id="mp-ytk" placeholder="API anahtarı" maxlength="39" style="max-width:360px" autocomplete="off" type="password"><button class="primary" id="mp-yts" style="width:auto;padding:11px 20px">Kaydet ve dene</button></div>
       <h5 class="ax-h" style="margin-top:18px">Mağaza inceleme hesapları</h5>
       <p class="hint">App Store ve Google Play incelemesi için iki demo hesap (<b>appleinceleme</b>, <b>appleinceleme2</b>) kurar: arkadaşlar, ortak bir test sunucusu (yazılı + sesli oda), DM ve örnek mesajlarla. Şifreleri sistem üretir ve sadece burada bir kez gösterir; tekrar basarsan şifreler yenilenir (iki mağazadaki notları da güncelle).</p>
       <div class="rowb" style="justify-content:flex-start"><button class="primary" id="mp-review" style="width:auto">İnceleme hesaplarını hazırla</button></div><div id="mp-review-out"></div></div>`;
@@ -23312,6 +23338,8 @@ function adminPanel(el, sub = 'overview') {
     if ($('#mp-tex')) $('#mp-tex').onclick = () => socket.emit('adminMobilPush', { clear: 'turnExt' }, done);
     $('#mp-lfs').onclick = () => { const k = $('#mp-lfk').value.trim(); if (k) socket.emit('adminMobilPush', { lastfm: k }, done); };
     if ($('#mp-lfx')) $('#mp-lfx').onclick = () => socket.emit('adminMobilPush', { clear: 'lastfm' }, done);
+    $('#mp-yts').onclick = () => { const k = $('#mp-ytk').value.trim(); if (k) socket.emit('adminMobilPush', { youtube: k }, x => { if (!x.error) S.ytAra = true; done(x); }); };
+    if ($('#mp-ytx')) $('#mp-ytx').onclick = () => socket.emit('adminMobilPush', { clear: 'youtube' }, x => { if (!x.error) S.ytAra = false; done(x); });
     $('#mp-review').onclick = () => confirmBox('İnceleme hesapları hazırlansın mı? Yoksa kurulur, varsa şifreleri yenilenir; şifreler sadece bir kez gösterilir.', () => socket.emit('adminReviewAccounts', {}, x => {
       if (x.error) return toast(x.error, null, false, { type: 'err' });
       const [a1, a2] = x.accounts, note = `DEMO ACCOUNTS (no 2FA)\n  Account 1: ${a1.name} / ${a1.password}\n  Account 2: ${a2.name} / ${a2.password}`;
