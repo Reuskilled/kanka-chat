@@ -1863,7 +1863,7 @@ for (const s of db.servers) migrateCats(s);
   const PLAN = [
     ['📌 BAŞLARKEN', [
       ['kurallar', 'text', 'Okumadan geçme. Kısa, söz.', RO, ['kurallar']],
-      ['duyurular', 'text', 'Kanka\'daki yenilikler ve beta haberleri', RO, ['duyurular']],
+      ['duyurular', 'text', 'Kanka\'daki yenilikler ve duyurular', RO, ['duyurular']],
       ['nasıl-kullanılır', 'text', 'Telefonda, masaüstünde ve tarayıcıda Kanka', RO, ['nasıl-kullanılır']],
     ]],
     ['💬 SOHBET', [
@@ -1877,7 +1877,7 @@ for (const s of db.servers) migrateCats(s);
       ['Oyun Odası 1', 'voice', '', null, ['oyun odası 1']],
       ['Oyun Odası 2', 'voice', '', null, ['oyun odası 2']],
     ]],
-    ['🧪 BETA', [
+    ['🧪 GELİŞTİRME', [
       ['yorumlarla-yapıyorum', 'text', 'Ne eklenmeli? Yaz, en çok tepki alan fikir sıradaki videoda yapılıyor', null, ['yorumlarla-yapıyorum', 'fikirler', 'öneriler']],
       ['hata-bildir', 'text', 'Bir şey bozuksa buraya: ne yaptın, ne oldu, telefon mu bilgisayar mı', null, ['hata-bildir', 'hatalar', 'bug']],
     ]],
@@ -1927,9 +1927,17 @@ for (const s of db.servers) migrateCats(s);
     '📱 **Telefon:** kankahq.com\'u tarayıcıda aç → Paylaş → "Ana Ekrana Ekle". Uygulama gibi açılır, bildirim gelir.',
     '💻 **Bilgisayar:** Tarayıcıdan kankahq.com ya da masaüstü uygulaması.',
     '🎙️ **Sesli oda:** Soldaki 🔊 odalara tıkla, bağlan. Ekran paylaşımı da orada.',
-    '🧪 **Beta:** İlk 300 kişiye kalıcı Beta Tester rozeti. Kankanı getir: kankahq.com/beta',
   ].join('\n'));
   s.hqLayoutV1 = true; save();
+})();
+// App Store incelemesi (6 Aralık 2026): Kanka HQ'da incelemecinin gördüğü "beta" ifadeleri (kategori adı, oda konusu, nasıl-kullanılır notu) bir kez sadeleşir
+(function hqIos() {
+  const s = db.servers.find(x => x.id === 's1'); if (!s || s.hqIosV1) return; s.hqIosV1 = true;
+  for (const k of s.categories || []) if (/^\s*(?:🧪)?\s*BETA\s*$/iu.test(k.name)) k.name = '🧪 GELİŞTİRME';
+  for (const c of s.channels) if (c.topic === 'Kanka\'daki yenilikler ve beta haberleri') c.topic = 'Kanka\'daki yenilikler ve duyurular';
+  const n = s.channels.find(c => c.name === 'nasıl-kullanılır');
+  for (const m of (n && db.messages[n.id]) || []) if (typeof m.text === 'string' && m.text.includes('🧪 **Beta:**')) m.text = m.text.split('\n').filter(l => !l.startsWith('🧪 **Beta:**')).join('\n');
+  save();
 })();
 // ---------- Sunucu şablonları ----------
 const MOD = ['manageChannels', 'manageMessages', 'kick', 'timeout', 'mentionEveryone'];
