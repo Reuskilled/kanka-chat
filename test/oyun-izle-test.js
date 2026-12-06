@@ -5,14 +5,15 @@ const { oyunIzleKomut } = require('../desktop/oyun-izle.js');
 const enc = s => Buffer.from(s, 'utf16le').toString('base64');
 const form = `Add-Type -AssemblyName System.Windows.Forms
 $f = New-Object System.Windows.Forms.Form
-$f.FormBorderStyle = 'None'; $f.StartPosition = 'Manual'; $f.TopMost = $true; $f.BackColor = 'Black'
+$f.FormBorderStyle = 'None'; $f.StartPosition = 'Manual'; $f.TopMost = $false; $f.BackColor = 'Black'
 $s = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds; $f.Bounds = $s
 $f.Show(); [System.Windows.Forms.Application]::DoEvents()
 [Console]::Out.WriteLine('HWND ' + $f.Handle.ToInt64()); [Console]::Out.Flush()
 while ($true) { $c = [Console]::In.ReadLine(); if ($c -eq $null -or $c -eq 'kapat') { break }
   if ($c -eq 'kucult') { $f.WindowState = 'Minimized' }
-  if ($c -eq 'ortu') { $g = New-Object System.Windows.Forms.Form; $g.TopMost = $true; $g.StartPosition = 'Manual'; $g.Bounds = New-Object System.Drawing.Rectangle(50, 50, ($s.Width - 100), ($s.Height - 100)); $g.Show() }
-  if ($c -eq 'ac') { $g.Close(); $f.Activate() }
+  if ($c -eq 'ortu') { $o = 'Add-Type -AssemblyName System.Windows.Forms; $g = New-Object System.Windows.Forms.Form; $g.TopMost = $true; $g.StartPosition = ''Manual''; $g.Bounds = New-Object System.Drawing.Rectangle(50, 50, ' + ($s.Width - 100) + ', ' + ($s.Height - 100) + '); $g.Show(); while ($true) { [System.Windows.Forms.Application]::DoEvents(); Start-Sleep -Milliseconds 50 }'
+    $script:op = Start-Process powershell -ArgumentList '-NoProfile', '-Command', $o -PassThru; Start-Sleep -Seconds 4 }
+  if ($c -eq 'ac') { Stop-Process -Id $script:op.Id -Force; Start-Sleep -Milliseconds 500; $f.Activate() }
   if ($c -eq 'pencere') { $f.WindowState = 'Normal'; $f.FormBorderStyle = 'Sizable'; $f.TopMost = $false; $f.Bounds = New-Object System.Drawing.Rectangle(100, 100, 800, 600) }
   for ($i = 0; $i -lt 10; $i++) { [System.Windows.Forms.Application]::DoEvents(); Start-Sleep -Milliseconds 50 }
   [Console]::Out.WriteLine('OK'); [Console]::Out.Flush() }
