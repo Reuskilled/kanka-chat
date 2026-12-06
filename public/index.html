@@ -6846,6 +6846,111 @@ html.native input, html.native textarea, html.native [contenteditable], html.nat
 .ta-own{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0 4px}.ta-pick{display:flex;align-items:center;gap:8px;padding:7px 12px 7px 7px;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--ink);font:inherit;font-weight:800;font-size:13px;cursor:pointer}.ta-pick span{width:26px;height:26px;border-radius:8px;display:grid;place-items:center}.ta-pick .ic{width:15px;height:15px}.ta-pick:hover{border-color:var(--muted)}.ta-pick.on{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent)}
 .pk-sub{margin:10px 0 2px;font-size:12px;font-weight:800;color:var(--muted)}.pk-sub small{font-weight:600;opacity:.8}
 #members .label .lbl-in{display:inline-flex;align-items:center;gap:5px}#members .label .ricon{margin:0;font-size:12px;vertical-align:-1px}#members .label .ricon img{width:14px;height:14px;vertical-align:-2px}.msg .ricon img,.wname+.ricon img{width:16px;height:16px;vertical-align:-3px}
+
+  /* ================= PROFIL 3.0 (Modern Obsidian — Efekt, Çerçeve & Tema Korumalı) ================= */
+  #modal .box.pcard2 { width: min(960px, 96vw); height: min(650px, 92vh); border-radius: 22px; background: #0f1014; border: 1px solid rgba(255,255,255,.11); box-shadow: 0 32px 84px rgba(0,0,0,.72); }
+  body.light #modal .box.pcard2 { background: var(--panel); border-color: var(--line); box-shadow: 0 24px 64px rgba(0,0,0,.18); }
+  #modal .box.pcard2 .pc-close { right: 12px; top: 12px; width: 32px; height: 32px; border-radius: 9px; background: rgba(255,255,255,.05); border: 1px solid rgba(255,255,255,.08); color: var(--muted); z-index: 12; }
+  #modal .box.pcard2 .pc-close:hover { background: rgba(255,255,255,.12); color: var(--ink); }
+
+  /* Sol sütun (.pf-side): tüm video (.pfx-vid), 3D (.has-vfx3d), canvas (.has-catfx) ve 14 avatar çerçevesi katmanları korunur */
+  .pcard2 .pf { grid-template-columns: 326px 1fr; }
+  body:not(.light) .pcard2 .pf-side:not(.themed):not(.has-vfx3d) { background: #13141a; border-right: 1px solid rgba(255,255,255,.075); }
+  .pf-side:not(.has-catfx):not(.has-vfx3d) .pf-ban { position: relative; height: 136px; }
+  .pf-side:not(.has-catfx):not(.has-vfx3d):not(.themed) .pf-ban::after { content: ''; position: absolute; inset: 0; pointer-events: none; background: linear-gradient(180deg, transparent 48%, #13141a 100%); }
+  body.light .pf-side:not(.has-catfx):not(.has-vfx3d):not(.themed) .pf-ban::after { background: linear-gradient(180deg, transparent 48%, var(--card) 100%); }
+  .pf-side.themed:not(.has-catfx):not(.has-vfx3d) .pf-ban::after { content: ''; position: absolute; inset: 0; pointer-events: none; background: linear-gradient(180deg, transparent 52%, rgba(10,11,15,.46) 100%); }
+  .pf-side .pf-in { position: relative; z-index: 2; display: flex; flex-direction: column; padding: 0 22px 20px; }
+  .pf-side.themed .pf-in { background: linear-gradient(180deg, rgba(10,11,15,.44), rgba(10,11,15,.72) 45%, rgba(10,11,15,.82)); margin: 0 8px 8px; padding: 0 16px 16px; border-radius: 0 0 16px 16px; }
+  .pf-side .pf-top { margin-top: -54px; margin-bottom: 12px; overflow: visible; position: relative; z-index: 2; }
+  .pf-side .pf-badges { padding: 5px 8px; border-radius: 10px; background: rgba(15,16,22,.56); border: 1px solid rgba(255,255,255,.09); backdrop-filter: blur(8px); }
+  .pf-side .pf-dn { font-size: 24px; letter-spacing: -.02em; }
+  .pf-side .pf-un { color: var(--muted); font-size: 13.5px; font-weight: 600; }
+  .pf-side .pf-bubble { margin-top: 12px; padding: 9px 12px; border-radius: 11px; background: rgba(255,255,255,.048); border: 1px solid rgba(255,255,255,.08); font-size: 13.5px; color: var(--ink); line-height: 1.4; }
+  body.light .pf-side .pf-bubble { background: rgba(0,0,0,.04); border-color: var(--line); }
+
+  /* Aksiyon butonları: modern neon-lime birincil + tek satır sıfır kırılma */
+  .pf-actslot { display: flex; gap: 7px; margin-top: 14px; align-items: stretch; }
+  .pf-actslot > * { flex: 1 1 0; min-width: 0; height: 39px; padding: 0 11px; border-radius: 11px; font-size: 13px; font-weight: 800; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; display: inline-flex; align-items: center; justify-content: center; gap: 6px; margin: 0; }
+  .pf-actslot .btnp, .vpop .btnp { background: var(--accent); color: var(--on-accent, #090a0d); box-shadow: 0 6px 20px rgba(212,255,0,.18); }
+  .pf-actslot .btnp:hover, .vpop .btnp:hover { filter: brightness(1.06); transform: translateY(-1px); box-shadow: 0 10px 24px rgba(212,255,0,.28); }
+  .pf-actslot .btnp .ic, .vpop .btnp .ic { width: 15px; height: 15px; flex-shrink: 0; }
+  .pf-actslot #pf-fr, .pf-actslot .btns2 { background: rgba(255,255,255,.065); border: 1px solid rgba(255,255,255,.11); color: var(--ink); border-radius: 11px; font-weight: 700; }
+  .pf-actslot #pf-fr:hover, .pf-actslot .btns2:hover { background: rgba(255,255,255,.12); border-color: rgba(255,255,255,.18); }
+  body.light .pf-actslot #pf-fr, body.light .pf-actslot .btns2 { background: var(--hover); border-color: var(--line); }
+  .pf-actslot #pf-fr .ic, .pf-actslot .btns2 .ic { width: 15px; height: 15px; flex-shrink: 0; }
+  .pf-actslot .pf-more { flex: 0 0 39px; padding: 0; }
+
+  /* Sol kolon üyelik kartı & roller */
+  .pf-side .pf-meta { margin-top: 16px; padding: 12px 14px; border-radius: 13px; background: rgba(255,255,255,.035); border: 1px solid rgba(255,255,255,.075); gap: 8px; }
+  body.light .pf-side .pf-meta { background: rgba(0,0,0,.025); border-color: var(--line); }
+  .pf-side .pf-meta div { font-size: 12.5px; }
+  .pf-side .pf-meta span { font-weight: 600; }
+  .pf-side .pf-roles { margin-top: 16px; }
+  .pf-side .pf-roles h5 { font-size: 10.5px; letter-spacing: .08em; }
+  .pf-side .pf-roles span { padding: 4px 9px; border-radius: 8px; background: rgba(255,255,255,.045); border: 1px solid rgba(255,255,255,.08); font-size: 12px; font-weight: 700; }
+  .pf-side .pf-roles span i { width: 8px; height: 8px; }
+  .vpop .vp-bio { color: var(--ink); opacity: .88; }
+
+  /* Sağ sütun (.pf-main): tek satır keskin sekme çubuğu (Ayarlar > Profilim 3'lü grid'ini etkilemez!) */
+  .pcard2 .pf-main .pf-tabs { display: flex; align-items: center; gap: 4px; height: 54px; margin: 0; padding: 0 56px 0 24px; border: 0; border-bottom: 1px solid rgba(255,255,255,.075); border-radius: 0; background: transparent; overflow-x: auto; scrollbar-width: none; flex-shrink: 0; }
+  body.light .pcard2 .pf-main .pf-tabs { border-bottom-color: var(--line); }
+  .pcard2 .pf-main .pf-tabs::-webkit-scrollbar { display: none; }
+  .pcard2 .pf-main .pf-tabs button { position: relative; flex: 0 0 auto; height: 34px; padding: 0 11px; border-radius: 8px; border: 0; background: transparent; box-shadow: none; font-size: 13px; font-weight: 700; color: var(--muted); gap: 6px; white-space: nowrap; }
+  .pcard2 .pf-main .pf-tabs button:hover { color: var(--ink); background: rgba(255,255,255,.045); }
+  .pcard2 .pf-main .pf-tabs button.on { color: var(--ink); background: rgba(255,255,255,.065); border-color: transparent; box-shadow: none; }
+  body.light .pcard2 .pf-main .pf-tabs button.on { background: var(--hover); }
+  .pcard2 .pf-main .pf-tabs button.on::after { content: ''; position: absolute; left: 10px; right: 10px; bottom: -10px; height: 2.5px; border-radius: 3px 3px 0 0; background: var(--accent); }
+  .pcard2 .pf-main .pf-tabs .pf-tcnt { font-size: 10.5px; font-weight: 800; padding: 1px 6px; border-radius: 99px; background: rgba(255,255,255,.08); color: var(--muted); border: 0; }
+  .pcard2 .pf-main .pf-tabs button.on .pf-tcnt { background: rgba(212,255,0,.16); color: var(--accent); }
+
+  /* Sağ gövde (.pf-body): ferah obsidyen kartlar */
+  .pcard2 .pf-body { padding: 18px 24px 24px; gap: 16px; }
+  .pcard2 .pf-body h5 { font-size: 10.5px; letter-spacing: .08em; margin-bottom: 8px; }
+  body:not(.light) .pcard2 .pf-bio:not(.empty) { padding: 12px 15px; border-radius: 13px; background: #17181f; border: 1px solid rgba(255,255,255,.075); color: #dde0ea; font-size: 14px; line-height: 1.55; }
+  body.light .pcard2 .pf-bio:not(.empty) { padding: 12px 15px; border-radius: 13px; background: var(--card); border: 1px solid var(--line); color: var(--ink); font-size: 14px; }
+  .pcard2 .pf-empty .ic { color: var(--muted); opacity: .7; }
+
+  /* Akıllı Uyum Şeridi: %0 iken tek satır kompakt, >%0 iken temiz obsidyen cam */
+  body:not(.light) .pcard2 .cp { background: #17181f; border: 1px solid rgba(255,255,255,.075); border-radius: 14px; padding: 13px 15px; margin-bottom: 0; }
+  .pcard2 .cp.cp-zero { padding: 10px 14px; border-radius: 13px; }
+  .pcard2 .cp.cp-zero .cp-head { margin-bottom: 0; gap: 11px; }
+  .pcard2 .cp.cp-zero .cp-pct { width: 32px; height: 32px; background: rgba(255,255,255,.12); }
+  .pcard2 .cp.cp-zero .cp-pct::before { inset: 3px; background: #17181f; }
+  body.light .pcard2 .cp.cp-zero .cp-pct::before { background: var(--card); }
+  .pcard2 .cp.cp-zero .cp-pct b { font-size: 10.5px !important; color: var(--muted); }
+  .pcard2 .cp.cp-zero .cp-head > div:last-child { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; }
+  .pcard2 .cp.cp-zero .cp-head b { font-size: 13px; }
+  .pcard2 .cp.cp-zero .cp-head small { font-size: 12px; }
+
+  /* Birleşik Seviye + İstatistik Paneli */
+  .pcard2 .pf-grid { grid-template-columns: 1.25fr 1fr; gap: 0; border-radius: 15px; background: #17181f; border: 1px solid rgba(255,255,255,.075); overflow: hidden; }
+  body.light .pcard2 .pf-grid { background: var(--card); border-color: var(--line); }
+  .pcard2 .pf-lvl, .pcard2 .pf-stats { background: transparent; border: 0; border-radius: 0; padding: 15px 18px; }
+  .pcard2 .pf-lvl { border-right: 1px solid rgba(255,255,255,.075); }
+  body.light .pcard2 .pf-lvl { border-right-color: var(--line); }
+  .pcard2 .pf-lvl .pl-h { margin-bottom: 10px; }
+  .pcard2 .pf-lvl .pl-h b { font-size: 17px; }
+  .pcard2 .pf-lvl .streak { font-size: 11px; padding: 3px 9px; border-radius: 99px; background: rgba(245,158,11,.13); border: 1px solid rgba(245,158,11,.32); color: #fbbf24; }
+  .pcard2 .pf-lvl .xpbar { height: 6px; margin-top: 6px; background: rgba(255,255,255,.08); }
+  .pcard2 .pf-lvl small { margin-top: 8px; font-size: 12px; }
+  .pcard2 .pf-stats b { font-size: 21px; }
+  .pcard2 .pf-stats span { font-size: 11.5px; font-weight: 600; }
+
+  /* Başarımlar & Rozetler: sade nötr 1px obsidyen kartlar */
+  body:not(.light) .pcard2 .acard, body:not(.light) .pcard2 .mcard, body:not(.light) .pcard2 .psoc, body:not(.light) .pcard2 .pf-list button { background: #17181f; border-color: rgba(255,255,255,.075); }
+  .pcard2 .acard { padding: 10px 13px; border-radius: 13px; transition: border-color .14s; }
+  .pcard2 .acard.got { border-color: rgba(255,255,255,.09); }
+  .pcard2 .acard.got:hover { border-color: color-mix(in srgb, var(--tc) 42%, rgba(255,255,255,.15)); }
+  .pcard2 .pf-list button:hover { border-color: rgba(212,255,0,.38); }
+  @media (max-width: 760px), (pointer: coarse) and (max-height: 520px), (pointer: coarse) and (max-width: 900px) {
+    .pcard2 .pf { grid-template-columns: 1fr; }
+    .pcard2 .pf-main .pf-tabs { height: 48px; padding: 0 14px; }
+    .pcard2 .pf-main .pf-tabs button.on::after { bottom: -7px; }
+    .pcard2 .pf-grid { grid-template-columns: 1fr; }
+    .pcard2 .pf-lvl { border-right: 0; border-bottom: 1px solid rgba(255,255,255,.075); }
+    .pcard2 .pf-body { padding: 16px; }
+  }
 </style>
 </head>
 <body>
@@ -11554,6 +11659,9 @@ function compatHTML(c) {
   if (!c) return '';
   const bar = (t, v, icn) => v == null ? '' : `<div class="cp-row"><span>${ic(icn)}${t}</span><i><b style="width:${v}%"></b></i><em>%${v}</em></div>`;
   const chips = [...(c.sanatci || []).map(x => `<span>${ic('music')}${esc(x)}</span>`), ...(c.oyunlar || []).map(x => `<span>${ic('gamepad')}${esc(x)}</span>`), ...(c.arena || []).map(x => `<span>${ic('trophy')}${esc(x)}</span>`)].slice(0, 7);
+  if (!c.uyum && !chips.length) {
+    return `<div class="cp cp-zero"><div class="cp-head"><div class="cp-pct" style="--p:0"><b>%0</b></div><div><b>Uyumunuz %0</b><small>${esc(c.neden || 'Dinlediğiniz müziklere ve oynadığınız oyunlara göre artar')}</small></div></div></div>`;
+  }
   return `<div class="cp"><div class="cp-head"><div class="cp-pct" style="--p:${c.uyum}"><b>%${c.uyum}</b></div><div><b>${c.muzik != null ? `Müzik uyumunuz %${c.muzik}` : `Uyumunuz %${c.uyum}`}</b><small>${esc(c.neden || 'Dinlediğiniz müziklere ve oynadığınız oyunlara göre')}</small></div></div>
     ${bar('Müzik', c.muzik, 'music')}${bar('Oyunlar', c.oyun, 'gamepad')}${bar('Arena', c.arenaUyum, 'trophy')}${chips.length ? `<div class="cp-chips">${chips.join('')}</div>` : ''}</div>`;
 }
@@ -15329,13 +15437,13 @@ function showProfile(n, tab = 'about') {
   let mut = null, cmp = null, bp = null; const isBot = !!u.bot;
   if (isBot) socket.emit('botProfile', n, x => { bp = x?.ok ? x : { komutlar: [], sunucu: 0, kisi: 0 }; if (bp.dmIzin === false) $('#pf-dm')?.remove(); if (profileOpen === n && $('#pf-tabs')) draw(); });
   if (!me && !isBot) socket.emit('compat', n, x => { if (!x || profileOpen !== n || !$('#pf-tabs')) return; cmp = x; if (tab === 'about') draw(); });
-  const tabs = () => isBot ? [['about', 'Hakkında'], ['cmds', `Komutlar${bp?.komutlar ? ` · ${bp.komutlar.length}` : ''}`], ['servers', `Ortak sunucular${mut ? ` · ${mut.servers.length}` : ''}`]] : [['about', 'Hakkında'], ['act', 'Aktivite'], ...(me ? [] : [['servers', `Ortak sunucular${mut ? ` · ${mut.servers.length}` : ''}`], ['friends', `Ortak arkadaşlar${mut ? ` · ${mut.friends.length}` : ''}`]])];
+  const tabs = () => isBot ? [['about', 'Hakkında'], ['cmds', 'Komutlar', bp?.komutlar?.length], ['servers', 'Ortak sunucular', mut?.servers?.length]] : [['about', 'Hakkında'], ['act', 'Aktivite'], ...(me ? [] : [['servers', 'Ortak sunucular', mut?.servers?.length], ['friends', 'Ortak arkadaşlar', mut?.friends?.length]])];
   modal(`<button class="pc-close" id="mx" aria-label="Kapat">${ic('x')}</button><div class="pf">${profSideHTML(n, u, { srv })}<div class="pf-main"><nav class="pf-tabs" id="pf-tabs"></nav><div class="pf-body" id="pf-body"></div></div></div>`, 'pcard2');
   mountProfileEffect($('.pf .pf-side'), u.effect); playIntro($('.pf'), u.intro, u);
   $('.pf-actslot').innerHTML = isBot ? `<button class="btnp bpf-add" data-botadd="${esc(u.bot.app)}">${ic('plus')} Sunucuna ekle</button><button class="btns2" id="pf-dm">${ic('chat')} Mesaj</button><button class="btns2 pf-more" id="pf-more" aria-label="Daha fazla">${ic('more')}</button>` : me ? `<button class="btnp" id="pf-set">${ic('edit')} Profili düzenle</button>`
     : `<button class="btnp" id="pf-dm">${ic('chat')} Mesaj</button>${friendBtn(n)}<button class="btns2 pf-more" id="pf-more" aria-label="Daha fazla">${ic('more')}</button>`;
   const draw = () => {
-    $('#pf-tabs').innerHTML = tabs().map(([k, t]) => `<button class="${k === tab ? 'on' : ''}" data-pt="${k}">${t}</button>`).join('');
+    $('#pf-tabs').innerHTML = tabs().map(([k, t, cnt]) => `<button class="${k === tab ? 'on' : ''}" data-pt="${k}">${t}${cnt != null ? `<span class="pf-tcnt">${cnt}</span>` : ''}</button>`).join('');
     $('#pf-tabs').querySelectorAll('[data-pt]').forEach(b => b.onclick = () => { tab = b.dataset.pt; draw(); });
     const B = $('#pf-body');
     if (tab === 'about' && isBot) B.innerHTML = botAboutHTML(n, u, bp);
