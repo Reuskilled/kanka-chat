@@ -7102,7 +7102,7 @@ html.native input, html.native textarea, html.native [contenteditable], html.nat
   .vdinle-tx small { font-size: 10.5px; font-weight: 600; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; line-height: 1.2; }
   body.ui2 .lcard.has-yt:not(.me) { background: linear-gradient(135deg, rgba(255,45,70,.14), rgba(255,45,70,.04)); border-color: rgba(255,45,70,.32); }
   body.ui2 .lcard.has-yt:not(.me):hover { border-color: rgba(255,45,70,.56); }
-  body.ui2 .lcard .ltag.yt { background: #ff2d46; color: #fff; }
+  body.ui2 .lcard .ltag.ltag-yt { display: inline-flex; align-items: center; gap: 4px; background: #ff2d46; color: #fff; padding: 2px 7px; border-radius: 6px; font-size: 10px; font-weight: 900; letter-spacing: .04em; line-height: 1.3; }
   @media (prefers-reduced-motion: reduce) { .vyt-eq i, .vyt-meq i { animation: none; } }
 </style>
 </head>
@@ -9281,7 +9281,7 @@ function liveNowHTML(s, seen = () => true) {
     const who = S.voice[c.id], live = (S.live?.[c.id] || []).length, yt = S.dinle?.[c.id], hasYt = !!(yt && yt.vid), mine = myVoice === c.id;
     const names = who.map(n => n === S.me ? 'Sen' : dn(n)), txt = live ? `${esc(dn(S.live[c.id][0]))} yayında` : hasYt ? `${esc(yt.t)}` : names.slice(0, 3).join(', ') + (who.length > 3 ? ` +${who.length - 3}` : '');
     const gm = arGameOf(c.id);
-    return `<button type="button" class="lcard ${mine ? 'me' : ''} ${hasYt ? 'has-yt' : ''}" data-golive="${c.id}"><span class="lt">${gm ? `<span class="lgame" title="${esc(gm.t)}">${gm.e}</span>` : ic('volume')}<span class="nm">${esc(c.name)}</span>${live ? '<span class="ltag">● CANLI</span>' : hasYt ? `<span class="ltag yt">${yt.paused ? '❚❚' : '▶'} YOUTUBE</span>` : ''}<em class="vtm" data-vt="${c.id}">${voiceSince[c.id] ? vDur(Date.now() - voiceSince[c.id]) : ''}</em></span>
+    return `<button type="button" class="lcard ${mine ? 'me' : ''} ${hasYt ? 'has-yt' : ''}" data-golive="${c.id}"><span class="lt">${gm ? `<span class="lgame" title="${esc(gm.t)}">${gm.e}</span>` : ic('volume')}<span class="nm">${esc(c.name)}</span>${live ? '<span class="ltag">● CANLI</span>' : hasYt ? `<span class="ltag ltag-yt">${yt.paused ? '❚❚' : '▶'} YOUTUBE</span>` : ''}<em class="vtm" data-vt="${c.id}">${voiceSince[c.id] ? vDur(Date.now() - voiceSince[c.id]) : ''}</em></span>
       <span class="who">${who.slice(0, 5).map(n => av(n).replace('class="av', `class="av${speaking.has(n) ? ' spk' : ''}`)).join('')}<em>${txt}</em></span></button>`;
   }).join('')}</div>`;
 }
