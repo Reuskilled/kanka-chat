@@ -16114,12 +16114,15 @@ async function joinVoiceNow0(chId, keep = null) {
       if (!prev && !hadMic && !myVoice) { localStream?.getTracks().forEach(t => t.stop()); localStream = null; stopMic(); }
       return resolve(false);
     }
+    // Odadan odaya geçerken (kendin, bir yetkili taşıdığında ya da AFK odasına) mikrofon ve kulaklık nasılsa öyle kalır (Discord gibi).
+    // Eskiden her geçişte mikrofon açılıyordu: mikrofonu kapalı biri taşınınca konuştukları odaya duyuluyordu.
+    const kept = keep || (prev ? { muted, deaf, deafWasMuted } : null);
     if (prev) { // sunucu eski odadan çıkardı; burada da eski bağlantıları kapat
       if (KCALL && prev.startsWith('call:')) KCALL.end({ chId: prev.slice(5) });
       srvMutedNow = false; cleanupVoice(); bgRaw = false;
     }
     myVoice = chId; myVoiceAt = Date.now(); tickVoiceTimes();
-    if (keep) { muted = keep.muted || keep.deaf; deaf = keep.deaf; deafWasMuted = keep.deafWasMuted; applyDeaf(); } else muted = false;
+    if (kept) { muted = kept.muted || kept.deaf; deaf = kept.deaf; deafWasMuted = kept.deafWasMuted; applyDeaf(); } else muted = false;
     if (r.stage) stageSt[chId] = r.stage;
     { const f = vch(); if (f?.c.type === 'stage' && f.c.canManage && !r.stage?.speakers?.includes(S.me)) socket.emit('stageSpeaker', { name: S.me, on: true }, () => {});
       if (f && !canSpeakNow()) toast(f.c.type === 'stage' ? '🎧 Sahnede dinleyicisin. Konuşmak için ✋ el kaldır.' : '🎧 Bu odada sadece dinleyebilirsin'); }
@@ -21155,7 +21158,6 @@ function chDnD(root, s, rerender) {
 
 // Sesli oda üyesini başka sesli odaya taşıma: fareyle sürükle, dokunmatikte basılı tut
 let vDndOn = false;
-const vRank = (s, n) => s.owner === n ? 1e9 : Math.max(s.roles?.[n] === 'mod' ? 500 : 0, ...((s.memberRoles?.[n] || []).map(rid => { const i = (s.customRoles || []).findIndex(r => r.id === rid); return i < 0 ? 0 : 1000 - i; })));
 function voiceDnDStart(e) {
   if (vDndOn || dndOn || S.view !== 'server') return;
   const sl = e.currentTarget, s = S.server;
@@ -21163,8 +21165,7 @@ function voiceDnDStart(e) {
   if (!s || !src || !sl.contains(src) || e.target.closest('.livebadge, button') || (e.pointerType === 'mouse' && e.button !== 0)) return;
   if (!perm(s, 'voiceMove')) return;
   const name = src.dataset.vu, from = src.dataset.ch;
-  if (!name || !from || name === S.me || name === s.owner) return;
-  if (!(s.owner === S.me || vRank(s, S.me) > vRank(s, name))) return;
+  if (!name || !from || name === S.me || name === s.owner) return; // taşıma rol sırasına bakmaz (Discord gibi), sahip hariç
   const sx = e.clientX, sy = e.clientY, touch = e.pointerType !== 'mouse';
   let started = false, ghost = null, target = null, last = e, holdT = null, raf = 0, offX = 0, offY = 0;
   const chOf = id => s.channels.find(c => c.id === id);

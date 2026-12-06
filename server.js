@@ -5574,7 +5574,9 @@ function addChannel(s, by, { name, type, cat, priv, topic } = {}) {
 function voiceModDo(s, me, name, action, to) { // kullanıcı arayüzü ve Bot API aynı kuralları kullanır
   const need = action === 'mute' || action === 'unmute' ? 'voiceMute' : 'voiceMove';
   if (!can(s, me, need)) return ({ error: need === 'voiceMute' ? 'Seste susturma yetkin yok' : 'Seste taşıma yetkin yok' });
-  if (name !== me && (name === s.owner || !outranks(s, me, name))) return ({ error: 'Bu kişiye bunu yapamazsın' });
+  // Seste taşıma, sesten çıkarma ve seste susturma Discord'daki gibi rol sırasına bakmaz (izin yeter); sunucu sahibine yapılamaz.
+  // Yeni açılan "Yönetici" rolü listede üyelerin rolünün altında kaldığında yöneticiler kimseyi taşıyamıyordu.
+  if (name !== me && name === s.owner) return ({ error: 'Sunucu sahibine bunu yapamazsın' });
   const chIds = s.channels.filter(c => voiceLike(c.type)).map(c => c.id);
   const cur = chIds.find(ch => [...(voice.get(ch)?.values() || [])].includes(name));
   if (!cur) return ({ error: 'Bu kişi şu an bu sunucuda seste değil' });
