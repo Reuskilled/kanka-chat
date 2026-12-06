@@ -315,6 +315,7 @@
   .vtm { margin-left: auto; font-style: normal; font-size: 11px; font-weight: 800; color: #3fcf8e; font-variant-numeric: tabular-nums; padding: 1px 6px; border-radius: 6px; background: rgba(63,207,142,.12); flex-shrink: 0; }
   .vtm:empty { display: none; } #side-list .vtm + .vlim { margin-left: 6px; }
   .srv.rdm { padding: 0; border: none; background: none; overflow: visible; animation: popIn .25s var(--ease-out); }
+  .srv.rdm.shown, .srv.rcall.shown { animation: none; }
   .srv.rdm .av { width: 48px; height: 48px; font-size: 18px; border-radius: 50%; }
   body.ui2 .srv.rdm .av { width: 52px; height: 52px; }
   .srv.rdm .rdm-g { width: 48px; height: 48px; border-radius: 50%; background: var(--accent); color: #fff; display: grid; place-items: center; }
@@ -5372,9 +5373,10 @@ body.has-tb.has-eb #toasts,body.has-tb.has-eb #updbar{top:86px}
         bunlar SVG / arka plan / filtre animasyonu olduğu için her karede işlemcide yeniden çiziliyordu. Profil kartlarında her zaman oynar. */
   body.calm *, body.calm *::before, body.calm *::after { animation-play-state: paused !important; }
   /* Giriş animasyonları (opacity 0'dan başlayanlar) duraklatılırsa öğe görünmez kalır: pencere odakta değilken
-     (oyun yan monitörde) gelen mesajlar tıklanana kadar görünmüyordu. Bunlar animasyonsuz, direkt görünsün. */
+     (oyun yan monitörde) gelen mesajlar tıklanana kadar görünmüyordu. Bunlar kısa, duraklatılmadan biter.
+     (animation: none yapmak olmaz: pencereye dönünce animasyon baştan oynuyordu.) */
   body.calm :is(.row.new, .row.new .reacts button, .sys, .daily, .toast, .srv.rdm, .srv.rcall, #dmcall .dc-p .av, .pop, .pop.emo button, #replybar, #menu, #suggest, .lb-row, .estate, .fr, .pf-body section, #auth-body > *),
-  body:has(.vpop.sheet) #messages :is(.row.new, .row.new .reacts button, .sys, .daily) { animation: none !important; }
+  body:has(.vpop.sheet) #messages :is(.row.new, .row.new .reacts button, .sys, .daily) { animation-play-state: running !important; }
   :is(#members, #messages, #side-list, #rail, #stage, #thread) :is(.kb-spin, .kb-spin-slow, .kb-radar, .kb-pulse, .kb-sway-l, .kb-sway-r, .kb-float1, .kb-float2, .kb-flow, .kb-twinkle1, .kb-twinkle2, .kb-blink, .kb-brk-l, .kb-brk-r, .kb-orb, .dn-st) { animation-play-state: paused; }
   :is(#members .mem, #messages .row, #side-list .room, #rail .srv, #stage .tile, #thread .row):hover :is(.kb-spin, .kb-spin-slow, .kb-radar, .kb-pulse, .kb-sway-l, .kb-sway-r, .kb-float1, .kb-float2, .kb-flow, .kb-twinkle1, .kb-twinkle2, .kb-blink, .kb-brk-l, .kb-brk-r, .kb-orb, .dn-st) { animation-play-state: running; }
   body.lowfx *, body.lowfx *::before, body.lowfx *::after { animation-duration: 0s !important; animation-iteration-count: 1 !important; transition-duration: 0s !important; }
@@ -7130,6 +7132,7 @@ const stOf = n => n === S.me ? (S.myStatus === 'invisible' ? 'invisible' : (S.st
 const isMob = n => S.online?.has(n) && S.dev?.get(n) === 'm';
 const stLabel = n => STATUS[stOf(n)][0] + (isMob(n) ? ' · telefonda' : '');
 const avFr = n => { const f = S.users[n]?.frame; return f && f !== 'none' ? f : ''; };
+const avPlain = n => `<div class="av" style="background:${userColor(n)}">${avInner(n)}</div>`; // çerçevesiz (sol şerit)
 const av = (n, on) => { const fr = avFr(n); return `<div class="av${fr ? ' has-fr fr-' + esc(fr) : ''}${on ? ' on-dot st-' + stOf(n) + (isMob(n) ? ' mob' : '') : ''}" style="background:${userColor(n)}">${avInner(n)}${fr ? '<i class="av-fr" aria-hidden="true"></i>' : ''}</div>`; };
 const STATUS = { online: ['Çevrimiçi', '#23a55a'], idle: ['Boşta', '#f0b232'], dnd: ['Rahatsız etmeyin', '#f23f43'], invisible: ['Görünmez', '#80848e'] };
 const isDnd = () => S.myStatus === 'dnd';
@@ -8294,11 +8297,14 @@ function muteServerFor(sid, ms) {
 setInterval(() => { const mu = muteUntil(), now = Date.now(); let ch = false; for (const [k, v] of Object.entries(mu)) if (v <= now) { delete mu[k]; mutedServers.delete(k); ch = true; } if (ch) { store.set('kanka-muteuntil', JSON.stringify(mu)); saveMuted(); renderRail(); } }, 30e3);
 // Biri özel mesaj atınca sol çubukta, ana sayfanın altında profili çıkar (okuyunca kaybolur)
 const dmCnt = {};
+// Sol şerit her güncellemede baştan çiziliyor; DM/arama simgesinin açılış animasyonu sadece ilk görünüşte oynasın
+const railShown = new Set(); let railShownT = 0;
+const railAnim = k => { const had = railShown.has(k); railShown.add(k); clearTimeout(railShownT); railShownT = setTimeout(() => { for (const x of railShown) if (!$('#rail')?.querySelector(`[data-ra="${x}"]`)) railShown.delete(x); }, 1000); return (had ? ' shown' : '') + `" data-ra="${k}`; };
 function railDMs() {
   for (const k of Object.keys(dmCnt)) if (!S.unread.has(k)) delete dmCnt[k];
   const list = (S.dms || []).filter(d => S.unread.has(d.id) && d.id !== S.channel?.id).sort((a, b) => (b.last || 0) - (a.last || 0)).slice(0, 5);
   return list.map(d => { const n = dmCnt[d.id] || 1, name = d.group ? groupName(d) : dn(d.with);
-    return `<button class="srv rdm" data-dmo="${esc(d.id)}" data-w="${esc(d.with || '')}" aria-label="${esc(name)}: okunmamış mesaj">${d.group ? `<span class="rdm-g">${ic('users')}</span>` : av(d.with)}<span class="mcnt">${n > 9 ? '9+' : n}</span></button>`; }).join('');
+    return `<button class="srv rdm${railAnim('d' + d.id)}" data-dmo="${esc(d.id)}" data-w="${esc(d.with || '')}" aria-label="${esc(name)}: okunmamış mesaj">${d.group ? `<span class="rdm-g">${ic('users')}</span>` : avPlain(d.with)}<span class="mcnt">${n > 9 ? '9+' : n}</span></button>`; }).join('');
 }
 document.addEventListener('click', e => { const b = e.target.closest('[data-dmo]'); if (!b) return; delete dmCnt[b.dataset.dmo]; if (alreadyIn(b.dataset.dmo)) return; openChat(b.dataset.dmo, b.dataset.w || undefined); });
 // Ana sayfanın altında süren özel aramalar: kimle konuştuğunun pp'si, tıklayınca sohbeti aç
@@ -8310,7 +8316,7 @@ function railCalls() {
     const d = (S.dms || []).find(x => x.id === id), group = id.startsWith('g:') || !!d?.group;
     const other = group ? '' : (d?.with || id.slice(3).split('|').find(n => n !== S.me) || '');
     const name = group ? (d ? groupName(d) : 'Grup araması') : other, live = id === mine;
-    return `<button class="srv rcall ${live ? 'live' : ''}" data-callchat="${esc(id)}" data-cw="${esc(other)}" title="${live ? 'Bu aramadasın' : `${esc(name)} aramasında`} · ${who.length} kişi" aria-label="${esc(name)} araması">${group ? `<span class="rcal-g">${ic('users')}</span>` : av(other)}<span class="rphone">${ic('phoneCall')}</span></button>`;
+    return `<button class="srv rcall ${live ? 'live' : ''}${railAnim('c' + id)}" data-callchat="${esc(id)}" data-cw="${esc(other)}" title="${live ? 'Bu aramadasın' : `${esc(name)} aramasında`} · ${who.length} kişi" aria-label="${esc(name)} araması">${group ? `<span class="rcal-g">${ic('users')}</span>` : avPlain(other)}<span class="rphone">${ic('phoneCall')}</span></button>`;
   }).join('');
 }
 document.addEventListener('click', e => { const b = e.target.closest('[data-callchat]'); if (!b) return; openChat(b.dataset.callchat, b.dataset.cw || undefined); });
@@ -13418,7 +13424,7 @@ socket.on('message', viaE2E(({ channelId, msg }) => {
     box.querySelectorAll(`.calllog[data-callstate="start"][data-callby="${CSS.escape(msg.call?.by || '')}"]`).forEach(x => x.remove());
     if (ringing?.chatId === channelId) stopRing();
   }
-  box.querySelector(`.row[data-id="${msg.id}"]`)?.classList.add('new');
+  { const nr = box.querySelector(`.row[data-id="${msg.id}"]`); if (nr) { nr.classList.add('new'); setTimeout(() => nr.classList.remove('new'), 700); } }
   if (atBottom || msg.author === S.me || msg.ephemeral) box.scrollTop = box.scrollHeight;
   else if (msg.author) showJumpNew();
 }));
