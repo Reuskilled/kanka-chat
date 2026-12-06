@@ -23,7 +23,7 @@ html,body{width:1080px;height:1920px;overflow:hidden;background:#07070a;font-fam
 /* 2) rozet */
 #bd{background:radial-gradient(900px 900px at 50% 40%,#2a0d14 0%,#07070a 70%)}
 #badge{position:absolute;left:50%;top:330px;width:700px;margin-left:-350px;text-align:center}
-#badge .m{width:380px;height:380px;margin:0 auto;border-radius:50%;display:grid;place-items:center;font-size:210px;background:radial-gradient(circle at 35% 30%,#7ef0b5,#1f8a5a 60%,#0c4a30);box-shadow:0 0 0 14px #0a2a1c,0 0 0 22px #3fd08b55,0 0 160px #3fd08b55,0 40px 80px #000a}
+#badge .m{display:block;width:460px;height:460px;margin:-40px auto -30px;filter:drop-shadow(0 0 60px #818cf888) drop-shadow(0 30px 50px #000a)}
 #badge b{display:block;margin-top:40px;font:900 90px 'Inter Display';letter-spacing:-2px}
 #bar{margin:34px auto 0;width:640px;height:40px;border-radius:999px;background:#ffffff14;overflow:hidden}
 #bar i{display:block;height:100%;border-radius:999px;background:linear-gradient(90deg,#D4FF00,#ff3b5c)}
@@ -42,7 +42,7 @@ html,body{width:1080px;height:1920px;overflow:hidden;background:#07070a;font-fam
 #nx{background:radial-gradient(900px 900px at 50% 40%,#1b2410 0%,#07070a 70%)}
 #nxh{position:absolute;left:0;right:0;top:250px;text-align:center;font:900 80px 'Inter Display';color:#a1a1aa}
 #nxb{position:absolute;left:50%;top:420px;width:760px;margin-left:-380px;text-align:center}
-#nxb .m{width:360px;height:360px;margin:0 auto;border-radius:50%;display:grid;place-items:center;font-size:190px;background:radial-gradient(circle at 35% 30%,#ffe59a,#d39a12 60%,#6b4a05);box-shadow:0 0 0 14px #2a1f05,0 0 0 22px #ffcf4055,0 0 160px #ffcf4066,0 40px 80px #000a}
+#nxb .m{display:block;width:440px;height:440px;margin:-30px auto -20px;filter:drop-shadow(0 0 60px #4ade8088) drop-shadow(0 30px 50px #000a)}
 #nxb b{display:block;margin-top:40px;font:900 96px 'Inter Display';letter-spacing:-2px}
 #nxb small{display:block;margin-top:12px;font:800 44px/1.25 'Inter';color:#d4d4d8}
 /* 6) çağrı */
@@ -55,10 +55,10 @@ html,body{width:1080px;height:1920px;overflow:hidden;background:#07070a;font-fam
 </style></head><body>
 <div id="hk" class="L"><div id="nt"><img src="k/logo.png"><div><b>Kanka HQ</b><span>🎉 Yeni üye katıldı · <b style="display:inline;color:#D4FF00">300. kanka</b></span></div><small>şimdi</small></div>
   <div class="big" id="b1">SON</div><div class="big" id="b3">ROZET</div><div class="big" id="b2">GİTTİ.</div><canvas class="gl" id="gl" width="1080" height="1920"></canvas></div>
-<div id="bd" class="L"><div id="badge"><div class="m emo">🧪</div><b>Beta Tester</b><div id="bar"><i></i></div><div id="cnt">0 / 300</div></div><div id="stamp">KONTENJAN DOLDU</div></div>
+<div id="bd" class="L"><div id="badge"><img class="m" src="k/rozet-beta.png"><b>Beta Tester</b><div id="bar"><i></i></div><div id="cnt">0 / 300</div></div><div id="stamp">KONTENJAN DOLDU</div></div>
 <div id="qq" class="L"><div>Peki ne<br>kaçırdın? <span class="emo">👀</span></div></div>
 <div id="mt" class="L"><div id="lab"><b></b></div><div id="scr"><img id="im"></div></div>
-<div id="nx" class="L"><div id="nxh">Sıradaki rozet:</div><div id="nxb"><div class="m emo">📱</div><b>Cep Öncüsü</b><small>Telefon uygulamasını mağazaya<br>çıkmadan deneyenlere</small></div></div>
+<div id="nx" class="L"><div id="nxh">Sıradaki rozet:</div><div id="nxb"><img class="m" src="k/rozet-mobil.png"><b>Cep Öncüsü</b><small>Telefon uygulamasını mağazaya<br>çıkmadan deneyenlere</small></div></div>
 <div id="cta" class="L"><img src="k/logo.png"><div class="h">301. kanka<br><em>sen ol.</em></div><div id="url">kankahq.com</div><div class="s">Sohbet, ses ve oyun · ücretsiz</div></div>
 <div id="cap"></div><div id="fl"></div>
 <script>
@@ -82,7 +82,8 @@ const CAP=[[[' ',0]],[['!Bir',BD+1.5],['!daha',BD+1.65],['!kimse',BD+1.8],['alam
  [['Bu',NX+.7],['sefer',NX+.85],['!kaçırma.',NX+1.05]],[[' ',CT]]];
 const CAPY=t=>t<QQ?1650:t<NX?1620:1560;
 function capAt(t){let ci=-1;for(let k=0;k<CAP.length;k++)if(t>=CAP[k][0][1])ci=k;const c=$('cap');
-  if(ci<0||(t>=MT&&t<NX&&(t-MT)%SD<.2)){c.innerHTML='';return}const g=CAP[ci]; // ekran geçişinde eski yazı yeni ekranda kalmasınc.style.top=CAPY(t)+'px';
+  // ekran geçişinde eski yazı yeni ekranda kalmasın
+  if(ci<0||(t>=MT&&t<NX&&(t-MT)%SD<.2)){c.innerHTML='';return}const g=CAP[ci];c.style.top=CAPY(t)+'px';
   c.innerHTML=g.filter(w=>t>=w[1]).map(w=>{const y=w[0][0]==='!',s=back((t-w[1])/.14);return `<span class="${y?'y':''}" style="transform:scale(${s})">${y?w[0].slice(1):w[0]}</span>`}).join('')}
 const gx=$('gl').getContext('2d');
 function setT(t){
