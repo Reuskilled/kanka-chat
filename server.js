@@ -559,7 +559,7 @@ async function albumArt(title, artist) {
   artCache.set(k, url); return url;
 }
 // Etkinlik gizliliği: kişi neyi, kime göstereceğini seçer (Ayarlar › Etkinlik). Varsayılan: her şey açık, herkes görür.
-const ACT_DEF = { on: true, game: true, music: true, detail: true, time: true, kim: 'herkes', gizli: [] };
+const ACT_DEF = { on: true, game: true, music: true, dinle: true, detail: true, time: true, kim: 'herkes', gizli: [] };
 const actCfgOf = u => ({ ...ACT_DEF, ...(u.actCfg || {}) });
 const actFriendsOnly = u => !u.bot && actCfgOf(u).kim === 'arkadas';
 const gameHidden = (u, name) => { const c = actCfgOf(u), k = String(name || '').toLocaleLowerCase('tr'); return !c.on || !c.game || c.gizli.some(g => g.toLocaleLowerCase('tr') === k); };
@@ -569,7 +569,7 @@ function activitiesOf(u) {
   const c = actCfgOf(u); if (!c.on) return null;
   const auto = u.auto && Date.now() - u.auto.at < 45e3 ? u.auto : null;
   const ext = u.conn?.lastfm && u.conn.lastfm.show !== false ? lfmNow.get(u.name) : null; // Last.fm (Spotify vb.): telefonda dinlenen de gelir
-  let music = c.music ? auto?.music || (ext && Date.now() - ext.at < 90e3 ? ext.music : null) : null, game = auto?.game || null;
+  let music = c.music ? (c.dinle ? dinleMuzik(u.name) : null) || auto?.music || (ext && Date.now() - ext.at < 90e3 ? ext.music : null) : null, game = auto?.game || null;
   if (game && gameHidden(u, game.name)) game = null;
   if (game && (!c.detail || !c.time)) { game = { ...game }; if (!c.detail) { delete game.rich; game.detail = ''; } else if (game.rich?.start) game.rich = { ...game.rich, start: undefined }; if (!c.time) delete game.start; }
   if (music && !c.time) { music = { ...music }; delete music.start; delete music.dur; }
@@ -2722,10 +2722,19 @@ const watch = new Map(); // kanal -> {videoId, playing, time, at, by}
 // Spotify için de sadece kullanıcının açtığı Spotify Jam bağlantısı paylaşılır.
 const dinle = new Map(); // ses odası -> { q: [{id, vid, t, kanal, by}], cur: {…, start, dur, paused, pos}, oy: Set, jam: {url, by}, tm }
 const DINLE_SIRA = 50, DINLE_KISI = 10;
+// Birlikte dinle durumda: oynatıcısı gerçekten çalan kişi (istemci bildirir), şarkı durdurulmamışsa. Oda/sunucu adı gösterilmez.
+const dinleAkt = new Map(), dinleAktSig = new Map(); // ad → oda · ad → son gönderilen şarkı imzası
+function dinleMuzik(n) {
+  const ch = dinleAkt.get(n), c = ch && dinle.get(ch)?.cur; if (!c || c.paused || !voice.get(ch) || ![...voice.get(ch).values()].includes(n)) return null;
+  return { title: c.t, artist: c.kanal || null, art: `https://i.ytimg.com/vi/${c.vid}/mqdefault.jpg`, url: 'https://www.youtube.com/watch?v=' + c.vid, src: 'kanka', start: c.start, ...(c.dur ? { dur: c.dur * 1000 } : {}) };
+}
+function dinleAktGuncelle(ch) { // şarkı değişti / durdu: o odada dinleyenlerin durumu
+  for (const [n, c] of dinleAkt) { if (c !== ch) continue; const m = dinleMuzik(n), sig = m ? m.title + '|' + m.start + '|' + (m.dur || 0) : '';
+    if (dinleAktSig.get(n) === sig) continue; dinleAktSig.set(n, sig); if (!m) dinleAkt.delete(n); const u = db.users[n]; if (u) pushActivity(u); } }
 const dinleKim = ch => [...new Set(voice.get(ch)?.values() || [])].filter(n => db.users[n] && !db.users[n].bot);
 const dinleGerek = ch => Math.max(1, Math.ceil(dinleKim(ch).length / 2));
 function dinleOut(ch) { const d = dinle.get(ch); if (!d) return null; return { q: d.q, cur: d.cur, oy: [...d.oy], gerek: dinleGerek(ch), jam: d.jam || null, now: Date.now() }; }
-function dinleYay(ch) { io.to('v:' + ch).emit('dinle', { ch, d: dinleOut(ch) }); }
+function dinleYay(ch) { io.to('v:' + ch).emit('dinle', { ch, d: dinleOut(ch) }); dinleAktGuncelle(ch); }
 function dinleBos(ch) { const d = dinle.get(ch); if (!d) return; clearTimeout(d.tm); dinle.delete(ch); dinleYay(ch); }
 function dinleZaman(ch) { const d = dinle.get(ch); if (!d?.cur) return; clearTimeout(d.tm); if (!d.cur.dur || d.cur.paused) return;
   d.tm = setTimeout(() => dinleSonraki(ch), Math.max(500, d.cur.start + d.cur.dur * 1000 - Date.now() + 1500)); }
@@ -2736,6 +2745,7 @@ function dinleSonraki(ch) {
   dinleYay(ch);
 }
 function dinleCikti(ch, n) {
+  if (dinleAkt.get(n) === ch) { dinleAkt.delete(n); dinleAktSig.delete(n); const u = db.users[n]; if (u) pushActivity(u); }
   const d = dinle.get(ch); if (!d) return;
   if (!dinleKim(ch).length) return dinleBos(ch);
   if (!dinleKim(ch).includes(n)) { d.oy.delete(n); if (d.jam?.by === n) d.jam = null; }
@@ -8020,11 +8030,17 @@ io.on('connection', socket => {
     if (limited('ytara|' + me, 40, 864e5)) return cb({ error: 'Bugün çok arama yaptın. YouTube linki yapıştırarak ekleyebilirsin.' });
     cb(await ytAra(q));
   });
+  // Oynatıcım çalıyor mu (durumda "birlikte dinliyor" için); paneli kapatan ya da durduran dinlemiyor sayılır
+  socket.on('dinleDinliyor', ({ ch, on } = {}) => {
+    if (!me) return; const was = dinleAkt.get(me);
+    if (on && ch && myVoice === ch && dinle.get(ch)?.cur) dinleAkt.set(me, ch); else dinleAkt.delete(me);
+    if (was !== dinleAkt.get(me)) { const u = db.users[me], m = dinleMuzik(me); dinleAktSig.set(me, m ? m.title + '|' + m.start + '|' + (m.dur || 0) : ''); if (u) pushActivity(u); }
+  });
   // Videonun süresi oynatıcıdan gelir (sunucu YouTube'a sormaz); bitince sıradaki şarkıya geçmek için
   socket.on('dinleSure', ({ ch, vid, dur } = {}) => {
     const d = dinle.get(ch); if (!d?.cur || myVoice !== ch || d.cur.vid !== vid) return;
     dur = +dur; if (!(dur >= 3 && dur <= 4 * 3600)) return;
-    if (dur > (d.cur.dur || 0) + 1) { d.cur.dur = Math.round(dur); dinleZaman(ch); }
+    if (dur > (d.cur.dur || 0) + 1) { d.cur.dur = Math.round(dur); dinleZaman(ch); dinleAktGuncelle(ch); }
   });
   socket.on('dinleAtla', ({ ch } = {}, cb = () => {}) => {
     if (typeof cb !== 'function') return; const d = dinle.get(ch); if (!d?.cur || myVoice !== ch) return cb({ error: 'Çalan şarkı yok' });
@@ -8109,7 +8125,7 @@ io.on('connection', socket => {
     const u = me && db.users[me]; if (!u || u.bot || !p || typeof p !== 'object') return cb({ error: 'Giriş yap' });
     if (limited('act|' + me, 40, 10e3)) return cb({ error: 'Biraz yavaş kanka' });
     const c = actCfgOf(u), wasFr = actFriendsOnly(u);
-    for (const k of ['on', 'game', 'music', 'detail', 'time']) if (typeof p[k] === 'boolean') c[k] = p[k];
+    for (const k of ['on', 'game', 'music', 'dinle', 'detail', 'time']) if (typeof p[k] === 'boolean') c[k] = p[k];
     if (['herkes', 'arkadas'].includes(p.kim)) c.kim = p.kim;
     if (Array.isArray(p.gizli)) c.gizli = [...new Set(p.gizli.filter(x => typeof x === 'string').map(x => clean(x, 60)).filter(Boolean))].slice(0, 50);
     const d = {}; for (const k of Object.keys(ACT_DEF)) if (JSON.stringify(c[k]) !== JSON.stringify(ACT_DEF[k])) d[k] = c[k];

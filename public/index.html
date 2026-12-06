@@ -1174,7 +1174,7 @@
   /* ================= Etkinlik ================= */
   .act-line { display: flex; align-items: center; gap: 5px; font-size: 12px; font-weight: 700; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .act-line .ic { width: 13px; height: 13px; flex-shrink: 0; }
-  .act-line.game .ic { color: var(--accent); } .act-line.music .ic { color: #1ed760; }
+  .act-line.game .ic { color: var(--accent); } .act-line.music .ic { color: #1ed760; } .act-line.music.kd .ic { color: #ff4e45; } .badge-sp.kd { background: #ff4e45 !important; color: #fff; }
   .act-line b { color: var(--ink); font-weight: 800; overflow: hidden; text-overflow: ellipsis; }
   .act-card { display: flex; gap: 12px; align-items: center; }
   .act-card + .act-card { margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--line); }
@@ -14168,7 +14168,7 @@ function actLine(n) {
   const a = S.users[n]?.activities; if (!a) return '';
   const r = a.game?.rich, SH = { 'League of Legends': 'LoL', 'Counter-Strike 2': 'CS2', 'Grand Theft Auto V': 'GTA V', 'Rainbow Six Siege': 'R6', 'Euro Truck Simulator 2': 'ETS2', 'Red Dead Redemption 2': 'RDR2' };
   if (a.game) return `<span class="act-line game">${ic('gamepad')}<b>${esc(r?.state ? SH[a.game.name] || a.game.name : a.game.name)}</b> ${r?.state ? esc(r.state) : a.game.detail === 'Lobide' ? 'lobisinde' : 'oynuyor'}</span>`;
-  if (a.music) return `<span class="act-line music">${ic('spotify')}<b>${esc(a.music.title)}</b>${a.music.artist ? ` · ${esc(a.music.artist)}` : ''}</span>`;
+  if (a.music) return `<span class="act-line music${a.music.src === 'kanka' ? ' kd' : ''}">${ic(a.music.src === 'kanka' ? 'music' : 'spotify')}<b>${esc(a.music.title)}</b>${a.music.artist ? ` · ${esc(a.music.artist)}` : ''}</span>`;
   return '';
 }
 // ================= Maç sonu kartı =================
@@ -14223,7 +14223,10 @@ function actCards(u) {
     const chips = [r.phase && (r.ranked ? `<i class="rk on">Dereceli</i>` : r.mode ? `<i class="rk">Derecesiz</i>` : ''), r.rank && `<i class="rk tier">${esc(r.rank)}</i>`, r.extra && !r.state?.includes(r.extra) && `<i class="rk">${esc(r.extra)}</i>`].filter(Boolean).join('');
     h += `<div class="act-card"><div class="act-art g ${r.img ? 'ri' : ''}">${r.img ? `<img src="${esc(gimg(r.img))}" alt="" onerror="this.remove()">` : ''}${gameArt(g.name)}${r.img ? `<span class="act-mini">${gameArt(g.name, 'xs')}</span>` : ''}</div>
       <div class="act-info"><small>${esc(g.name)}${r.mode ? ' · ' + esc(r.mode) : g.detail ? ' · ' + esc(g.detail) : ''}</small><b>${esc(r.state || (g.detail === 'Lobide' ? 'Lobide' : 'Oynuyor'))}</b>${chips ? `<div class="rks">${chips}</div>` : ''}<div class="elapsed" data-since="${st}">${since2(st)}</div></div></div>`; }
-  if (a.music) { const m = a.music, q = encodeURIComponent(((m.artist || '') + ' ' + m.title).trim());
+  if (a.music && a.music.src === 'kanka') { const m = a.music;
+    h += `<div class="act-card"><div class="act-art" style="background:#3a1414"><img src="${esc(m.art)}" alt="" style="width:100%;height:100%;object-fit:cover" referrerpolicy="no-referrer"><span class="badge-sp kd">${ic('music')}</span></div><div class="act-info"><small>Birlikte dinliyor <span class="eq"><i></i><i></i><i></i></span></small><b>${esc(m.title)}</b>${m.artist ? `<span>${esc(m.artist)}</span>` : ''}
+      ${m.dur ? `<div class="mprog2" data-ms="${m.start}" data-dur="${m.dur}"><i style="width:${Math.min(100, (Date.now() - m.start) / m.dur * 100)}%"></i></div><div class="mtimes"><span data-mcur="${m.start}">${mmss(Math.min(m.dur, Date.now() - m.start))}</span><span>${mmss(m.dur)}</span></div>` : ''}<a class="elapsed" style="display:inline-block;color:#ff4e45;font-weight:800" href="${esc(m.url)}" target="_blank" rel="noopener" title="Aynı şarkıyı YouTube'da aç">YouTube'da aç ↗</a></div></div>`; }
+  else if (a.music) { const m = a.music, q = encodeURIComponent(((m.artist || '') + ' ' + m.title).trim());
     h += `<div class="act-card"><div class="act-art" style="background:#1d3b2a">${m.art ? `<img src="${esc(m.art)}" alt="" style="width:100%;height:100%;object-fit:cover">` : ic('music')}<span class="badge-sp">${ic('spotify')}</span></div><div class="act-info"><small>Spotify'da dinliyor <span class="eq"><i></i><i></i><i></i></span></small><b>${esc(m.title)}</b>${m.artist ? `<span>${esc(m.artist)}${m.album ? ' · ' + esc(m.album) : ''}</span>` : ''}
       ${m.dur ? `<div class="mprog2" data-ms="${m.start}" data-dur="${m.dur}"><i style="width:${Math.min(100, (Date.now() - m.start) / m.dur * 100)}%"></i></div><div class="mtimes"><span data-mcur="${m.start}">${mmss(Math.min(m.dur, Date.now() - m.start))}</span><span>${mmss(m.dur)}</span></div>`
         : ''}<a class="elapsed" style="display:inline-block;color:#1ed760;font-weight:800" href="https://open.spotify.com/search/${q}" target="_blank" rel="noopener" title="Aynı şarkıyı kendi Spotify'ında aç">Spotify'da dinle ↗</a></div></div>`; }
@@ -15627,7 +15630,7 @@ async function idleCheck() {
   setIdle(idleFor > IDLE_MS && !myVoice);
 }
 setInterval(idleCheck, 15e3);
-socket.on('connect', () => { socket.emit('usersPatchOk'); idleSent = false; setTimeout(idleCheck, 2000); });
+socket.on('connect', () => { socket.emit('usersPatchOk'); idleSent = false; dnAktSon = null; setTimeout(idleCheck, 2000); });
 function renderMe() {
   const u = S.users[S.me];
   { const h = av(S.me, true); if ($('#me-av').innerHTML !== h) $('#me-av').innerHTML = h; } // değişmediyse yeniden çizme (resim titremesin)
@@ -20951,7 +20954,12 @@ function dnRender() {
       : `<div class="dn-jamf">${ic('spotify')}<input type="text" placeholder="Spotify Jam bağlantısı (isteğe bağlı)" aria-label="Spotify Jam bağlantısı"><button type="button" data-dn="jamekle">Paylaş</button></div>`; }
   dnTick();
 }
-function dnTick() {
+let dnAktSon = null; // durumda "birlikte dinliyor": oynatıcım gerçekten çalıyor mu
+function dnAktBildir() {
+  let on = false; try { on = !!(myVoice && DN.d?.cur && !DN.d.cur.paused && !DN.gizli && DN.yt && DN.yt.getPlayerState?.() === 1); } catch {}
+  const k = on ? myVoice : ''; if (k === dnAktSon) return; dnAktSon = k; socket.emit('dinleDinliyor', { ch: myVoice, on });
+}
+function dnTick() { dnAktBildir();
   const el = $('#dinle'), c = DN.d?.cur; if (!el || el.hidden || !c) return;
   let dur = c.dur || 0; try { dur = DN.yt?.getDuration?.() || dur; } catch {}
   const pos = Math.max(0, dnPos());
@@ -23812,6 +23820,7 @@ function wireActPage() {
         ${sw('detail', 'Oyun ayrıntılarını göster', 'Şampiyon, mod, harita, derece, skor ve KDA. Kapalıyken sadece oyunun adı görünür.')}
         ${sw('time', 'Süreyi göster', 'Ne kadar süredir oynadığın ve şarkının ilerleme çubuğu.')}
         ${sw('music', 'Dinlediğim şarkıyı göster', 'Spotify ve diğer müzik uygulamaları.')}
+        ${c.music ? sw('dinle', 'Birlikte dinle\'yi göster', 'Seste ortak sıradan dinlediğin şarkı "Birlikte dinliyor" diye görünür. Hangi sunucu ya da odada olduğun yazmaz.') : ''}
         <div class="axp-gz"><div class="axp-row" style="padding:0"><span><b>Gizli oyunlar</b><small>Bu oyunları oynarken hiçbir şey görünmez, maç kartı da oluşmaz.</small></span></div>
           ${c.gizli.length ? `<div class="axp-chips">${c.gizli.map(g => `<button type="button" class="hid" data-show="${esc(g)}" title="Tekrar göster">${ic('eyeOff')}${esc(g)}${ic('x')}</button>`).join('')}</div>` : ''}
           ${son.length ? `<small class="hint" style="margin:2px 0 0">Son oynadıkların, gizlemek için dokun:</small><div class="axp-chips">${son.map(g => `<button type="button" data-hide="${esc(g)}">${ic('plus')}${esc(g)}</button>`).join('')}</div>` : ''}
