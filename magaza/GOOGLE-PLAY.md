@@ -95,3 +95,42 @@ Açıklamada sadece uygulamanın gerçekten yaptığı şeyler var. Android'de g
 ## 7. Ret gelirse
 
 Google'ın e-postasındaki politika adını ve metnini olduğu gibi Claude'a ver. Aynı derlemeyi değiştirmeden tekrar gönderme, hesap askıya alınmaya yaklaşır.
+
+## 8. Kapalı test ve üretime erişim başvurusu (yeni kişisel hesap)
+
+Kural (Aralık 2026): Kasım 2023'ten sonra açılan kişisel hesaplarda **en az 12 test kullanıcısı**, kapalı teste **kesintisiz son 14 gün** katılmış olmalı. Ancak ondan sonra "Üretime erişim başvurusu" açılır ve Google başvuruyu inceler (birkaç gün). Açık test bu sayıma girmez.
+
+**Kurulum**
+1. groups.google.com › Grup oluştur: ad `Kanka Test`, adres `kanka-test@googlegroups.com` (alınmışsa benzeri). Ayarlar: *Kim katılabilir: Web'deki herkes*, *Kimler konuşma görebilir: Grup üyeleri*.
+2. Play Console › Test ve yayınla › **Kapalı test** › Kanal oluştur (ya da varsayılan "Alfa"). **Test kullanıcıları** › Google Grupları › grubun adresini ekle.
+3. Son AAB'yi yükle: GitHub › kanka-chat-mobile › Releases › en yeni `android-v2.0.0.*` › `.aab`. Ülke: Türkiye. Sürüm notunu yaz, incelemeye gönder (kapalı test incelemesi genelde 1-2 gün).
+4. Onaylanınca **Katılma bağlantısını** (Web'de katıl) kopyala. Test kullanıcısı önce gruba katılır, sonra bu bağlantıdan "Test kullanıcısı ol"a basar ve Play Store'dan yükler.
+5. **20-25 kişi topla** (12 sınır; bırakanlar olur). Herkese: *14 gün boyunca testten çıkma, uygulamayı silme, arada açıp kullan.* Sayaç ilk 12 kişinin katıldığı günden başlar.
+6. Geri bildirim: Kanka HQ'da #hata-bildir. Gelen her hatayı ve düzeltmeyi kısa not al (başvuruda sorulacak).
+
+**Topluluk duyurusu (Kanka'ya yapıştır)**
+> android kullananlar toplanın 📱 kanka'nın android uygulaması play store'a çıkmak için 14 günlük kapalı testte. test ekibine katılmak isteyenler: 1) şu gruba katıl: [grup bağlantısı] 2) şu bağlantıdan "test kullanıcısı ol"a bas: [katılma bağlantısı] 3) play store'dan kanka chat'i yükle. tek ricamız 14 gün boyunca testten çıkmamanız ve arada kullanmanız 🙏 hata görürseniz #hata-bildir'e yazın. katılan herkese teşekkürler!
+
+**Başvuru cevapları (14 gün dolunca, Play Console › Kontrol paneli › Üretime erişim başvurusu).** İngilizce yaz; köşeli parantezleri gerçek bilgiyle doldur.
+
+*Testiniz hakkında*
+- **How did you recruit users for your closed test?**
+  Kanka Chat already has an active web community (kankahq.com). We announced the closed test in our official community server (Kanka HQ) and on our social accounts, and invited members who use Android phones to join through a Google Group. [N] users joined.
+- **How easy was it to recruit testers?** Easy
+- **Describe the engagement you received from testers.**
+  Testers used the app daily for chatting in servers, private messages, voice rooms and private voice/video calls. Most sessions were in the evenings with groups of friends in voice rooms. [En az şunlar: kaç kişi her gün açtı, toplam sesli dakika ya da mesaj sayısı varsa yaz.]
+- **Provide a summary of the feedback that you received from testers. Include how you collected the feedback.**
+  Feedback was collected in our #hata-bildir (bug report) channel inside the app, through in-app reports and direct messages. Main topics: [ör. sesli odada mobil veride ses kesilmesi, bildirimlerin gecikmesi, ekran döndürme, şifre sıfırlama bağlantısı]. Every report was answered and tracked.
+
+*Uygulamanız hakkında*
+- **Who is the intended audience of your app?**
+  Turkish-speaking users aged 15 and older (age gate at sign-up, guardian consent under 18) who want to chat, play games and hang out with friends and communities in text and voice rooms.
+- **Describe how your app provides value to users.**
+  Kanka Chat is a Turkish community and voice chat app: users create servers with text and voice rooms, talk in low-latency voice rooms hosted in Turkey, make private voice/video calls, watch videos together and play small games with friends. Private messages are end-to-end encrypted, and communities have moderation tools (report, block, roles, automatic moderation).
+- **How many installs do you expect your app to have in your first year?** [Kendi tahminin; topluluk büyüklüğüne göre ör. 10.000-50.000]
+
+*Üretime hazırlık*
+- **What changes did you make to your app based on what you learned during your closed test?**
+  [Testte gelen gerçek düzeltmeleri yaz. Örnek: Fixed audio dropping in voice rooms on mobile data after network changes; fixed password reset links when another account was signed in; reduced flicker when moderators bulk-delete messages; improved fullscreen video and screen share on phones.]
+- **How did you decide that your app is ready for production?**
+  All reported crashes and blocking bugs from the closed test were fixed, an automated crash test runs on every build, testers used the core features (messaging, voice rooms, calls, notifications) daily without blocking issues for [14+] days, and the app meets Google Play policies (account deletion in app, reporting and blocking, privacy policy, data safety form).
