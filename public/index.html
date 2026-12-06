@@ -1246,6 +1246,9 @@
   .pf-dev:hover { text-decoration: underline; }
   #suggest .sg-rol { margin-left: auto; font-size: 11px; font-weight: 800; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; }
   #suggest .rdot { width: 12px; height: 12px; border-radius: 50%; flex: none; margin: 0 4px; }
+  #img-dl { position: fixed; z-index: 2147483000; width: 32px; height: 32px; border-radius: 9px; display: grid; place-items: center; background: #111114e6; color: #fff; border: 1px solid #ffffff26; box-shadow: 0 4px 14px #0008; opacity: 0; pointer-events: none; transform: scale(.9); transition: opacity .12s, transform .12s; cursor: pointer; }
+  #img-dl.on { opacity: 1; pointer-events: auto; transform: none; }
+  #img-dl:hover { background: var(--accent); color: var(--on-accent, #111); }
   .loadmore { align-self: center; margin: 6px 0 10px; color: var(--muted); font-size: 12.5px; font-weight: 700; }
   /* Oda açılırken mesajların yerini tutan iskelet */
   .skel { display: flex; flex-direction: column; justify-content: flex-end; gap: 22px; flex: 1; min-height: 100%; padding: 8px 0 14px; overflow: hidden; pointer-events: none; }
@@ -6854,7 +6857,7 @@ html.native input, html.native textarea, html.native [contenteditable], html.nat
 <div id="modal"><div class="box" id="modal-box"></div></div>
 <div id="toasts"></div>
 <div id="updbar" role="status"><span class="ui"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg></span><span><b id="upd-t"></b><small id="upd-s"></small></span><button class="go" id="upd-go"></button><button class="later" id="upd-later">Sonra</button></div>
-<div id="viewer"><button type="button" class="vw-b vw-x" aria-label="Kapat" title="Kapat (Esc)"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button><button type="button" class="vw-b vw-nav vw-prev" aria-label="Önceki görsel" title="Önceki (←)"><svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg></button><img alt=""><button type="button" class="vw-b vw-nav vw-next" aria-label="Sonraki görsel" title="Sonraki (→)"><svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5l7 7-7 7"/></svg></button><div class="vw-cnt"></div><div class="vw-tools"><a class="vw-b vw-t" id="vw-open" target="_blank" rel="noopener" aria-label="Orijinal boyutta aç" title="Orijinal boyutta aç"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 4h6v6M20 4l-8 8M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/></svg></a><a class="vw-b vw-t" id="vw-dl" download aria-label="İndir" title="İndir"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg></a></div></div>
+<div id="viewer"><button type="button" class="vw-b vw-x" aria-label="Kapat" title="Kapat (Esc)"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button><button type="button" class="vw-b vw-nav vw-prev" aria-label="Önceki görsel" title="Önceki (←)"><svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg></button><img alt=""><button type="button" class="vw-b vw-nav vw-next" aria-label="Sonraki görsel" title="Sonraki (→)"><svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5l7 7-7 7"/></svg></button><div class="vw-cnt"></div><div class="vw-tools"><a class="vw-b vw-t" id="vw-open" target="_blank" rel="noopener" aria-label="Orijinal boyutta aç" title="Orijinal boyutta aç"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 4h6v6M20 4l-8 8M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/></svg></a><a class="vw-b vw-t" id="vw-dl" role="button" tabindex="0" aria-label="İndir" title="İndir"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg></a></div></div>
 
 <script src="/socket.io/socket.io.js"></script>
 <!-- YouTube oynatıcı API'si sadece "Birlikte izle" açılınca yüklenir (açılışta Google'a bağlanılmaz) -->
@@ -13338,13 +13341,44 @@ $('#messages').onclick = e => {
 };
 // Görsel görüntüleyici: aynı mesajdaki görseller arasında ok tuşları / kaydırma ile geçiş
 const VW = { list: [], i: 0 };
+// Görsel indirme: her türde çalışır (yüklenen dosya, şifreli DM'deki blob:, eski data: resim, dış GIF). Dosyayı çekip kendi adıyla kaydeder;
+// çekilemezse (CORS'u kapalı dış site) yeni sekmede açar. Masaüstü uygulamasında da indirme olarak çalışır.
+function imgName(u, type) {
+  let n = ''; try { if (/^(https?:|\/)/.test(u)) n = decodeURIComponent(new URL(u, location.href).pathname.split('/').pop() || ''); } catch {}
+  if (!n || !/\.[a-z0-9]{2,5}$/i.test(n)) { const ext = (type || '').split('/')[1]?.replace('jpeg', 'jpg').replace(/\W.*/, '') || 'png'; n = (n || 'kanka-' + new Date().toISOString().slice(0, 19).replace(/[T:]/g, '-')) + '.' + ext; }
+  return n.slice(0, 100);
+}
+async function downloadImg(u) {
+  if (!u) return;
+  const save = (href, name) => { const a = document.createElement('a'); a.href = href; a.download = name; a.rel = 'noopener'; document.body.appendChild(a); a.click(); a.remove(); };
+  try {
+    if (u.startsWith('blob:') || u.startsWith('data:')) { const b = await (await fetch(u)).blob(); const o = URL.createObjectURL(b); save(o, imgName(u, b.type)); setTimeout(() => URL.revokeObjectURL(o), 4000); return; }
+    const r = await fetch(u, { credentials: 'same-origin', mode: 'cors' }); if (!r.ok) throw new Error(r.status);
+    const b = await r.blob(), o = URL.createObjectURL(b); save(o, imgName(u, b.type)); setTimeout(() => URL.revokeObjectURL(o), 4000);
+  } catch { window.open(u, '_blank', 'noopener'); }
+}
 function vwShow() { const v = $('#viewer'), n = VW.list.length, u = VW.list[VW.i] || '', im = v.querySelector('img'); im.classList.remove('zoom'); im.style.transformOrigin = ''; im.removeAttribute('src'); im.src = u;
-  const ok = /^(https?:|\/)/.test(u); $('#vw-open').style.display = $('#vw-dl').style.display = ok ? '' : 'none'; if (ok) { $('#vw-open').href = u; $('#vw-dl').href = u; $('#vw-dl').download = (u.split('?')[0].split('/').pop() || 'resim').slice(0, 80); } v.classList.toggle('multi', n > 1); v.querySelector('.vw-cnt').textContent = n > 1 ? `${VW.i + 1} / ${n}` : ''; }
+  const ok = /^(https?:|\/)/.test(u); $('#vw-open').style.display = ok ? '' : 'none'; $('#vw-dl').style.display = u ? '' : 'none'; if (ok) $('#vw-open').href = u; $('#vw-dl').removeAttribute('href'); v.classList.toggle('multi', n > 1); v.querySelector('.vw-cnt').textContent = n > 1 ? `${VW.i + 1} / ${n}` : ''; }
 function openViewer(list, i = 0) { VW.list = (list || []).filter(Boolean); if (!VW.list.length) return; VW.i = Math.max(0, Math.min(i, VW.list.length - 1)); vwShow(); $('#viewer').style.display = 'flex'; ovOpen('viewer', () => { $('#viewer').style.display = 'none'; }); }
 function vwStep(d) { const n = VW.list.length; if (n < 2) return; VW.i = (VW.i + d + n) % n; vwShow(); }
 const vwOpen = () => $('#viewer').style.display === 'flex';
+// Discord gibi: sohbetteki bir görselin üstüne gelince sağ üst köşede indirme düğmesi
+(() => {
+  if (matchMedia('(hover: none)').matches) return; // dokunmatikte görüntüleyicideki düğme kullanılır
+  const b = document.createElement('button'); b.id = 'img-dl'; b.type = 'button'; b.title = 'İndir'; b.setAttribute('aria-label', 'Görseli indir');
+  b.innerHTML = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg>';
+  document.body.appendChild(b); let cur = null, hideT = null;
+  const place = im => { const r = im.getBoundingClientRect(); if (r.width < 60 || r.height < 40) return hide(); cur = im; b.style.left = (r.right - 40) + 'px'; b.style.top = (r.top + 8) + 'px'; b.classList.add('on'); };
+  const hide = () => { cur = null; b.classList.remove('on'); };
+  let raf = 0; document.addEventListener('mousemove', e => { if (raf) return; raf = requestAnimationFrame(() => { raf = 0; const el = document.elementFromPoint(e.clientX, e.clientY); if (el && (el === b || b.contains(el))) return; const im = el?.closest?.('#messages img[data-view], #messages .fimgs img, #thread img[data-view]'); if (im && im.src) { clearTimeout(hideT); if (cur !== im || !b.classList.contains('on')) place(im); } else if (cur) { clearTimeout(hideT); hideT = setTimeout(hide, 120); } }); });
+  document.addEventListener('mouseover', e => { const im = e.target.closest?.('#messages img[data-view], #messages .fimgs img, #thread img[data-view]'); if (im && im.src) { clearTimeout(hideT); place(im); } else if (e.target !== b && !b.contains(e.target) && cur) { clearTimeout(hideT); hideT = setTimeout(hide, 120); } });
+  document.addEventListener('scroll', hide, true);
+  document.addEventListener('click', e => { if (e.target !== b && !b.contains(e.target)) hide(); }, true); // görsele tıklayınca görüntüleyici açılır, düğme onun üstünde kalmasın
+  b.onmouseenter = () => clearTimeout(hideT);
+  b.onclick = e => { e.stopPropagation(); if (cur) downloadImg(cur.currentSrc || cur.src); };
+})();
 function closeViewer() { $('#viewer').style.display = 'none'; ovClosed('viewer'); }
-$('#viewer').onclick = e => { if (e.target.closest('.vw-prev')) return vwStep(-1); if (e.target.closest('.vw-next')) return vwStep(1); if (e.target.closest('.vw-tools')) return; if (vwSwiped) { vwSwiped = false; return; }
+$('#viewer').onclick = e => { if (e.target.closest('.vw-prev')) return vwStep(-1); if (e.target.closest('.vw-next')) return vwStep(1); if (e.target.closest('#vw-dl')) { e.preventDefault(); return downloadImg(VW.list[VW.i]); } if (e.target.closest('.vw-tools')) return; if (vwSwiped) { vwSwiped = false; return; }
   const im = e.target.closest('#viewer img'); if (im) { // resme tıklayınca tıklanan yere yakınlaş, tekrar tıklayınca geri
     if (!im.classList.contains('zoom')) { const r = im.getBoundingClientRect(); im.style.transformOrigin = `${((e.clientX - r.left) / r.width) * 100}% ${((e.clientY - r.top) / r.height) * 100}%`; }
     im.classList.toggle('zoom'); return; }
