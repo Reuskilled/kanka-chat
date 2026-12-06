@@ -7992,6 +7992,8 @@ io.on('connection', socket => {
   socket.on('dinleGet', (ch, cb = () => {}) => { if (typeof cb === 'function') cb(myVoice === ch ? dinleOut(ch) : null); });
   socket.on('dinleEkle', async ({ ch, q, from } = {}, cb = () => {}) => {
     if (typeof cb !== 'function') return; const e = dinleHata(ch); if (e) return cb({ error: e });
+    if (from) { const fv = !ch.startsWith('call:') && findChannel(ch), ft = findChannel(from); // /çal sadece seste olunan sunucunun (ya da aramanın DM'inin) sohbetinden
+      if (ch.startsWith('call:') ? from !== ch.slice(5) : !fv || !ft || ft.s.id !== fv.s.id) return cb({ error: `/çal'ı seste olduğun ${fv ? `sunucunun (${fv.s.name})` : 'aramanın'} sohbetinde kullan` }); }
     if (Date.now() - dinleSon < 2000) return cb({ error: 'Biraz yavaş kanka' }); dinleSon = Date.now();
     let m = /(?:youtu\.be\/|v=|shorts\/|embed\/|music\.youtube\.com\/watch\?v=)([\w-]{11})/.exec(String(q || '')) || /^([\w-]{11})$/.exec(String(q || '').trim());
     if (!m && /^https?:\/\//i.test(String(q || '').trim())) return cb({ error: 'YouTube linki yapıştır (YouTube ya da YouTube Music)' });
