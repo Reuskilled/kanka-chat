@@ -7968,7 +7968,7 @@ function showSettings(tab) {
     ses: () => `<div class="st-page"><h3>Ses ve görüntü</h3><div class="st-field"><label>Ses cihazları</label><div class="devbox" id="st-dev"></div><button class="btns2" id="st-mic" style="margin-top:10px">${ic('mic')} Mikrofonu test et</button></div><div class="st-field"><label>Gürültü engelleme (mikrofon)</label>
         ${[['gt', 'Yapay zekâ (önerilen)', 'Alkış, klavye, köpek, fan, kapı gibi sesleri bastırır, sadece konuşman gider. Discord\'daki Krisp gibi.'], ['rnn', 'Hafif', 'Sadece fan ve uğultu gibi sabit gürültüleri azaltır. Eski bilgisayarlar için.'], ['std', 'Standart', 'Tarayıcının kendi hafif gürültü azaltması.'], ['off', 'Kapalı', 'Mikrofon sesi olduğu gibi gider (stüdyo mikrofonu için).']]
           .map(([k, t, d]) => `<label class="chk"><input type="radio" name="ns" value="${k}" ${nsMode() === k ? 'checked' : ''}><span>${t}<small>${d}</small></span></label>`).join('')}</div><div class="st-field"><label>Bas-konuş</label><label class="switch">Bas-konuş (sesli odada tuşa basılı tutunca konuşursun)<input type="checkbox" id="p-ptt" ${store.get('kanka-ptt') === 'on' ? 'checked' : ''}></label>
-      <div class="st-row" style="display:flex;align-items:center;gap:10px;margin-top:6px"><span>Bas-konuş tuşu</span><button class="btns2" id="p-pttkey">${esc(pttKeyName())}</button><small class="muted">${window.kankaDesktop ? 'Uygulama arka plandayken (oyunda) da çalışır' : 'Tarayıcıda sadece Kanka sekmesi açıkken çalışır'}</small></div></div><div class="st-field"><label>Zil sesi</label><div class="seg" id="st-zil">${Object.entries(ZIL).map(([k, z]) => `<button data-zil="${k}" class="${zil() === z ? 'on' : ''}">${z.ad}</button>`).join('')}</div><p class="hint" style="margin-top:6px">Seçince çalar. Gelen aramada bu melodi çalar, ararken karşı taraf açana kadar da buna uygun bekleme sesi duyarsın.</p><button class="btns2" id="st-zilout" style="margin-top:4px">${ic('phoneCall')} Bekleme sesini dinle</button></div></div>`,
+      <div class="st-row" style="display:flex;align-items:center;gap:10px;margin-top:6px"><span>Bas-konuş tuşu</span><button class="btns2" id="p-pttkey">${esc(pttKeyName())}</button><small class="muted">${window.kankaDesktop ? 'Uygulama arka plandayken (oyunda) da çalışır' : 'Tarayıcıda sadece Kanka sekmesi açıkken çalışır'}</small></div></div><div class="st-field"><label>Zil sesi</label><div class="seg" id="st-zil">${Object.entries(ZIL).map(([k, z]) => `<button data-zil="${k}" class="${zil() === z ? 'on' : ''}">${z.ad}</button>`).join('')}</div><p class="hint" style="margin-top:6px">Seçince çalar. Gelen aramada bu melodi çalar, ararken karşı taraf açana kadar da buna uygun bekleme sesi duyarsın.</p><button class="btns2" id="st-zilout" style="margin-top:4px">${ic('phoneCall')} Bekleme sesini dinle</button></div><div class="st-field"><label>Sesli oda giriş/çıkış sesi</label><div class="seg" id="st-giris">${Object.entries(GIRIS).map(([k, z]) => `<button data-giris="${k}" class="${giris() === z ? 'on' : ''}">${z.ad}</button>`).join('')}</div><p class="hint" style="margin-top:6px">Seçince çalar. Bulunduğun sesli odaya biri girince ya da çıkınca bu ses çalar. Herkesin duyacağı kendi giriş sesini Ses panelinde bir sese sağ tıklayıp "Giriş sesim olsun" ile seçebilirsin.</p></div></div>`,
     notif: () => `<div class="st-page"><h3>Bildirimler ve uygulama</h3><p class="hint">Mikrofon, hoparlör, gürültü engelleme ve bas-konuş ayarları <b>Ses ve görüntü</b> sekmesinde.</p><div class="st-field"><label>Başlangıç rehberi</label><button class="btns2" id="st-onb">${ic('sprout')} Rehberi baştan göster</button></div>${window.kankaDesktop ? `<div class="st-field"><label>Uygulama</label>
         <label class="switch">Bilgisayar açılınca Kanka Chat'i başlat<input type="checkbox" id="as-on"></label>
         <label class="switch">Açılışta simge durumunda başlasın (saatin yanında)<input type="checkbox" id="as-hid"></label>
@@ -8221,6 +8221,7 @@ function showSettings(tab) {
     }
     if (t === 'ses') { devPanel($('#st-dev'), ['in', 'out']);
       $('#st-zil')?.querySelectorAll('[data-zil]').forEach(b => b.onclick = () => { store.set('kanka-zil', b.dataset.zil === 'kanka' ? null : b.dataset.zil); $('#st-zil').querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b)); if (!soundOn()) return toast('Bildirim sesleri kapalı (Görünüm › Bildirim sesleri)'); playSound('ring'); });
+      $('#st-giris')?.querySelectorAll('[data-giris]').forEach(b => b.onclick = () => { store.set('kanka-giris', b.dataset.giris === 'kanka' ? null : b.dataset.giris); $('#st-giris').querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b)); if (!soundOn()) return toast('Bildirim sesleri kapalı (Görünüm › Bildirim sesleri)'); playSound('vIn'); setTimeout(() => playSound('vOut'), 900); });
       if ($('#st-zilout')) $('#st-zilout').onclick = () => { if (!soundOn()) return toast('Bildirim sesleri kapalı (Görünüm › Bildirim sesleri)'); playSound('callOut'); }; $('#st-mic').onclick = () => micTest(null, () => showSettings('ses')); }
     if (t === 'ses') $('#st-main').querySelectorAll('input[name=ns]').forEach(r => r.onchange = () => { setNS(r.value); toast('Gürültü engelleme ayarlandı'); });
     if (t === 'act') wireActPage(); else window.onMyActivity = null;
@@ -16089,7 +16090,7 @@ async function joinVoiceNow0(chId, keep = null) {
     if (r.stage) stageSt[chId] = r.stage;
     { const f = vch(); if (f?.c.type === 'stage' && f.c.canManage && !r.stage?.speakers?.includes(S.me)) socket.emit('stageSpeaker', { name: S.me, on: true }, () => {});
       if (f && !canSpeakNow()) toast(f.c.type === 'stage' ? '🎧 Sahnede dinleyicisin. Konuşmak için ✋ el kaldır.' : '🎧 Bu odada sadece dinleyebilirsin'); }
-    applyMute(); startSpeakDetect(); watchMic(); vqStart(); renderCallBar(); if (!keep && !chId.startsWith('call:')) playSound('join'); // aramada: arayana çevir sesi, açana bağlandı sesi çalar
+    applyMute(); startSpeakDetect(); watchMic(); vqStart(); renderCallBar(); if (!keep && !chId.startsWith('call:')) playSound('vIn'); // aramada: arayana çevir sesi, açana bağlandı sesi çalar
     if (!keep) setTimeout(() => tip('voice', '#voicebar', 'Sesli odadasın 🎧', 'Buradan mikrofonunu kapatabilir, kamerayı açabilir, ekranını paylaşabilir ve gürültü engellemeyi yönetebilirsin.', 'right'), 900);
     r.peers.forEach(p => { peerNames[p.sid] = p.name; peerMedia[p.sid] = p.media || {}; makePeer(p.sid); });
     if (myVoice.startsWith('call:') && videoKind !== 'screen') { const sid = Object.keys(peers).find(s => peerMedia[s]?.screen); if (sid) watchStream(sid); }
@@ -16256,7 +16257,7 @@ function makePeer(sid) {
 }
 socket.on('voiceJoined', ({ sid, name }) => {
   peerNames[sid] = name;
-  if (myVoice?.startsWith('call:')) { const first = callOutTimer; callOutStop(); playSound(first ? 'callOk' : 'join'); } else playSound('join');
+  if (myVoice?.startsWith('call:')) { const first = callOutTimer; callOutStop(); playSound(first ? 'callOk' : 'vIn'); } else playSound('vIn');
   sendMedia();
   renderStage();
 });
@@ -16319,7 +16320,7 @@ function closePeer(sid) {
   document.getElementById('a-' + sid)?.remove(); document.getElementById('as-' + sid)?.remove(); dropMeter(sid); renderStage();
 }
 socket.on('voiceLeft', sid => {
-  closePeer(sid); playSound(myVoice?.startsWith('call:') && !Object.keys(peers).length ? 'callEnd' : 'leave');
+  closePeer(sid); playSound(myVoice?.startsWith('call:') && !Object.keys(peers).length ? 'callEnd' : 'vOut');
   // Aramada tek kalınca görüşme hemen bitmez (karşı taraf bağlantı kopmasından ya da yanlışlıkla çıkıp dönebilir).
   // 5 dakika kimse gelmezse sunucu aramayı kapatır (voiceKicked).
   if (myVoice?.startsWith('call:') && !Object.keys(peers).length) {
@@ -18798,7 +18799,7 @@ function leaveVoice(switching) {
   socket.emit('voiceLeave'); cleanupVoice(); bgRaw = false;
   if (!switching) {
     stopVideo(true); localStream?.getTracks().forEach(t => t.stop()); localStream = null; stopMic(); stopSpeakDetect();
-    $('#voicebar').style.display = 'none'; playSound(wasCall ? 'callEnd' : 'leave'); voiceMediaSession(null);
+    $('#voicebar').style.display = 'none'; playSound(wasCall ? 'callEnd' : 'vOut'); voiceMediaSession(null);
   }
   renderStage();
   if (S.view === 'server') renderSide();
@@ -20300,6 +20301,16 @@ const ZIL = {
   klasik: { ad: 'Klasik', ring: [[740, 0, .18], [880, .2, .18], [740, .5, .18], [880, .7, .18]], gap: 1600, out: [[425, 0, 1, 'sine', null, .07]], ogap: 4000 },
 };
 const zil = () => ZIL[store.get('kanka-zil')] || ZIL.kanka;
+// Sesli odaya biri girince / çıkınca çalan ses (Ayarlar › Ses ve görüntü). Eskisi çok kısık ve kısaydı, girişler fark edilmiyordu.
+const GIRIS = {
+  kanka: { ad: 'Kanka', in: [[587, 0, .35, 'mar', null, .26], [880, .1, .5, 'mar', null, .26]], out: [[880, 0, .3, 'mar', null, .22], [587, .1, .45, 'mar', null, .22]] },
+  pop: { ad: 'Pop', in: [[440, 0, .1, 'triangle', 880, .22], [1175, .1, .18, 'triangle', null, .18]], out: [[1175, 0, .1, 'triangle', 587, .2], [440, .1, .18, 'triangle', null, .16]] },
+  kapi: { ad: 'Kapı zili', in: [[1319, 0, .7, 'mar', null, .22], [1047, .26, .9, 'mar', null, .22]], out: [[1047, 0, .45, 'mar', null, .16], [784, .18, .7, 'mar', null, .16]] },
+  retro: { ad: 'Retro', in: [[523, 0, .07, 'square', null, .06], [784, .07, .07, 'square', null, .06], [1047, .14, .14, 'square', null, .06]], out: [[1047, 0, .07, 'square', null, .06], [784, .07, .07, 'square', null, .06], [523, .14, .14, 'square', null, .06]] },
+  sade: { ad: 'Sade', in: [[523, 0, .1], [784, .1, .14]], out: [[784, 0, .1], [523, .1, .14]] },
+  kapali: { ad: 'Kapalı', in: [], out: [] },
+};
+const giris = () => GIRIS[store.get('kanka-giris')] || GIRIS.kanka;
 function tone(f, st, d, type = 'sine', f2, vol = .12) {
   const parts = type === 'mar' ? [[1, 1, 1], [3.93, .32, 3.5], [9.2, .1, 8]] : [[1, 1, 1]]; // [oran, ses, sönme hızı]
   for (const [r, a, k] of parts) {
@@ -20318,7 +20329,7 @@ function playSound(kind) {
   try {
     actx ||= new (window.AudioContext || window.webkitAudioContext)();
     if (actx.state === 'suspended') actx.resume().catch(() => {});
-    const list = kind === 'ring' ? zil().ring : kind === 'callOut' ? zil().out : SND[kind] || [];
+    const list = kind === 'ring' ? zil().ring : kind === 'callOut' ? zil().out : kind === 'vIn' ? giris().in : kind === 'vOut' ? giris().out : SND[kind] || [];
     for (const [f, t, d, type, f2, vol] of list) tone(f, actx.currentTime + t, d, type, f2, vol);
   } catch {}
 }
