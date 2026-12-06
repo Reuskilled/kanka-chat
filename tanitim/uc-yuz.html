@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html lang="tr"><head><meta charset="utf-8">
+<!-- "300 Kanka": 18,5 sn, 1080×1920. Sayaç 300'e çıkar → Beta Tester rozeti "KONTENJAN DOLDU" → betada birlikte yaptıklarımız →
+     300 noktalık teşekkür duvarı (kalp) → "301. kanka sen ol" kankahq.com. Gerçek bilgi: Beta Tester rozeti ilk 300 kişiye verildi. -->
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+html,body{width:1080px;height:1920px;overflow:hidden;background:#07070a;font-family:'Inter Display','Inter',sans-serif;color:#fff}
+.L{position:absolute;inset:0;overflow:hidden;display:none}
+.emo{font-family:'Noto Color Emoji';font-style:normal}
+#fl{position:absolute;inset:0;background:#fff;opacity:0;pointer-events:none;z-index:50}
+#cap{position:absolute;left:40px;right:40px;z-index:40;text-align:center;font:900 100px/1.05 'Inter Display';letter-spacing:-2px;text-shadow:0 6px 0 #000,0 0 40px #000c}
+#cap span{display:inline-block;margin:0 14px}#cap span.y{color:#D4FF00}
+/* 1) sayaç */
+#ct{background:radial-gradient(1000px 1000px at 50% 40%,#1c2606 0%,#07070a 70%)}
+#dots{position:absolute;left:90px;top:1030px;width:900px;display:grid;grid-template-columns:repeat(20,1fr);gap:9px}
+#dots i{aspect-ratio:1;border-radius:50%;background:#ffffff12}
+#num{position:absolute;left:0;right:0;top:330px;text-align:center;font:900 420px/1 'Inter Display';letter-spacing:-20px;font-variant-numeric:tabular-nums}
+#numl{position:absolute;left:0;right:0;top:760px;text-align:center;font:900 70px 'Inter Display';letter-spacing:18px;color:#D4FF00}
+/* 2) rozet */
+#bd{background:radial-gradient(900px 900px at 50% 42%,#20183a 0%,#07070a 70%)}
+#badge{position:absolute;left:50%;top:420px;width:520px;margin-left:-260px;text-align:center}
+#badge .m{width:400px;height:400px;margin:0 auto;border-radius:50%;display:grid;place-items:center;font-size:220px;background:radial-gradient(circle at 35% 30%,#7ef0b5,#1f8a5a 60%,#0c4a30);box-shadow:0 0 0 14px #0a2a1c,0 0 0 22px #3fd08b55,0 0 160px #3fd08b66,0 40px 80px #000a}
+#badge b{display:block;margin-top:46px;font:900 92px 'Inter Display';letter-spacing:-2px}
+#badge small{display:block;margin-top:10px;font:800 44px 'Inter';color:#a1a1aa}
+#stamp{position:absolute;left:50%;top:1260px;transform:translateX(-50%) rotate(-8deg);border:12px solid #ff3b5c;color:#ff3b5c;border-radius:28px;padding:18px 44px;font:900 78px 'Inter Display';letter-spacing:2px;white-space:nowrap;text-shadow:0 0 30px #ff3b5c55;box-shadow:inset 0 0 40px #ff3b5c33}
+/* 3) birlikte yaptıklarımız */
+#yp{background:radial-gradient(1100px 900px at 50% 45%,#121a2a 0%,#07070a 70%)}
+#yph{position:absolute;left:60px;right:60px;top:200px;text-align:center;font:900 76px/1.08 'Inter Display';letter-spacing:-2px;color:#c9c9d1}
+#yph em{font-style:normal;color:#D4FF00}
+#cards{position:absolute;left:80px;right:80px;top:470px;display:grid;grid-template-columns:1fr 1fr;gap:30px}
+#cards div{border-radius:44px;background:#15151b;box-shadow:0 0 0 3px #26262f,0 30px 60px #0009;padding:40px 36px;height:330px;display:flex;flex-direction:column;justify-content:space-between}
+#cards div i{font-size:110px;line-height:1}
+#cards div b{font:900 54px/1.05 'Inter Display';letter-spacing:-1px}
+#cards div small{display:block;font:800 30px 'Inter';color:#8b8b95;margin-top:8px}
+/* 4) teşekkür */
+#ty{background:radial-gradient(1000px 1000px at 50% 45%,#2a0f14 0%,#07070a 70%)}
+#heart{position:absolute;inset:0}
+#heart i{position:absolute;width:30px;height:30px;border-radius:50%}
+#tyt{position:absolute;left:0;right:0;top:1380px;text-align:center;font:900 120px/1 'Inter Display';letter-spacing:-3px}
+#tys{position:absolute;left:0;right:0;top:1530px;text-align:center;font:800 50px 'Inter';color:#d4d4d8}
+/* 5) çağrı */
+#cta{background:radial-gradient(1100px 1000px at 50% 50%,#1d2a05 0%,#07070a 70%)}
+#cta img{position:absolute;left:50%;top:400px;width:300px;height:300px;margin-left:-150px;border-radius:76px;box-shadow:0 40px 120px #000c,0 0 160px #D4FF0055}
+#cta .h{position:absolute;left:60px;right:60px;top:800px;text-align:center;font:900 140px/1 'Inter Display';letter-spacing:-4px}
+#cta .h em{font-style:normal;color:#D4FF00}
+#url{position:absolute;left:50%;top:1180px;transform:translateX(-50%);background:#D4FF00;color:#111;border-radius:999px;padding:30px 64px;font:900 76px 'Inter Display';white-space:nowrap;box-shadow:0 30px 70px #D4FF0040}
+#cta .s{position:absolute;left:0;right:0;top:1390px;text-align:center;font:800 46px 'Inter';color:#a1a1aa}
+</style></head><body>
+<div id="ct" class="L"><div id="num">0</div><div id="numl">KANKA</div><div id="dots"></div></div>
+<div id="bd" class="L"><div id="badge"><div class="m emo">🧪</div><b>Beta Tester</b><small>ilk 300 kişiye kalıcı rozet</small></div><div id="stamp">KONTENJAN DOLDU</div></div>
+<div id="yp" class="L"><div id="yph">Bu 300 kişiyle<br><em>neler yaptık?</em></div><div id="cards">
+  <div><i class="emo">🎙️</i><span><b>Sesli odalar</b><small>gürültü engelleme ile</small></span></div>
+  <div><i class="emo">📺</i><span><b>Ekran yayını</b><small>oyununu canlı paylaş</small></span></div>
+  <div><i class="emo">🀄</i><span><b>Okey ve oyunlar</b><small>seste arkadaşlarınla</small></span></div>
+  <div><i class="emo">🤖</i><span><b>Bot platformu</b><small>kendi botunu yaz</small></span></div>
+  <div><i class="emo">🔒</i><span><b>Şifreli DM</b><small>uçtan uca</small></span></div>
+  <div><i class="emo">📱</i><span><b>Telefon uygulaması</b><small>test aşamasında</small></span></div></div></div>
+<div id="ty" class="L"><div id="heart"></div><div id="tyt">Teşekkürler.</div><div id="tys">Her yorumunuz bir özellik oldu 🧡</div></div>
+<div id="cta" class="L"><img src="k/logo.png"><div class="h">301. kanka<br><em>sen ol.</em></div><div id="url">kankahq.com</div><div class="s">Sohbet, ses ve oyun · ücretsiz</div></div>
+<div id="cap"></div><div id="fl"></div>
+<script>
+const TOT=18.5, BD=3.2, YP=6.6, TY=12.6, CT=15.4;
+const $=id=>document.getElementById(id);
+const cl=(x,a=0,b=1)=>Math.max(a,Math.min(b,x));
+const eo=x=>1-Math.pow(1-cl(x),3);
+const back=x=>{x=cl(x);const c=1.9;return 1+(c+1)*Math.pow(x-1,3)+c*Math.pow(x-1,2)};
+const shake=(t,t0,a,d=.22)=>t>=t0&&t<t0+d?Math.sin((t-t0)*95)*a*(1-(t-t0)/d):0;
+// 300 nokta (15 sıra × 20)
+$('dots').innerHTML='<i></i>'.repeat(300); const D=[...$('dots').children];
+const CNT=n=>{const x=cl(n/2.4);return Math.round(300*(1-Math.pow(1-x,2.2)))}; // 0→300, sona doğru yavaşlar
+// kalp: 300 noktayı kalp eğrisinin içine dağıt
+const HP=[];{const all=[];for(let y=-1.3;y<=1.3;y+=.02)for(let x=-1.35;x<=1.35;x+=.02){const Y=-y;if(Math.pow(x*x+Y*Y-1,3)-x*x*Y*Y*Y<=0)all.push([x,y])}
+  // eşit aralıklı ızgaradan 300 nokta: adımı nokta sayısı 300'e en yakın olana göre seç
+  let best=null;for(let st=.05;st<.2;st+=.002){const L=[];for(let y=-1.3;y<=1.3;y+=st)for(let x=-1.35;x<=1.35;x+=st){const Y=-y;if(Math.pow(x*x+Y*Y-1,3)-x*x*Y*Y*Y<=0)L.push([540+x*340,700+y*340])}if(L.length>=300&&(!best||L.length<best.length))best=L}
+  HP.push(...best.slice(0,300))}
+const COL=['#D4FF00','#ff8ad8','#8ad8ff','#f5c542','#4cc38a','#ff8a4c','#b28aff'];
+$('heart').innerHTML=HP.map((_,i)=>`<i style="background:${COL[i%7]}"></i>`).join(''); const H=[...$('heart').children];
+const MARKS=[{t:0,k:'start'}];
+for(let n=1;n<300;n+=12){let t=0;while(CNT(t)<n&&t<2.4)t+=.01;MARKS.push({t,k:'tick'})}
+MARKS.push({t:2.4,k:'slam'},{t:BD,k:'whoosh'},{t:BD+.25,k:'badge'},{t:BD+1.7,k:'stamp'},{t:YP,k:'whoosh'});
+for(let i=0;i<6;i++)MARKS.push({t:YP+.6+i*.62,k:'card',i});
+MARKS.push({t:TY,k:'heart'},{t:TY+.9,k:'chime'},{t:CT,k:'cta'},{t:CT+1.6,k:'end'});
+const CAP=[[['Beta',BD+.3],['kapandı.',BD+.6]],[['İlk',BD+1.25],['300',BD+1.45],['kişi.',BD+1.6]],
+ [['Sizin',YP+.6],['yorumlarınızla',YP+.9],['yaptık.',YP+1.4]],[[' ',YP+2.6]],[[' ',TY]],[['!Kankaları',CT+.5],['getir.',CT+.9]]];
+const CAPY=t=>t<BD?1650:t<YP?1640:t<TY?1660:1660;
+function capAt(t){let ci=-1;for(let k=0;k<CAP.length;k++)if(t>=CAP[k][0][1])ci=k;const c=$('cap');
+  if(ci<0||(t>=CT&&t<CT+.5)){c.innerHTML='';return}const g=CAP[ci];c.style.top=CAPY(t)+'px';
+  c.innerHTML=g.filter(w=>t>=w[1]).map(w=>{const y=w[0][0]==='!',s=back((t-w[1])/.16);return `<span class="${y?'y':''}" style="transform:scale(${s})">${y?w[0].slice(1):w[0]}</span>`}).join('')}
+function setT(t){
+  let fl=0;const flash=(t0,a,d=.14)=>{const x=t-t0;if(x>=0&&x<d)fl=Math.max(fl,a*(1-x/d))};
+  const show=(id,on)=>{$(id).style.display=on?'block':'none'};
+  // 1) sayaç
+  show('ct',t<BD);
+  if(t<BD){const n=CNT(t);$('num').textContent=n;
+    D.forEach((d,i)=>{const on=i<n;d.style.background=i===299&&n>=300?'#D4FF00':on?COL[i%7]:'#ffffff12';d.style.transform=i===299&&n>=300?`scale(${1+1.2*Math.max(0,1-(t-2.4)/.4)})`:on&&i>n-14?`scale(${1.3})`:'none';d.style.boxShadow=i===299&&n>=300?'0 0 30px #D4FF00':'none'});
+    const s=t>=2.4?back((t-2.4)/.25)*(1+.04*Math.sin((t-2.4)*9)):1;$('num').style.transform=`scale(${s})`;$('num').style.color=t>=2.4?'#D4FF00':'#fff';
+    $('numl').style.opacity=cl((t-.2)/.3);$('ct').style.transform=`translateX(${shake(t,2.4,28)}px)`}
+  flash(2.4,.7,.2);
+  // 2) rozet
+  show('bd',t>=BD&&t<YP);
+  if(t>=BD&&t<YP){const lt=t-BD;$('badge').style.transform=`scale(${back((lt-.15)/.4)}) rotate(${(1-eo(lt/.5))*-30}deg)`;
+    const st=lt-1.7;$('stamp').style.display=st>=0?'block':'none';$('stamp').style.transform=`translateX(-50%) rotate(-8deg) scale(${st>=0?2.4-1.4*eo(st/.16):1})`;$('stamp').style.opacity=cl(st/.08);
+    $('bd').style.transform=`translateX(${shake(t,BD+1.7,24)}px)`}
+  flash(BD,.25,.1);flash(BD+1.7,.35,.1);
+  // 3) kartlar
+  show('yp',t>=YP&&t<TY);
+  if(t>=YP&&t<TY){const lt=t-YP;$('yph').style.transform=`translateY(${(1-eo(lt/.35))*-120}px)`;$('yph').style.opacity=cl(lt/.25);
+    [...$('cards').children].forEach((c,i)=>{const at=.6+i*.62;c.style.opacity=cl((lt-at)/.1);c.style.transform=`translateY(${(1-eo((lt-at)/.3))*260}px) rotate(${(i%2?1:-1)*(1-eo((lt-at)/.4))*8}deg) scale(${lt>=at?1+.06*(1-eo((lt-at-.25)/.25)):1})`})}
+  flash(YP,.2,.1);
+  // 4) kalp
+  show('ty',t>=TY&&t<CT);
+  if(t>=TY&&t<CT){const lt=t-TY;H.forEach((h,i)=>{const [x,y]=HP[i],a=(i*137.5)%360*Math.PI/180,r=900+(i%11)*40,p=eo((lt-(i%30)*.012)/.8);
+      h.style.left=(540+Math.cos(a)*r*(1-p)+(x-540)*p-15)+'px';h.style.top=(800+Math.sin(a)*r*(1-p)+(y-780)*p-15)+'px';h.style.transform=`scale(${1+.25*Math.max(0,Math.sin((lt-1)*6-i*.05))*cl(lt-1)})`});
+    $('tyt').style.transform=`scale(${back((lt-.9)/.3)})`;$('tys').style.opacity=cl((lt-1.3)/.3);$('tys').style.transform=`translateY(${(1-eo((lt-1.3)/.3))*40}px)`}
+  flash(TY,.2,.1);
+  // 5) çağrı
+  show('cta',t>=CT);
+  if(t>=CT){const lt=t-CT;$('cta').querySelector('img').style.transform=`scale(${back(lt/.35)})`;const h=$('cta').querySelector('.h');h.style.transform=`translateY(${(1-eo((lt-.15)/.35))*150}px)`;h.style.opacity=cl((lt-.15)/.2);
+    const U='kankahq.com',n=Math.round(cl((lt-.6)/.6)*U.length);$('url').textContent=U.slice(0,n)||' ';$('url').style.transform=`translateX(-50%) scale(${lt>=1.4?1+.05*Math.abs(Math.sin((lt-1.4)*4)):back((lt-.5)/.25)})`;
+    $('cta').querySelector('.s').style.opacity=cl((lt-1.5)/.3)}
+  flash(CT,.35,.12);
+  capAt(t);$('fl').style.opacity=fl;
+}
+setT(0);
+</script></body></html>
