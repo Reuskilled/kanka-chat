@@ -9167,7 +9167,7 @@ function userMenu(n, x, y) {
     (self ? '' : b('note', `<span>Not ekle<small>${uNotes[n] ? esc(uNotes[n].slice(0, 40)) : 'Sadece sana görünür'}</small></span>`)) +
     (self ? '' : b('nick', `<span>Arkadaş takma adı ${uNicks[n] ? 'değiştir' : 'ekle'}${uNicks[n] ? `<small>${esc(uNicks[n])}</small>` : ''}</span>`)) +
     (inVoice ? `<hr><div class="ui">Kullanıcı ses seviyesi<input type="range" id="u-vol" min="0" max="1" step="0.05" value="${vol[n] ?? 1}"></div>` : '') +
-    (self ? '' : '<hr>' + chk('mute', 'Sustur', uMuted.has(n)) + chk('sbmute', 'Ses paneli seslerini duyma', sbMute.has(n)) + chk('novid', 'Görüntüyü devre dışı bırak', uNoVid.has(n))) +
+    (self ? '' : '<hr>' + chk('mute', 'Benim için sustur', uMuted.has(n)) + chk('sbmute', 'Ses paneli seslerini duyma', sbMute.has(n)) + chk('novid', 'Görüntüyü devre dışı bırak', uNoVid.has(n))) +
     (self ? '' : '<hr>' + (others.length ? `<button data-u="invsub" class="arr">Sunucuya davet et${ic('chevron')}</button><div class="sub" id="u-inv">${others.map(s => `<button data-inv="${s.id}">${esc(s.name)}</button>`).join('')}</div>` : '') +
       b('friend', fr ? 'Arkadaşı çıkar' : sc.reqOut.includes(n) ? 'İsteği geri çek' : sc.reqIn.includes(n) ? 'İsteği kabul et' : 'Arkadaş ekle') +
       b('ignore', uIgnored.has(n) ? 'Yok saymayı bırak' : 'Yok say') + b('block', sc.blocked.includes(n) ? 'Engeli kaldır' : 'Engelle', 'danger') + b('report', 'Şikayet et', 'danger')) +
@@ -9180,7 +9180,7 @@ function userMenu(n, x, y) {
       const vm = perm(srv, 'voiceMute'), mv = perm(srv, 'voiceMove'); if (!vm && !mv) return '';
       const sm = !!S.vflags?.[vc.id]?.[n]?.sm, others = srv.channels.filter(c => voiceLike(c.type) && c.id !== vc.id);
       return `<hr><div class="ui" style="padding:4px 10px;font-size:11px;font-weight:800;color:var(--muted);text-transform:uppercase;letter-spacing:.05em">${ic('volume')} ${esc(vc.name)}</div>` +
-        (vm ? b(sm ? 'vunmute' : 'vmute', sm ? 'Ses susturmasını kaldır' : 'Seste sustur', sm ? '' : 'danger') : '') +
+        (vm ? b(sm ? 'vunmute' : 'vmute', sm ? 'Seste susturmasını kaldır' : `<span>Seste herkes için sustur<small>${esc(n)} kendi açamaz, sadece yetkililer kaldırır</small></span>`, sm ? '' : 'danger') : '') +
         (mv && others.length ? `<button data-u="vmovesub" class="arr">Başka odaya taşı${ic('chevron')}</button><div class="sub" id="u-vmove">${others.map(c => `<button data-vmove="${c.id}">${esc(c.name)}</button>`).join('')}</div>` : '') +
         (mv ? b('vkick', 'Sesten çıkar', 'danger') : '');
     })() +
@@ -15693,7 +15693,7 @@ socket.on('social', soc => {
   // Market/Spark açıkken arkadaş listesi değişti diye sayfayı baştan çizme; Yuva'da da kaydırma yerini koru
   if (S.view === 'dm') { renderDMSide(); if (!S.channel && friendTab !== 'market' && friendTab !== 'spark') { const y = $('#messages').scrollTop; showFriends(); $('#messages').scrollTop = y; } }
 });
-socket.on('srvMute', ({ on, by }) => { const was = srvMutedNow; srvMutedNow = !!on; applyMute(); if (was !== srvMutedNow) toast(on ? `🔇 ${by ? esc(by) + ' seni' : 'Bir yetkili seni'} seste susturdu` : '🔊 Seste susturman kaldırıldı'); });
+socket.on('srvMute', ({ on, by }) => { const was = srvMutedNow; srvMutedNow = !!on; srvMutedBy = on ? by || srvMutedBy : null; applyMute(); if (was !== srvMutedNow) toast(on ? `🔇 ${by ? esc(by) + ' seni' : 'Bir yetkili seni'} seste susturdu` : '🔊 Seste susturman kaldırıldı'); });
 socket.on('voiceMoveTo', ({ ch, by }) => { if (!myVoice) return; toast(`${by ? esc(by) : 'Bir yetkili'} seni başka bir sesli odaya taşıdı`); joinVoiceNow(ch); });
 socket.on('voiceKicked', ({ ch, reason }) => {
   if (myVoice !== ch) return;
@@ -19447,7 +19447,11 @@ document.addEventListener('keyup', e => { if (e.code === pttKey()) pttSet(false)
 document.addEventListener('mousedown', e => { if (!pttPicking && myVoice && pttOn() && (e.button === 3 || e.button === 4) && pttKey() === (e.button === 3 ? 'Mouse4' : 'Mouse5')) { e.preventDefault(); pttSet(true); } }, true);
 document.addEventListener('mouseup', e => { if ((e.button === 3 || e.button === 4) && pttKey() === (e.button === 3 ? 'Mouse4' : 'Mouse5')) { e.preventDefault(); pttSet(false); } }, true);
 window.addEventListener('blur', () => pttSet(false)); // sayfa odağı gidince sayfa tuşu bırakılmış say; masaüstü dinleyicisi ayrıca devam eder
-$('#mute').onclick = () => { if (!canSpeakNow()) return toast(srvMutedNow ? 'Bir yetkili seni seste susturdu, kaldırana kadar konuşamazsın' : vch()?.c.type === 'stage' ? 'Sahnede konuşmak için ✋ el kaldır' : 'Bu odada konuşma iznin yok'); muted = !muted; applyMute(); playSound(muted ? 'mute' : 'unmute'); };
+$('#mute').onclick = () => {
+  if (srvMutedNow) { const f = vch(); // Discord'daki gibi: susturma yetkisi olan kendi susturmasını kaldırabilir
+    if (f && perm(f.s, 'voiceMute')) return socket.emit('voiceMod', { serverId: f.s.id, name: S.me, action: 'unmute' }, r => { if (r?.error) return toast(r.error); muted = false; applyMute(); playSound('unmute'); });
+    return toast(`${srvMutedBy ? esc(dn(srvMutedBy)) + ' seni' : 'Bir yetkili seni'} seste herkes için susturdu. Sadece seste susturma yetkisi olanlar kaldırabilir; kaldırmasını isteyebilirsin.`); }
+  if (!canSpeakNow()) return toast(srvMutedNow ? 'Bir yetkili seni seste susturdu, kaldırana kadar konuşamazsın' : vch()?.c.type === 'stage' ? 'Sahnede konuşmak için ✋ el kaldır' : 'Bu odada konuşma iznin yok'); muted = !muted; applyMute(); playSound(muted ? 'mute' : 'unmute'); };
 $('#vleave').onclick = () => leaveVoice(false);
 const streamOk = k => { const c = vch()?.c; if (k === 'cam' ? (c?.canVideo ?? c?.canStream) === false : c?.canStream === false) { toast(k === 'cam' ? 'Bu odada kamera açma iznin yok' : 'Bu odada ekran paylaşma iznin yok'); return false; } return true; };
 $('#vcam').onclick = () => streamOk('cam') && startVideo('cam');
@@ -22157,7 +22161,7 @@ const setSrvNotif = (sid, patch) => { const o = srvNotif(), v = { ...(o[sid] || 
 const notifMode = id => { const m = chNotif()[id]; if (m) return m; const sv = S.servers?.find(s => s.channels.some(c => c.id === id)); return (sv && srvNotif()[sv.id]?.lvl) || 'mentions'; };
 const vch = () => { if (!myVoice) return null; for (const s of S.servers) { const c = s.channels.find(x => x.id === myVoice); if (c) return { s, c }; } return null; };
 let stageSt = {};
-let srvMutedNow = false; // yetkili seni seste susturduysa
+let srvMutedNow = false, srvMutedBy = null; // yetkili seni seste susturduysa (kim)
 const canSpeakNow = () => { if (srvMutedNow) return false; const f = vch(); if (!f) return true; if (f.c.type === 'stage') return !!stageSt[f.c.id]?.speakers?.includes(S.me); return f.c.canSpeak !== false; };
 const stageSilenced = n => { const f = vch(); return !!f && f.c.type === 'stage' && !stageSt[f.c.id]?.speakers?.includes(n); };
 function refreshPeerAudio() { for (const sid of Object.keys(peerNames)) { const a = document.getElementById('a-' + sid); if (a) a.muted = uMuted.has(peerNames[sid]) || stageSilenced(peerNames[sid]); } }
