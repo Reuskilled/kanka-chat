@@ -13768,10 +13768,17 @@ $('#messages').onclick = e => {
   else if (t.dataset.callback) { if (S.channel?.id === t.dataset.callback) startCall(false); }
   else if (t.dataset.calljoin) joinVoice('call:' + t.dataset.calljoin);
   else if (t.dataset.poll) socket.emit('vote', { msgId: t.dataset.poll, index: +t.dataset.i });
-  else if (t.dataset.view !== undefined) { const imgs = [...(t.closest('.row, .rpc-line, .modal, .mdm-body') || t.parentElement).querySelectorAll('img[data-view]')].filter(x => x.src); openViewer(imgs.map(x => x.src), Math.max(0, imgs.indexOf(t))); }
+  else if (t.dataset.view !== undefined) { const kor = korunanGorsel(t), imgs = [...(t.closest('.row, .rpc-line, .modal, .mdm-body') || t.parentElement).querySelectorAll('img[data-view]')].filter(x => x.src && korunanGorsel(x) === kor); openViewer(imgs.map(x => x.src), Math.max(0, imgs.indexOf(t)), kor); }
 };
 // Görsel görüntüleyici: aynı mesajdaki görseller arasında ok tuşları / kaydırma ile geçiş
-const VW = { list: [], i: 0 };
+const VW = { list: [], i: 0, korunan: false };
+// Bot ve webhook kartlarındaki görseller (hoş geldin kartı vb.) indirilmez: indirme düğmesi çıkmaz, sağ tık menüsü kapalı
+function korunanGorsel(im) {
+  if (!im) return false;
+  if (im.classList?.contains('ae-img') || im.closest?.('.aembed')) return true;
+  const au = im.closest?.('.row')?.dataset.au;
+  return !!(au && S.users[au]?.bot) || !!im.closest?.('.row.wh');
+}
 // Görsel indirme: her türde çalışır (yüklenen dosya, şifreli DM'deki blob:, eski data: resim, dış GIF). Dosyayı çekip kendi adıyla kaydeder;
 // çekilemezse (CORS'u kapalı dış site) yeni sekmede açar. Masaüstü uygulamasında da indirme olarak çalışır.
 function imgName(u, type) {
@@ -13789,8 +13796,8 @@ async function downloadImg(u) {
   } catch { window.open(u, '_blank', 'noopener'); }
 }
 function vwShow() { const v = $('#viewer'), n = VW.list.length, u = VW.list[VW.i] || '', im = v.querySelector('img'); im.classList.remove('zoom'); im.style.transformOrigin = ''; im.removeAttribute('src'); im.src = u;
-  const ok = /^(https?:|\/)/.test(u); $('#vw-open').style.display = ok ? '' : 'none'; $('#vw-dl').style.display = u ? '' : 'none'; if (ok) $('#vw-open').href = u; $('#vw-dl').removeAttribute('href'); v.classList.toggle('multi', n > 1); v.querySelector('.vw-cnt').textContent = n > 1 ? `${VW.i + 1} / ${n}` : ''; }
-function openViewer(list, i = 0) { VW.list = (list || []).filter(Boolean); if (!VW.list.length) return; VW.i = Math.max(0, Math.min(i, VW.list.length - 1)); vwShow(); $('#viewer').style.display = 'flex'; ovOpen('viewer', () => { $('#viewer').style.display = 'none'; }); }
+  const ok = /^(https?:|\/)/.test(u) && !VW.korunan; $('#vw-open').style.display = ok ? '' : 'none'; $('#vw-dl').style.display = u && !VW.korunan ? '' : 'none'; if (ok) $('#vw-open').href = u; $('#vw-dl').removeAttribute('href'); v.classList.toggle('multi', n > 1); v.querySelector('.vw-cnt').textContent = n > 1 ? `${VW.i + 1} / ${n}` : ''; }
+function openViewer(list, i = 0, korunan = false) { VW.korunan = !!korunan; VW.list = (list || []).filter(Boolean); if (!VW.list.length) return; VW.i = Math.max(0, Math.min(i, VW.list.length - 1)); vwShow(); $('#viewer').style.display = 'flex'; ovOpen('viewer', () => { $('#viewer').style.display = 'none'; }); }
 function vwStep(d) { const n = VW.list.length; if (n < 2) return; VW.i = (VW.i + d + n) % n; vwShow(); }
 const vwOpen = () => $('#viewer').style.display === 'flex';
 // Discord gibi: sohbetteki bir görselin üstüne gelince sağ üst köşede indirme düğmesi
@@ -13801,13 +13808,16 @@ const vwOpen = () => $('#viewer').style.display === 'flex';
   document.body.appendChild(b); let cur = null, hideT = null;
   const place = im => { const r = im.getBoundingClientRect(); if (r.width < 60 || r.height < 40) return hide(); cur = im; b.style.left = (r.right - 40) + 'px'; b.style.top = (r.top + 8) + 'px'; b.classList.add('on'); };
   const hide = () => { cur = null; b.classList.remove('on'); };
-  let raf = 0; document.addEventListener('mousemove', e => { if (raf) return; raf = requestAnimationFrame(() => { raf = 0; const el = document.elementFromPoint(e.clientX, e.clientY); if (el && (el === b || b.contains(el))) return; const im = el?.closest?.('#messages img[data-view], #messages .fimgs img, #thread img[data-view]'); if (im && im.src) { clearTimeout(hideT); if (cur !== im || !b.classList.contains('on')) place(im); } else if (cur) { clearTimeout(hideT); hideT = setTimeout(hide, 120); } }); });
-  document.addEventListener('mouseover', e => { const im = e.target.closest?.('#messages img[data-view], #messages .fimgs img, #thread img[data-view]'); if (im && im.src) { clearTimeout(hideT); place(im); } else if (e.target !== b && !b.contains(e.target) && cur) { clearTimeout(hideT); hideT = setTimeout(hide, 120); } });
+  let raf = 0; document.addEventListener('mousemove', e => { if (raf) return; raf = requestAnimationFrame(() => { raf = 0; const el = document.elementFromPoint(e.clientX, e.clientY); if (el && (el === b || b.contains(el))) return; const im = el?.closest?.('#messages img[data-view], #messages .fimgs img, #thread img[data-view]'); if (im && im.src && !korunanGorsel(im)) { clearTimeout(hideT); if (cur !== im || !b.classList.contains('on')) place(im); } else if (cur) { clearTimeout(hideT); hideT = setTimeout(hide, 120); } }); });
+  document.addEventListener('mouseover', e => { const im = e.target.closest?.('#messages img[data-view], #messages .fimgs img, #thread img[data-view]'); if (im && im.src && !korunanGorsel(im)) { clearTimeout(hideT); place(im); } else if (e.target !== b && !b.contains(e.target) && cur) { clearTimeout(hideT); hideT = setTimeout(hide, 120); } });
   document.addEventListener('scroll', hide, true);
   document.addEventListener('click', e => { if (e.target !== b && !b.contains(e.target)) hide(); }, true); // görsele tıklayınca görüntüleyici açılır, düğme onun üstünde kalmasın
   b.onmouseenter = () => clearTimeout(hideT);
   b.onclick = e => { e.stopPropagation(); if (cur) downloadImg(cur.currentSrc || cur.src); };
 })();
+// Korunan görselde sağ tık "Resmi farklı kaydet" ve sürükleyip bırakma kapalı
+document.addEventListener('contextmenu', e => { const im = e.target.closest?.('img'); if (im && (korunanGorsel(im) || (VW.korunan && im.closest('#viewer')))) e.preventDefault(); }, true);
+document.addEventListener('dragstart', e => { const im = e.target.closest?.('img'); if (im && (korunanGorsel(im) || (VW.korunan && im.closest('#viewer')))) e.preventDefault(); }, true);
 function closeViewer() { $('#viewer').style.display = 'none'; ovClosed('viewer'); }
 $('#viewer').onclick = e => { if (e.target.closest('.vw-prev')) return vwStep(-1); if (e.target.closest('.vw-next')) return vwStep(1); if (e.target.closest('#vw-dl')) { e.preventDefault(); return downloadImg(VW.list[VW.i]); } if (e.target.closest('.vw-tools')) return; if (vwSwiped) { vwSwiped = false; return; }
   const im = e.target.closest('#viewer img'); if (im) { // resme tıklayınca tıklanan yere yakınlaş, tekrar tıklayınca geri
