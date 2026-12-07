@@ -2664,6 +2664,7 @@ function wipeMember(s, n) {
   if (s.energy?.[n]) energyRelease(n, s.id); // çıkan üyenin Energy'si kendisine geri döner
   if (db.users[n]?.tag === s.id) delete db.users[n].tag; // sunucudan çıkan etiketini de bırakır
   delete s.roles?.[n]; delete s.memberRoles?.[n]; delete s.joinedAt?.[n]; delete s.accepted?.[n]; delete s.temp?.[n]; delete s.pickDone?.[n];
+  for (const x of [...(s.channels || []), ...(s.categories || [])]) { if (x.perms?.['u:' + n]) delete x.perms['u:' + n]; if (x.allowUsers?.includes(n)) x.allowUsers = x.allowUsers.filter(y => y !== n); } // kişiye özel oda izinleri de gider
   if (s.applications?.[n]?.st !== 'ret') delete s.applications?.[n];
   if (s.bot?.autorole?.pending) delete s.bot.autorole.pending[n];
 }
@@ -4284,9 +4285,12 @@ const findUserBy = who => { who = clean(who, 190).toLowerCase(); return who && (
 const NAME_HOLD = 14 * 864e5, NAME_COOLDOWN = 7 * 864e5;
 const RESERVED_NAMES = ['kanka', 'kanka bot', 'kankabot', 'claude', 'admin', 'yonetim', 'yönetim', 'destek', 'sistem'];
 // Ad kullanılabilir mi? (başkasının adı, ayrılmış bir eski ad ya da sistem adı olamaz)
+// Silinen hesapların adları bir daha alınamaz (özet olarak saklanır): eski adın sahibinin yetkileri, izinleri, çöp kutusundaki sunucuları yeni gelene geçmesin
+const goneKey = n => crypto.createHash('sha256').update('kgone|' + String(n).toLowerCase()).digest('hex').slice(0, 32);
+const nameGone = n => !!db.goneNames?.[goneKey(n)];
 function nameTaken(name, self) {
   const k = name.toLowerCase();
-  if (RESERVED_NAMES.includes(k)) return true;
+  if (RESERVED_NAMES.includes(k) || isCoOwner(k) || nameGone(k)) return true;
   return Object.values(db.users).some(u => u.name !== self && (u.name.toLowerCase() === k || (u.oldNames || []).some(o => o.n.toLowerCase() === k && Date.now() - o.at < NAME_HOLD)));
 }
 // Ad, verinin her yerinde değişir: üyelikler, roller, mesaj yazarları, arkadaşlar, DM odaları (dm:a|b), oturumlar…
@@ -4540,8 +4544,34 @@ setInterval(() => { // eski şikayetleri ve süresi dolan sıfırlama linklerini
 }, 6 * 3600e3);
 
 // ---------- Hesap silme (KVKK) ----------
+// Bir adın sunucudaki tüm izin izleri: üyelik, roller, kişiye özel oda izinleri
+function scrubName(s, name) {
+  if (Array.isArray(s.members)) s.members = s.members.filter(n => n !== name);
+  for (const f of ['roles', 'memberRoles', 'joinedAt', 'accepted', 'temp', 'pickDone', 'warns']) if (s[f]) delete s[f][name];
+  for (const x of [...(s.channels || []), ...(s.categories || [])]) {
+    if (x.perms) delete x.perms['u:' + name];
+    if (x.allowUsers?.includes(name)) x.allowUsers = x.allowUsers.filter(n => n !== name);
+  }
+}
+// Açılışta bir kez: bu düzeltmeden önce silinmiş hesapların kalan yetki izleri temizlenir (aynı adla kayıt olan onları devralmasın)
+(function eskiIzler() {
+  const yok = n => n && n !== BOT_NAME && !Object.hasOwn(db.users || {}, n); let say = 0;
+  for (const n of Object.keys(db.staff || {})) if (yok(n)) { delete db.staff[n]; say++; }
+  if (db.siteAdmins?.some(yok)) { say++; db.siteAdmins = db.siteAdmins.filter(n => !yok(n)); }
+  if (db.trash?.some(t => yok(t.server.owner))) { say++; db.trash = db.trash.filter(t => !yok(t.server.owner)); } // sahibi silinmiş: çöpten başkası geri getiremesin
+  for (const sv of [...(db.servers || []), ...(db.trash || []).map(t => t.server)]) {
+    const adlar = new Set([...Object.keys(sv.memberRoles || {}), ...Object.keys(sv.roles || {}), ...[...(sv.channels || []), ...(sv.categories || [])].flatMap(x => [...Object.keys(x.perms || {}).filter(k => k.startsWith('u:')).map(k => k.slice(2)), ...(x.allowUsers || [])])]);
+    for (const n of adlar) if (yok(n)) { scrubName(sv, n); say++; }
+  }
+  if (say) { console.log('Silinmiş hesaplardan kalan yetki izleri temizlendi:', say); save(); }
+})();
 function deleteUserData(name) {
   STAT.wipe(name); tasteCache.delete(name);
+  (db.goneNames ||= {})[goneKey(name)] = Date.now();
+  if (db.staff) delete db.staff[name]; if (db.siteAdmins) db.siteAdmins = db.siteAdmins.filter(n => n !== name);
+  for (const [k, r] of Object.entries(db.resets || {})) if (r.name === name) delete db.resets[k];
+  if (db.devApps) delete db.devApps[name]; if (db.sparkWait) delete db.sparkWait[name];
+  db.trash = (db.trash || []).filter(t => { if (t.server.owner === name) { for (const c of t.server.channels || []) delete db.messages[c.id]; return false; } scrubName(t.server, name); return true; });
   for (const [fid, f] of Object.entries(db.files || {})) if (f.owner === name) { try { fs.unlinkSync(path.join(FILES, fid)); } catch {} delete db.files[fid]; }
   for (const s of [...db.servers]) {
     if (s.owner === name && !s.public) {
@@ -4550,15 +4580,14 @@ function deleteUserData(name) {
       if (heir) { s.owner = heir; delete s.roles[heir]; audit(s, 'Kanka', 'Sahiplik devredildi (hesap silindi)', heir); io.to('user:' + heir).emit('toast', `${s.name} sunucusunun sahibi artık sensin`); }
       else { for (const c of s.channels) delete db.messages[c.id]; db.servers.splice(db.servers.indexOf(s), 1); continue; }
     }
-    s.members = (s.members || []).filter(n => n !== name);
-    delete s.roles?.[name]; delete s.memberRoles?.[name]; delete s.joinedAt?.[name]; delete s.accepted?.[name];
+    scrubName(s, name);
     voiceKick(s.channels.map(c => c.id), name, 'Hesap silindi');
   }
   for (const k of Object.keys(db.messages)) {
     if (k.startsWith('dm:') && dmPeers(k).includes(name)) { delete db.messages[k]; continue; }
     db.messages[k] = db.messages[k].filter(m => m.author !== name);
   }
-  for (const g of Object.values(db.groups || {})) g.members = g.members.filter(n => n !== name);
+  for (const g of Object.values(db.groups || {})) { g.members = g.members.filter(n => n !== name); if (g.owner === name) g.owner = g.members[0] || null; }
   for (const u of Object.values(db.users)) for (const f of ['friends', 'reqIn', 'reqOut', 'blocked']) if (Array.isArray(u[f])) u[f] = u[f].filter(n => n !== name);
   sessDelUser(name); setTimeout(() => io.in('user:' + name).disconnectSockets(true), 300);
   for (const [c, x] of Object.entries(db.codes)) if (x.by === name && !x.usedBy) delete db.codes[c];
@@ -7038,7 +7067,7 @@ io.on('connection', socket => {
       siteBanUser(r.target, me, reason || REPORT_REASONS[r.reason], Date.now() + days * 864e5); close(`${days} gün askıya alındı`);
     } else if (action === 'siteban') {
       if (!site) return cb({ error: 'Sadece Kanka yönetimi' });
-      if (siteAdmin(r.target)) return cb({ error: 'Yönetici kapatılamaz' });
+      if (staffRank(r.target)) return cb({ error: 'Ekipten biri kapatılamaz' });
       siteBanUser(r.target, me, reason || REPORT_REASONS[r.reason]);
       for (const x of db.reports) if (x.target === r.target && x.status === 'open') { x.status = 'done'; x.handledBy = me; x.handledAt = Date.now(); x.action = 'Hesap kapatıldı'; }
     } else if (action === 'resolve') close(clean(label, 60) || 'Gereken yapıldı');
