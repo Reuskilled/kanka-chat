@@ -6254,7 +6254,11 @@ api.put('/sunucular/:sid/uyeler/:ad/roller/:rid', R((a, req) => {
   const x = botRoleMember(a, req); if (x.error) return x; const { s, n } = x, rid = req.params.rid;
   const i = s.customRoles.findIndex(r => r.id === rid); if (i < 0) return { error: 'Rol yok', code: 404 };
   const mine = (s.memberRoles[a.bot] || []).map(id => s.customRoles.findIndex(r => r.id === id)).filter(k => k >= 0); if (!mine.length || Math.min(...mine) >= i) return { error: 'Bot sadece kendi rolünden aşağıdaki rolleri verebilir', code: 403 };
-  if (s.customRoles[i].managed) return { error: 'Bot rolleri elle verilemez', code: 403 };
+  if (s.customRoles[i].managed || s.customRoles[i].bot) return { error: 'Bot rolleri elle verilemez', code: 403 };
+  // Yetki yükseltme koruması: bot (ve onu yazan kişi) kendinde olmayan bir yetkiyi rol üzerinden kimseye (kendine de) veremez
+  { const mine = permsOf(s, a.bot), adm = s.owner === a.bot || mine.has('administrator');
+    const no = (s.customRoles[i].perms || []).filter(p => !adm && (!mine.has(p) || p === 'administrator'));
+    if (no.length) return { error: `Bu rolde botun sahip olmadığı yetkiler var (${no.join(', ')}), bot bu rolü veremez`, code: 403 }; }
   const l = (s.memberRoles[n] ||= []); if (!l.includes(rid)) l.push(rid); audit(s, a.bot, 'Rol verdi (bot)', `${n} · ${s.customRoles[i].name}`); save(); pushServers(membersOf(s)); botMember(s, n, 'update'); return { ok: true };
 }));
 api.delete('/sunucular/:sid/uyeler/:ad/roller/:rid', R((a, req) => {
@@ -6377,13 +6381,15 @@ api.post('/sunucular/:sid/odalar', R((a, req) => {
   const s = botSrv(a, req.params.sid); if (!s) return { error: 'Sunucu bulunamadı', code: 404 };
   if (!botChMgr(a, s)) return { error: 'Botun bu sunucuda "manageChannels" (odaları yönet) izni yok', code: 403 };
   if (limited('botch|' + a.id + '|' + s.id, 10, 60e3)) return { error: 'Çok hızlı oda açıyorsun: dakikada en fazla 10', code: 429 };
-  const b = req.body || {}; const r = addChannel(s, a.bot, { name: b.ad ?? b.name, type: b.tur ?? b.type, cat: b.kategori ?? b.parent ?? null, priv: !!((b.ozel ?? b.private) || b.kisiler), topic: b.konu ?? b.topic });
-  if (r.error) return r;
+  const b = req.body || {};
   // Talep (ticket) odası tek istekte: { ozel: true, kisiler: ['ali'], roller: [rolId], izinler: { hedef: { view, send } } }
   const ov = {}; const put = (k, v) => { const t = ovTarget(s, k); if (t) ov[t] = { ...(ov[t] || {}), ...v }; };
   for (const k of [].concat(b.kisiler || [])) put(k, { view: true, send: true, history: true, attach: true });
   for (const k of [].concat(b.roller || [])) put(k, { view: true, send: true, history: true });
   if (b.izinler && typeof b.izinler === 'object') for (const [k, v] of Object.entries(b.izinler)) { const o = {}; for (const [k0, x] of Object.entries(v || {})) { const kk = OV_TR[k0] || k0; if (CH_KEYS.includes(kk) && typeof x === 'boolean') o[kk] = x; } put(k, o); }
+  { const g = botOvGuard(a, s, {}, ov); if (g) return g; } // izinler oda açılmadan denetlenir
+  const r = addChannel(s, a.bot, { name: b.ad ?? b.name, type: b.tur ?? b.type, cat: b.kategori ?? b.parent ?? null, priv: !!((b.ozel ?? b.private) || b.kisiler), topic: b.konu ?? b.topic });
+  if (r.error) return r;
   if (Object.keys(ov).length) { const c = r.c; if (c.sync) { c.perms = JSON.parse(JSON.stringify(catOf(s, c)?.perms || {})); c.sync = false; } c.perms = { ...(c.perms || {}), ...ov }; c.perms['u:' + a.bot] = { ...(c.perms['u:' + a.bot] || {}), view: true, send: true }; save(); pushServers(membersOf(s)); chEvent(s, 'ODA_GUNCELLENDI', c); }
   return chBotView(s, r.c, a.bot);
 }));
@@ -6402,6 +6408,23 @@ function ovBuild(s, b) {
   if (b.izinler && typeof b.izinler === 'object') for (const [k, v] of Object.entries(b.izinler)) { const o = {}; for (const [k0, x] of Object.entries(v || {})) { const kk = OV_TR[k0] || k0; if (!CH_KEYS.includes(kk)) return { error: `Bilinmeyen izin: ${k0}. Geçerli: ${CH_KEYS.join(', ')}` }; if (typeof x === 'boolean') o[kk] = x; } if (!put(k, o)) return { error: `izinler: hedef "${k}" bulunamadı`, code: 404 }; }
   return ov;
 }
+// Bot izin koruması (insanlardaki ovGuard gibi): botun rolünden yüksek ya da eşit rollere / kişilere dokunamaz,
+// mesaj yönetimi ve @herkes izinlerini ancak kendinde o yetki varsa verebilir. Böylece bot sahibi bot üzerinden kendine yetki alamaz.
+function botOvGuard(a, s, before = {}, after = {}) {
+  if (s.owner === a.bot || can(s, a.bot, 'administrator')) return null;
+  const top = botTopIdx(s, a.bot);
+  for (const t of new Set([...Object.keys(before), ...Object.keys(after)])) {
+    const changed = CH_KEYS.filter(k => before[t]?.[k] !== after[t]?.[k]); if (!changed.length) continue;
+    // Üstteki rol/kişiye sadece sıradan erişim AÇILABİLİR (ticket odasında moderatörü eklemek gibi); kısıtlamak ya da güçlü izin vermek olmaz
+    const sadeceAc = changed.every(k => !['manage', 'mention', 'muzikYonet'].includes(k) && after[t]?.[k] === true);
+    if (t.startsWith('u:')) { const n = t.slice(2); if (n !== a.bot && !sadeceAc && (n === s.owner || !outranks(s, a.bot, n))) return { error: `${n} botun rolünden üstte ya da eşit, izinlerine dokunulamaz`, code: 403 }; }
+    else if (t !== '@everyone') { const i = s.customRoles.findIndex(r => r.id === t); if (i >= 0 && !sadeceAc && (top < 0 || i <= top)) return { error: `"${s.customRoles[i].name}" rolü botun rolünden üstte ya da eşit, izinlerine dokunulamaz`, code: 403 }; }
+    if (changed.includes('manage') && !can(s, a.bot, 'manageMessages')) return { error: 'Botun "manageMessages" izni olmadan mesaj yönetimi izni verilemez', code: 403 };
+    if (changed.includes('mention') && !can(s, a.bot, 'mentionEveryone')) return { error: 'Botun "mentionEveryone" izni olmadan @herkes izni verilemez', code: 403 };
+    if (changed.includes('muzikYonet') && !can(s, a.bot, 'manageMusic')) return { error: 'Botun "manageMusic" izni olmadan müzik yönetimi izni verilemez', code: 403 };
+  }
+  return null;
+}
 // Kategori izinleri: kategoriyle eşitlenmiş (sync) odalar otomatik uyar
 function catOvSet(a, req, del) {
   const s = botSrv(a, req.params.sid); if (!s) return { error: 'Sunucu bulunamadı', code: 404 };
@@ -6410,11 +6433,12 @@ function catOvSet(a, req, del) {
   const t = ovTarget(s, req.params.hedef); if (!t) return { error: 'Hedef bulunamadı: herkes, bir rol id\'si ya da sunucudaki bir kişi olmalı', code: 404 };
   if (limited('botov|' + a.id, 60, 60e3)) return { error: 'Çok hızlı: dakikada en fazla 60 izin değişikliği', code: 429 };
   k.perms ||= {};
-  if (del) delete k.perms[t];
+  if (del) { const g = botOvGuard(a, s, { [t]: k.perms[t] }, {}); if (g) return g; delete k.perms[t]; }
   else { const cur = { ...(k.perms[t] || {}) }; let n = 0;
     for (const [k0, v] of Object.entries(req.body || {})) { const kk = OV_TR[k0] || k0; if (!CH_KEYS.includes(kk)) return { error: `Bilinmeyen izin: ${k0}. Geçerli: ${CH_KEYS.join(', ')}` }; if (v === null) delete cur[kk]; else if (typeof v === 'boolean') cur[kk] = v; else return { error: `${k0}: true, false ya da null olmalı` }; n++; }
     if (!n) return { error: 'Gövdede en az bir izin olmalı, ör. { "view": false }' };
     if (t === 'u:' + a.bot && cur.view === false) return { error: 'Bot kendi görme iznini kapatamaz' };
+    { const g = botOvGuard(a, s, { [t]: k.perms[t] }, { [t]: cur }); if (g) return g; }
     if (Object.keys(cur).length) k.perms[t] = cur; else delete k.perms[t];
     if (t === '@everyone' && cur.view === false && !k.perms['u:' + a.bot]?.view) k.perms['u:' + a.bot] = { ...(k.perms['u:' + a.bot] || {}), view: true, send: true, history: true }; }
   audit(s, a.bot, 'Kategori izinlerini düzenledi', `${k.name} (${t === '@everyone' ? 'herkes' : t.startsWith('u:') ? t.slice(2) : s.customRoles.find(r => r.id === t)?.name || t})`);
@@ -6426,12 +6450,17 @@ function ovSet(a, req, del) {
   const { s, c } = f; if (!botChMgr(a, s)) return { error: 'Botun bu sunucuda "manageChannels" (odaları yönet) izni yok', code: 403 };
   const t = ovTarget(s, req.params.hedef); if (!t) return { error: 'Hedef bulunamadı: herkes, bir rol id\'si ya da sunucudaki bir kişi olmalı', code: 404 };
   if (limited('botov|' + a.id, 60, 60e3)) return { error: 'Çok hızlı: dakikada en fazla 60 izin değişikliği', code: 429 };
-  if (c.sync) { c.perms = JSON.parse(JSON.stringify(catOf(s, c)?.perms || {})); c.sync = false; } c.perms ||= {};
-  if (del) delete c.perms[t];
-  else { const cur = { ...(c.perms[t] || {}) }; let n = 0;
+  const ov0 = ovOf(s, c);
+  if (del) { const g = botOvGuard(a, s, { [t]: ov0[t] }, {}); if (g) return g; }
+  let cur = null;
+  if (!del) { cur = { ...(ov0[t] || {}) }; let n = 0;
     for (const [k0, v] of Object.entries(req.body || {})) { const k = OV_TR[k0] || k0; if (!CH_KEYS.includes(k)) return { error: `Bilinmeyen izin: ${k0}. Geçerli: ${CH_KEYS.join(', ')}` }; if (v === null) delete cur[k]; else if (typeof v === 'boolean') cur[k] = v; else return { error: `${k0}: true, false ya da null olmalı` }; n++; }
     if (!n) return { error: 'Gövdede en az bir izin olmalı, ör. { "view": true, "send": true }' };
     if (t === 'u:' + a.bot && cur.view === false) return { error: 'Bot kendi görme iznini kapatamaz' };
+    const g = botOvGuard(a, s, { [t]: ov0[t] }, { [t]: cur }); if (g) return g; }
+  if (c.sync) { c.perms = JSON.parse(JSON.stringify(catOf(s, c)?.perms || {})); c.sync = false; } c.perms ||= {};
+  if (del) delete c.perms[t];
+  else {
     if (Object.keys(cur).length) c.perms[t] = cur; else delete c.perms[t]; }
   audit(s, a.bot, 'Oda izinlerini düzenledi', `${c.name} (${t === '@everyone' ? 'herkes' : t.startsWith('u:') ? t.slice(2) : s.customRoles.find(r => r.id === t)?.name || t})`);
   save(); pushServers(membersOf(s)); chEvent(s, 'ODA_GUNCELLENDI', c);
@@ -6479,6 +6508,7 @@ api.post('/sunucular/:sid/kategoriler', R((a, req) => {
   const b = req.body || {}, name = clean(b.ad ?? b.name, 30); if (!name) return { error: 'Kategori adı gerekli' };
   // Gizli kategori tek istekte: { ad, gizli: true, roller: [yetkiliRolId], kisiler: ['ali'], izinler: { hedef: { view, send } } }
   const ov = ovBuild(s, b); if (ov.error) return ov;
+  { const g = botOvGuard(a, s, {}, ov); if (g) return g; }
   const gizli = !!(b.gizli ?? b.ozel ?? b.private);
   if (gizli) ov['@everyone'] = { ...(ov['@everyone'] || {}), view: false };
   if (Object.keys(ov).length) ov['u:' + a.bot] = { ...(ov['u:' + a.bot] || {}), view: true, send: true, history: true, connect: true };
