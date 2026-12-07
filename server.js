@@ -4183,6 +4183,7 @@ async function gifFetch(q, page = 1, who = '') {
     return v;
   } catch { return { error: 'GIF servisine ulaşılamadı' }; }
 }
+const GIF_FAV_MAX = 100;
 const gifOk = x => { try { const u = new URL(String(x || '')); return u.protocol === 'https:' && gifHosts.has(u.hostname) && x.length < 500; } catch { return false; } };
 
 let mailCfg = null; try { mailCfg = JSON.parse(fs.readFileSync(MAIL_FILE, 'utf8')); } catch {}
@@ -6631,7 +6632,7 @@ io.on('connection', socket => {
       token, user: pubUser(db.users[name]), users: allUsersFast(), online: presenceList(), voiceFlags: seenBy(flagsState(), name), myStatus: db.users[name].presence || 'online', myStatusUntil: db.users[name].presenceUntil || null, customUntil: db.users[name].statusUntil || null,
       servers: serversFor(name).map(s => serverView(s, name)), dms: dmsFor(name), voice: seenBy(voiceState(), name), voiceAge: seenBy(voiceAges(), name), calls: callsFor(name), live: seenBy(liveState(), name), dinle: seenBy(dinleState(), name), lastMsg: lastMsgTimes(name), prefs: db.users[name].prefs || null,
       onb: onbOf(db.users[name]), presets: PRESET_AV,
-      needVeli: needVeli(db.users[name]), inboxUnseen: inboxUnseen(db.users[name]), minor: isMinor(db.users[name]), magaza: { play: playReady(), apple: appleReady() }, ytAra: !!ytKey(), ytKapali: privCfgOf(db.users[name]).youtube === false, myEmail: db.users[name].email || null, siteAdmin: siteAdmin(name), staff: staffRank(name), warns: (db.users[name].siteWarns || []).filter(w => !w.seen).map(w => ({ id: w.id, at: w.at, reason: w.reason })), reportCounts: reportCounts(name), beta: db.beta.on, tfa: !!db.users[name].tfa?.on, botDmOff: !!db.users[name].botDmOff, wrapOff: !!db.users[name].wrapOff, tagDefs: TAG.defs(), tagCan: TAG.canList(name), npReady: { fcm: !!npCfg.fcm, apns: !!npCfg.apns }, tagCfg: siteAdmin(name) ? TAG.cfg() : null, arenaRooms: arenaRoomsFor(name), entrySound: db.users[name].entrySound || null, matchOff: !!db.users[name].matchOff, ageGate: needAge(db.users[name]) ? (db.users[name].ageLock ? 'locked' : u15Closed(db.users[name]) ? 'u15' : 'need') : null, u15: under15(db.users[name]) && !u15Closed(db.users[name]) ? { son: '31 Mart 2027', acilis: u15OpenDate(db.users[name]) } : u15Closed(db.users[name]) ? { acilis: u15OpenDate(db.users[name]) } : null, gif: gifReady(), gifHosts: [...gifHosts].slice(0, 40)
+      needVeli: needVeli(db.users[name]), inboxUnseen: inboxUnseen(db.users[name]), minor: isMinor(db.users[name]), magaza: { play: playReady(), apple: appleReady() }, ytAra: !!ytKey(), ytKapali: privCfgOf(db.users[name]).youtube === false, myEmail: db.users[name].email || null, siteAdmin: siteAdmin(name), staff: staffRank(name), warns: (db.users[name].siteWarns || []).filter(w => !w.seen).map(w => ({ id: w.id, at: w.at, reason: w.reason })), reportCounts: reportCounts(name), beta: db.beta.on, tfa: !!db.users[name].tfa?.on, botDmOff: !!db.users[name].botDmOff, wrapOff: !!db.users[name].wrapOff, tagDefs: TAG.defs(), tagCan: TAG.canList(name), npReady: { fcm: !!npCfg.fcm, apns: !!npCfg.apns }, tagCfg: siteAdmin(name) ? TAG.cfg() : null, arenaRooms: arenaRoomsFor(name), entrySound: db.users[name].entrySound || null, matchOff: !!db.users[name].matchOff, ageGate: needAge(db.users[name]) ? (db.users[name].ageLock ? 'locked' : u15Closed(db.users[name]) ? 'u15' : 'need') : null, u15: under15(db.users[name]) && !u15Closed(db.users[name]) ? { son: '31 Mart 2027', acilis: u15OpenDate(db.users[name]) } : u15Closed(db.users[name]) ? { acilis: u15OpenDate(db.users[name]) } : null, gif: gifReady(), gifHosts: [...gifHosts].slice(0, 40), gifFav: db.users[name].gifFav || []
     };
   }
 
@@ -7057,6 +7058,23 @@ io.on('connection', socket => {
     if (gifHits.length >= 40) return cb({ error: 'Biraz yavaş, bir dakika sonra tekrar dene' });
     gifHits.push(now);
     gifFetch(q, page, me).then(cb);
+  });
+  // Favori GIF'ler (Discord'daki yıldız): hesaba bağlı, bütün cihazlarda aynı. En yeni başta, en fazla GIF_FAV_MAX.
+  socket.on('gifFavs', (_ = {}, cb = () => {}) => { if (typeof _ === 'function') cb = _; if (typeof cb !== 'function') return; const u = db.users[me]; if (!u) return cb({ error: 'Giriş yapmalısın' }); cb({ list: u.gifFav || [] }); });
+  socket.on('gifFav', ({ g, on } = {}, cb = () => {}) => {
+    if (typeof cb !== 'function') cb = () => {};
+    const u = db.users[me]; if (!u) return cb({ error: 'Giriş yapmalısın' });
+    if (limited('gfav|' + me, 60, 60e3)) return cb({ error: 'Biraz yavaş' });
+    const url = typeof g?.url === 'string' ? g.url : '';
+    let list = (u.gifFav || []).filter(x => x.url !== url);
+    if (on) {
+      if (!gifOk(url)) return cb({ error: 'Bu GIF favorilere eklenemiyor' });
+      if (list.length >= GIF_FAV_MAX) return cb({ error: `En fazla ${GIF_FAV_MAX} favori GIF ekleyebilirsin` });
+      const prev = gifOk(g.prev) ? g.prev : url, n = x => (Number.isFinite(+x) && +x > 0 && +x < 5000 ? Math.round(+x) : 0);
+      list = [{ url, prev, w: n(g.w), h: n(g.h), title: clean(String(g.title || ''), 80), at: Date.now() }, ...list];
+    }
+    if (list.length) u.gifFav = list; else delete u.gifFav;
+    save(); io.to('user:' + me).emit('gifFavs', { list }); cb({ ok: true, list });
   });
   socket.on('adminGif', ({ set, test } = {}, cb = () => {}) => {
     if (!SA(cb)) return;
