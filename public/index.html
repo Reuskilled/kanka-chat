@@ -321,7 +321,7 @@
   .srv.rdm .rdm-g { width: 48px; height: 48px; border-radius: 50%; background: var(--accent); color: #fff; display: grid; place-items: center; }
   .srv.rdm .mcnt { z-index: 2; } body.ui2 .srv.rdm, body.ui2 .srv.rdm:hover { background: none; }
   /* Şeritte resimli çerçeve avatarın %172'si kadar taşıyor; 76px şeride sığsın diye avatar küçülür, çerçeve kesilmez */
-  :is(#rail .av.fr-gecekedi, #rail .av.fr-kitsune, #rail .av.fr-sakuramoon, #rail .av.fr-minikhayalet, #rail .av.fr-kankaasit, #rail .av.fr-ikizkoi, #rail .av.fr-altinas, #rail .av.fr-kozmik, #rail .av.fr-korcelik, #rail .av.fr-yinyang, #rail .av.fr-gunesay, #rail .av.fr-buzalev, #rail .av.fr-isikgolge, #rail .av.fr-zamancark) { width: 38px !important; height: 38px !important; font-size: 15px !important; margin: 5px; }
+  #rail .av:is(.fr-gecekedi, .fr-kitsune, .fr-sakuramoon, .fr-minikhayalet, .fr-kankaasit, .fr-ikizkoi, .fr-altinas, .fr-kozmik, .fr-korcelik, .fr-yinyang, .fr-gunesay, .fr-buzalev, .fr-isikgolge, .fr-zamancark) { width: 38px !important; height: 38px !important; font-size: 15px !important; margin: 5px; }
   .srvtip { position: fixed; z-index: 60; padding: 9px 12px; border-radius: 12px; background: #0f0b09; color: var(--ink); box-shadow: 0 8px 24px rgba(0,0,0,.5); pointer-events: none; max-width: 260px; animation: popIn .12s var(--ease-out); }
   .srvtip::before { content: ''; position: absolute; left: -5px; top: 50%; margin-top: -5px; width: 10px; height: 10px; background: #0f0b09; transform: rotate(45deg); }
   .srvtip b { display: block; font-weight: 900; font-size: 14px; } .srvtip small { display: flex; align-items: center; gap: 4px; color: var(--muted); font-weight: 700; font-size: 12px; margin-top: 2px; } .srvtip small .ic { width: 12px; height: 12px; }
@@ -583,7 +583,7 @@
   .song small { display: block; color: var(--muted); }
   #toasts { position: fixed; right: 20px; bottom: 20px; top: auto; flex-direction: column-reverse; z-index: 90; display: flex; flex-direction: column; gap: 8px; max-width: min(380px, calc(100vw - 40px)); }
   body.has-tb #toasts { top: auto; }
-  body:has(#modal.open .box.settings) #toasts { top: auto; bottom: 20px; }
+  body.mset-open #toasts { top: auto; bottom: 20px; }
   .toast { background: var(--card); border: 1px solid var(--accent); border-radius: 16px; padding: 12px 16px; width: 300px; box-shadow: 0 10px 30px rgba(0,0,0,.5); cursor: pointer; animation: pop .2s ease-out; }
   .toast b { color: var(--accent-2); }
   .toast small { display: block; color: var(--muted); font-size: 12px; }
@@ -2041,8 +2041,8 @@
   #modal.open .box.settings { transform: none; opacity: 1; }
   body.has-tb #modal .box.settings { top: 34px; }
   /* e-posta / uygulama şeridi açıkken pencereler şeridin altında başlasın (dar ekranda sekmeler ve kapat düğmesi örtülüyordu) */
-  body:is(.has-eb, .has-ab) :is(#modal, #viewer), body:is(.has-eb, .has-ab) #modal .box.settings { top: 40px; }
-  body.has-tb:is(.has-eb, .has-ab) :is(#modal, #viewer), body.has-tb:is(.has-eb, .has-ab) #modal .box.settings { top: 74px; }
+  body:is(.has-eb, .has-ab) #modal, body:is(.has-eb, .has-ab) #viewer, body:is(.has-eb, .has-ab) #modal .box.settings { top: 40px; }
+  body.has-tb:is(.has-eb, .has-ab) #modal, body.has-tb:is(.has-eb, .has-ab) #viewer, body.has-tb:is(.has-eb, .has-ab) #modal .box.settings { top: 74px; }
   .box.settings .st-nav { justify-content: flex-start; align-items: flex-end; padding: 60px 14px 24px; overflow-y: auto; }
   .box.settings .st-nav > * { width: 220px; }
   .box.settings .st-nav h4 { padding-left: 12px; }
@@ -2384,7 +2384,7 @@
     .inv-bot { padding: 12px 16px calc(14px + env(safe-area-inset-bottom)); }
   }
 
-  body:has(#modal.open) .ktip { display: none; }
+  body.modal-open .ktip { display: none; }
   .ktip { position: fixed; z-index: 70; width: 290px; padding: 14px 16px 12px; border-radius: 16px; background: linear-gradient(160deg, #3d281c, #2b211c); border: 1px solid #5a3e2e; box-shadow: 0 18px 44px rgba(0,0,0,.5); animation: popIn .3s var(--ease-out) both; }
   .ktip.out { animation: tipOut .2s ease forwards; }
   @keyframes tipOut { to { opacity: 0; transform: scale(.95); } }
@@ -2965,7 +2965,7 @@
   .pav.fr-isikgolge::before { background: radial-gradient(circle, rgba(192,132,252,.38), transparent 72%) !important; inset: calc(var(--s) * -.14) !important; animation: catGlow 3.5s ease-in-out infinite; }
   .pav.fr-zamancark::before { background: radial-gradient(circle, rgba(232,184,88,.36), transparent 72%) !important; inset: calc(var(--s) * -.14) !important; animation: catGlow 3.4s ease-in-out infinite; }
   :is(.pav.fr-gecekedi, .pav.fr-kitsune, .pav.fr-sakuramoon, .pav.fr-minikhayalet, .pav.fr-kankaasit, .pav.fr-ikizkoi, .pav.fr-altinas, .pav.fr-kozmik, .pav.fr-korcelik, .pav.fr-yinyang, .pav.fr-gunesay, .pav.fr-buzalev, .pav.fr-isikgolge, .pav.fr-zamancark) .av { border: 0 !important; background-clip: padding-box; box-shadow: 0 4px 16px rgba(0,0,0,.55); }
-  :is(.pav.fr-gecekedi, .pav.fr-kitsune, .pav.fr-sakuramoon, .pav.fr-minikhayalet, .pav.fr-kankaasit, .pav.fr-ikizkoi, .pav.fr-altinas, .pav.fr-kozmik, .pav.fr-korcelik, .pav.fr-yinyang, .pav.fr-gunesay, .pav.fr-buzalev, .pav.fr-isikgolge, .pav.fr-zamancark)::after {
+  .pav:is(.fr-gecekedi, .fr-kitsune, .fr-sakuramoon, .fr-minikhayalet, .fr-kankaasit, .fr-ikizkoi, .fr-altinas, .fr-kozmik, .fr-korcelik, .fr-yinyang, .fr-gunesay, .fr-buzalev, .fr-isikgolge, .fr-zamancark)::after {
     content: ''; position: absolute; left: -36%; top: -36%; width: 172%; height: 172%;
     z-index: 4; pointer-events: none;
     background: url('/effects/cat_frame_midnight.webp?v=1') center/contain no-repeat;
@@ -3190,7 +3190,7 @@
   .room.has-nb { margin-bottom: 3px; }
   /* İsim afişi: katmanlar (nb-l) her zaman satırın ARKASINDA ve akış dışında; satırın kendi içeriği önde.
      Yeni bir afiş katmanı eklersen nbLayers'ta "nb-l" sınıfını ver, başka bir şeye dokunmana gerek yok. */
-  :is(.has-nb, .has-nb-sp) > :is(.nb-l, .nb-bg, .nb-vid, .nb-scrim, .nb-art, .nb-sheen) { position: absolute !important; pointer-events: none; }
+  :is(.has-nb, .has-nb-sp) > .nb-l, :is(.has-nb, .has-nb-sp) > .nb-bg, :is(.has-nb, .has-nb-sp) > .nb-vid, :is(.has-nb, .has-nb-sp) > .nb-scrim, :is(.has-nb, .has-nb-sp) > .nb-art, :is(.has-nb, .has-nb-sp) > .nb-sheen { position: absolute !important; pointer-events: none; }
   .has-nb > *:not(.nb-l):not(.nb-bg):not(.nb-vid):not(.nb-scrim):not(.nb-art):not(.nb-sheen) { position: relative; z-index: 2; }
   .has-nb::after { content: ''; position: absolute; inset: 0; border-radius: inherit; border: 1px solid rgba(255,255,255,.05); pointer-events: none; z-index: 2; transition: border-color .22s ease; }
   .has-nb:hover::after { border-color: rgba(255,255,255,.14); }
@@ -3237,7 +3237,7 @@
   .ricon.own-cr { display: inline-flex; align-items: center; justify-content: center; opacity: 1 !important; vertical-align: -2px; transition: transform .2s var(--ease-out), filter .2s ease; }
   .ricon.own-cr svg { width: 15px; height: 15px; overflow: visible; display: block; }
   .pf-dn .ricon.own-cr svg { width: 21px; height: 21px; }
-  :is(.ricon.own-cr:hover, .mem:hover .ricon.own-cr, .pf-dn:hover .ricon.own-cr) { transform: translateY(-1px) scale(1.14) rotate(-5deg); filter: drop-shadow(0 0 6px rgba(251,191,36,.75)); }
+  .ricon.own-cr.own-cr:hover, .mem:hover .ricon.own-cr, .pf-dn:hover .ricon.own-cr { transform: translateY(-1px) scale(1.14) rotate(-5deg); filter: drop-shadow(0 0 6px rgba(251,191,36,.75)); }
   #members .mem .mchip.memb { margin-left: 0; vertical-align: 0; flex-shrink: 0; opacity: .9; }
   #members .mem .mchip.memb svg { width: 14px; height: 14px; }
   #members .mem .botbadge { margin-left: 2px; flex-shrink: 0; }
@@ -3779,7 +3779,7 @@
     .has-nb:hover .nb-bg, .has-nb:hover .nb-sheen, .has-nb:hover .nb-art .mv, .has-nb:hover .nb-art .sp { animation: none !important; filter: none !important; }
     .has-nb:hover .nb-art { transform: none; }
     #members .mem.has-nb:hover { transform: none; box-shadow: inset 0 1px 0 rgba(255,255,255,.05); }
-    :is(#members .mem, #messages .row, #side-list .room, #rail .srv, #stage .tile, #thread .row):hover :is(.kb-spin, .kb-spin-slow, .kb-radar, .kb-pulse, .kb-sway-l, .kb-sway-r, .kb-float1, .kb-float2, .kb-flow, .kb-twinkle1, .kb-twinkle2, .kb-blink, .kb-brk-l, .kb-brk-r, .kb-orb, .dn-st) { animation-play-state: paused !important; }
+    :is(#members .mem, #messages .row, #side-list .room, #rail .srv, #stage .tile, #thread .row):hover .kb-spin, :is(#members .mem, #messages .row, #side-list .room, #rail .srv, #stage .tile, #thread .row):hover .kb-spin-slow, :is(#members .mem, #messages .row, #side-list .room, #rail .srv, #stage .tile, #thread .row):hover .kb-radar, :is(#members .mem, #messages .row, #side-list .room, #rail .srv, #stage .tile, #thread .row):hover .kb-pulse, :is(#members .mem, #messages .row, #side-list .room, #rail .srv, #stage .tile, #thread .row):hover .kb-sway-l, :is(#members .mem, #messages .row, #side-list .room, #rail .srv, #stage .tile, #thread .row):hover .kb-sway-r, :is(#members .mem, #messages .row, #side-list .room, #rail .srv, #stage .tile, #thread .row):hover .kb-float1, :is(#members .mem, #messages .row, #side-list .room, #rail .srv, #stage .tile, #thread .row):hover .kb-float2, :is(#members .mem, #messages .row, #side-list .room, #rail .srv, #stage .tile, #thread .row):hover .kb-flow, :is(#members .mem, #messages .row, #side-list .room, #rail .srv, #stage .tile, #thread .row):hover .kb-twinkle1, :is(#members .mem, #messages .row, #side-list .room, #rail .srv, #stage .tile, #thread .row):hover .kb-twinkle2, :is(#members .mem, #messages .row, #side-list .room, #rail .srv, #stage .tile, #thread .row):hover .kb-blink, :is(#members .mem, #messages .row, #side-list .room, #rail .srv, #stage .tile, #thread .row):hover .kb-brk-l, :is(#members .mem, #messages .row, #side-list .room, #rail .srv, #stage .tile, #thread .row):hover .kb-brk-r, :is(#members .mem, #messages .row, #side-list .room, #rail .srv, #stage .tile, #thread .row):hover .kb-orb, :is(#members .mem, #messages .row, #side-list .room, #rail .srv, #stage .tile, #thread .row):hover .dn-st { animation-play-state: paused !important; }
   }
   .sh-grip { position: absolute; top: 7px; left: 50%; transform: translateX(-50%); width: 40px; height: 5px; border-radius: 3px; background: rgba(255,255,255,.55); box-shadow: 0 1px 3px rgba(0,0,0,.35); z-index: 6; pointer-events: none; }
   .vpop:not(.sheet) .sh-grip { display: none; }
@@ -4570,7 +4570,7 @@
     /* ses: telefonda kontroller her zaman elde */
     body.invoice #vdock { display: flex; }
     #vdock { position: fixed; z-index: 40; left: 10px; right: 10px; bottom: calc(var(--cmpH, 62px) + 18px + env(safe-area-inset-bottom)); align-items: center; gap: 6px; padding: 6px; border-radius: 20px; background: rgba(34,26,22,.92); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); border: 1px solid #4a3426; box-shadow: 0 14px 40px rgba(0,0,0,.5); animation: vdIn .3s cubic-bezier(.2,.8,.2,1); }
-    body.drawer #vdock, body.mdrawer #vdock, body:has(#modal.open) #vdock { display: none; }
+    body.drawer #vdock, body.mdrawer #vdock, body.modal-open #vdock { display: none; }
     #vdock .vd-info { flex: 1; min-width: 0; display: flex; align-items: center; gap: 10px; padding: 4px 8px; text-align: left; }
     #vdock .vd-dot { width: 10px; height: 10px; border-radius: 50%; background: var(--green); box-shadow: 0 0 0 4px rgba(111,211,155,.2); flex-shrink: 0; animation: vdPulse 2s infinite; }
     #vdock .vd-t { min-width: 0; } #vdock .vd-t b { display: block; font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } #vdock .vd-t small { display: block; color: var(--muted); font-size: 11.5px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -5477,8 +5477,8 @@ body.has-tb.has-eb #toasts,body.has-tb.has-eb #updbar{top:86px}
      (animation: none yapmak olmaz: pencereye dönünce animasyon baştan oynuyordu.) */
   body.calm :is(.row.new, .row.new .reacts button, .sys, .daily, .toast, .srv.rdm, .srv.rcall, #dmcall .dc-p .av, .pop, .pop.emo button, #replybar, #menu, #suggest, .lb-row, .estate, .fr, .pf-body section, #auth-body > *),
   body.vsheet #messages :is(.row.new, .row.new .reacts button, .sys, .daily) { animation-play-state: running !important; }
-  :is(#members, #messages, #side-list, #rail, #stage, #thread) :is(.kb-spin, .kb-spin-slow, .kb-radar, .kb-pulse, .kb-sway-l, .kb-sway-r, .kb-float1, .kb-float2, .kb-flow, .kb-twinkle1, .kb-twinkle2, .kb-blink, .kb-brk-l, .kb-brk-r, .kb-orb, .dn-st) { animation-play-state: paused; }
-  :is(#members .mem, #messages .row, #side-list .room, #rail .srv, #stage .tile, #thread .row):hover :is(.kb-spin, .kb-spin-slow, .kb-radar, .kb-pulse, .kb-sway-l, .kb-sway-r, .kb-float1, .kb-float2, .kb-flow, .kb-twinkle1, .kb-twinkle2, .kb-blink, .kb-brk-l, .kb-brk-r, .kb-orb, .dn-st) { animation-play-state: running; }
+  :is(#members, #messages, #side-list, #rail, #stage, #thread) .kb-spin, :is(#members, #messages, #side-list, #rail, #stage, #thread) .kb-spin-slow, :is(#members, #messages, #side-list, #rail, #stage, #thread) .kb-radar, :is(#members, #messages, #side-list, #rail, #stage, #thread) .kb-pulse, :is(#members, #messages, #side-list, #rail, #stage, #thread) .kb-sway-l, :is(#members, #messages, #side-list, #rail, #stage, #thread) .kb-sway-r, :is(#members, #messages, #side-list, #rail, #stage, #thread) .kb-float1, :is(#members, #messages, #side-list, #rail, #stage, #thread) .kb-float2, :is(#members, #messages, #side-list, #rail, #stage, #thread) .kb-flow, :is(#members, #messages, #side-list, #rail, #stage, #thread) .kb-twinkle1, :is(#members, #messages, #side-list, #rail, #stage, #thread) .kb-twinkle2, :is(#members, #messages, #side-list, #rail, #stage, #thread) .kb-blink, :is(#members, #messages, #side-list, #rail, #stage, #thread) .kb-brk-l, :is(#members, #messages, #side-list, #rail, #stage, #thread) .kb-brk-r, :is(#members, #messages, #side-list, #rail, #stage, #thread) .kb-orb, :is(#members, #messages, #side-list, #rail, #stage, #thread) .dn-st { animation-play-state: paused; }
+  :is(#members .mem, #messages .row, #side-list .room, #rail .srv, #stage .tile, #thread .row):hover .kb-spin, :is(#members .mem, #messages .row, #side-list .room, #rail .srv, #stage .tile, #thread .row):hover .kb-spin-slow, :is(#members .mem, #messages .row, #side-list .room, #rail .srv, #stage .tile, #thread .row):hover .kb-radar, :is(#members .mem, #messages .row, #side-list .room, #rail .srv, #stage .tile, #thread .row):hover .kb-pulse, :is(#members .mem, #messages .row, #side-list .room, #rail .srv, #stage .tile, #thread .row):hover .kb-sway-l, :is(#members .mem, #messages .row, #side-list .room, #rail .srv, #stage .tile, #thread .row):hover .kb-sway-r, :is(#members .mem, #messages .row, #side-list .room, #rail .srv, #stage .tile, #thread .row):hover .kb-float1, :is(#members .mem, #messages .row, #side-list .room, #rail .srv, #stage .tile, #thread .row):hover .kb-float2, :is(#members .mem, #messages .row, #side-list .room, #rail .srv, #stage .tile, #thread .row):hover .kb-flow, :is(#members .mem, #messages .row, #side-list .room, #rail .srv, #stage .tile, #thread .row):hover .kb-twinkle1, :is(#members .mem, #messages .row, #side-list .room, #rail .srv, #stage .tile, #thread .row):hover .kb-twinkle2, :is(#members .mem, #messages .row, #side-list .room, #rail .srv, #stage .tile, #thread .row):hover .kb-blink, :is(#members .mem, #messages .row, #side-list .room, #rail .srv, #stage .tile, #thread .row):hover .kb-brk-l, :is(#members .mem, #messages .row, #side-list .room, #rail .srv, #stage .tile, #thread .row):hover .kb-brk-r, :is(#members .mem, #messages .row, #side-list .room, #rail .srv, #stage .tile, #thread .row):hover .kb-orb, :is(#members .mem, #messages .row, #side-list .room, #rail .srv, #stage .tile, #thread .row):hover .dn-st { animation-play-state: running; }
   body.lowfx *, body.lowfx *::before, body.lowfx *::after { animation-duration: 0s !important; animation-iteration-count: 1 !important; transition-duration: 0s !important; }
   body.lowfx { --blur: 0px; } body.lowfx * { backdrop-filter: none !important; }
   /* Konuşma halkası anında yanıp sönsün: her konuşma başlangıcında gölge geçişi (ana iş parçacığında çizilir) saniyede onlarca kez yeniden hesaplatıyordu */
@@ -24430,6 +24430,9 @@ function wireOverlaySettings() {
 
 function modal(html, cls = '') { document.querySelector('.bcard')?.remove(); const was = $('#modal').classList.contains('open'), wasSet = was && $('#modal-box').classList.contains('settings'), wasKey = $('#modal-box').dataset.mkey; $('#modal-box').className = 'box ' + cls; $('#modal-box').innerHTML = html; void $('#modal').offsetWidth; $('#modal').classList.add('open'); if (!was) ovOpen('modal', () => { if (saveGuard()) return false; closeModalRaw(); }); msetEnhance(!wasSet || wasKey !== msetKey()); }
 function freshPage(el) { if (!el) return; el.setAttribute('data-fresh', ''); clearTimeout(el._fr); el._fr = setTimeout(() => el.removeAttribute('data-fresh'), 260); }
+// Pencere durumu gövdeye sınıf olarak yansır (önceden "body:has(#modal.open …)" seçicileriyle bakılıyordu; o seçiciler sayfadaki her değişiklikte yeniden denetleniyordu)
+function modalCls() { const o = $('#modal')?.classList.contains('open'), set = o && $('#modal-box')?.classList.contains('settings'); document.body.classList.toggle('modal-open', !!o); document.body.classList.toggle('mset-open', !!set); }
+{ const mo = new MutationObserver(modalCls); for (const id of ['modal', 'modal-box']) { const el = document.getElementById(id); if (el) mo.observe(el, { attributes: true, attributeFilter: ['class'] }); } }
 function closeModalRaw() { $('#modal').classList.remove('open'); $('#modal').querySelectorAll('.pfx-cv').forEach(c => { c._stop?.(); c.remove(); }); window.onMyActivity = null; }
 function closeModal() { const was = $('#modal').classList.contains('open'); closeModalRaw(); if (ovStack?.some(o => o.name === 'msetpage')) ovClosed('msetpage'); if (was) ovClosed('modal'); }
 $('#modal').onclick = e => { if (e.target.id === 'modal' && !saveGuard()) closeModal(); };
