@@ -13299,7 +13299,7 @@ function showBotAuthorize(aid, perms) {
       $('#ba-ok').disabled = true;
       socket.emit('appAuthorize', { id: aid, serverId: picked, perms: [...document.querySelectorAll('.ba [name=perm]:checked')].map(x => x.value) }, x => {
         if (x?.error) { $('#ba-ok').disabled = false; return toast(x.error, null, false, { type: 'err' }); }
-        closeModal(); toast(`${a.gorunenAd} sunucuna eklendi 🎉`, null, false, { type: 'party' }); selectServer(picked);
+        closeModal(); toast(`${a.gorunenAd} sunucuna eklendi 🎉` + (x.verilmedi?.length ? ` (sende olmayan ${x.verilmedi.length} yetki bota verilmedi)` : ''), null, false, { type: 'party' }); selectServer(picked);
       });
     };
   });
