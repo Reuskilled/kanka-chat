@@ -4161,8 +4161,39 @@
   .fimgs.n1 { width: fit-content; max-width: min(440px, 100%); }
   #messages .bubble .fimgs.n1 img { width: auto; max-width: 100%; max-height: 420px; object-fit: contain; background: var(--card); }
   #messages .bubble .fimgs:not(.n1) img { aspect-ratio: 1; height: 100%; max-height: 220px; }
-  .fvid { margin: 6px 0 2px; max-width: 440px; } .fvid video { display: block; width: 100%; max-height: 320px; border-radius: 12px; background: #000; }
-  .fvid .fname { display: inline-flex; align-items: center; gap: 6px; margin-top: 4px; font-size: 12px; color: var(--muted); text-decoration: none; } .fvid .fname .ic { width: 13px; height: 13px; }
+  /* Video oynatıcı (mesajdaki videolar) */
+  .kvid { position: relative; white-space: normal; line-height: 1.3; margin: 6px 0 2px; max-width: 480px; border-radius: 14px; overflow: hidden; background: #000; outline: none; user-select: none; -webkit-user-select: none; isolation: isolate; }
+  .kvid:focus-visible { box-shadow: 0 0 0 2px var(--accent); }
+  .kvid video { display: block; width: 100%; max-height: 340px; background: #000; cursor: pointer; }
+  .kvid .ic { width: 20px; height: 20px; }
+  .kvid button { background: none; border: 0; color: #fff; cursor: pointer; display: grid; place-items: center; padding: 6px; border-radius: 9px; }
+  .kvid .kv-bar button:hover, .kvid .kv-top a:hover { background: rgba(255,255,255,.14); }
+  .kv-top { position: absolute; inset: 0 0 auto 0; display: flex; align-items: center; gap: 8px; padding: 10px 10px 22px 14px; background: linear-gradient(rgba(0,0,0,.72), transparent); color: #fff; font-size: 13px; transition: opacity .2s; }
+  .kv-top .kv-name { font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; flex: 1; }
+  .kv-top small { opacity: .7; white-space: nowrap; } .kvid .kv-top a.kv-dl { color: #fff !important; display: grid; place-items: center; padding: 6px; border-radius: 9px; }
+  .kv-big { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: 64px; height: 64px; border-radius: 50% !important; background: rgba(0,0,0,.55) !important; border: 2px solid rgba(255,255,255,.85) !important; transition: transform .15s, opacity .2s; }
+  .kv-big:hover { transform: translate(-50%, -50%) scale(1.07); } .kv-big .ic { width: 28px; height: 28px; fill: currentColor; margin-left: 3px; }
+  .kv-bar { position: absolute; inset: auto 0 0 0; display: flex; align-items: center; gap: 2px; padding: 22px 8px 6px; background: linear-gradient(transparent, rgba(0,0,0,.78)); color: #fff; transition: opacity .2s; }
+  .kv-bar .kv-pp .ic { fill: currentColor; }
+  .kv-t { font-size: 12.5px; font-variant-numeric: tabular-nums; padding: 0 6px; white-space: nowrap; opacity: .95; }
+  .kv-prog { position: relative; flex: 1; height: 22px; cursor: pointer; touch-action: none; margin: 0 6px; }
+  .kv-prog::before, .kv-prog i { content: ''; position: absolute; left: 0; top: 50%; height: 4px; margin-top: -2px; border-radius: 4px; }
+  .kv-prog::before { right: 0; background: rgba(255,255,255,.25); } .kv-prog .kv-buf { background: rgba(255,255,255,.45); width: 0; } .kv-prog .kv-cur { background: var(--accent); width: 0; }
+  .kv-prog b { position: absolute; top: 50%; width: 13px; height: 13px; margin: -6.5px 0 0 -6.5px; border-radius: 50%; background: var(--accent); left: 0; transform: scale(0); transition: transform .12s; }
+  .kv-prog:hover b, .kvid.drag .kv-prog b { transform: scale(1); } .kv-prog:hover::before, .kv-prog:hover i { height: 6px; margin-top: -3px; }
+  .kv-tip { position: absolute; bottom: 24px; transform: translateX(-50%); background: rgba(0,0,0,.85); color: #fff; font-size: 11.5px; padding: 3px 6px; border-radius: 6px; pointer-events: none; display: none; white-space: nowrap; }
+  .kv-prog:hover .kv-tip { display: block; }
+  .kv-vol { display: flex; align-items: center; } .kv-vr { width: 0; opacity: 0; transition: width .18s, opacity .18s; accent-color: var(--accent); cursor: pointer; }
+  .kv-vol:hover .kv-vr, .kv-vr:focus { width: 70px; opacity: 1; margin-right: 4px; }
+  .kv-spd { font-size: 12.5px; font-weight: 800; min-width: 38px; }
+  .kvid.oynuyor:not(.goster) .kv-bar, .kvid.oynuyor:not(.goster) .kv-top { opacity: 0; pointer-events: none; }
+  .kvid.oynuyor:not(.goster) video { cursor: none; }
+  .kvid.oynuyor .kv-big, .kvid.bekliyor .kv-big { opacity: 0; pointer-events: none; }
+  .kvid.bekliyor::after { content: ''; position: absolute; left: 50%; top: 50%; width: 38px; height: 38px; margin: -19px; border-radius: 50%; border: 3px solid rgba(255,255,255,.25); border-top-color: #fff; animation: kvdon .8s linear infinite; pointer-events: none; }
+  @keyframes kvdon { to { transform: rotate(360deg); } }
+  .kvid:fullscreen { max-width: none; border-radius: 0; display: grid; place-items: center; } .kvid:fullscreen video { max-height: 100vh; height: 100%; width: 100%; object-fit: contain; }
+  @media (hover: none) { .kv-vr { display: none; } .kv-pip { display: none !important; } }
+  @media (max-width: 600px) { .kvid { max-width: 100%; } .kv-spd { display: none !important; } }
   .e2e-ph { display: inline-flex; align-items: center; gap: 8px; color: var(--muted); font-style: italic; }
   .e2e-ph svg { width: 15px; height: 15px; flex: none; }
   .e2e-ph.sm { font-size: 13px; margin: 2px 0; }
@@ -13079,12 +13110,104 @@ document.addEventListener('click', e => {
 function previewHTML(p) {
   return `<a class="lprev ${p.image ? 'img' : ''}" href="${esc(p.url)}" target="_blank" rel="noopener noreferrer"><span class="lp-t"><small>${esc(p.site)}</small><b>${esc(p.title)}</b>${p.desc ? `<span>${esc(p.desc)}</span>` : ''}</span>${p.image ? `<img src="${esc(p.image)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()">` : ''}</a>`;
 }
+// ---- Video oynatıcı: mesajdaki videolar için (oynat/duraklat, ileri-geri sarma, ses, hız, resim içinde resim, tam ekran, klavye) ----
+Object.assign(ICON, {
+  kvPip: '<rect x="3" y="5" width="18" height="14" rx="2"/><rect x="12" y="11" width="7" height="6" rx="1"/>',
+  kvShrink: '<path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5"/>',
+  kvReplay: '<path d="M4 12a8 8 0 1 0 2.6-5.9"/><path d="M4 4v4h4"/>',
+});
+const kvSure = t => { if (!isFinite(t) || t < 0) t = 0; t = Math.floor(t); const h = Math.floor(t / 3600), m = Math.floor(t % 3600 / 60), sn = String(t % 60).padStart(2, '0'); return h ? `${h}:${String(m).padStart(2, '0')}:${sn}` : `${m}:${sn}`; };
+const KV_HIZ = [1, 1.25, 1.5, 2, 0.5];
+function kvidHTML(f) {
+  return `<div class="kvid" tabindex="0" aria-label="Video: ${esc(f.name)}"><video src="${esc(f.url)}" preload="metadata" playsinline></video><div class="kv-top"><span class="kv-name" title="${esc(f.name)}">${esc(f.name)}</span><small>${fmtSize(f.size)}</small><a class="kv-dl" href="${esc(f.url)}" download="${esc(f.name)}" title="İndir" aria-label="İndir">${ic('download')}</a></div><button type="button" class="kv-big" aria-label="Oynat">${ic('play')}</button><div class="kv-bar"><button type="button" class="kv-pp" aria-label="Oynat" title="Oynat (boşluk)">${ic('play')}</button><span class="kv-t"><span class="kv-c">0:00</span> / <span class="kv-d">0:00</span></span><div class="kv-prog" role="slider" aria-label="Videoda ilerle" aria-valuemin="0" aria-valuenow="0"><i class="kv-buf"></i><i class="kv-cur"></i><b></b><span class="kv-tip">0:00</span></div><span class="kv-vol"><button type="button" class="kv-mute" aria-label="Sesi kapat" title="Ses (M)">${ic('volume')}</button><input type="range" class="kv-vr" min="0" max="1" step="0.05" aria-label="Ses seviyesi"></span><button type="button" class="kv-spd" title="Oynatma hızı" aria-label="Oynatma hızı">1x</button><button type="button" class="kv-pip" title="Resim içinde resim" aria-label="Resim içinde resim">${ic('kvPip')}</button><button type="button" class="kv-fs" title="Tam ekran (F)" aria-label="Tam ekran">${ic('expand')}</button></div></div>`;
+}
+{
+  const kut = v => v.closest('.kvid'), q = (k, s) => k.querySelector(s);
+  const sesAyar = () => { try { return JSON.parse(store.get('kanka-vid-ses') || '{}'); } catch { return {}; } };
+  const goster = (k, sure = 2500) => { k.classList.add('goster'); clearTimeout(k._gz); if (!k.querySelector('video').paused) k._gz = setTimeout(() => { if (!k.classList.contains('drag') && !k.querySelector('.kv-bar :focus-visible')) k.classList.remove('goster'); }, sure); };
+  const ciz = k => {
+    const v = q(k, 'video'), d = v.duration, c = v.currentTime;
+    q(k, '.kv-c').textContent = kvSure(c); q(k, '.kv-d').textContent = kvSure(d);
+    const yz = isFinite(d) && d ? c / d * 100 : 0; q(k, '.kv-cur').style.width = yz + '%'; q(k, '.kv-prog b').style.left = yz + '%';
+    q(k, '.kv-prog').setAttribute('aria-valuenow', String(Math.round(yz)));
+    try { const b = v.buffered; if (b.length && d) q(k, '.kv-buf').style.width = (b.end(b.length - 1) / d * 100) + '%'; } catch {}
+  };
+  const dugmeler = k => {
+    const v = q(k, 'video'), oyn = !v.paused && !v.ended, bitti = v.ended;
+    k.classList.toggle('oynuyor', oyn);
+    q(k, '.kv-pp').innerHTML = ic(oyn ? 'pause' : bitti ? 'kvReplay' : 'play'); q(k, '.kv-pp').setAttribute('aria-label', oyn ? 'Duraklat' : 'Oynat');
+    q(k, '.kv-big').innerHTML = ic(bitti ? 'kvReplay' : 'play');
+    const sessiz = v.muted || v.volume === 0; q(k, '.kv-mute').innerHTML = ic(sessiz ? 'volumeoff' : 'volume'); q(k, '.kv-mute').setAttribute('aria-label', sessiz ? 'Sesi aç' : 'Sesi kapat');
+    q(k, '.kv-vr').value = v.muted ? 0 : v.volume;
+    q(k, '.kv-spd').textContent = (v.playbackRate + 'x').replace('.', ',');
+    q(k, '.kv-fs').innerHTML = ic(document.fullscreenElement === k ? 'kvShrink' : 'expand');
+  };
+  const oynat = k => { const v = q(k, 'video'); if (v.paused || v.ended) { document.querySelectorAll('.kvid video').forEach(o => { if (o !== v && !o.paused) o.pause(); }); v.play().catch(() => {}); } else v.pause(); goster(k); };
+  const tamEkran = k => { const v = q(k, 'video');
+    if (document.fullscreenElement) return document.exitFullscreen?.();
+    if (k.requestFullscreen) k.requestFullscreen().catch(() => v.webkitEnterFullscreen?.()); else v.webkitEnterFullscreen?.(); };
+  const sar = (k, sn) => { const v = q(k, 'video'); if (!isFinite(v.duration)) return; v.currentTime = Math.max(0, Math.min(v.duration, v.currentTime + sn)); ciz(k); goster(k); };
+  const sesYaz = v => store.set('kanka-vid-ses', JSON.stringify({ v: v.volume, m: v.muted }));
+  // Medya olayları kabarmaz; belge üzerinde yakalama evresinde dinlenir (mesajlar yeniden çizilse de çalışır)
+  for (const ev of ['loadedmetadata', 'timeupdate', 'progress', 'durationchange', 'seeked']) document.addEventListener(ev, e => { const k = e.target.closest?.('.kvid'); if (k) ciz(k); }, true);
+  for (const ev of ['play', 'pause', 'ended', 'volumechange', 'ratechange']) document.addEventListener(ev, e => { const k = e.target.closest?.('.kvid'); if (!k) return; dugmeler(k); if (ev === 'pause' || ev === 'ended') goster(k, 1e9); if (ev === 'play') goster(k); }, true);
+  document.addEventListener('loadedmetadata', e => { const v = e.target; if (!v.closest?.('.kvid')) return; const a = sesAyar(); if (typeof a.v === 'number') v.volume = a.v; if (a.m) v.muted = true; dugmeler(v.closest('.kvid')); }, true);
+  document.addEventListener('waiting', e => e.target.closest?.('.kvid')?.classList.add('bekliyor'), true);
+  for (const ev of ['playing', 'canplay', 'pause']) document.addEventListener(ev, e => e.target.closest?.('.kvid')?.classList.remove('bekliyor'), true);
+  document.addEventListener('fullscreenchange', () => document.querySelectorAll('.kvid').forEach(dugmeler));
+  document.addEventListener('click', e => {
+    const k = e.target.closest('.kvid'); if (!k || e.target.closest('.kv-dl')) return;
+    const v = q(k, 'video'), b = e.target.closest('button');
+    if (e.target === v || b?.classList.contains('kv-big') || b?.classList.contains('kv-pp')) {
+      // dokunmatik: kontroller gizliyken ilk dokunuş sadece kontrolleri gösterir
+      if (e.target === v && matchMedia('(hover: none)').matches && !k.classList.contains('goster') && !v.paused) return goster(k);
+      return oynat(k);
+    }
+    if (!b) return;
+    if (b.classList.contains('kv-mute')) { v.muted = !v.muted; if (!v.muted && v.volume === 0) v.volume = .6; sesYaz(v); }
+    else if (b.classList.contains('kv-spd')) { const i = KV_HIZ.indexOf(v.playbackRate); v.playbackRate = KV_HIZ[(i + 1) % KV_HIZ.length]; }
+    else if (b.classList.contains('kv-pip')) { if (document.pictureInPictureElement === v) document.exitPictureInPicture?.(); else v.requestPictureInPicture?.().catch(() => toast('Bu tarayıcı resim içinde resmi desteklemiyor')); }
+    else if (b.classList.contains('kv-fs')) tamEkran(k);
+    goster(k);
+  });
+  document.addEventListener('dblclick', e => { const k = e.target.closest('.kvid'); if (k && e.target.tagName === 'VIDEO') tamEkran(k); });
+  document.addEventListener('input', e => { if (!e.target.classList?.contains('kv-vr')) return; const v = q(kut(e.target), 'video'); v.volume = +e.target.value; v.muted = v.volume === 0; sesYaz(v); });
+  document.addEventListener('pointermove', e => { const k = e.target.closest?.('.kvid'); if (k) goster(k); }, { passive: true });
+  // ilerleme çubuğu: tıkla ya da sürükle, üstüne gelince o anın süresi
+  const yer = (pr, x) => { const r = pr.getBoundingClientRect(); return Math.max(0, Math.min(1, (x - r.left) / r.width)); };
+  document.addEventListener('pointermove', e => { const pr = e.target.closest?.('.kv-prog'); if (!pr) return; const v = q(kut(pr), 'video'), o = yer(pr, e.clientX); const t = q(pr, '.kv-tip'); t.style.left = o * 100 + '%'; t.textContent = kvSure(o * (v.duration || 0)); }, { passive: true });
+  document.addEventListener('pointerdown', e => {
+    const pr = e.target.closest?.('.kv-prog'); if (!pr || e.button > 0) return;
+    const k = kut(pr), v = q(k, 'video'); if (!isFinite(v.duration)) return;
+    e.preventDefault(); k.classList.add('drag'); const oynuyordu = !v.paused; if (oynuyordu) v.pause();
+    const git = x => { v.currentTime = yer(pr, x) * v.duration; ciz(k); };
+    git(e.clientX); pr.setPointerCapture?.(e.pointerId);
+    const hareket = ev => git(ev.clientX);
+    const bitir = () => { pr.removeEventListener('pointermove', hareket); pr.removeEventListener('pointerup', bitir); pr.removeEventListener('pointercancel', bitir); k.classList.remove('drag'); if (oynuyordu) v.play().catch(() => {}); goster(k); };
+    pr.addEventListener('pointermove', hareket); pr.addEventListener('pointerup', bitir); pr.addEventListener('pointercancel', bitir);
+  });
+  // klavye: video seçiliyken (üstüne tıklayınca ya da Tab ile)
+  document.addEventListener('keydown', e => {
+    const k = e.target.closest?.('.kvid'); if (!k || e.target.classList.contains('kv-vr') || e.ctrlKey || e.metaKey || e.altKey) return;
+    const v = q(k, 'video'), key = e.key.toLowerCase();
+    if (key === ' ' || key === 'k') { if (e.target.tagName === 'BUTTON' && key === ' ') return; oynat(k); }
+    else if (key === 'arrowright' || key === 'l') sar(k, key === 'l' ? 10 : 5);
+    else if (key === 'arrowleft' || key === 'j') sar(k, key === 'j' ? -10 : -5);
+    else if (key === 'arrowup') { v.muted = false; v.volume = Math.min(1, v.volume + .1); sesYaz(v); }
+    else if (key === 'arrowdown') { v.volume = Math.max(0, v.volume - .1); sesYaz(v); }
+    else if (key === 'm') { v.muted = !v.muted; sesYaz(v); }
+    else if (key === 'f') tamEkran(k);
+    else if (/^[0-9]$/.test(key) && isFinite(v.duration)) { v.currentTime = v.duration * +key / 10; }
+    else return;
+    e.preventDefault(); e.stopPropagation(); goster(k);
+  }, true);
+}
 function filesHTML(files) {
   const imgs = files.filter(f => f.kind === 'image'), rest = files.filter(f => f.kind !== 'image');
   let h = imgs.length ? `<div class="fimgs n${Math.min(imgs.length, 4)}">${imgs.map(f => !f.url ? `<div class="e2e-img">${ic('lock')}</div>` : f.url === '#' ? `<div class="e2e-img bad">${ic('image')}<small>Açılamadı</small></div>` : `<img src="${esc(f.url)}" alt="${esc(f.name)}" decoding="async" data-view>`).join('')}</div>` : '';
   for (const f of rest) {
     if (f.enc && (!f.url || f.url === '#')) { h += `<span class="fcard e2e-wait"><span class="fc-ic">${ic('lock')}</span><span class="fc-t"><b>${esc(f.name)}</b><small>${f.url ? 'Açılamadı' : 'Şifre çözülüyor…'}</small></span></span>`; continue; }
-    if (f.kind === 'video') h += `<div class="fvid"><video src="${esc(f.url)}" controls preload="metadata" playsinline></video><a class="fname" href="${esc(f.url)}" download="${esc(f.name)}">${ic('download')}${esc(f.name)} · ${fmtSize(f.size)}</a></div>`;
+    if (f.kind === 'video') h += kvidHTML(f);
     else { const risky = /\.svg$/i.test(f.name || ''); // SVG içinde kod olabilir: indirmeden önce uyar
       h += `<a class="fcard${risky ? ' risky' : ''}" href="${esc(f.url)}" download="${esc(f.name)}" title="İndir"><span class="fc-ic">${ic('file')}<em>${esc(extOf(f.name) || 'DOSYA')}</em></span><span class="fc-t"><b>${esc(f.name)}</b><small>${fmtSize(f.size)}${risky ? ' · güvenilir olmayabilir' : ''}</small></span><span class="fc-d">${ic('download')}</span></a>`; }
   }
