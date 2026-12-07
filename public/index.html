@@ -3220,6 +3220,8 @@
   .has-nb:hover .nb-art .sp, .nb-card:hover .nb-art .sp { animation: nbSpin 8s linear infinite; transform-box: fill-box; transform-origin: center; }
   /* Üye listesi — Ultra Minimal düzen ve hover'da seviye */
   #members .label { font-size: 10.5px; font-weight: 800; letter-spacing: .09em; opacity: .78; }
+  /* Ekranda görünmeyen üye satırları çizilmez (yüzlerce üyeli sunucuya geçiş hızlanır); "auto" gerçek yüksekliği hatırlar */
+  #members > .mem, #members > .label { content-visibility: auto; contain-intrinsic-size: auto 46px; }
   #members .mem { padding: 7px 10px; border-radius: 12px; gap: 10px; margin-bottom: 3px; border: 1px solid transparent; transition: background-color .18s ease, border-color .18s ease, transform .18s var(--ease-out), box-shadow .18s ease; }
   #members .mem:not(.has-nb):hover { background: var(--hover); border-color: var(--line); transform: none; }
   #members .mem.has-nb:hover { transform: translateY(-1px); box-shadow: 0 4px 14px rgba(0,0,0,.32), inset 0 1px 0 rgba(255,255,255,.1); }
@@ -3771,7 +3773,7 @@
   /* Telefonda alt kart: küçültme (scale) animasyonu yerine aşağıdan kayarak gelsin, büyük gölge yerine hafif gölge ve kendi boyama alanı.
      Android Chrome'da büyük, ölçeklenerek açılan ve altında hareketli isim plakaları olan katman yarım/boş çiziliyordu. */
   .vpop.sheet { animation: sheetUp .22s var(--ease-out) both; box-shadow: 0 -6px 28px rgba(0,0,0,.5); contain: layout paint; transform: translateZ(0); }
-  body:has(.vpop.sheet) #members *, body:has(.vpop.sheet) #side-list *, body:has(.vpop.sheet) #messages * { animation-play-state: paused !important; }
+  body.vsheet #members *, body.vsheet #side-list *, body.vsheet #messages * { animation-play-state: paused !important; }
   /* Dokunmatik ekranda "üstüne gelme" yok: dokununca takılı kalan hover, isim plakası animasyonlarını ve filtrelerini sürekli çalıştırıyordu */
   @media (hover: none) {
     .has-nb:hover .nb-bg, .has-nb:hover .nb-sheen, .has-nb:hover .nb-art .mv, .has-nb:hover .nb-art .sp { animation: none !important; filter: none !important; }
@@ -5474,7 +5476,7 @@ body.has-tb.has-eb #toasts,body.has-tb.has-eb #updbar{top:86px}
      (oyun yan monitörde) gelen mesajlar tıklanana kadar görünmüyordu. Bunlar kısa, duraklatılmadan biter.
      (animation: none yapmak olmaz: pencereye dönünce animasyon baştan oynuyordu.) */
   body.calm :is(.row.new, .row.new .reacts button, .sys, .daily, .toast, .srv.rdm, .srv.rcall, #dmcall .dc-p .av, .pop, .pop.emo button, #replybar, #menu, #suggest, .lb-row, .estate, .fr, .pf-body section, #auth-body > *),
-  body:has(.vpop.sheet) #messages :is(.row.new, .row.new .reacts button, .sys, .daily) { animation-play-state: running !important; }
+  body.vsheet #messages :is(.row.new, .row.new .reacts button, .sys, .daily) { animation-play-state: running !important; }
   :is(#members, #messages, #side-list, #rail, #stage, #thread) :is(.kb-spin, .kb-spin-slow, .kb-radar, .kb-pulse, .kb-sway-l, .kb-sway-r, .kb-float1, .kb-float2, .kb-flow, .kb-twinkle1, .kb-twinkle2, .kb-blink, .kb-brk-l, .kb-brk-r, .kb-orb, .dn-st) { animation-play-state: paused; }
   :is(#members .mem, #messages .row, #side-list .room, #rail .srv, #stage .tile, #thread .row):hover :is(.kb-spin, .kb-spin-slow, .kb-radar, .kb-pulse, .kb-sway-l, .kb-sway-r, .kb-float1, .kb-float2, .kb-flow, .kb-twinkle1, .kb-twinkle2, .kb-blink, .kb-brk-l, .kb-brk-r, .kb-orb, .dn-st) { animation-play-state: running; }
   body.lowfx *, body.lowfx *::before, body.lowfx *::after { animation-duration: 0s !important; animation-iteration-count: 1 !important; transition-duration: 0s !important; }
@@ -7487,7 +7489,7 @@ function chIconField(s, st) {
 }
 const roomIcon = c => c.icon ? chIconHTML(c.icon) : ic(c.type === 'voice' ? 'volume' : c.type === 'stage' ? 'stage' : c.type === 'forum' ? 'forum' : c.news ? 'megaphone' : ROOM_MAP[c.name] || 'hash');
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-const hm = t => new Date(t).toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' });
+const HM_FMT = new Intl.DateTimeFormat('tr-TR', { hour: '2-digit', minute: '2-digit' }), hm = t => HM_FMT.format(new Date(t)); // biçimleyici bir kez kurulur (her mesajda yeniden kurmak pahalı)
 const userColor = n => S.users[n]?.color || '#8a7362';
 const initial = n => esc([...String(n)][0]?.toUpperCase() || '?');
 const avInner = n => n === 'Kanka Bot' ? '<img src="/icon-192.png" alt="">' : S.users[n]?.avatar ? `<img src="${esc(S.users[n].avatar)}" alt="">` : initial(n);
@@ -9289,7 +9291,7 @@ function selectServer(id, channelId) {
   S.unreadServers.delete(S.server.id);
   const text = S.server.channels.filter(c => !voiceLike(c.type));
   const ch = S.server.channels.find(c => c.id === channelId) || text.find(c => c.id === lastCh[S.server.id]) || text[0] || S.server.channels[0];
-  renderRail(); renderMembers();
+  renderRail(); if (!ch) renderMembers(); // oda seçilince selectChannel üye listesini zaten çiziyor (iki kez çizilmesin)
   if (ch) selectChannel(ch.id);
   else {
     S.channel = null; draftFor = null; roomLoading = null; joinSeq++;
@@ -12544,11 +12546,20 @@ function renderMemSearch() { // sunucu odasında üye listesinin tepesindeki ara
 }
 // Üye listesi her çevrimiçi/etkinlik değişiminde yeniden çiziliyordu: 200+ kişilik sunucuda tüm satırlar (avatarlar, isim efektleri,
 // plakalar) silinip baştan yaratıldığı için isimler sürekli "gidip geliyordu". Artık sadece değişen satırlar değiştiriliyor.
-function memSet(html) {
-  const M = $('#members'), w = M.querySelector(':scope > .msrch');
-  const tpl = document.createElement('template'); tpl.innerHTML = html;
-  const fresh = [...tpl.content.children], old = [...M.children].filter(x => x !== w);
-  if (!old.length || old.some(x => x._h === undefined)) { M.innerHTML = ''; for (const n of fresh) { n._h = n.outerHTML; M.appendChild(n); } if (w) M.prepend(w); return; }
+function memSet(html, rest) {
+  const M = $('#members'), w = M.querySelector(':scope > .msrch'), seq = M._memSeq = (M._memSeq || 0) + 1;
+  const old = [...M.children].filter(x => x !== w), tpl = document.createElement('template');
+  // Başka sunucuya/sohbete geçildiyse karşılaştırmak boşuna (satırların hepsi farklı): doğrudan değiştir.
+  // Kalabalık listede ilk ekran hemen çizilir, gerisi ilk boyamadan sonra eklenir.
+  const key = S.view === 'server' && S.server ? 's:' + S.server.id : 'd:' + (S.channel?.id || '');
+  if (!old.length || M._memKey !== key) {
+    tpl.innerHTML = html; M._memKey = key; M.replaceChildren(...tpl.content.children); if (w) M.prepend(w);
+    if (rest) requestAnimationFrame(() => setTimeout(() => { if (M._memSeq !== seq) return; M.insertAdjacentHTML('beforeend', rest()); memBind(); }, 0));
+    return;
+  }
+  tpl.innerHTML = rest ? html + rest() : html;
+  const fresh = [...tpl.content.children];
+  for (const x of old) x._h ??= x.outerHTML; // karşılaştırma anahtarı ancak gerekince hesaplanır
   // aynı satır (aynı kişi + aynı görünüm) varsa yerinde kalsın; yalnız farklı olanlar değişsin
   const pool = new Map(); for (const n of old) { const k = n._h; (pool.get(k) || pool.set(k, []).get(k)).push(n); }
   let at = w ? w.nextSibling : M.firstChild;
@@ -12558,6 +12569,13 @@ function memSet(html) {
     if (node === at) at = at.nextSibling; else M.insertBefore(node, at);
   }
   for (const rest of pool.values()) for (const n of rest) n.remove();
+}
+// Üye satırlarının tıklamaları (sonradan eklenen satırlar için de)
+function memBind() {
+  const M = $('#members');
+  M.querySelectorAll('.mem[data-n]').forEach(m => m.onclick = e => { e.stopPropagation(); miniProfile(m.dataset.n, m); });
+  const bm = M.querySelector('.mem.botmem'); if (bm) bm.onclick = e => { e.stopPropagation(); botPop(e.currentTarget); };
+  memTyping();
 }
 let spSeq = 0, spInput = null;
 function closeSearchPop() { $('#spop')?.remove(); spInput = null; }
@@ -12959,7 +12977,8 @@ function renderMessages(toBottom) {
 }
 // Odaya girince en alttan başla: resimler, GIF'ler, önizlemeler sonradan yüklenip yüksekliği büyütünce de altta kal (kullanıcı yukarı kaydırana kadar)
 let stickBottom = false, stickForce = 0; // stickForce: odaya girdikten sonraki ilk saniyelerde, kullanıcı dokunmadıkça hep altta tut
-{ const box = $('#messages'), pin = () => { if (stickBottom && S.channel) box.scrollTop = box.scrollHeight; };
+{ const box = $('#messages'); let pinF = 0; // aynı karede yüklenen resimler için tek seferde en alta in (her resimde sayfa baştan hesaplanmasın)
+  const pin = () => { if (pinF) return; pinF = requestAnimationFrame(() => { pinF = 0; if (stickBottom && S.channel) box.scrollTop = box.scrollHeight; }); };
   box.addEventListener('load', e => { if (/^(IMG|VIDEO|IFRAME)$/.test(e.target.tagName)) pin(); }, true);
   box.addEventListener('loadedmetadata', pin, true);
   // kullanıcı kaydırınca karar ver: en alttaysa yapışık kal, yukarı çıktıysa bırak (resim yüklenince scroll olayı gelmez, o an yapışıklık korunur)
@@ -14258,12 +14277,15 @@ function renderMembers() {
   if (S.view === 'dm' && S.channel?.with && !S.channel?.group) return dmProfilePanel(S.channel.with);
   dmpClear();
   const botStatus = srv?.bot?.added ? [...[srv.bot.mod?.on && 'Moderasyon', srv.bot.welcome?.on && 'Karşılama', srv.bot.ticket?.on && 'Destek'].filter(Boolean), ...rolesOf(srv, BOT_NAME).map(r => r.name)].join(' · ') || '/yardım yaz' : '';
-  memSet(mdrH +
-    groups.map(([t, f, icn]) => { const g = names.filter(f); return g.length ? `<div class="label" style="padding:14px 8px 6px"><span class="lbl-in">${icn ? roleIconValHTML(srv, icn) : ''}${t} — ${g.length}</span></div>` + g.map(n => item(n, botStatus)).join('') : ''; }).join(''));
-  $('#members').querySelectorAll('.mem[data-n]').forEach(m => m.onclick = e => { e.stopPropagation(); miniProfile(m.dataset.n, m); });
-  $('#members').querySelector('.mem.botmem')?.addEventListener('click', e => { e.stopPropagation(); botPop(e.currentTarget); });
+  // Satırlar sırayla üretilir; kalabalık listede ilk ekran hemen, gerisi bir sonraki karede eklenir (sunucuya geçiş takılmasın)
+  const rows = [];
+  for (const [t, f, icn] of groups) { const g = names.filter(f); if (!g.length) continue;
+    rows.push(() => `<div class="label" style="padding:14px 8px 6px"><span class="lbl-in">${icn ? roleIconValHTML(srv, icn) : ''}${t} — ${g.length}</span></div>`);
+    for (const n of g) rows.push(() => item(n, botStatus)); }
+  const ILK = 80, hepsi = (a, b) => rows.slice(a, b).map(r => r()).join('');
+  memSet(mdrH + hepsi(0, ILK), rows.length > ILK ? () => hepsi(ILK) : null);
+  memBind();
   $('#mdr-x').onclick = e => { e.stopPropagation(); closeMembers(); };
-  memTyping();
   window.kLayoutSync?.();
 }
 const dmpMutCache = new Map();
@@ -15767,7 +15789,11 @@ function thumbLoop(on) {
 }
 function closeVPop() { $('.vpop')?.querySelectorAll('.pfx-cv').forEach(c => { c._stop?.(); c.remove(); }); $('.vpop')?.remove(); vpopFor = null; }
 // Mobil alt kart: tutup aşağı sürükleyince kapanır (yalnızca içerik en üstteyken)
+// Alttan açılan panel varken arkadaki animasyonlar durur. Önceden "body:has(.vpop.sheet)" ile yapılıyordu; o seçici sayfadaki her değişiklikte
+// bütün listeleri yeniden denetletiyordu (sunucu geçişi yavaşlıyordu). Artık panel açılınca gövdeye sınıf eklenir, panel gidince kalkar.
+const vsheetObs = new MutationObserver(() => { if (!document.querySelector('body > .vpop.sheet')) { document.body.classList.remove('vsheet'); vsheetObs.disconnect(); } });
 function sheetDrag(p, close, scrollSel) {
+  if (p.classList.contains('vpop') && p.parentNode === document.body) { document.body.classList.add('vsheet'); vsheetObs.observe(document.body, { childList: true }); }
   if (!p || p._sd) return; p._sd = 1;
   if (!p.querySelector(':scope > .sh-grip')) p.insertAdjacentHTML('afterbegin', '<div class="sh-grip" aria-hidden="true"></div>');
   let y0 = null, x0 = 0, t0 = 0, dy = 0, on = false;
