@@ -3222,6 +3222,17 @@
   #members .label { font-size: 10.5px; font-weight: 800; letter-spacing: .09em; opacity: .78; }
   /* Ekranda görünmeyen üye satırları çizilmez (yüzlerce üyeli sunucuya geçiş hızlanır); "auto" gerçek yüksekliği hatırlar */
   #members > .mem, #members > .label { content-visibility: auto; contain-intrinsic-size: auto 46px; }
+  /* Dış bağlantı uyarısı ("Kanka'dan ayrılıyorsun") */
+  #dl-ov { position: fixed; inset: 0; z-index: 2147483000; background: rgba(0,0,0,.62); display: grid; place-items: center; padding: 16px; }
+  #dl-ov .dl-box { width: min(440px, 100%); background: var(--panel); border: 1px solid var(--line); border-radius: 18px; padding: 22px; box-shadow: 0 20px 60px rgba(0,0,0,.55); }
+  #dl-ov h3 { margin: 0 0 6px; font-size: 18px; } #dl-ov p { margin: 0 0 12px; color: var(--muted); font-size: 14px; line-height: 1.5; }
+  #dl-ov .dl-url { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; font-size: 13.5px; word-break: break-all; color: var(--muted); margin-bottom: 12px; max-height: 120px; overflow: auto; }
+  #dl-ov .dl-url b { color: var(--ink); font-size: 15px; }
+  #dl-ov .dl-warn { background: rgba(255,30,66,.1); border: 1px solid rgba(255,30,66,.35); color: #ffb3c0; border-radius: 12px; padding: 9px 12px; font-size: 13px; margin-bottom: 12px; line-height: 1.45; }
+  #dl-ov label { display: flex; gap: 8px; align-items: center; font-size: 13px; color: var(--muted); margin-bottom: 16px; cursor: pointer; }
+  #dl-ov .dl-acts { display: flex; gap: 10px; justify-content: flex-end; }
+  #dl-ov .dl-acts button { padding: 10px 16px; border-radius: 12px; font-weight: 800; font-size: 14px; border: 1px solid var(--line); background: var(--card); color: var(--ink); cursor: pointer; }
+  #dl-ov .dl-acts .dl-go { background: var(--accent); color: #09090b; border-color: transparent; }
   #members .mem { padding: 7px 10px; border-radius: 12px; gap: 10px; margin-bottom: 3px; border: 1px solid transparent; transition: background-color .18s ease, border-color .18s ease, transform .18s var(--ease-out), box-shadow .18s ease; }
   #members .mem:not(.has-nb):hover { background: var(--hover); border-color: var(--line); transform: none; }
   #members .mem.has-nb:hover { transform: translateY(-1px); box-shadow: 0 4px 14px rgba(0,0,0,.32), inset 0 1px 0 rgba(255,255,255,.1); }
@@ -13267,6 +13278,54 @@ function botInvFetch() {
     });
   }));
 }
+// ---- Dış bağlantı uyarısı: Kanka dışına giden bir bağlantıya tıklayınca önce nereye gittiğini göster (Discord'daki gibi) ----
+const DL_KEY = 'kanka-guvenli-alanlar';
+const dlTrusted = () => { try { return JSON.parse(store.get(DL_KEY) || '[]'); } catch { return []; } };
+const DL_OWN = new Set([location.hostname, 'kankahq.com', 'www.kankahq.com']);
+function dlHost(u) { try { const x = new URL(u, location.href); return /^https?:$/.test(x.protocol) ? x : null; } catch { return null; } }
+function dlNeeds(a) {
+  if (a.hasAttribute('download') || a.dataset.dlOk !== undefined) return null;
+  const x = dlHost(a.getAttribute('href') || ''); if (!x) return null;
+  const h = x.hostname.toLowerCase();
+  if (DL_OWN.has(h) || dlTrusted().includes(h)) return null;
+  return x;
+}
+function dlConfirm(x, text) {
+  document.getElementById('dl-ov')?.remove();
+  const h = x.hostname.toLowerCase(), shown = text && text.trim();
+  // bağlantının yazısı başka bir site adresi gibi görünüyorsa (ör. yazısı "kankahq.com", gittiği yer başka) uyar
+  let fark = false; if (shown && /^\S+\.\S+$/.test(shown.replace(/^https?:\/\//i, ''))) { const t = dlHost(/^https?:/i.test(shown) ? shown : 'https://' + shown); fark = !!t && t.hostname.toLowerCase().replace(/^www\./, '') !== h.replace(/^www\./, ''); }
+  const puny = /(^|\.)xn--/.test(h); // harf benzerliğiyle taklit edilmiş alan adı (ör. "kаnkahq" içinde Kiril а)
+  const ov = document.createElement('div'); ov.id = 'dl-ov'; ov.setAttribute('role', 'dialog'); ov.setAttribute('aria-modal', 'true');
+  const rest = esc(x.pathname + x.search + x.hash);
+  const kimlik = !!(x.username || x.password); // "kankahq.com@baskasite.com" gibi: asıl gidilen yer @ işaretinden sonrası
+  ov.innerHTML = `<div class="dl-box"><h3>Kanka'dan ayrılıyorsun</h3><p>Bu bağlantı seni başka bir siteye götürüyor. Tanımadığın sitelere şifreni ya da kişisel bilgilerini girme.</p>
+    <div class="dl-url">${esc(x.protocol)}//<b>${esc(x.host)}</b>${rest}</div>
+    ${fark ? `<div class="dl-warn">Dikkat: bağlantının yazısı (<b>${esc(shown.slice(0, 80))}</b>) ile gittiği site farklı.</div>` : ''}
+    ${kimlik ? `<div class="dl-warn">Dikkat: bu bağlantı başka bir siteymiş gibi görünmeye çalışıyor. Asıl gideceğin yer: <b>${esc(x.host)}</b></div>` : ''}
+    ${puny ? `<div class="dl-warn">Dikkat: bu site adında başka alfabelerden harfler var. Bilinen bir sitenin taklidi olabilir.</div>` : ''}
+    ${fark || puny || kimlik ? '' : `<label><input type="checkbox" id="dl-tr"> <span>${esc(h)} için bir daha sorma</span></label>`}
+    <div class="dl-acts"><button type="button" id="dl-no">Vazgeç</button><button type="button" class="dl-go" id="dl-go">Siteye git</button></div></div>`;
+  document.body.appendChild(ov);
+  const kapat = () => { ov.remove(); document.removeEventListener('keydown', tus, true); };
+  const tus = e => { if (e.key === 'Escape') { e.stopPropagation(); e.preventDefault(); kapat(); } };
+  document.addEventListener('keydown', tus, true);
+  ov.addEventListener('click', e => { if (e.target === ov) kapat(); });
+  ov.querySelector('#dl-no').onclick = kapat;
+  const go = ov.querySelector('#dl-go'); go.focus();
+  go.onclick = () => {
+    if (ov.querySelector('#dl-tr')?.checked) { const l = dlTrusted(); if (!l.includes(h)) { l.push(h); store.set(DL_KEY, JSON.stringify(l.slice(-200))); } }
+    kapat(); window.open(x.href, '_blank', 'noopener,noreferrer');
+  };
+}
+// Her yerdeki bağlantılar için: sol tık, Ctrl/Cmd tık ve orta tık (yeni sekme) yakalanır
+for (const ev of ['click', 'auxclick']) window.addEventListener(ev, e => {
+  if (ev === 'auxclick' && e.button !== 1) return;
+  const a = e.target.closest?.('a[href]'); if (!a || a.closest('#dl-ov')) return;
+  const x = dlNeeds(a); if (!x) return;
+  e.preventDefault(); e.stopPropagation(); e.stopImmediatePropagation();
+  dlConfirm(x, a.textContent);
+}, true);
 document.addEventListener('click', e => {
   const btn = e.target.closest('[data-botadd]');
   if (btn) { e.preventDefault(); e.stopPropagation(); return showBotAuthorize(btn.dataset.botadd, (btn.dataset.botperms || '').split(',').filter(Boolean)); }
