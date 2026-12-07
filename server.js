@@ -442,8 +442,10 @@ const lpCache = new Map();
 // Özel/yerel ağ adreslerine istek atılmasın (SSRF). Kontrol bağlantı anında yapılır, DNS değişse bile atlatılamaz.
 const PRIV = new net.BlockList();
 for (const c of ['0.0.0.0/8', '10.0.0.0/8', '100.64.0.0/10', '127.0.0.0/8', '169.254.0.0/16', '172.16.0.0/12', '192.0.0.0/24', '192.168.0.0/16', '198.18.0.0/15', '224.0.0.0/3']) { const [a, b] = c.split('/'); PRIV.addSubnet(a, +b, 'ipv4'); }
-for (const c of ['::/96', 'fc00::/7', 'fe80::/10', '64:ff9b::/96', 'ff00::/8', '2001:db8::/32']) { const [a, b] = c.split('/'); PRIV.addSubnet(a, +b, 'ipv6'); }
-const privAddr = (a, fam) => { try { return PRIV.check(a, fam === 6 || net.isIPv6(a) ? 'ipv6' : 'ipv4'); } catch { return true; } };
+for (const c of ['::/96', 'fc00::/7', 'fe80::/10', 'fec0::/10', '64:ff9b::/96', 'ff00::/8', '2001:db8::/32']) { const [a, b] = c.split('/'); PRIV.addSubnet(a, +b, 'ipv6'); }
+// IPv4'e eşlenmiş IPv6 (::ffff:127.0.0.1 ya da ::ffff:7f00:1) içindeki IPv4 adresiyle denetlenir
+const mapped4 = a => { let m = /^(?:0{0,4}:){0,5}:?ffff:(\d+\.\d+\.\d+\.\d+)$/i.exec(a); if (m) return m[1]; m = /^(?:0{0,4}:){0,5}:?ffff:([0-9a-f]{1,4}):([0-9a-f]{1,4})$/i.exec(a); if (m) { const x = parseInt(m[1], 16), y = parseInt(m[2], 16); return [x >> 8, x & 255, y >> 8, y & 255].join('.'); } return null; };
+const privAddr = (a, fam) => { try { const v4 = mapped4(String(a)); if (v4) return PRIV.check(v4, 'ipv4'); return PRIV.check(a, fam === 6 || net.isIPv6(a) ? 'ipv6' : 'ipv4'); } catch { return true; } };
 function safeLookup(host, opts, cb) {
   if (typeof opts === 'function') { cb = opts; opts = {}; }
   require('dns').lookup(host, { ...opts, all: true }, (err, list) => {
@@ -4554,6 +4556,11 @@ function scrubName(s, name) {
   }
 }
 // Açılışta bir kez: bu düzeltmeden önce silinmiş hesapların kalan yetki izleri temizlenir (aynı adla kayıt olan onları devralmasın)
+// Açılışta bir kez: içinde HTML/komut olan rol adları (8 Aralık 2026'da kapatılan açık: rol adı üye listesinde kaçışsız yazılıyordu). Yönetim › Güvenlik'te görünür.
+setTimeout(() => { try {
+  for (const sv of db.servers || []) for (const r of sv.customRoles || []) if (/[<>]|on\w+\s*=|javascript:/i.test(r.name || ''))
+    secLog('supheli-rol-adi', sv.owner || '?', `${sv.name} (${sv.id}) · rol: ${String(r.name).slice(0, 60)}`);
+} catch (e) { console.error('rol adı taraması', e); } }, 5000);
 (function eskiIzler() {
   const yok = n => n && n !== BOT_NAME && !Object.hasOwn(db.users || {}, n); let say = 0;
   for (const n of Object.keys(db.staff || {})) if (yok(n)) { delete db.staff[n]; say++; }
@@ -9390,6 +9397,7 @@ io.on('connection', socket => {
     if (!msg || !text || msg.kind === 'system') return cb({ error: 'Gönderilemedi' });
     if (db.e2e?.[cur]?.eps?.length) return cb({ error: 'Şifreli sohbette konu açılamıyor' });
     { const f = findChannel(cur); if (f && (!chPerm(f.s, f.c, me, 'send') && f.c.type !== 'forum' || !chPerm(f.s, f.c, me, 'thread'))) return cb({ error: 'Bu odada yanıt dizisine yazma iznin yok' }); if (f && timedOut(f.s, me)) return cb({ error: 'Susturuldun' }); }
+    if (isPrivateChat(cur)) { const g = postGate(me, cur, text); if (g) return cb({ error: g }); } // DM/grup: engel ve mesaj isteği kuralları konu yanıtında da geçerli
     if (serverOf(cur)?.filter) text = filterText(text);
     (msg.thread ||= []).push({ id: id(), author: me, text, time: Date.now() });
     if (msg.thread.length > 300) msg.thread.shift();
@@ -10238,7 +10246,7 @@ setInterval(() => {
   const now = Date.now(), due = (db.scheduled || []).filter(x => x.at <= now);
   if (!due.length) return;
   db.scheduled = db.scheduled.filter(x => x.at > now);
-  for (const x of due) if (db.users[x.author] && !postGate(x.author, x.chId, x.text)) {
+  for (const x of due) if (db.users[x.author] && !isBanned(db.users[x.author]) && !postGate(x.author, x.chId, x.text)) {
     const r = postMessage(x.author, x.chId, { kind: 'text', text: x.text, scheduled: true });
     if (r.msg) { io.to('user:' + x.author).emit('toast', 'Zamanlanmış mesajın gönderildi'); }
   }

@@ -8108,8 +8108,9 @@ function rekeyPeer(old, sid) {
 }
 socket.on('voiceRekey', ({ sid, old, name }) => {
   if (!myVoice) return;
+  const ayni = !peerNames[old] || peerNames[old] === name; // başkasının bağlantısını kendine taşıyamasın: eski kimlik aynı kişiye ait olmalı
   peerNames[sid] = name;
-  if (peers[old]) rekeyPeer(old, sid);
+  if (peers[old] && ayni) rekeyPeer(old, sid);
   else if (peers[sid]) peers[sid]._re = true;
   sendMedia(); renderStage();
 });
@@ -14280,7 +14281,7 @@ function renderMembers() {
   // Satırlar sırayla üretilir; kalabalık listede ilk ekran hemen, gerisi bir sonraki karede eklenir (sunucuya geçiş takılmasın)
   const rows = [];
   for (const [t, f, icn] of groups) { const g = names.filter(f); if (!g.length) continue;
-    rows.push(() => `<div class="label" style="padding:14px 8px 6px"><span class="lbl-in">${icn ? roleIconValHTML(srv, icn) : ''}${t} — ${g.length}</span></div>`);
+    rows.push(() => `<div class="label" style="padding:14px 8px 6px"><span class="lbl-in">${icn ? roleIconValHTML(srv, icn) : ''}${esc(t)} — ${g.length}</span></div>`);
     for (const n of g) rows.push(() => item(n, botStatus)); }
   const ILK = 80, hepsi = (a, b) => rows.slice(a, b).map(r => r()).join('');
   memSet(mdrH + hepsi(0, ILK), rows.length > ILK ? () => hepsi(ILK) : null);
