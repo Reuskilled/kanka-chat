@@ -9833,7 +9833,7 @@ function openMsgSheet(m) {
   ovOpen('msheet', () => closeMsgSheet(true));
   p.onclick = e => {
     const q = e.target.closest('[data-qe]'); if (q) { socket.emit('react', { msgId: m.id, emoji: q.dataset.qe }); buzz(8); return closeMsgSheet(); }
-    if (e.target.closest('[data-qmore]')) { p.querySelector('.ms-emo').classList.toggle('on'); return; }
+    if (e.target.closest('[data-qmore]')) { closeMsgSheet(); return openReactGrid(m, 0, 0); }
     const a = e.target.closest('[data-sa]'); if (a) { closeMsgSheet(); setTimeout(() => runMsgAct(m, a.dataset.sa), 120); }
   };
   el.querySelector('.ms-bg').onclick = () => closeMsgSheet();
@@ -9862,20 +9862,24 @@ const ctxPlace = (el, x, y) => {
   el.style.left = Math.max(8, Math.min(x, innerWidth - w - 8)) + 'px';
   el.style.top = Math.max(8, Math.min(y, innerHeight - h - 8)) + 'px';
 };
+// "Tepki ekle": yazma kutusundaki tam emoji paneli (arama, sekmeler, sunucu emojileri) tepki modunda açılır
+let epReact = null;
+const EP_DAR = '(max-width: 760px), (pointer: coarse) and (max-height: 520px), (pointer: coarse) and (max-width: 900px)';
 function openReactGrid(m, x, y) {
-  closeMsgCtx();
-  const custom = S.view === 'server' && S.server?.emojis ? Object.keys(S.server.emojis).map(n => `:${n}:`) : [];
-  const all = [...new Set([...SHEET_EMO, ...custom])];
-  const el = document.createElement('div'); el.className = 'mctx epick'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-label', 'Tepki seç');
-  el.innerHTML = `<div class="mc-emos">${all.map(k => { const r = resolveEmojiKey(k), e = r?.url ? `:${r.name}:` : (r?.e || k); return `<button data-e="${esc(e)}" data-k="${esc(k)}" aria-label="${esc(emojiTitle(k))} tepkisi" title="${esc(emojiTitle(k))}">${emojiFace(k) || esc(k)}</button>`; }).join('')}</div>`;
-  ctxPlace(el, x, y);
-  mctxEl = el;
-  el.onclick = ev => {
-    const b = ev.target.closest('button[data-e]'); if (!b) return;
-    socket.emit('react', { msgId: m.id, emoji: b.dataset.e });
-    bumpEmoji(b.dataset.k || usageKey(b.dataset.e));
-    closeMsgCtx();
-  };
+  closeMsgCtx(); closeGifPanel();
+  // açan tıklama bitsin: yoksa belgedeki "dışarı tıklandı" dinleyicisi paneli hemen kapatır
+  setTimeout(() => reactPanelAc(m, x, y), 0);
+}
+function reactPanelAc(m, x, y) {
+  const p = $('#emojipanel'); if (!p) return;
+  closeEmojiPanel(); epReact = m; p.classList.add('react'); document.body.appendChild(p);
+  if (!matchMedia(EP_DAR).matches) {
+    const w = 372, h = 452;
+    Object.assign(p.style, { position: 'fixed', right: 'auto', bottom: 'auto', zIndex: 60,
+      left: Math.max(8, Math.min(x, innerWidth - w - 8)) + 'px', top: Math.max(8, Math.min(y, innerHeight - h - 8)) + 'px' });
+  }
+  openEmojiPanel();
+  $('#ep-q').placeholder = 'Tepki için emoji ara';
 }
 function showReactions(m) {
   const ent = Object.entries(m.reactions || {}).filter(([, us]) => us.length);
@@ -13967,8 +13971,9 @@ $('#messages').onclick = e => {
   if (!t) return;
   const find = id => S.msgs.find(m => m.id === id);
   if (t.dataset.react) { socket.emit('react', { msgId: t.dataset.react, emoji: t.dataset.e }); bumpEmoji(usageKey(t.dataset.e)); }
-  else if (t.dataset.emo) openPop(t, 'emo', quickReacts().map(k => { const r = resolveEmojiKey(k), e = r?.url ? `:${r.name}:` : (r?.e || ''); return `<button data-e="${esc(e)}" data-k="${esc(k)}" aria-label="${esc(emojiTitle(k))} tepkisi" title="${esc(emojiTitle(k))}">${emojiFace(k)}</button>`; }).join(''),
-    b => { socket.emit('react', { msgId: t.dataset.emo, emoji: b.dataset.e }); bumpEmoji(b.dataset.k || usageKey(b.dataset.e)); });
+  else if (t.dataset.emo) openPop(t, 'emo', quickReacts().map(k => { const r = resolveEmojiKey(k), e = r?.url ? `:${r.name}:` : (r?.e || ''); return `<button data-e="${esc(e)}" data-k="${esc(k)}" aria-label="${esc(emojiTitle(k))} tepkisi" title="${esc(emojiTitle(k))}">${emojiFace(k)}</button>`; }).join('') + `<button data-emore aria-label="Tüm emojiler" title="Tüm emojiler">${ic('plus')}</button>`,
+    b => { if (b.dataset.emore !== undefined) { const m = find(t.dataset.emo), r = t.getBoundingClientRect(); if (m) openReactGrid(m, r.right - 372, r.bottom + 6); return; }
+      socket.emit('react', { msgId: t.dataset.emo, emoji: b.dataset.e }); bumpEmoji(b.dataset.k || usageKey(b.dataset.e)); });
   else if (t.dataset.reply) startReply(find(t.dataset.reply));
   else if (t.dataset.more) {
     const m = find(t.dataset.more);
@@ -20825,6 +20830,7 @@ function renderEmojiPanel() {
 }
 function emojiInsert(key) {
   const r = resolveEmojiKey(key); if (!r) return;
+  if (epReact) { socket.emit('react', { msgId: epReact.id, emoji: r.url ? `:${r.name}:` : r.e }); bumpEmoji(key); return closeEmojiPanel(); }
   const inp = $('#input'); if (!inp) return;
   const ins = r.url ? `:${r.name}: ` : r.e;
   const p = inp.selectionStart ?? inp.value.length;
@@ -20832,7 +20838,11 @@ function emojiInsert(key) {
   inp.focus(); inp.setSelectionRange(p + ins.length, p + ins.length);
   growInput();
 }
-const closeEmojiPanel = () => $('#emojipanel')?.classList.remove('on');
+function closeEmojiPanel() {
+  const p = $('#emojipanel'); if (!p) return;
+  p.classList.remove('on');
+  if (epReact) { epReact = null; p.classList.remove('react'); p.removeAttribute('style'); $('#mic-btn')?.after(p); $('#ep-q').placeholder = 'Mükemmel emojiyi bul'; }
+}
 // ---- GIF seçici (sunucu üzerinden KLIPY/GIPHY; anahtar istemciye hiç gelmez) ----
 const gifHTML = g => {
   const w = Math.min(+g.w || 300, 300), h = g.w && g.h ? Math.round(w * g.h / g.w) : 0;
@@ -20929,7 +20939,7 @@ $('#ep-q').onkeydown = e => {
   if (e.key === 'Enter') { const b = $('#ep-grid .ep-row button[data-ins]'); if (b) { e.preventDefault(); emojiInsert(b.dataset.ins); } }
   else if (e.key === 'ArrowDown') { e.preventDefault(); $('#ep-grid .ep-row button[data-ins]')?.focus(); }
 };
-$('#emojipanel').addEventListener('keydown', e => { if (e.key === 'Escape') { closeEmojiPanel(); $('#input')?.focus(); } });
+$('#emojipanel').addEventListener('keydown', e => { if (e.key === 'Escape') { const r = epReact; closeEmojiPanel(); if (!r) $('#input')?.focus(); } });
 $('#ep-tabs').onclick = e => { const b = e.target.closest('button'); if (b) { epTab = b.dataset.t; renderEmojiPanel(); } };
 let epHold = null, epHeld = false;
 $('#ep-grid').addEventListener('pointerover', e => {
