@@ -24115,8 +24115,10 @@ function adminPanel(el, sub = 'overview') {
     $('#mp-review').onclick = () => confirmBox('İnceleme hesapları hazırlansın mı? Yoksa kurulur, varsa şifreleri yenilenir; şifreler sadece bir kez gösterilir.', () => socket.emit('adminReviewAccounts', {}, x => {
       if (x.error) return toast(x.error, null, false, { type: 'err' });
       const [a1, a2] = x.accounts, note = `DEMO ACCOUNTS (no 2FA)\n  Account 1: ${a1.name} / ${a1.password}\n  Account 2: ${a2.name} / ${a2.password}`;
-      $('#mp-review-out').innerHTML = `<div class="mail-st ok" style="margin-top:10px">${ic('check')}<b>Hazır · sunucu: ${esc(x.server)}</b><span>Bu şifreler bir daha gösterilmez. App Store Connect › App Review Information › Notes'a yapıştır.</span></div><pre class="field" style="white-space:pre-wrap;user-select:all;margin-top:8px">${esc(note)}</pre><div class="rowb" style="justify-content:flex-start"><button class="btns2" id="mp-review-copy">Kopyala</button></div>`;
+      // Onay kutusu ayarlar penceresinin yerine açıldığı için sonuç kendi penceresinde gösterilir (ayarlar kapanmış olur)
+      modal(`<div class="cbox-h"><span class="cbox-ic">${ic('check')}</span><div><h3>İnceleme hesapları hazır</h3><p class="hint">Sunucu: ${esc(x.server)}. Bu şifreler <b>bir daha gösterilmez</b>, şimdi kopyala. App Store Connect ve Google Play inceleme bilgilerine bunları yaz.</p></div></div><pre class="field" style="white-space:pre-wrap;user-select:all;margin:12px 0">${esc(note)}</pre><div class="rowb"><button id="mp-review-copy">Kopyala</button><button class="primary" id="mp-review-ok">Kaydettim, kapat</button></div>`);
       $('#mp-review-copy').onclick = () => navigator.clipboard?.writeText(note).then(() => toast('Kopyalandı'));
+      $('#mp-review-ok').onclick = closeModal;
     }));
   });
   if (sub === 'gif') return socket.emit('adminGif', {}, r => {
