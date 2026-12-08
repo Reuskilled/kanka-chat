@@ -3234,6 +3234,9 @@
   #dl-ov .dl-acts button { padding: 10px 16px; border-radius: 12px; font-weight: 800; font-size: 14px; border: 1px solid var(--line); background: var(--card); color: var(--ink); cursor: pointer; }
   #dl-ov .dl-acts .dl-go { background: var(--accent); color: #09090b; border-color: transparent; }
   /* Kanka emojileri (Twemoji): karakter yerinde kalır (kopyala-yapıştır ve arama bozulmaz), üstüne resim çizilir */
+  /* Yazı kutularında (resim konamayan yerler) Twemoji, renkli yazı tipi olarak: sadece emoji karakterleri bu yazı tipinden çizilir, dosya ilk emojide iner */
+  @font-face { font-family: 'Kanka Emoji'; src: url(/emoji/v17/kanka-emoji.woff2) format('woff2'); font-display: swap; unicode-range: U+200D, U+20E3, U+FE0F, U+203C, U+2049, U+2139, U+2194-21AA, U+231A-23FF, U+24C2, U+25AA-27BF, U+2934-2935, U+2B05-2B55, U+3030, U+303D, U+3297, U+3299, U+1F000-1FAFF, U+E0020-E007F; }
+  html.kemoji body, :where(html.kemoji) :where(textarea, input) { font-family: 'Kanka Emoji', 'Nunito', system-ui, sans-serif; }
   .emj { display: inline-block; width: 1.2em; height: 1.2em; vertical-align: -0.22em; background: center / contain no-repeat; color: transparent !important; -webkit-text-fill-color: transparent; overflow: hidden; text-indent: 0; line-height: 1.2em; font-style: normal; text-shadow: none !important; }
   .emj::selection { color: transparent; background: rgba(100,160,255,.45); }
   .uemoji .emj { width: 1em; height: 1em; vertical-align: -0.12em; line-height: 1em; }
@@ -21227,6 +21230,7 @@ const kemojiGozcu = new MutationObserver(recs => {
 });
 function kemojiAyar() {
   kemojiGozcu.disconnect();
+  document.documentElement.classList.toggle('kemoji', kemojiAcik());
   if (kemojiAcik()) { kemojiAgac(document.body); kemojiGozcu.observe(document.body, { childList: true, subtree: true, characterData: true }); }
   else document.querySelectorAll('.emj').forEach(e => e.replaceWith(document.createTextNode(e.textContent)));
 }
