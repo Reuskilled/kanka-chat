@@ -772,6 +772,7 @@ setInterval(() => { // durumu bildirmeyi bırakanları temizle
   for (const u of Object.values(db.users)) if (u.auto && !u.auto.gone && Date.now() - u.auto.at > 45e3) { u.auto.gone = true; pushActivity(u); }
 }, 15e3);
 // Yazı tipleri: değişmeyen dosyalar, uzun önbellek
+app.use('/emoji', express.static(path.join(__dirname, 'public', 'emoji'), { maxAge: '365d', immutable: true, fallthrough: false, setHeaders: res => res.set({ 'X-Content-Type-Options': 'nosniff', 'Content-Security-Policy': "default-src 'none'; style-src 'unsafe-inline'; sandbox" }) })); // Twemoji (sürüm klasörlü, değişmez)
 app.use('/fonts', express.static(path.join(__dirname, 'public', 'fonts'), { maxAge: '365d', setHeaders: (res, fp) => { if (fp.endsWith('.css')) res.set('Cache-Control', 'public, max-age=86400'); } }));
 // Oyun görselleri aracısı (Steam / Riot / Valorant): tarayıcı bu servislere hiç bağlanmaz, kullanıcının IP'si yurt dışına gitmez.
 // Açık vekil olmasın diye: sadece listedeki alan adları, sadece https, yönlendirme izlenmez, sadece resim, en fazla 4 MB; diske önbelleklenir.

@@ -3233,6 +3233,10 @@
   #dl-ov .dl-acts { display: flex; gap: 10px; justify-content: flex-end; }
   #dl-ov .dl-acts button { padding: 10px 16px; border-radius: 12px; font-weight: 800; font-size: 14px; border: 1px solid var(--line); background: var(--card); color: var(--ink); cursor: pointer; }
   #dl-ov .dl-acts .dl-go { background: var(--accent); color: #09090b; border-color: transparent; }
+  /* Kanka emojileri (Twemoji): karakter yerinde kalır (kopyala-yapıştır ve arama bozulmaz), üstüne resim çizilir */
+  .emj { display: inline-block; width: 1.2em; height: 1.2em; vertical-align: -0.22em; background: center / contain no-repeat; color: transparent !important; -webkit-text-fill-color: transparent; overflow: hidden; text-indent: 0; line-height: 1.2em; font-style: normal; text-shadow: none !important; }
+  .emj::selection { color: transparent; background: rgba(100,160,255,.45); }
+  .uemoji .emj { width: 1em; height: 1em; vertical-align: -0.12em; line-height: 1em; }
   #members .mem { padding: 7px 10px; border-radius: 12px; gap: 10px; margin-bottom: 3px; border: 1px solid transparent; transition: background-color .18s ease, border-color .18s ease, transform .18s var(--ease-out), box-shadow .18s ease; }
   #members .mem:not(.has-nb):hover { background: var(--hover); border-color: var(--line); transform: none; }
   #members .mem.has-nb:hover { transform: translateY(-1px); box-shadow: 0 4px 14px rgba(0,0,0,.32), inset 0 1px 0 rgba(255,255,255,.1); }
@@ -7264,6 +7268,7 @@ html.native input, html.native textarea, html.native [contenteditable], html.nat
 <div id="updbar" role="status"><span class="ui"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg></span><span><b id="upd-t"></b><small id="upd-s"></small></span><button class="go" id="upd-go"></button><button class="later" id="upd-later">Sonra</button></div>
 <div id="viewer"><button type="button" class="vw-b vw-x" aria-label="Kapat" title="Kapat (Esc)"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button><button type="button" class="vw-b vw-nav vw-prev" aria-label="Önceki görsel" title="Önceki (←)"><svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg></button><img alt=""><button type="button" class="vw-b vw-nav vw-next" aria-label="Sonraki görsel" title="Sonraki (→)"><svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5l7 7-7 7"/></svg></button><div class="vw-cnt"></div><div class="vw-tools"><a class="vw-b vw-t" id="vw-open" target="_blank" rel="noopener" aria-label="Orijinal boyutta aç" title="Orijinal boyutta aç"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 4h6v6M20 4l-8 8M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/></svg></a><a class="vw-b vw-t" id="vw-dl" role="button" tabindex="0" aria-label="İndir" title="İndir"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg></a></div></div>
 
+<script src="/emoji/v17/kanka-emoji.js"></script>
 <script src="/socket.io/socket.io.js"></script>
 <!-- YouTube oynatıcı API'si sadece "Birlikte izle" açılınca yüklenir (açılışta Google'a bağlanılmaz) -->
 <script>
@@ -7737,7 +7742,7 @@ function fmt(t) {
   while (out[0] === gap) out.shift(); while (out[out.length - 1] === gap) out.pop();
   return out.join('');
 }
-const isJumbo = t => { const x = t.replace(/:[a-z0-9_]{2,24}:/g, m => serverEmojis()[m.slice(1, -1)] ? '' : m).replace(/\s/g, ''); return !!t.trim() && t.length < 40 && (/^(\p{Extended_Pictographic}|‍|️|\p{Emoji_Modifier})*$/u.test(x)); };
+const isJumbo = t => { const x = t.replace(/:[a-z0-9_]{2,24}:/g, m => serverEmojis()[m.slice(1, -1)] ? '' : m).replace(/\s/g, ''); return !!t.trim() && t.length < 40 && (/^(\p{Extended_Pictographic}|\p{Regional_Indicator}|\u20e3|[0-9#*](?=\ufe0f?\u20e3)|‍|️|\p{Emoji_Modifier})*$/u.test(x)); };
 
 // ================= Giriş / Kayıt =================
 let authMode = 'login', authBeta = null;
@@ -8375,6 +8380,8 @@ function showSettings(tab) {
       <div class="pc-sec" style="margin-top:18px"><label class="switch" hidden>Yeni arayüz<input type="checkbox" id="p-ui2" ${uiNew() ? 'checked' : ''}></label>
       <label class="switch">Bildirim sesleri<input type="checkbox" id="p-snd" ${soundOn() ? 'checked' : ''}></label>
       <label class="switch">Animasyonları azalt (daha az işlemci, oyunda daha yüksek FPS)<input type="checkbox" id="p-lowfx" ${store.get('kanka-lowfx') === '1' ? 'checked' : ''}></label>
+      <label class="switch">Kanka emojileri (her cihazda aynı görünür; kapatırsan cihazının kendi emojileri)<input type="checkbox" id="p-kemoji" ${store.get('kanka-emoji') === 'sistem' ? '' : 'checked'}></label>
+      <p class="hint" style="margin:-4px 0 10px">Emojiler: <a href="https://github.com/jdecked/twemoji" target="_blank" rel="noopener noreferrer">Twemoji</a> · <a href="/emoji/v17/LICENSE-GRAPHICS.txt" target="_blank" rel="noopener">CC-BY 4.0</a></p>
       <label class="switch">:) ;) :D gibi ifadeleri emojiye çevir<input type="checkbox" id="p-emo" ${emoOn() ? 'checked' : ''}></label>
 </div></div>`,
     ses: () => `<div class="st-page"><h3>Ses ve görüntü</h3><div class="st-field"><label>Ses cihazları</label><div class="devbox" id="st-dev"></div><button class="btns2" id="st-mic" style="margin-top:10px">${ic('mic')} Mikrofonu test et</button></div><div class="st-field"><label>Gürültü engelleme (mikrofon)</label>
@@ -8645,6 +8652,7 @@ function showSettings(tab) {
       $('#p-emo').onchange = e => { store.set('kanka-emoticon', e.target.checked ? null : 'off'); toast(e.target.checked ? 'İfadeler emojiye çevrilecek 🙂' : 'İfadeler olduğu gibi gönderilecek :)'); };
       $('#p-snd').onchange = e => { store.set('kanka-sound', e.target.checked ? null : 'off'); if (e.target.checked) playSound('mention'); };
       $('#p-lowfx').onchange = e => { store.set('kanka-lowfx', e.target.checked ? '1' : null); document.body.classList.toggle('lowfx', lowFx()); };
+      $('#p-kemoji').onchange = e => { store.set('kanka-emoji', e.target.checked ? null : 'sistem'); kemojiAyar(); };
     }
     if (t === 'notif') {
       if ($('#st-onb')) $('#st-onb').onclick = onbRestart;
@@ -21170,6 +21178,49 @@ function freezeGifs(root) {
   document.addEventListener('mouseover', e => { const r = e.target.closest?.(ROW); if (!r) return; r.querySelectorAll('img[data-gif]:not([data-gif=""])').forEach(i => { if (!i.dataset.st) { i.dataset.st = i.src; i.src = i.dataset.gif; } }); });
   document.addEventListener('mouseout', e => { const r = e.target.closest?.(ROW); if (!r || r.contains(e.relatedTarget)) return; r.querySelectorAll('img[data-gif][data-st]').forEach(i => { i.src = i.dataset.st; delete i.dataset.st; }); }); }
 // "Animasyonları azalt" ayarı: tüm hareketler ve bulanık arka planlar kapanır (zayıf bilgisayarlar ve oyun sırasında)
+// ---- Kanka emojileri: sayfadaki emoji karakterlerini Twemoji resmiyle gösterir (her cihazda aynı, bayraklar dahil) ----
+// Karakter DOM'da kalır (rengi şeffaf, arkasında resim): kopyalama, arama ve metni okuyan kodlar aynen çalışır.
+const KEMOJI_ATLA = 'CODE,PRE,TEXTAREA,INPUT,SELECT,OPTION,SCRIPT,STYLE,NOSCRIPT,TITLE,svg,SVG,CANVAS,VIDEO,AUDIO';
+const kemojiAcik = () => !!(window.twemoji && window.KEMOJI) && store.get('kanka-emoji') !== 'sistem';
+function kemojiDosya(raw) { const k = window.twemoji.convert.toCodePoint(raw.indexOf('‍') < 0 ? raw.replace(/️/g, '') : raw); return KEMOJI.has(k) ? k : null; }
+function kemojiMetin(tn) {
+  const t = tn.nodeValue; if (!t || t.length > 20000) return;
+  const par = tn.parentNode; if (!par || par.nodeType !== 1 || par.classList?.contains('emj') || KEMOJI_ATLA.includes(par.nodeName) || par.isContentEditable || par.closest('code, pre, .no-kemoji, [contenteditable="true"]')) return;
+  let son = 0, frag = null;
+  window.twemoji.replace(t, (raw, ...a) => {
+    const i = a[a.length - 2]; const k = kemojiDosya(raw); if (!k) return raw;
+    frag ||= document.createDocumentFragment();
+    if (i > son) frag.appendChild(document.createTextNode(t.slice(son, i)));
+    const sp = document.createElement('span'); sp.className = 'emj'; sp.style.backgroundImage = `url(/emoji/v17/${k}.svg)`; sp.textContent = raw; sp.setAttribute('role', 'img'); sp.setAttribute('aria-label', raw);
+    frag.appendChild(sp); son = i + raw.length; return raw;
+  });
+  if (!frag) return;
+  if (son < t.length) frag.appendChild(document.createTextNode(t.slice(son)));
+  par.replaceChild(frag, tn);
+}
+const KEMOJI_HIZLI = /[©®‼-㊙\ufe0f\ud83c-\ud83e]/; // ucuz ön eleme: emoji olabilecek karakter yoksa hiç uğraşma
+function kemojiAgac(root) {
+  if (!root || !kemojiAcik()) return;
+  if (root.nodeType === 3) { if (KEMOJI_HIZLI.test(root.nodeValue)) kemojiMetin(root); return; }
+  if (root.nodeType !== 1 && root.nodeType !== 11) return;
+  if (root.nodeType === 1 && (KEMOJI_ATLA.includes(root.nodeName) || root.classList.contains('emj'))) return;
+  if (!KEMOJI_HIZLI.test(root.textContent)) return;
+  const w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT), list = [];
+  for (let n = w.nextNode(); n; n = w.nextNode()) if (KEMOJI_HIZLI.test(n.nodeValue)) list.push(n);
+  for (const n of list) kemojiMetin(n);
+}
+const kemojiGozcu = new MutationObserver(recs => {
+  for (const r of recs) {
+    if (r.type === 'characterData') { if (!r.target.parentNode?.classList?.contains('emj')) kemojiAgac(r.target); continue; }
+    for (const n of r.addedNodes) if (!(n.nodeType === 1 && n.classList.contains('emj'))) kemojiAgac(n);
+  }
+});
+function kemojiAyar() {
+  kemojiGozcu.disconnect();
+  if (kemojiAcik()) { kemojiAgac(document.body); kemojiGozcu.observe(document.body, { childList: true, subtree: true, characterData: true }); }
+  else document.querySelectorAll('.emj').forEach(e => e.replaceWith(document.createTextNode(e.textContent)));
+}
+kemojiAyar();
 const lowFx = () => store.get('kanka-lowfx') === '1' || matchMedia('(prefers-reduced-motion: reduce)').matches;
 document.body.classList.toggle('lowfx', lowFx());
 
