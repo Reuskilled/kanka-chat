@@ -1,5 +1,5 @@
 // Kanka Chat service worker: uygulama dosyalarını ve resimleri önbellekte tutar; sunucuya ulaşılamazsa bekleme sayfası gösterir
-const CACHE = 'kanka-v371';
+const CACHE = 'kanka-v372';
 const SHELL = ['/app', '/manifest.json', '/icon-192.png', '/icon-512.png', '/favicon.png'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL)).then(() => self.skipWaiting())); });
 self.addEventListener('activate', e => {
@@ -25,6 +25,7 @@ self.addEventListener('fetch', e => {
   const u = new URL(e.request.url);
   if (e.request.method !== 'GET' || u.origin !== location.origin || u.pathname.startsWith('/socket.io')) return;
   if (u.pathname.startsWith('/_k/')) return cacheFirst(e); // uygulama paketi: adı içeriğe göre değişir, önbellekteki hep doğru
+  if (u.pathname.startsWith('/emoji/')) return cacheFirst(e); // emoji resimleri: sürüm klasörlü, hiç değişmez
   if (u.pathname.startsWith('/uploads/') || u.pathname.startsWith('/gimg') || /^\/fonts\/.+\.woff2$/.test(u.pathname)) { // resimler ve yazı tipleri: önce önbellek
     if (e.request.headers.has('range')) return; // video/ses parça parça gelir: tarayıcıya bırak
     return cacheFirst(e);
