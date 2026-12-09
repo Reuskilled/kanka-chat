@@ -4011,6 +4011,20 @@
     color: var(--ink); font: inherit; font-size: 14px; font-weight: 600; appearance: none; cursor: pointer; }
   .mc-set select:focus { outline: none; border-color: var(--accent); } .mc-set select:disabled { opacity: .45; cursor: default; }
   .ml .gart { width: 34px; height: 34px; border-radius: 8px; flex-shrink: 0; }
+  .rm-bg { position: fixed; inset: 0; z-index: 9000; background: rgba(0,0,0,.55); display: grid; place-items: center; padding: 16px; }
+  .rm-modal { width: min(420px, 100%); padding: 20px; border-radius: 20px; background: var(--panel); border: 1px solid var(--line); display: grid; gap: 10px; }
+  .rm-modal h3 { display: flex; align-items: center; gap: 8px; margin: 0; } .rm-modal h3 svg { width: 20px; height: 20px; color: var(--accent); } .rm-modal .hint { margin: 0; }
+  .rm-list { display: grid; gap: 6px; } .rm-opt { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 12px 14px; border-radius: 12px; background: var(--card); border: 1px solid var(--line); color: var(--ink); text-align: left; cursor: pointer; }
+  .rm-opt:hover, .rm-opt:focus-visible { border-color: var(--accent); outline: none; } .rm-opt b { font-size: 14px; } .rm-opt small { color: var(--muted); font-size: 12.5px; }
+  .rm-own input { background: var(--bg); color: var(--ink); border: 1px solid var(--line); border-radius: 8px; padding: 6px 8px; font: inherit; font-size: 13px; color-scheme: dark; }
+  .rm-foot { display: flex; justify-content: space-between; gap: 8px; }
+  .kd-row { display: flex; align-items: center; gap: 14px; padding: 14px 16px; border-radius: 16px; background: var(--card); border: 1px solid var(--line); cursor: pointer; }
+  .kd-row:hover, .kd-row:focus-visible { border-color: color-mix(in srgb, var(--accent) 45%, transparent); outline: none; }
+  .kd-row > .av { width: 40px; height: 40px; flex: none; } .kd-i { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+  .kd-n { display: flex; align-items: baseline; gap: 8px; min-width: 0; } .kd-n b { font-size: 14.5px; white-space: nowrap; } .kd-n small { color: var(--muted); font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .kd-row p { margin: 0; font-size: 13.5px; color: var(--ink2, var(--ink)); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; word-break: break-word; }
+  .kd-rm { display: inline-flex; align-items: center; gap: 5px; font-style: normal; font-size: 12px; font-weight: 800; color: var(--accent); } .kd-rm svg { width: 13px; height: 13px; } .kd-rm.done { color: var(--muted); }
+  .kd-b { display: flex; gap: 6px; flex: none; } .kd-b button { width: 36px; height: 36px; border-radius: 11px; display: grid; place-items: center; background: var(--hover); color: var(--ink); } .kd-b svg { width: 16px; height: 16px; }
   .rq-cnt { margin-left: auto; background: var(--accent) !important; color: #09090b !important; }
   #compose.rq-lock { display: none !important; }
   body.rq-blur #messages :is(img, video):not(.av *):not(.rq-ok) { filter: blur(22px) saturate(.6); cursor: pointer; transition: filter .2s; }
@@ -7325,6 +7339,7 @@ if (window.visualViewport && matchMedia('(pointer: coarse)').matches) {
   fit();
 }
 const ICON = {
+  bookmark: '<path d="M6 3h12a1 1 0 0 1 1 1v17l-7-4-7 4V4a1 1 0 0 1 1-1z"/>',
   share: '<path d="M12 15V3M7 8l5-5 5 5M5 13v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6"/>',
   play: '<path d="M7 5v14l12-7z"/>',
   upload: '<path d="M12 20V9M7 14l5-5 5 5M5 4h14"/>',
@@ -8076,7 +8091,7 @@ function onAuth(res) {
       <div class="rowb"><button class="primary" id="mx">Anladım</button></div>`); $('#mx').onclick = closeModal;
   }, 2500);
   setTimeout(() => { privMerge(); privFetch(Object.keys(S.users)); }, 0); // 18 altı gizli profiller: kendin ve arkadaşların
-  setPresence(res.online); S.vflags = res.voiceFlags || {}; S.myStatus = res.myStatus || 'online'; S.myStatusUntil = res.myStatusUntil || null; S.customUntil = res.customUntil || null; S.servers = res.servers; S.dms = (res.dms || []).filter(d => !d.req); S.dmReqs = (res.dms || []).filter(d => d.req); socket.emit('privCfgGet', {}, r => { if (r?.cfg) S.privCfg = r.cfg; }); S.voice = res.voice; S.live = res.live || {}; S.dinle = res.dinle || {}; setVoiceAge(res.voiceAge);
+  setPresence(res.online); S.vflags = res.voiceFlags || {}; S.myStatus = res.myStatus || 'online'; S.myStatusUntil = res.myStatusUntil || null; S.customUntil = res.customUntil || null; S.servers = res.servers; S.dms = (res.dms || []).filter(d => !d.req); S.dmReqs = (res.dms || []).filter(d => d.req); socket.emit('privCfgGet', {}, r => { if (r?.cfg) S.privCfg = r.cfg; }); savedLoad(); S.voice = res.voice; S.live = res.live || {}; S.dinle = res.dinle || {}; setVoiceAge(res.voiceAge);
   S.social = res.social || S.social; S.badgeInfo = res.badgeInfo || S.badgeInfo;
   if (res.ageGate) return showAgeGate(res.ageGate === 'u15' ? { u15: res.u15 } : res.ageGate === 'locked'); // doğum tarihi girilene kadar uygulama açılmaz
   if (res.ice?.length) ICE.iceServers = res.ice;
@@ -9280,7 +9295,7 @@ let lastDM = null; // sunucuya geçmeden önce açık olan özel sohbet
 // ---- Bildirimler sekmesi (Discord gibi): bahsetmeler, yanıtlar, @everyone, rol, arkadaşlık istekleri. Liste sunucuda, her cihazda aynı ----
 let inboxList = [], inboxF = '';
 const IB_ICON = { direct: 'at', reply: 'reply', everyone: 'at', role: 'at', friend: 'userplus', dm: 'chat' };
-const ibText = e => e.t === 'dm' ? `<b>${esc(dn(e.from))}</b> ${e.grp ? 'gruba yazdı' : 'sana mesaj gönderdi'}${e.n > 1 ? ` <span class="ib-n">${e.n} yeni</span>` : ''}` : e.t === 'friend' ? `<b>${esc(dn(e.from))}</b> sana arkadaşlık isteği gönderdi` : e.t === 'reply' ? `<b>${esc(dn(e.from))}</b> mesajına yanıt verdi` : e.t === 'everyone' ? `<b>${esc(dn(e.from))}</b> herkesi etiketledi` : e.t === 'role' ? `<b>${esc(dn(e.from))}</b> rolünü etiketledi` : `<b>${esc(dn(e.from))}</b> seni etiketledi`;
+const ibText = e => e.t === 'dm' ? `<b>${esc(dn(e.from))}</b> ${e.grp ? 'gruba yazdı' : 'sana mesaj gönderdi'}${e.n > 1 ? ` <span class="ib-n">${e.n} yeni</span>` : ''}` : e.t === 'friend' ? `<b>${esc(dn(e.from))}</b> sana arkadaşlık isteği gönderdi` : e.t === 'reply' ? `<b>${esc(dn(e.from))}</b> mesajına yanıt verdi` : e.t === 'hatirlat' ? `⏰ <b>Hatırlatma</b> ${esc(e.text.replace(/^hatırlatma: /, ''))}` : e.t === 'everyone' ? `<b>${esc(dn(e.from))}</b> herkesi etiketledi` : e.t === 'role' ? `<b>${esc(dn(e.from))}</b> rolünü etiketledi` : `<b>${esc(dn(e.from))}</b> seni etiketledi`;
 function renderInbox() {
   const l = $('#ib-l'), list = inboxList.filter(e => !inboxF || (inboxF === 'direct' ? ['direct', 'everyone', 'role'].includes(e.t) : e.t === inboxF));
   $('#ib-f').querySelectorAll('[data-f]').forEach(b => b.classList.toggle('on', b.dataset.f === inboxF));
@@ -9747,6 +9762,59 @@ new MutationObserver(() => { if (!document.body.classList.contains('drawer')) { 
 function openMembers() { if (document.body.classList.contains('drawer')) document.body.classList.remove('drawer'); renderMembers(); document.body.classList.add('mdrawer'); buzz(6); ovOpen('mdrawer', () => document.body.classList.remove('mdrawer')); }
 function closeMembers() { if (!document.body.classList.contains('mdrawer')) return; document.body.classList.remove('mdrawer'); ovClosed('mdrawer'); }
 
+// --- Kaydedilenler ve hatırlatıcılar ---
+S.saved = [];
+const savable = m => !!m?.id && !m.ephemeral && !!S.channel && m.kind !== 'system';
+const savedOf = m => (S.saved || []).find(x => x.mid === m.id && x.ch === S.channel?.id);
+function savedLoad() { socket.emit('savedList', {}, r => { if (!r?.list) return; S.saved = r.list; if (typeof renderDMSide === 'function' && S.view === 'dm') renderDMSide(); if (S.view === 'dm' && !S.channel && friendTab === 'kayit') showFriends('kayit'); }); }
+socket.on('savedChanged', () => savedLoad());
+function savedToggle(m) {
+  const x = savedOf(m);
+  if (x) return socket.emit('savedDel', x.id, r => r?.error ? toast(r.error, null, false, { type: 'err' }) : toast('Kaydedilenlerden çıkarıldı'));
+  socket.emit('savedAdd', { ch: S.channel.id, mid: m.id }, r => r?.error ? toast(r.error, null, false, { type: 'err' }) : toast('Kaydedildi · Kaydedilenler\'de duruyor', null, false, { type: 'ok' }));
+}
+const remindOpts = () => { const n = new Date(), y = new Date(n); y.setDate(n.getDate() + 1); y.setHours(9, 0, 0, 0); const ak = new Date(n); ak.setHours(20, 0, 0, 0);
+  return [['20 dakika sonra', Date.now() + 20 * 60e3], ['1 saat sonra', Date.now() + 3600e3], ['3 saat sonra', Date.now() + 3 * 3600e3], ...(ak - n > 30 * 60e3 ? [['Bu akşam 20:00', +ak]] : []), ['Yarın 09:00', +y], ['1 hafta sonra', Date.now() + 7 * 864e5]]; };
+const remindLabel = t => { const d = new Date(t), n = new Date(), tm = d.toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' }); if (d.toDateString() === n.toDateString()) return 'bugün ' + tm; const y = new Date(n); y.setDate(n.getDate() + 1); if (d.toDateString() === y.toDateString()) return 'yarın ' + tm; return d.toLocaleDateString('tr-TR', { day: 'numeric', month: 'long' }) + ' ' + tm; };
+function remindPick(m, chId = S.channel?.id) {
+  const x = (S.saved || []).find(y => y.mid === m.id && y.ch === chId);
+  const el = document.createElement('div'); el.className = 'modal-bg rm-bg';
+  el.innerHTML = `<div class="modal rm-modal" role="dialog" aria-label="Bana hatırlat"><h3>${ic('clock')}Bana hatırlat</h3><p class="hint">Seçtiğin zamanda bu mesajı bildirim olarak hatırlatırız. Mesaj Kaydedilenler'de de durur.</p>
+    <div class="rm-list">${remindOpts().map(([t, v]) => `<button class="rm-opt" data-t="${v}"><b>${t}</b><small>${remindLabel(v)}</small></button>`).join('')}
+    <label class="rm-opt rm-own"><b>Tarih ve saat seç</b><input type="datetime-local" id="rm-dt"></label></div>
+    <div class="rm-foot">${x?.remind ? `<button class="btns2" data-off>Hatırlatmayı kaldır</button>` : '<span></span>'}<button class="btns2" data-x>Vazgeç</button></div></div>`;
+  document.body.appendChild(el);
+  const close = () => el.remove(), set = v => socket.emit('savedAdd', { ch: chId, mid: m.id, remind: v }, r => { if (r?.error) return toast(r.error, null, false, { type: 'err' }); close(); toast(v ? `Tamam, ${remindLabel(v)} hatırlatacağım ⏰` : 'Hatırlatma kaldırıldı', null, false, { type: 'ok' }); });
+  el.onclick = e => { if (e.target === el || e.target.closest('[data-x]')) return close(); const b = e.target.closest('[data-t]'); if (b) return set(+b.dataset.t); if (e.target.closest('[data-off]')) set(null); };
+  const dt = el.querySelector('#rm-dt'); const pad = n => String(n).padStart(2, '0'), mn = new Date(Date.now() + 5 * 60e3); dt.min = `${mn.getFullYear()}-${pad(mn.getMonth() + 1)}-${pad(mn.getDate())}T${pad(mn.getHours())}:${pad(mn.getMinutes())}`;
+  dt.onchange = () => { const v = new Date(dt.value).getTime(); if (v > Date.now() + 60e3) set(v); else toast('Gelecekte bir zaman seç', null, false, { type: 'err' }); };
+  el.addEventListener('keydown', e => { if (e.key === 'Escape') close(); });
+  el.querySelector('.rm-opt')?.focus();
+}
+function kayitPageHTML() {
+  const L = S.saved || [], now = Date.now(), up = L.filter(x => x.remind && x.remind > now).sort((a, b) => a.remind - b.remind), rest = L.filter(x => !(x.remind && x.remind > now));
+  const row = x => `<div class="kd-row" data-ch="${esc(x.ch)}" data-mid="${esc(x.mid)}" tabindex="0" role="button" aria-label="Mesaja git">
+    ${x.snap?.author ? av(x.snap.author) : `<div class="av" style="display:grid;place-items:center">${ic('bookmark')}</div>`}
+    <div class="kd-i"><div class="kd-n"><b>${esc(x.snap?.author ? dn(x.snap.author) : 'Mesaj')}</b><small>${esc(x.where || '')}${x.snap?.time ? ' · ' + ago(x.snap.time) : ''}</small></div>
+      <p>${x.gone ? '<i>Bu mesaj silinmiş</i>' : esc(mdPlain(x.snap?.text || '') || (x.snap?.enc ? '🔒 Şifreli mesaj' : 'Mesaj'))}</p>
+      ${x.remind && x.remind > now ? `<em class="kd-rm">${ic('clock')}${remindLabel(x.remind)} hatırlatılacak</em>` : x.fired ? `<em class="kd-rm done">${ic('check')}Hatırlatıldı</em>` : ''}</div>
+    <div class="kd-b"><button data-krm="${esc(x.id)}" title="Hatırlatma" aria-label="Hatırlatma">${ic('clock')}</button><button data-kdel="${esc(x.id)}" title="Kaydedilenlerden çıkar" aria-label="Kaydedilenlerden çıkar">${ic('x')}</button></div></div>`;
+  return `<div class="rq-page"><div class="rq-hero"><span class="rq-hi">${ic('bookmark')}</span><div><h2>Kaydedilenler</h2><p>Sonra bakmak istediğin mesajlar burada. Bir mesajda ⋯ menüsünden "Kaydet" ya da "Bana hatırlat" de; hatırlatma zamanı gelince bildirim gelir. Her cihazında aynı.</p></div></div>
+    ${up.length ? `<div class="rq-head"><span>Yaklaşan hatırlatmalar · ${up.length}</span></div><div class="rq-list">${up.map(row).join('')}</div>` : ''}
+    ${rest.length ? `<div class="rq-head"><span>Kaydedilenler · ${rest.length}</span>${L.length > 1 ? `<button class="rq-all" id="kd-all">${ic('trash')}Tümünü sil</button>` : ''}</div><div class="rq-list">${rest.map(row).join('')}</div>` : ''}
+    ${!L.length ? `<div class="empty" style="padding:48px 0"><div class="big">${ic('bookmark')}</div>Henüz kaydettiğin mesaj yok.<br><small style="color:var(--muted)">Bir mesaja sağ tıkla ya da basılı tut, "Kaydet" de.</small></div>` : ''}</div>`;
+}
+function wireKayitPage() {
+  const M = $('#messages');
+  $('#kd-all') && ($('#kd-all').onclick = () => confirmBox('Bütün kaydedilen mesajlar silinsin mi?', () => socket.emit('savedDel', '*', () => toast('Temizlendi'))));
+  M.querySelectorAll('.kd-row').forEach(r => {
+    const go = () => openMsgLinkTo(r.dataset.ch, r.dataset.mid);
+    r.onclick = e => { if (!e.target.closest('button')) go(); };
+    r.onkeydown = e => { if ((e.key === 'Enter' || e.key === ' ') && e.target === r) { e.preventDefault(); go(); } };
+  });
+  M.querySelectorAll('[data-kdel]').forEach(b => b.onclick = () => socket.emit('savedDel', b.dataset.kdel));
+  M.querySelectorAll('[data-krm]').forEach(b => b.onclick = () => { const x = S.saved.find(y => y.id === b.dataset.krm); if (x) remindPick({ id: x.mid }, x.ch); });
+}
 // --- Mesaj işlemleri (⋯ menüsü ve uzun basma menüsü aynı listeyi kullanır) ---
 const fwdable = m => !m.ephemeral && !m.enc && ['text', 'bot', 'plan', 'poll', 'song'].includes(m.kind || 'text') && !!(m.text || m.image || m.audio || m.bot?.text || m.bot?.title);
 function msgActs(m) {
@@ -9756,6 +9824,8 @@ function msgActs(m) {
   return [bot ? null : ['reply', 'reply', 'Yanıtla'], (m.author || m.kind === 'bot') && !m.enc ? ['thread', 'thread', 'Konu başlat'] : null,
     m.text || m.bot?.text ? ['copy', 'copy', 'Metni kopyala'] : null,
     msgLinkOf(m) ? ['mlink', 'link', 'Mesaj bağlantısını kopyala'] : null,
+    savable(m) ? ['save', 'bookmark', savedOf(m) ? 'Kaydedilenlerden çıkar' : 'Kaydet'] : null,
+    savable(m) ? ['remind', 'clock', savedOf(m)?.remind ? 'Hatırlatmayı değiştir' : 'Bana hatırlat'] : null,
     msgGif(m) ? ['gfav', 'star', isGifFav(msgGif(m).url) ? 'GIF\'i favorilerden çıkar' : 'GIF\'i favorilere ekle'] : null,
     fwdable(m) ? ['fwd', 'forward', 'İlet'] : null,
     canPin ? ['pin', 'pin', m.pinned ? 'Sabitlemeyi kaldır' : 'Sabitle'] : null,
@@ -9800,6 +9870,7 @@ async function openMsgLink(sv, ch, mid) {
   if (r.geri > 4000) return toast('Bu mesaj çok eski, buradan açılamıyor');
   goToMsg(mid);
 }
+function openMsgLinkTo(ch, mid) { const sv = /^(dm|g):/.test(ch) ? '@me' : S.servers.find(x => x.channels?.some(c => c.id === ch))?.id; if (!sv) return toast('Bu odaya artık erişemiyorsun', null, false, { type: 'err' }); openMsgLink(sv, ch, mid); }
 document.addEventListener('click', e => { const a = e.target.closest('a.msglink'); if (!a) return; e.preventDefault(); e.stopPropagation(); openMsgLink(a.dataset.mlsv, a.dataset.mlch, a.dataset.mlm); }, true);
 function editMsg(m, text) { if (m.enc) return E2E.edit(S.channel?.id, m, text); socket.emit('edit', { msgId: m.id, text }); }
 // Mesajdaki GIF (favorilere eklemek için); şifreli mesajlarda ve bot mesajlarında yok
@@ -9810,6 +9881,8 @@ function msgGif(m) {
 }
 function runMsgAct(m, a) {
   if (a === 'gfav') { const g = msgGif(m); if (g) gifFavToggle(g); }
+  if (a === 'save') savedToggle(m);
+  if (a === 'remind') remindPick(m);
   if (a === 'reply') startReply(m);
   if (a === 'pin') socket.emit('pin', m.id);
   if (a === 'thread') openThread(m.id);
@@ -9959,6 +10032,8 @@ $('#messages').addEventListener('contextmenu', e => {
     + '<div class="mc-sep"></div>'
     + (has('copy') ? item('copy', 'copy', 'Metni kopyala') : '')
     + (has('mlink') ? item('mlink', 'link', 'Mesaj bağlantısını kopyala') : '')
+    + (has('save') ? item('save', 'bookmark', acts.find(x => x[0] === 'save')[2]) : '')
+    + (has('remind') ? item('remind', 'clock', acts.find(x => x[0] === 'remind')[2]) : '')
     + (has('gfav') ? item('gfav', 'star', acts.find(x => x[0] === 'gfav')[2]) : '')
     + (has('pin') ? item('pin', 'pin', acts.find(x => x[0] === 'pin')[2]) : '')
     + (has('report') ? item('report', 'flag', 'Şikayet et', 'danger') : '')
@@ -11871,6 +11946,7 @@ function showFriends(tab = friendTab) {
   setWatch(null);
   if (tab === 'spark') setHeader(`${ic('sparkle')} Spark`, 'Kanka\'nın artı paketi · çok yakında', false);
   else if (tab === 'market') setHeader(`${ic(MARKET_IC)} Market`, 'Profilini süsle · koleksiyon vitrini', false);
+  else if (tab === 'kayit') setHeader(`${ic('bookmark')} Kaydedilenler`, 'Sonra bakacağın mesajlar ve hatırlatmalar', false);
   else if (tab === 'istek') setHeader(`${ic('mail')} Mesaj istekleri`, `${(S.dmReqs || []).length} istek · arkadaşın olmayanlardan`, false);
   else if (tab === 'home') setHeader(`${ic('home')} Yuva`, `${S.social.friends.length} arkadaş · ${S.social.friends.filter(n => S.online.has(n)).length} çevrimiçi`, false);
   else setHeader(`${ic('users')} Arkadaşlar`, `${S.social.friends.length} arkadaş`, false);
@@ -11885,6 +11961,7 @@ function showFriends(tab = friendTab) {
   if (tab === 'home') body = homeHTML();
   if (tab === 'market') { $('#callbar')?.remove(); $('#messages').innerHTML = marketHTML(); wireMarket(); return; }
   if (tab === 'istek') { $('#callbar')?.remove(); $('#messages').innerHTML = rqPageHTML(); wireRqPage(); return; }
+  if (tab === 'kayit') { $('#callbar')?.remove(); $('#messages').innerHTML = kayitPageHTML(); wireKayitPage(); return; }
   if (tab === 'spark') { $('#callbar')?.remove(); if (PLAY_BILL) return sparkStore(); $('#messages').innerHTML = sparkHTML(); wireSpark(); return; }
   if (tab === 'pending') body = lists.pending.map(([d, n]) => row(n, d === 'in' ? 'Gelen arkadaşlık isteği' : 'Gönderilen istek',
     d === 'in' ? `<button data-acc="${esc(n)}" title="Kabul et" aria-label="Kabul et" style="color:var(--green)">${ic('check')}</button><button data-rem="${esc(n)}" title="Reddet" aria-label="Reddet" style="color:var(--red)">${ic('x')}</button>` : `<button data-rem="${esc(n)}" title="Geri çek" aria-label="İsteği geri çek">${ic('x')}</button>`)).join('');
@@ -12557,7 +12634,7 @@ function renderDMSide() {
       setTimeout(() => openGroup(r.id), 300);
     });
   }, 2);
-  $('#side-list').innerHTML = `<div class="room ${!S.channel && friendTab === 'home' ? 'active' : ''}" id="home-link"><div class="ico">${ic('home')}</div>Yuva</div>${SPARK_HIDE ? '' : `<div class="room sp-link ${!S.channel && friendTab === 'spark' ? 'active' : ''}" id="sp-link"><div class="ico">${ic('sparkle')}</div>Spark<span class="sp-soon">YAKINDA</span></div>`}<div class="room ${!S.channel && !['home', 'spark', 'market', 'istek'].includes(friendTab) ? 'active' : ''}" id="fr-link"><div class="ico">${ic('users')}</div>Arkadaşlar${S.social.reqIn.length ? `<span class="pill" style="margin-left:auto;background:var(--red);color:#fff">${S.social.reqIn.length}</span>` : ''}</div><div class="room rq-link ${(!S.channel && friendTab === 'istek') || (S.channel && (S.dmReqs || []).some(d => d.id === S.channel.id)) ? 'active' : ''}" id="rq-link"><div class="ico">${ic('mail')}</div>Mesaj istekleri${(S.dmReqs || []).length ? `<span class="pill rq-cnt">${S.dmReqs.length}</span>` : ''}</div><div class="room mk-link ${!S.channel && friendTab === 'market' ? 'active' : ''}" id="mk-link"><div class="ico">${ic(MARKET_IC)}</div>Market<span class="sp-soon">YAKINDA</span></div><div class="label">Sohbetler</div>` + (S.dms.length ? S.dms.map(d => {
+  $('#side-list').innerHTML = `<div class="room ${!S.channel && friendTab === 'home' ? 'active' : ''}" id="home-link"><div class="ico">${ic('home')}</div>Yuva</div>${SPARK_HIDE ? '' : `<div class="room sp-link ${!S.channel && friendTab === 'spark' ? 'active' : ''}" id="sp-link"><div class="ico">${ic('sparkle')}</div>Spark<span class="sp-soon">YAKINDA</span></div>`}<div class="room ${!S.channel && !['home', 'spark', 'market', 'istek', 'kayit'].includes(friendTab) ? 'active' : ''}" id="fr-link"><div class="ico">${ic('users')}</div>Arkadaşlar${S.social.reqIn.length ? `<span class="pill" style="margin-left:auto;background:var(--red);color:#fff">${S.social.reqIn.length}</span>` : ''}</div><div class="room rq-link ${(!S.channel && friendTab === 'istek') || (S.channel && (S.dmReqs || []).some(d => d.id === S.channel.id)) ? 'active' : ''}" id="rq-link"><div class="ico">${ic('mail')}</div>Mesaj istekleri${(S.dmReqs || []).length ? `<span class="pill rq-cnt">${S.dmReqs.length}</span>` : ''}</div><div class="room ${!S.channel && friendTab === 'kayit' ? 'active' : ''}" id="kd-link"><div class="ico">${ic('bookmark')}</div>Kaydedilenler${(S.saved || []).some(x => x.remind && x.remind > Date.now()) ? `<span class="pill" style="margin-left:auto">${ic('clock')}</span>` : ''}</div><div class="room mk-link ${!S.channel && friendTab === 'market' ? 'active' : ''}" id="mk-link"><div class="ico">${ic(MARKET_IC)}</div>Market<span class="sp-soon">YAKINDA</span></div><div class="label">Sohbetler</div>` + (S.dms.length ? S.dms.map(d => {
     const dnb = !d.group ? nbOf(S.users[d.with]) : null, on = !d.group && (S.online.has(d.with) || d.with === BOT_NAME); // Kanka Bot hep açık
     // Discord gibi: çevrimiçiyse oyun/müzik ya da özel durum yazısı adın altında; çevrimdışıysa (ya da görünmezse) gösterilmez
     const sub = on ? actLine(d.with) || (S.users[d.with]?.status ? `<span class="st">${esc(S.users[d.with].status)}</span>` : '') : '';
@@ -12567,7 +12644,8 @@ function renderDMSide() {
   $('#side-list').querySelectorAll('.room[data-id]').forEach(r => r.onclick = () => alreadyIn(r.dataset.id) || openChat(r.dataset.id, r.dataset.w));
   $('#mk-link').onclick = () => { document.body.classList.remove('drawer'); showFriends('market'); };
   $('#rq-link').onclick = () => { document.body.classList.remove('drawer'); showFriends('istek'); };
-  $('#fr-link').onclick = () => { document.body.classList.remove('drawer'); showFriends(['home', 'spark', 'market', 'istek'].includes(friendTab) ? (S.social.reqIn.length ? 'pending' : 'online') : friendTab); };
+  $('#kd-link').onclick = () => { document.body.classList.remove('drawer'); showFriends('kayit'); };
+  $('#fr-link').onclick = () => { document.body.classList.remove('drawer'); showFriends(['home', 'spark', 'market', 'istek', 'kayit'].includes(friendTab) ? (S.social.reqIn.length ? 'pending' : 'online') : friendTab); };
   $('#home-link').onclick = () => { document.body.classList.remove('drawer'); showFriends('home'); };
   if ($('#sp-link')) $('#sp-link').onclick = () => { document.body.classList.remove('drawer'); showFriends('spark'); };
 }
@@ -12930,7 +13008,11 @@ function initReadState(res) {
   store.set('kanka-read', JSON.stringify(lastRead));
 }
 let histMore = false, histBusy = false, newLineAt = null;
-const drafts = {};
+// Taslaklar: oda değişince ya da sayfa yenilenince yazdığın kaybolmasın (bu cihazda saklanır, 2 günden eskisi silinir)
+const drafts = (() => { try { const o = JSON.parse(store.get('kanka-taslak') || '{}'), t = JSON.parse(store.get('kanka-taslak-t') || '{}'), now = Date.now(); for (const k of Object.keys(o)) if (!t[k] || now - t[k] > 2 * 864e5) delete o[k]; return o; } catch { return {}; } })();
+const draftAt = (() => { try { return JSON.parse(store.get('kanka-taslak-t') || '{}'); } catch { return {}; } })();
+function draftsSave() { try { const ks = Object.keys(drafts).slice(-50), o = {}, t = {}; for (const k of ks) { o[k] = String(drafts[k]).slice(0, 4000); t[k] = draftAt[k] || Date.now(); } store.set('kanka-taslak', JSON.stringify(o)); store.set('kanka-taslak-t', JSON.stringify(t)); } catch {} }
+document.addEventListener('input', e => { if (e.target?.id !== 'input' || !draftFor) return; const v = e.target.value; if (v.trim() && !/^\/\S*$/.test(v.trim())) { drafts[draftFor] = v; draftAt[draftFor] = Date.now(); } else delete drafts[draftFor]; clearTimeout(draftsSave.t); draftsSave.t = setTimeout(draftsSave, 600); });
 let draftFor = null, joinSeq = 0, joinTimer = null;
 const lastCh = JSON.parse(store.get('kanka-lastch') || '{}');
 // Mesajlar gelene kadar gösterilen iskelet: avatar, isim satırı, birkaç yazı satırı, arada bir görsel
@@ -12947,7 +13029,7 @@ function enterRoom(id, placeholder, hello, isRetry) {
   clearTimeout(joinTimer);
   if (draftFor !== id) { forumPostId = null; forumNewOpen = false; forumMenuOpen = false; forumRulesOpen = false; forumQ = ''; forumDraftTitle = ''; forumDraftBody = ''; forumReplyDraft = ''; }
   setTimeout(() => S.channel?.id === id && renderCallBar(), 0);
-  if (draftFor && draftFor !== id) { const v = $('#input').value; v.trim() && !/^\/\S*$/.test(v.trim()) ? drafts[draftFor] = v : delete drafts[draftFor]; }
+  if (draftFor && draftFor !== id) { const v = $('#input').value; v.trim() && !/^\/\S*$/.test(v.trim()) ? drafts[draftFor] = v : delete drafts[draftFor]; draftsSave(); }
   const soft = Date.now() < softUntil && draftFor === id && S.msgs.length > 0; softUntil = 0;
   if (draftFor !== id) { $('#input').value = drafts[id] || ''; requestAnimationFrame(growInput); }
   hideSuggest(); $('#cmdhint').style.display = 'none'; // oda değişince komut / etiket önerisi açık kalmasın
@@ -14185,9 +14267,9 @@ $('#compose').onsubmit = e => {
   e.preventDefault();
   if (pickSuggestion()) return;
   const text = $('#input').value.trim();
-  if (att.length) { $('#input').value = ''; growInput(); hideSuggest(); if (S.channel) delete drafts[S.channel.id]; return sendWithFiles(text); }
+  if (att.length) { $('#input').value = ''; growInput(); hideSuggest(); if (S.channel) { delete drafts[S.channel.id]; draftsSave(); } return sendWithFiles(text); }
   if (!text) return;
-  $('#input').value = ''; growInput(); hideSuggest(); $('#cmdhint').style.display = 'none'; if (S.channel) delete drafts[S.channel.id];
+  $('#input').value = ''; growInput(); hideSuggest(); $('#cmdhint').style.display = 'none'; if (S.channel) { delete drafts[S.channel.id]; draftsSave(); }
   const [cmd, ...rest] = text.split(' '); const arg = rest.join(' ');
   { const t = text.startsWith('/') && appCmdTuples().find(x => x[0] === cmd.toLocaleLowerCase('tr')); if (t) return runAppCmd(t[6], arg); } // bot komutu
   const parts = arg.split('|').map(s => s.trim()).filter(Boolean);
@@ -16364,6 +16446,12 @@ function ovNotify(n, title) {
   }
 }
 socket.on('notify', async n => {
+  if (n.kind === 'hatirlat') { // kaydedilenlerden hatırlatma: odada olsan da gelsin
+    playSound('mention'); savedLoad();
+    const go = () => openMsgLinkTo(n.channelId, n.mid), txt = String(n.text || '').replace(/^hatırlatma: /, '');
+    if (!sysNotify('⏰ Hatırlatma', { ...n, text: txt })) toast(`<b>⏰ Hatırlatma</b><br>${esc(txt.slice(0, 160))}<small>${esc(n.where || '')}</small>`, go);
+    return;
+  }
   if (n.channelId === S.channel?.id && document.hasFocus()) return;
   if (n.e) n.text = await E2E.peek(n.channelId, n.e, n.from) || n.text;
   if (n.mention && !n.dm && n.channelId) { rememberMention(n); refreshHome(); renderRail(); if (S.view === 'server') renderSide(); } else if (n.dm || n.friend) refreshHome();
@@ -21351,7 +21439,8 @@ socket.on('build', b => { if (!b || myParts) return; if (myBuild === null) myBui
 // Kod güncellemesi bekliyorsa: sohbet/sunucu değiştirirken (ekran zaten değişiyor) geçişi yenileyerek yap
 function navReload() {
   if (!pendingBuild || updKind || myVoice || vcResume || !authed) return false;
-  if ($('#input')?.value.trim() || Object.values(drafts).some(v => v && v.trim()) || document.querySelector('#attach:not([hidden])')) return false;
+  if (document.querySelector('#attach:not([hidden])')) return false; // eklenen dosya yenilemede kaybolur; yazılan yazı taslak olarak kalır
+  if (draftFor && $('#input')?.value.trim()) drafts[draftFor] = $('#input').value; draftsSave();
   saveView(); location.reload(); return true;
 }
 window.kankaDesktop?.onUpdateReady?.(() => showUpdate('app'));

@@ -3638,11 +3638,33 @@ function inboxAdd(name, n) {
 }
 const inboxUnseen = u => (u.inbox || []).filter(x => !x.r && x.at > (u.inboxSeen || 0)).length;
 const badgeOf = u => Math.min(99, inboxUnseen(u)); // uygulama simgesindeki sayı
+// ---------- Kaydedilenler ve hatırlatıcılar: mesajı kaydet, istersen belli bir saatte bildirim gelsin ----------
+const SAVED_MAX = 300;
+const chanLabel = (chId, me) => { if (chId.startsWith('dm:')) return dmPeers(chId).find(n => n !== me) || 'Özel mesaj'; if (chId.startsWith('g:')) { const g = groupOf(chId); return g?.name || (g ? g.members.filter(n => n !== me).slice(0, 3).join(', ') : 'Grup'); } const f = findChannel(chId); return f ? `${f.s.name} · #${f.c.name}` : 'Silinmiş oda'; };
+const savedSnap = m => ({ author: m.author || null, text: m.enc ? '' : String(m.text || m.poll?.question || m.plan?.title || (m.image || m.files?.length ? '📎 dosya' : m.gif ? 'GIF' : m.audio ? '🎤 ses mesajı' : '')).slice(0, 240), enc: !!m.enc, time: m.time });
+const remindUsers = new Set(); let remindInit = false;
+function remindTick() {
+  if (!remindInit) { remindInit = true; for (const u of Object.values(db.users)) if (u.saved?.some(x => x.remind)) remindUsers.add(u.name); }
+  const now = Date.now();
+  for (const n of [...remindUsers]) {
+    const u = db.users[n]; if (!u) { remindUsers.delete(n); continue; }
+    let left = false, fired = false;
+    for (const x of u.saved || []) {
+      if (!x.remind) continue;
+      if (x.remind > now) { left = true; continue; }
+      x.remind = null; x.fired = now; fired = true;
+      notifyUser(n, { from: n, kind: 'hatirlat', text: 'hatırlatma: ' + (x.snap?.text || (x.snap?.enc ? 'şifreli mesaj' : 'kaydettiğin mesaj')), channelId: x.ch, mid: x.mid, where: chanLabel(x.ch, n), mention: true });
+    }
+    if (fired) { save(); io.to('user:' + n).emit('savedChanged'); }
+    if (!left) remindUsers.delete(n);
+  }
+}
+setInterval(remindTick, 15e3).unref?.();
 function notifyUser(name, n) {
   io.to('user:' + name).emit('notify', n);
   const ie = db.users[name] ? inboxAdd(name, n) : null;
   const many = n.dm && ie?.n > 1 ? ie.n : 0; // aynı sohbetten üst üste gelenler tek bildirimde toplanır ("Mert · 3 yeni mesaj"), eskisinin yerine geçer
-  const title0 = n.friend ? n.from : n.dm && n.channelId?.startsWith('g:') ? `${n.from} · ${n.where}` : n.dm ? n.from : n.kind === 'reply' ? `${n.from} sana yanıt verdi` : n.kind === 'everyone' ? `${n.from} · @everyone` : n.kind === 'role' ? `${n.from} rolünü etiketledi` : `${n.from} seni etiketledi`;
+  const title0 = n.kind === 'hatirlat' ? '⏰ Hatırlatma' : n.friend ? n.from : n.dm && n.channelId?.startsWith('g:') ? `${n.from} · ${n.where}` : n.dm ? n.from : n.kind === 'reply' ? `${n.from} sana yanıt verdi` : n.kind === 'everyone' ? `${n.from} · @everyone` : n.kind === 'role' ? `${n.from} rolünü etiketledi` : `${n.from} seni etiketledi`;
   const title = many ? `${title0} · ${many} yeni mesaj` : title0;
   sendPush(name, { direct: !!n.mention, title, body: n.friend ? 'sana arkadaşlık isteği gönderdi' : String(n.text || '').slice(0, 160) + (n.dm ? '' : n.where ? `\n${n.where}` : ''),
     tag: n.channelId || (n.friend ? 'friends' : 'kanka'), ch: n.channelId || null, from: n.from, dm: !!n.dm, friend: !!n.friend, mid: n.mid || undefined, badge: badgeOf(db.users[name] || {}),
@@ -7554,6 +7576,32 @@ io.on('connection', socket => {
     cb(u.prefs ? { notif: u.prefs.notif, muted: u.prefs.muted, ch: u.prefs.ch, srv: u.prefs.srv || {}, order: u.prefs.order || [], folders: u.prefs.folders || [], muteUntil: u.prefs.muteUntil || {}, read: u.prefs.read || {}, emoji: u.prefs.emoji || { fav: [], use: {} }, at: u.prefs.at } : null);
   });
   socket.on('vping', cb => { if (typeof cb === 'function') cb({ t: Date.now(), lag: loopLag.ort, lagMax: loopLag.max, kayitMs: Math.round(lastSaveCost) }); }); // ses bağlantısı penceresi: Kanka sunucusuna gecikme
+  // Kaydedilenler: { id, ch, mid, at, remind?, fired?, snap }
+  const savedOut = u => (u.saved || []).filter(x => canAccess(me, x.ch)).map(x => { const m = findMsg(x.ch, x.mid); return { ...x, snap: m ? savedSnap(m) : x.snap, gone: !m || !!m.deleted, where: chanLabel(x.ch, me) }; });
+  socket.on('savedList', (_, cb = () => {}) => { const u = me && db.users[me]; if (typeof cb === 'function') cb(u ? { list: savedOut(u) } : { error: 'Giriş yap' }); });
+  socket.on('savedAdd', ({ ch, mid, remind } = {}, cb = () => {}) => {
+    if (typeof cb !== 'function') cb = () => {};
+    const u = me && db.users[me]; if (!u || u.bot) return cb({ error: 'Giriş yap' });
+    if (typeof ch !== 'string' || typeof mid !== 'string' || !canAccess(me, ch)) return cb({ error: 'Bu mesaja erişemiyorsun' });
+    const m = findMsg(ch, mid); if (!m || m.deleted || m.ephemeral) return cb({ error: 'Mesaj bulunamadı' });
+    if (limited('saved|' + me, 60, 60e3)) return cb({ error: 'Biraz yavaş kanka' });
+    const r = remind == null ? null : Number(remind);
+    if (r !== null && (!Number.isFinite(r) || r < Date.now() + 30e3 || r > Date.now() + 366 * 864e5)) return cb({ error: 'Hatırlatma zamanı geçersiz' });
+    u.saved ||= [];
+    let x = u.saved.find(y => y.ch === ch && y.mid === mid);
+    if (x) { if (remind !== undefined) { x.remind = r; x.fired = null; } }
+    else { if (u.saved.length >= SAVED_MAX) return cb({ error: `En fazla ${SAVED_MAX} mesaj kaydedebilirsin, eskileri sil` }); x = { id: id(), ch, mid, at: Date.now(), remind: r, snap: savedSnap(m) }; u.saved.unshift(x); }
+    if (x.remind) remindUsers.add(me);
+    save(); io.to('user:' + me).emit('savedChanged'); cb({ ok: true, item: x });
+  });
+  socket.on('savedDel', (sid, cb = () => {}) => {
+    if (typeof cb !== 'function') cb = () => {};
+    const u = me && db.users[me]; if (!u) return cb({ error: 'Giriş yap' });
+    const before = (u.saved || []).length;
+    u.saved = sid === '*' ? [] : (u.saved || []).filter(x => x.id !== sid && x.mid !== sid);
+    if (u.saved.length !== before) { save(); io.to('user:' + me).emit('savedChanged'); }
+    cb({ ok: true });
+  });
   socket.on('read', id => { // okundu bilgisi her cihazda aynı olsun
     const u = db.users[me]; if (!u || typeof id !== 'string' || id.length > 80) return;
     const t = Date.now(); u.prefs ||= {}; u.prefs.read ||= {}; u.prefs.read[id] = t;
