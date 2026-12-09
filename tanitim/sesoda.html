@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="tr"><head><meta charset="utf-8">
+<!-- "Bu Discord değil" (sesli oda güncellemesi, 9 Aralık 2026): 19,5 sn, 1080×1920.
+     Kanca: canlı yayın ekranının üstünde BU DISCORD DEĞİL. (glitch) → "Bu Kanka." → gerçek ekranlar (k/sesoda: yerel test
+     sunucusundan Playwright ile 2x; yayındaki oyun tuvalde çizilmiş uydurma neon yarış, avatarlar emoji) →
+     yayın izle, kişiye odaklan, sohbet sağda, sunucuda sağırlaştır, kendi kısayolun, ayarlarda ara → VPN'siz/ücretsiz/Türkçe → kankahq.com.
+     Ses: python3 mixsesoda.py out/sesoda-marks.json out/sesoda.wav -->
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+html,body{width:1080px;height:1920px;overflow:hidden;background:#07070a;font-family:'Inter Display','Inter',sans-serif;color:#fff}
+.L{position:absolute;inset:0;overflow:hidden;display:none}
+.emo{font-family:'Noto Color Emoji';font-style:normal}
+#fl{position:absolute;inset:0;background:#fff;opacity:0;pointer-events:none;z-index:50}
+#cap{position:absolute;left:40px;right:40px;z-index:40;text-align:center;font:900 92px/1.05 'Inter Display';letter-spacing:-2px;text-shadow:0 6px 0 #000,0 0 40px #000c}
+#cap span{display:inline-block;margin:0 12px}#cap span.y{color:#D4FF00}
+/* 1) kanca */
+#hk{background:#000}
+#hkbg{position:absolute;left:-1240px;top:180px;height:1560px;width:auto;filter:brightness(.55) saturate(1.2);transform-origin:70% 40%}
+#hk .vig{position:absolute;inset:0;background:radial-gradient(800px 1100px at 50% 50%,transparent 0%,#000d 75%)}
+.big{position:absolute;left:0;right:0;text-align:center;font:900 230px/0.9 'Inter Display';letter-spacing:-8px;text-shadow:0 14px 0 #000,0 0 80px #000}
+#b1{top:420px}#b2{top:660px}#b3{top:920px;color:#ff3b5c}
+#hk .tag{position:absolute;left:50%;top:1270px;transform:translateX(-50%);font:800 50px 'Inter';color:#fff;background:#000a;border:2px solid #ffffff33;border-radius:999px;padding:16px 38px;white-space:nowrap}
+.gl{position:absolute;inset:0;mix-blend-mode:screen;pointer-events:none}
+/* 2) açılış */
+#rv{background:#D4FF00}
+#rv img{position:absolute;left:50%;top:520px;width:320px;height:320px;margin-left:-160px;border-radius:80px;box-shadow:0 40px 90px #0006}
+#rv div{position:absolute;left:0;right:0;top:930px;text-align:center;color:#111;font:900 170px/1 'Inter Display';letter-spacing:-6px}
+#rv small{position:absolute;left:0;right:0;top:1130px;text-align:center;color:#111;font:800 54px 'Inter';opacity:.8}
+/* 3) ekranlar */
+#mt{background:radial-gradient(1100px 1100px at 50% 45%,#141a24 0%,#07070a 70%)}
+#lab{position:absolute;left:0;right:0;top:190px;text-align:center;z-index:4}
+#lab b{display:inline-block;font:900 104px/1 'Inter Display';letter-spacing:-3px;background:#D4FF00;color:#111;padding:16px 40px 24px;border-radius:30px;transform:rotate(-2deg);white-space:nowrap}
+#num{position:absolute;right:60px;top:90px;font:900 44px 'Inter Display';color:#ffffff66;z-index:4}
+#scr{position:absolute;left:30px;right:30px;top:390px;height:1160px;border-radius:36px;overflow:hidden;box-shadow:0 0 0 6px #2a2a33,0 60px 120px #000c;background:#000}
+#scr img{position:absolute;top:0;height:100%;width:auto}
+#ring{position:absolute;border:8px solid #D4FF00;border-radius:28px;box-shadow:0 0 0 9999px #0000,0 0 40px #D4FF00aa;pointer-events:none;opacity:0}
+/* 4) liste */
+#ls{background:radial-gradient(1000px 1000px at 50% 45%,#16200a 0%,#07070a 70%)}
+#ls .h{position:absolute;left:0;right:0;top:330px;text-align:center;font:900 88px 'Inter Display';color:#a1a1aa}
+.it{position:absolute;left:150px;right:100px;display:flex;align-items:center;gap:36px;font:900 118px 'Inter Display';letter-spacing:-3px}
+.it i{display:grid;place-items:center;width:130px;height:130px;border-radius:36px;background:#D4FF00;color:#111;font:900 90px 'Inter';font-style:normal;flex-shrink:0}
+#i1{top:560px}#i2{top:800px}#i3{top:1040px}
+/* 5) çağrı */
+#cta{background:radial-gradient(1100px 1000px at 50% 50%,#1d2a05 0%,#07070a 70%)}
+#cta img{position:absolute;left:50%;top:400px;width:300px;height:300px;margin-left:-150px;border-radius:76px;box-shadow:0 40px 120px #000c,0 0 160px #D4FF0055}
+#cta .h{position:absolute;left:60px;right:60px;top:800px;text-align:center;font:900 132px/1.02 'Inter Display';letter-spacing:-4px}
+#cta .h em{font-style:normal;color:#D4FF00}
+#url{position:absolute;left:50%;top:1190px;transform:translateX(-50%);background:#D4FF00;color:#111;border-radius:999px;padding:30px 64px;font:900 80px 'Inter Display';white-space:nowrap;box-shadow:0 30px 70px #D4FF0040}
+#cta .s{position:absolute;left:0;right:0;top:1400px;text-align:center;font:800 46px 'Inter';color:#a1a1aa}
+</style></head><body>
+<div id="hk" class="L"><img id="hkbg" src="k/sesoda/2-yayin.jpg"><div class="vig"></div>
+  <div class="big" id="b1">BU</div><div class="big" id="b2">DISCORD</div><div class="big" id="b3">DEĞİL.</div><div class="tag" id="tg"><span class="emo">👀</span> sesli oda · yayın · sohbet</div>
+  <canvas class="gl" id="gl" width="1080" height="1920"></canvas></div>
+<div id="rv" class="L"><img src="k/logo.png"><div>Bu Kanka.</div><small>Türkiye'nin sohbet uygulaması</small></div>
+<div id="mt" class="L"><div id="lab"><b></b></div><div id="num"></div><div id="scr"><img id="im"><div id="ring"></div></div></div>
+<div id="ls" class="L"><div class="h">Üstelik</div><div class="it" id="i1"><i>✓</i>VPN'siz</div><div class="it" id="i2"><i>✓</i>Ücretsiz</div><div class="it" id="i3"><i>✓</i>Türkçe</div></div>
+<div id="cta" class="L"><img src="k/logo.png"><div class="h">Sunucunu<br><em>taşı.</em></div><div id="url">kankahq.com</div><div class="s">Sesli oda, yayın, sohbet, oyun</div></div>
+<div id="cap"></div><div id="fl"></div>
+<script>
+const TOT=19.5, RV=2.5, MT=3.7, SD=1.8, LS=MT+6*SD, CT=LS+2.1;
+const $=id=>document.getElementById(id);
+const cl=(x,a=0,b=1)=>Math.max(a,Math.min(b,x));
+const eo=x=>1-Math.pow(1-cl(x),3);
+const eio=x=>{x=cl(x);return x<.5?4*x*x*x:1-Math.pow(-2*x+2,3)/2};
+const back=x=>{x=cl(x);const c=1.9;return 1+(c+1)*Math.pow(x-1,3)+c*Math.pow(x-1,2)};
+const shake=(t,t0,a,d=.22)=>t>=t0&&t<t0+d?Math.sin((t-t0)*95)*a*(1-(t-t0)/d):0;
+// ekranlar: [dosya, etiket, odak x,y (1280×800 içinde), yakınlaşma, vurgu kutusu [x,y,w,h] ya da null]
+const SC=[['2-yayin','YAYIN İZLE',820,330,1.2,null],
+  ['3-odak','KİŞİYE ODAKLAN',815,420,1.06,[370,72,886,494]],
+  ['4-sohbet','SOHBET SAĞDA',1060,330,1.25,[854,40,424,756]],
+  ['5-sagir','SAĞIRLAŞTIR',855,710,1.9,[716,672,282,78]],
+  ['6-tus','KENDİ TUŞUN',560,240,1.3,[262,120,560,240]],
+  ['7-ara','AYARLARDA ARA',115,80,1.9,[10,56,210,48]]];
+SC.forEach(s=>{const i=new Image();i.src='k/sesoda/'+s[0]+'.jpg'});
+const MARKS=[{t:0,k:'glitch'},{t:.06,k:'slam'},{t:.42,k:'slam'},{t:.84,k:'slam2'},{t:1.4,k:'tag'},{t:RV-.05,k:'rev'},{t:RV+.1,k:'hit'}];
+SC.forEach((_,i)=>MARKS.push({t:MT+i*SD,k:'cut',i}));
+[0,1,2].forEach(i=>MARKS.push({t:LS+.3+i*.42,k:'chk',i}));
+MARKS.push({t:LS,k:'swipe'},{t:CT,k:'cta'},{t:CT+1.6,k:'end'});
+const CAP=[[[' ',0]],[[' ',RV]],
+ [['Arkadaşının',MT+.25],['!yayınını',MT+.5],['izle',MT+.7]],
+ [['Kim',MT+SD+.2],['konuşuyorsa',MT+SD+.35],['!ona',MT+SD+.6],['!odaklan',MT+SD+.75]],
+ [['İzlerken',MT+2*SD+.2],['!yaz',MT+2*SD+.5]],
+ [['Yetkiliysen',MT+3*SD+.2],['!sustur,',MT+3*SD+.5],['!sağırlaştır',MT+3*SD+.75]],
+ [['Tuşları',MT+4*SD+.2],['!sen',MT+4*SD+.45],['!seç',MT+4*SD+.6]],
+ [['Ayarı',MT+5*SD+.2],['!ara,',MT+5*SD+.45],['bul',MT+5*SD+.65]],
+ [[' ',LS]]];
+function capAt(t){let ci=-1;for(let k=0;k<CAP.length;k++)if(t>=CAP[k][0][1])ci=k;const c=$('cap');
+  if(ci<0||(t>=MT&&t<LS&&(t-MT)%SD<.15)){c.innerHTML='';return}const g=CAP[ci];c.style.top='1620px';
+  c.innerHTML=g.filter(w=>t>=w[1]).map(w=>{const y=w[0][0]==='!',s=back((t-w[1])/.14);return `<span class="${y?'y':''}" style="transform:scale(${s})">${y?w[0].slice(1):w[0]}</span>`}).join('')}
+const gx=$('gl').getContext('2d');
+function setT(t){
+  let fl=0;const flash=(t0,a,d=.14)=>{const x=t-t0;if(x>=0&&x<d)fl=Math.max(fl,a*(1-x/d))};
+  const show=(id,on)=>{$(id).style.display=on?'block':'none'};
+  // 1) kanca
+  show('hk',t<RV);
+  if(t<RV){$('hkbg').style.transform=`scale(${1.08+t*.05}) translateX(${-t*14}px)`;
+    const sl=t0=>t>=t0?2.4-1.4*eo((t-t0)/.12):0;
+    $('b1').style.transform=`scale(${sl(.06)}) rotate(-3deg)`;$('b2').style.transform=`scale(${sl(.42)}) rotate(2deg)`;$('b3').style.transform=`scale(${sl(.84)}) rotate(-2deg)`;
+    $('b1').style.opacity=t>=.06?1:0;$('b2').style.opacity=t>=.42?1:0;$('b3').style.opacity=t>=.84?1:0;
+    $('tg').style.opacity=cl((t-1.4)/.2);$('tg').style.transform=`translateX(-50%) translateY(${(1-eo((t-1.4)/.3))*60}px)`;
+    $('hk').style.transform=`translate(${shake(t,.42,26)+shake(t,.84,44)}px,${shake(t,.84,18)}px)`;
+    gx.clearRect(0,0,1080,1920);if(t<.18||(t>.84&&t<1.12)||(t>2.2&&t<2.5)){for(let k=0;k<8;k++){const y=380+((k*197+Math.floor(t*60)*53)%900),h=16+((k*31)%46);gx.fillStyle=k%2?'#ff004c66':'#00e5ff66';gx.fillRect(((k*71+Math.floor(t*60)*37)%60)-30,y,1080,h)}}}
+  flash(.42,.35,.1);flash(.84,.6,.12);
+  // 2) açılış
+  show('rv',t>=RV&&t<MT);
+  if(t>=RV&&t<MT){const lt=t-RV;$('rv').style.clipPath=`circle(${eo(lt/.22)*150}% at 50% 50%)`;
+    $('rv').querySelector('img').style.transform=`scale(${back((lt-.05)/.3)}) rotate(${(1-eo(lt/.4))*-25}deg)`;
+    $('rv').querySelector('div').style.transform=`scale(${back((lt-.18)/.25)})`;$('rv').querySelector('small').style.opacity=cl((lt-.45)/.2)}
+  flash(RV,.5,.12);
+  // 3) ekranlar
+  show('mt',t>=MT&&t<LS);
+  if(t>=MT&&t<LS){const i=Math.min(SC.length-1,Math.floor((t-MT)/SD)),lt=t-MT-i*SD,[f,l,fx,fy,z,box]=SC[i];
+    if($('im').dataset.f!==f){$('im').src='k/sesoda/'+f+'.jpg';$('im').dataset.f=f}
+    $('lab').firstElementChild.textContent=l;$('lab').firstElementChild.style.transform=`rotate(-2deg) scale(${back(lt/.2)})`;$('num').textContent=`${i+1}/6`;
+    const H=1160,W=H*1.6,cw=1020,left=cl(cw/2-fx*W/1280,cw-W,0),zz=1+(z-1)*eio((lt-.3)/1.1);
+    // yakınlaşırken odak noktası ekranın ortasına kayar (görüntü kutudan taşmadan)
+    const oxi=fx/1280*W,oyi=fy/800*H,x0=left+oxi*(1-zz),x1=x0+W*zz,y0=oyi*(1-zz),y1=y0+H*zz,kp=eio((lt-.3)/1.1);
+    const dx=cl(cw/2-(left+oxi),cw-x1,-x0)*kp,dy=cl(H/2-oyi,H-y1,-y0)*kp;
+    $('im').style.left=left+'px';$('im').style.transformOrigin=`${fx/1280*100}% ${fy/800*100}%`;$('im').style.transform=`translate(${dx}px,${dy}px) scale(${zz})`;
+    const r=$('ring');if(box){const sc=W/1280,ox=dx+left+oxi*(1-zz),oy=dy+oyi*(1-zz);
+      r.style.left=(ox+box[0]*sc*zz-8)+'px';r.style.top=(oy+box[1]*sc*zz-8)+'px';r.style.width=(box[2]*sc*zz+16)+'px';r.style.height=(box[3]*sc*zz+16)+'px';
+      const k=cl((lt-.75)/.2);r.style.opacity=k;r.style.boxShadow=`0 0 0 9999px rgba(0,0,0,${.45*k}),0 0 40px #D4FF00aa`}else r.style.opacity=0;
+    $('scr').style.transform=`perspective(1800px) rotateY(${(i%2?-1:1)*(1-eo(lt/.35))*28}deg) rotateX(${6*(1-eo(lt/.35))}deg) scale(${.82+.18*eo(lt/.3)})`;
+    $('mt').style.transform=`translateX(${shake(t,MT+i*SD,16,.15)}px)`}
+  for(let i=0;i<SC.length;i++)flash(MT+i*SD,.35,.1);
+  // 4) liste
+  show('ls',t>=LS&&t<CT);
+  if(t>=LS&&t<CT){const lt=t-LS;$('ls').querySelector('.h').style.opacity=cl(lt/.2);
+    ['i1','i2','i3'].forEach((id,k)=>{const a=lt-.3-k*.42;$(id).style.opacity=a>=0?1:0;$(id).style.transform=`translateX(${(1-eo(a/.18))*-400}px)`;$(id).querySelector('i').style.transform=`scale(${back((a-.05)/.2)})`})}
+  flash(LS,.25,.1);
+  // 5) çağrı
+  show('cta',t>=CT);
+  if(t>=CT){const lt=t-CT;$('cta').querySelector('img').style.transform=`scale(${back(lt/.35)})`;const h=$('cta').querySelector('.h');h.style.transform=`translateY(${(1-eo((lt-.15)/.35))*150}px)`;h.style.opacity=cl((lt-.15)/.2);
+    const U='kankahq.com',n=Math.round(cl((lt-.6)/.6)*U.length);$('url').textContent=U.slice(0,n)||' ';$('url').style.transform=`translateX(-50%) scale(${lt>=1.4?1+.05*Math.abs(Math.sin((lt-1.4)*4)):back((lt-.5)/.25)})`;
+    $('cta').querySelector('.s').style.opacity=cl((lt-1.5)/.3)}
+  flash(CT,.35,.12);
+  capAt(t);$('fl').style.opacity=fl;
+}
+setT(0);
+</script></body></html>
