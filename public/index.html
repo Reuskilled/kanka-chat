@@ -7203,6 +7203,83 @@ html.native input, html.native textarea, html.native [contenteditable], html.nat
   body.ui2 .lcard.has-yt:not(.me):hover { border-color: rgba(255,45,70,.56); }
   body.ui2 .lcard .ltag.ltag-yt { display: inline-flex; align-items: center; gap: 4px; background: #ff2d46; color: #fff; padding: 2px 7px; border-radius: 6px; font-size: 10px; font-weight: 900; letter-spacing: .04em; line-height: 1.3; }
   @media (prefers-reduced-motion: reduce) { .vyt-eq i, .vyt-meq i { animation: none; } }
+
+  /* ================= EMOJI & GIF PANELİ 2.0 (Discord Tarzı Birleşik Seçici) ================= */
+  #emojipanel, #gifpanel { width: 468px; height: 520px; border-radius: 16px; background: #14151b; border: 1px solid rgba(255,255,255,.11); box-shadow: 0 22px 54px rgba(0,0,0,.68); }
+  body.light #emojipanel, body.light #gifpanel { background: var(--card); border-color: var(--line); box-shadow: 0 18px 44px rgba(0,0,0,.18); }
+  #emojipanel.react .ep-top { display: none; }
+  .ep-top { display: flex; align-items: center; gap: 6px; padding: 10px 12px 4px; flex: 0 0 auto; }
+  .ep-mtab { padding: 6px 13px; border-radius: 9px; font-size: 13px; font-weight: 800; color: var(--muted); transition: background .13s, color .13s; }
+  .ep-mtab:hover { color: var(--ink); background: rgba(255,255,255,.05); }
+  .ep-mtab.on { background: rgba(212,255,0,.14); color: var(--accent); box-shadow: inset 0 0 0 1px rgba(212,255,0,.32); }
+  body.light .ep-mtab.on { background: var(--accent-soft); color: var(--ink); }
+  .ep-mtab[hidden] { display: none !important; }
+
+  #emojipanel .ep-search { position: relative; padding: 6px 12px 10px; gap: 8px; border-bottom: 1px solid rgba(255,255,255,.07); }
+  body.light #emojipanel .ep-search { border-bottom-color: var(--line); }
+  #emojipanel .ep-sic { position: absolute; left: 23px; top: 50%; transform: translateY(-60%); width: 15px; height: 15px; color: var(--muted); pointer-events: none; }
+  #emojipanel .ep-search input { height: 36px; padding: 0 12px 0 34px; border-radius: 10px; background: #0c0d11; border: 1.5px solid rgba(255,255,255,.09); font-size: 13.5px; }
+  body.light #emojipanel .ep-search input { background: var(--bg); border-color: var(--line); }
+  #emojipanel .ep-search input:focus { border-color: var(--accent); box-shadow: 0 0 0 3px rgba(212,255,0,.12); }
+
+  /* Ten rengi seçici */
+  .ep-tone-wrap { position: relative; flex: 0 0 auto; }
+  .ep-tone-btn { width: 36px; height: 36px; border-radius: 10px; background: rgba(255,255,255,.06); border: 1px solid rgba(255,255,255,.1); display: grid; place-items: center; font-size: 18px; line-height: 1; transition: background .13s, border-color .13s, transform .12s; }
+  .ep-tone-btn:hover { background: rgba(255,255,255,.12); border-color: rgba(255,255,255,.2); transform: scale(1.04); }
+  .ep-tone-btn img.emj { width: 20px; height: 20px; }
+  .ep-tone-pop { position: absolute; right: 0; top: 42px; z-index: 20; display: flex; gap: 4px; padding: 5px; border-radius: 12px; background: #101116; border: 1px solid rgba(255,255,255,.14); box-shadow: 0 12px 28px rgba(0,0,0,.6); }
+  .ep-tone-pop[hidden] { display: none !important; }
+  .ep-tone-pop button { width: 32px; height: 32px; border-radius: 8px; display: grid; place-items: center; font-size: 18px; line-height: 1; transition: background .12s, transform .12s; }
+  .ep-tone-pop button:hover { background: rgba(255,255,255,.1); transform: scale(1.1); }
+  .ep-tone-pop button.on { background: rgba(212,255,0,.16); box-shadow: inset 0 0 0 1.5px var(--accent); }
+  .ep-tone-pop button img.emj { width: 20px; height: 20px; }
+
+  /* 2 Sütunlu gövde: Sol dikey ikon rayı (52px) + 9 sütunlu akış */
+  .ep-body { flex: 1; min-height: 0; display: flex; overflow: hidden; }
+  #emojipanel .ep-tabs { width: 52px; flex: 0 0 52px; display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 8px 6px; background: #0e0f14; border-right: 1px solid rgba(255,255,255,.07); overflow-y: auto; scrollbar-width: none; }
+  #emojipanel .ep-tabs::-webkit-scrollbar { display: none; }
+  body.light #emojipanel .ep-tabs { background: var(--panel); border-right-color: var(--line); }
+  #emojipanel .ep-tabs button { position: relative; flex: 0 0 auto; width: 36px; height: 36px; padding: 0; border-radius: 10px; display: grid; place-items: center; font-size: 18px; color: var(--muted); filter: grayscale(.55); opacity: .72; transition: background .12s, color .12s, filter .12s, opacity .12s; }
+  #emojipanel .ep-tabs button:hover { background: rgba(255,255,255,.07); color: var(--ink); filter: none; opacity: 1; }
+  #emojipanel .ep-tabs button.on { background: rgba(212,255,0,.13); color: var(--accent); filter: none; opacity: 1; box-shadow: inset 0 0 0 1px rgba(212,255,0,.28); }
+  #emojipanel .ep-tabs button.on::before { content: ''; position: absolute; left: -6px; top: 8px; bottom: 8px; width: 3px; border-radius: 0 3px 3px 0; background: var(--accent); }
+  #emojipanel .ep-tabs button .ic { width: 17px; height: 17px; vertical-align: 0; }
+  #emojipanel .ep-tabs button img.emj { width: 19px; height: 19px; }
+  #emojipanel .ep-tabs .ep-rsv { width: 32px; height: 32px; border-radius: 9px; overflow: hidden; display: grid; place-items: center; font-size: 12px; font-weight: 900; background: #1d1f28; color: var(--ink); }
+  #emojipanel .ep-tabs .ep-rsv img { width: 100%; height: 100%; object-fit: cover; }
+  #emojipanel .ep-tabs .ep-rsep { width: 24px; height: 1px; background: rgba(255,255,255,.1); margin: 3px 0; flex: 0 0 auto; }
+
+  /* Sağ 9 sütunlu akış */
+  #emojipanel .ep-grid { flex: 1; min-width: 0; display: block; overflow-y: auto; padding: 6px 10px 12px; scrollbar-width: thin; }
+  #emojipanel .ep-sec { margin-top: 8px; }
+  #emojipanel .ep-sec:first-child { margin-top: 2px; }
+  #emojipanel .ep-h { position: sticky; top: -6px; z-index: 3; background: rgba(20,21,27,.94); backdrop-filter: blur(6px); margin: 0 -4px 4px; padding: 6px 7px; border-radius: 7px; font-size: 11px; font-weight: 800; letter-spacing: .04em; color: var(--muted); cursor: pointer; }
+  body.light #emojipanel .ep-h { background: color-mix(in srgb, var(--card) 94%, transparent); }
+  #emojipanel .ep-row { display: grid; grid-template-columns: repeat(9, minmax(0, 1fr)); gap: 2px; }
+  #emojipanel .ep-row button { border-radius: 8px; font-size: 24px; transition: background .1s, transform .1s; }
+  #emojipanel .ep-row button:hover, #emojipanel .ep-row button:focus-visible { background: rgba(255,255,255,.1); transform: scale(1.12); }
+  #emojipanel .ep-row button img { width: 28px; height: 28px; object-fit: contain; }
+  #emojipanel .ep-row button img.emj { width: 26px; height: 26px; }
+  #emojipanel .ep-star { width: 15px; height: 15px; padding: 1.5px; border-radius: 6px; }
+  #emojipanel .ep-star .ic { width: 11px; height: 11px; }
+
+  /* Sabit alt inceleme çubuğu (46px — zıplama yok) */
+  .ep-foot { height: 46px; flex: 0 0 46px; padding: 0 14px; background: #0f1015; border-top: 1px solid rgba(255,255,255,.075); display: flex; align-items: center; gap: 10px; min-width: 0; cursor: default; }
+  body.light .ep-foot { background: var(--panel); border-top-color: var(--line); }
+  .ep-foot.on { cursor: pointer; }
+  .ep-foot.on:hover { background: #14161e; }
+  .ep-foot .pe { width: 28px; height: 28px; flex: 0 0 auto; display: grid; place-items: center; font-size: 24px; line-height: 1; }
+  .ep-foot .pe img { width: 28px; height: 28px; object-fit: contain; }
+  .ep-foot .pe .ic { width: 20px; height: 20px; color: var(--muted); }
+  .ep-foot .pn { font-size: 13px; font-weight: 800; color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .ep-foot .ps { margin-left: auto; font-size: 11.5px; font-weight: 600; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .ep-foot .ep-idle { font-size: 12px; font-weight: 600; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+  @media (max-width: 760px), (pointer: coarse) and (max-height: 520px), (pointer: coarse) and (max-width: 900px) {
+    #emojipanel .ep-row { grid-template-columns: repeat(7, minmax(0, 1fr)); }
+    #emojipanel .ep-tabs { width: 46px; flex-basis: 46px; padding: 6px 4px; }
+    .ep-foot { display: flex !important; height: 40px; flex-basis: 40px; padding: 0 10px; }
+  }
 </style>
 </head>
 <body>
@@ -7261,8 +7338,8 @@ html.native input, html.native textarea, html.native [contenteditable], html.nat
       <button type="button" id="gif-btn" title="GIF" aria-label="GIF gönder" hidden><span>GIF</span></button>
       <button type="button" id="emo-btn" title="Emoji" aria-label="Emoji seç"><svg class="ic " viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M8.5 14.5s1.3 1.8 3.5 1.8 3.5-1.8 3.5-1.8M9 9.5h.01M15 9.5h.01"/></svg></button>
       <button type="button" id="mic-btn" title="Sesli mesaj" aria-label="Sesli mesaj kaydet"><svg class="ic " viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button>
-      <div id="emojipanel"><div class="ep-search"><input id="ep-q" type="text" inputmode="search" placeholder="Mükemmel emojiyi bul" autocomplete="off" spellcheck="false" aria-label="Emoji ara"><div class="ep-prev" id="ep-prev" aria-hidden="true"></div></div><div class="ep-tabs" id="ep-tabs"></div><div class="ep-grid" id="ep-grid"></div></div>
-      <div id="gifpanel" role="dialog" aria-label="GIF seç"><div class="gp-search"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg><input id="gp-q" type="text" inputmode="search" placeholder="GIF ara" autocomplete="off" spellcheck="false" aria-label="GIF ara"></div><div class="gp-chips" id="gp-chips"></div><div class="gp-grid" id="gp-grid"></div><div class="gp-foot" id="gp-foot"></div></div>
+      <div id="emojipanel"><div class="ep-top" id="ep-top"><button type="button" class="ep-mtab" id="ep-sw-gif">GIF'ler</button><button type="button" class="ep-mtab on">Emoji</button></div><div class="ep-search"><svg class="ic ep-sic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg><input id="ep-q" type="text" inputmode="search" placeholder="Mükemmel emojiyi bul" autocomplete="off" spellcheck="false" aria-label="Emoji ara"><div class="ep-tone-wrap" id="ep-tone-wrap"><button type="button" class="ep-tone-btn" id="ep-tone-btn" title="Ten rengi seç" aria-label="Ten rengi seç">👏</button><div class="ep-tone-pop" id="ep-tone-pop" hidden></div></div></div><div class="ep-body"><nav class="ep-tabs" id="ep-tabs" aria-label="Emoji kategorileri"></nav><div class="ep-grid" id="ep-grid"></div></div><div class="ep-foot" id="ep-prev"></div></div>
+      <div id="gifpanel" role="dialog" aria-label="GIF seç"><div class="ep-top" id="gp-top"><button type="button" class="ep-mtab on">GIF'ler</button><button type="button" class="ep-mtab" id="gp-sw-emo">Emoji</button></div><div class="gp-search"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg><input id="gp-q" type="text" inputmode="search" placeholder="GIF ara" autocomplete="off" spellcheck="false" aria-label="GIF ara"></div><div class="gp-chips" id="gp-chips"></div><div class="gp-grid" id="gp-grid"></div><div class="gp-foot" id="gp-foot"></div></div>
       <div id="einfo" role="dialog" aria-live="polite"></div>
       <button id="send" type="submit" title="Gönder" aria-label="Gönder"><svg class="ic " viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12 20 4l-5 16-3-7z"/><path d="m12 13 8-9"/></svg></button>
     </form>
@@ -9968,7 +10045,7 @@ function reactPanelAc(m, x, y) {
   const p = $('#emojipanel'); if (!p) return;
   closeEmojiPanel(); epReact = m; p.classList.add('react'); document.body.appendChild(p);
   if (!matchMedia(EP_DAR).matches) {
-    const w = 372, h = 452;
+    const w = 468, h = 480;
     Object.assign(p.style, { position: 'fixed', right: 'auto', bottom: 'auto', zIndex: 60,
       left: Math.max(8, Math.min(x, innerWidth - w - 8)) + 'px', top: Math.max(8, Math.min(y, innerHeight - h - 8)) + 'px' });
   }
@@ -20895,50 +20972,91 @@ function toggleEmojiFav(key) {
   }
   saveEmojiPrefs(); syncPrefs(); renderEmojiPanel();
 }
+const EP_CAT_TR = { '😀': 'Gülen yüzler', '👍': 'El & İnsan', '❤️': 'Kalpler & Semboller', '🐶': 'Doğa & Hayvanlar', '🍕': 'Yiyecek & İçecek', '⚽': 'Aktivite & Nesneler', '🇹🇷': 'Bayrak & İşaretler' };
+const EP_TONES = ['', '🏻', '🏼', '🏽', '🏾', '🏿'];
+const EP_TONE_BASE = new Set(['👍','👎','👌','🤌','🤏','✌️','🤞','🤟','🤘','🤙','👈','👉','👆','👇','☝️','✋','🤚','🖐️','🖖','👋','👏','🙌','👐','🤲','🙏','✍️','💪','🦵','🫶','👶','🧒','👦','👧','🧑','👱','👨','🧔','👩','🧓','👴','👵','🙋','🙆','🙅','🤷','🤦','💃','🕺','🏃','🚶','🏋️','🚴','🏊','🧗']);
+let epTone = Math.max(0, Math.min(5, +store.get('kanka-etone') || 0));
+function applyTone(key) {
+  if (!epTone || !key || key.includes('/')) return key;
+  if (!EP_TONE_BASE.has(key)) return key;
+  return key.replace(/\uFE0F$/, '') + EP_TONES[epTone];
+}
+function stripTone(key) { return typeof key === 'string' && !key.includes('/') ? key.replace(/[\u{1F3FB}-\u{1F3FF}]/gu, '') : key; }
 function emojiPreview(key) {
   const box = $('#ep-prev'); if (!box) return;
   const r = key && resolveEmojiKey(key);
   epPrevKey = r ? key : null;
-  if (!r) { box.classList.remove('on'); box.innerHTML = ''; box.removeAttribute('title'); return; }
-  const title = r.url ? r.name : (EMO_NAME.get(key) || key);
-  const src = r.url ? `${S.server?.name || 'Sunucu'} sunucusundan` : 'Varsayılan emoji';
-  box.innerHTML = `<span class="pe">${r.url ? `<img src="${esc(r.url)}" alt="">` : r.e}</span><span class="pt"><span class="pn">${esc(title)}</span><span class="ps">${esc(src)} · Bilgi için tıkla</span></span>`;
-  box.title = 'Emoji bilgisi';
+  if (!r) {
+    box.classList.remove('on');
+    box.innerHTML = `<span class="pe">${ic('smile')}</span><span class="ep-idle">Bir emojinin üstüne gel · Yıldızla favorile</span>`;
+    box.removeAttribute('title');
+    return;
+  }
+  const base = stripTone(key);
+  const rawName = r.url ? r.name : (EMO_NAME.get(key) || EMO_NAME.get(base) || '');
+  const code = r.url ? `:${r.name}:` : (rawName ? `:${rawName}:` : key);
+  const src = r.url ? (S.server?.name || 'Sunucu') : 'Varsayılan';
+  box.innerHTML = `<span class="pe">${r.url ? `<img src="${esc(r.url)}" alt="">` : r.e}</span><span class="pn">${esc(code)}</span><span class="ps">${esc(src)}</span>`;
+  box.title = 'Emoji bilgisi için tıkla';
   box.classList.add('on');
 }
 function epBtn(key) {
-  const r = resolveEmojiKey(key); if (!r) return '';
-  const fav = eFav.includes(key);
-  return `<button type="button" class="ep-e${fav ? ' fav' : ''}" data-ins="${esc(key)}" aria-label="${esc(emojiTitle(key))}">${r.url ? `<img src="${esc(r.url)}" alt="${esc(key)}" loading="lazy">` : r.e}<span class="ep-star" data-favk="${esc(key)}" title="${fav ? 'Favorilerden çıkar' : 'Favorilere ekle'}">${ic('star')}</span></button>`;
+  const k = applyTone(key);
+  const r = resolveEmojiKey(k); if (!r) return '';
+  const fav = eFav.includes(k) || eFav.includes(key);
+  return `<button type="button" class="ep-e${fav ? ' fav' : ''}" data-ins="${esc(k)}" aria-label="${esc(emojiTitle(k))}">${r.url ? `<img src="${esc(r.url)}" alt="${esc(k)}" loading="lazy">` : r.e}<span class="ep-star" data-favk="${esc(k)}" title="${fav ? 'Favorilerden çıkar' : 'Favorilere ekle'}">${ic('star')}</span></button>`;
 }
 function epSec(id, title, icon, keys, noCollapse, headIcon) {
   const collapsed = !noCollapse && epColl.has(id);
   const head = `<div class="ep-h" ${noCollapse ? '' : `data-epsec="${id}"`}>${headIcon || (icon ? ic(icon) : '')}<span>${esc(title)}</span><span class="ep-n">${keys.length}</span>${noCollapse ? '' : `<span class="ep-caret ${collapsed ? '' : 'open'}">${ic('chevron')}</span>`}</div>`;
-  return `<section class="ep-sec">${head}${collapsed ? '' : `<div class="ep-row">${keys.map(epBtn).join('')}</div>`}</section>`;
+  return `<section class="ep-sec" data-sec-id="${id}">${head}${collapsed ? '' : `<div class="ep-row">${keys.map(epBtn).join('')}</div>`}</section>`;
+}
+let epRailRaf = 0;
+function syncEpRail() {
+  const g = $('#ep-grid'), rail = $('#ep-tabs'); if (!g || !rail) return;
+  const secs = [...g.querySelectorAll('.ep-sec[data-sec-id]')]; if (!secs.length) return;
+  const top = g.scrollTop + 26;
+  let cur = secs[0].dataset.secId;
+  for (const s of secs) if (s.offsetTop <= top) cur = s.dataset.secId; else break;
+  rail.querySelectorAll('button[data-jump]').forEach(b => b.classList.toggle('on', b.dataset.jump === cur));
 }
 function renderEmojiPanel() {
   if (!$('#emojipanel')) return;
+  const swGif = $('#ep-sw-gif');
+  if (swGif) swGif.hidden = !GIF_ON || !!epReact || S.channel?.canEmbed === false;
+  const tb = $('#ep-tone-btn');
+  if (tb) tb.textContent = applyTone('👏');
   const em = (S.view === 'server' && S.server?.emojis) || {};
-  const tabs = Object.keys(EMO);
-  if (!tabs.includes(epTab)) epTab = '😀';
-  $('#ep-tabs').innerHTML = tabs.map(t => `<button type="button" class="${t === epTab ? 'on' : ''}" data-t="${t}">${t}</button>`).join('');
+  const cats = Object.keys(EMO);
+  const fav = eFav.filter(k => resolveEmojiKey(k));
+  const freq = freqKeys().filter(k => !eFav.includes(k) && resolveEmojiKey(k)).slice(0, 18);
+  const emKeys = Object.keys(em);
+  const sv = S.server || {};
+
+  // Sol dikey ikon rayı: Favoriler · Sık kullanılan · Sunucu emojileri · Standart kategoriler
+  let rail = '';
+  if (fav.length) rail += `<button type="button" data-jump="fav" title="Favoriler">${ic('star')}</button>`;
+  if (freq.length) rail += `<button type="button" data-jump="freq" title="Sık kullanılan">${ic('clock')}</button>`;
+  if (emKeys.length) rail += `<button type="button" data-jump="srv" title="${esc(sv.name || 'Sunucu')} emojileri"><span class="ep-rsv">${sv.iconImg ? `<img src="${esc(sv.iconImg)}" alt="">` : esc(sv.icon || '?')}</span></button>`;
+  if (rail) rail += `<span class="ep-rsep"></span>`;
+  rail += cats.map((t, i) => `<button type="button" data-jump="cat-${i}" title="${esc(EP_CAT_TR[t] || t)}">${t}</button>`).join('');
+  $('#ep-tabs').innerHTML = rail;
+
   let h = '';
   if (epQ) {
     const res = emojiSearch(epQ);
     h = res.length ? epSec('res', 'Sonuçlar', 'search', res, true) : `<div class="ep-empty">"${esc(epQ)}" için sonuç bulunamadı</div>`;
   } else {
-    const fav = eFav.filter(k => resolveEmojiKey(k));
     if (fav.length) h += epSec('fav', 'Favoriler', 'star', fav);
-    const freq = freqKeys().filter(k => !eFav.includes(k) && resolveEmojiKey(k)).slice(0, 16);
     if (freq.length) h += epSec('freq', 'Sık kullanılan', 'clock', freq);
-    if (Object.keys(em).length) {
-      const sv = S.server || {};
+    if (emKeys.length) {
       const ico = `<span class="ep-svi">${sv.iconImg ? `<img src="${esc(sv.iconImg)}" alt="">` : esc(sv.icon || '?')}</span>`;
-      h += epSec('srv', `${sv.name || 'Sunucu'} emojileri`, null, Object.keys(em).map(n => `${sv.id}/${n}`), false, ico);
+      h += epSec('srv', `${sv.name || 'Sunucu'} emojileri`, null, emKeys.map(n => `${sv.id}/${n}`), false, ico);
     }
-    h += epSec('cat', 'Emojiler', null, EMO[epTab].split(' '));
+    cats.forEach((t, i) => { h += epSec(`cat-${i}`, EP_CAT_TR[t] || t, null, EMO[t].split(' ')); });
   }
   $('#ep-grid').innerHTML = h;
+  syncEpRail();
   emojiPreview(null);
 }
 function emojiInsert(key) {
@@ -21053,7 +21171,38 @@ $('#ep-q').onkeydown = e => {
   else if (e.key === 'ArrowDown') { e.preventDefault(); $('#ep-grid .ep-row button[data-ins]')?.focus(); }
 };
 $('#emojipanel').addEventListener('keydown', e => { if (e.key === 'Escape') { const r = epReact; closeEmojiPanel(); if (!r) $('#input')?.focus(); } });
-$('#ep-tabs').onclick = e => { const b = e.target.closest('button'); if (b) { epTab = b.dataset.t; renderEmojiPanel(); } };
+$('#ep-sw-gif')?.addEventListener('click', e => { e.stopPropagation(); openGifPanel(); });
+$('#gp-sw-emo')?.addEventListener('click', e => { e.stopPropagation(); closeGifPanel(); openEmojiPanel(); });
+$('#ep-tone-btn')?.addEventListener('click', e => {
+  e.stopPropagation();
+  const pop = $('#ep-tone-pop'); if (!pop) return;
+  if (!pop.hidden) { pop.hidden = true; return; }
+  pop.innerHTML = EP_TONES.map((m, i) => `<button type="button" class="${i === epTone ? 'on' : ''}" data-tone="${i}">${m ? '👏' + m : '👏'}</button>`).join('');
+  pop.hidden = false;
+});
+$('#ep-tone-pop')?.addEventListener('click', e => {
+  e.stopPropagation();
+  const b = e.target.closest('button[data-tone]'); if (!b) return;
+  epTone = +b.dataset.tone || 0;
+  store.set('kanka-etone', String(epTone));
+  $('#ep-tone-pop').hidden = true;
+  renderEmojiPanel();
+});
+$('#emojipanel').addEventListener('click', e => { if (!e.target.closest('#ep-tone-wrap')) { const pop = $('#ep-tone-pop'); if (pop) pop.hidden = true; } });
+$('#ep-tabs').onclick = e => {
+  const b = e.target.closest('button[data-jump]'); if (!b) return;
+  const id = b.dataset.jump;
+  if (epQ) { epQ = ''; $('#ep-q').value = ''; }
+  if (epColl.has(id)) { epColl.delete(id); store.set('kanka-epcoll', JSON.stringify([...epColl])); }
+  renderEmojiPanel();
+  const sec = $(`#ep-grid .ep-sec[data-sec-id="${id}"]`);
+  if (sec) $('#ep-grid').scrollTo({ top: Math.max(0, sec.offsetTop - 4), behavior: 'smooth' });
+  $('#ep-tabs').querySelectorAll('button[data-jump]').forEach(x => x.classList.toggle('on', x.dataset.jump === id));
+};
+$('#ep-grid').addEventListener('scroll', () => {
+  if (epRailRaf) return;
+  epRailRaf = requestAnimationFrame(() => { epRailRaf = 0; syncEpRail(); });
+}, { passive: true });
 let epHold = null, epHeld = false;
 $('#ep-grid').addEventListener('pointerover', e => {
   if (e.pointerType !== 'mouse') return;
@@ -21088,7 +21237,7 @@ $('#ep-grid').addEventListener('keydown', e => {
   if (!b || !['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(e.key)) return;
   e.preventDefault();
   const btns = [...$('#ep-grid').querySelectorAll('button[data-ins]')], i = btns.indexOf(b);
-  const j = i + (e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : e.key === 'ArrowDown' ? 8 : -8);
+  const j = i + (e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : e.key === 'ArrowDown' ? 9 : -9);
   btns[Math.max(0, Math.min(btns.length - 1, j))]?.focus();
 });
 // tıklanan düğme yeniden çizimde silinse bile tıklamanın panelin içinden geldiğini composedPath bilir
