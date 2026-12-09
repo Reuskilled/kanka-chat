@@ -8073,8 +8073,9 @@ io.on('connection', socket => {
     if (cm) {
       if (!f || !f.s?.emojis?.[cm[1]]) return; // başka sunucunun/silinmiş emojisiyle tepki verilmez
       emoji = ':' + cm[1] + ':';
-    } else emoji = clean(emoji, 16);
+    } else { emoji = clean(emoji, 32); if (!/^(?:\p{Extended_Pictographic}|\p{Regional_Indicator}|[0-9#*]\uFE0F?\u20E3)/u.test(emoji) || emoji.length > 32 || /[\p{L}\p{N}]{2}/u.test(emoji.replace(/[0-9#*]\uFE0F?\u20E3/g, ''))) return socket.emit('toast', 'Bu bir emoji değil'); } // sadece emoji (yazı tepki olmaz)
     if (!emoji) return;
+    if (!msg.reactions?.[emoji] && Object.keys(msg.reactions || {}).length >= 20) return socket.emit('toast', 'Bir mesajda en fazla 20 farklı tepki olabilir'); // Discord gibi
     { if (f && !msg.reactions?.[emoji] && !chPerm(f.s, f.c, me, 'react')) return socket.emit('toast', 'Bu odada tepki ekleme iznin yok'); }
     msg.reactions ||= {};
     const arr = (msg.reactions[emoji] ||= []);
