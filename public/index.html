@@ -9725,6 +9725,13 @@ function userMenu(n, x, y) {
       const rid = a.slice(5), cur = srv.memberRoles?.[n] || [], next = cur.includes(rid) ? cur.filter(x => x !== rid) : [...cur, rid];
       return socket.emit('memberRoles', { serverId: srv.id, name: n, roles: next }, r => { if (r.error) return toast(r.error); t.querySelector('.box2').classList.toggle('on'); });
     }
+    if (/^v(un)?(mute|deaf)$/.test(a)) { // sunucuda sustur / sağırlaştır: tik değişir, menü açık kalır
+      const on = !a.startsWith('vun'), kind = a.endsWith('mute') ? 'mute' : 'deaf';
+      return socket.emit('voiceMod', { serverId: srv.id, name: n, action: kind === 'mute' ? (on ? 'mute' : 'unmute') : (on ? 'deafen' : 'undeafen') }, r => {
+        if (r?.error) return toast(r.error);
+        t.querySelector('.box2').classList.toggle('on', on); t.dataset.u = (on ? 'vun' : 'v') + kind;
+      });
+    }
     if (a === 'sbmute') { sbMute.has(n) ? sbMute.delete(n) : sbMute.add(n); sbSave(); t.querySelector('.box2').classList.toggle('on'); return; }
     if (a === 'mute' || a === 'novid') {
       const set = a === 'mute' ? uMuted : uNoVid; set.has(n) ? set.delete(n) : set.add(n); saveU(); t.querySelector('.box2').classList.toggle('on');
@@ -9740,8 +9747,6 @@ function userMenu(n, x, y) {
     else if (a === 'ignore') { uIgnored.has(n) ? uIgnored.delete(n) : uIgnored.add(n); saveU(); if (S.channel) renderMessages(); toast(uIgnored.has(n) ? `${n} yok sayılıyor. Mesajları gizlenir.` : 'Yok sayma kaldırıldı'); }
     else if (a === 'block') { const on = !sc.blocked.includes(n); const go = () => socket.emit('block', { name: n, on }, r => r.error ? toast(r.error) : toast(on ? `${n} engellendi` : 'Engel kaldırıldı')); on ? confirmBox(`${n} engellensin mi?`, go) : go(); }
     else if (a === 'to') timedOutLeft(srv, n) ? socket.emit('timeout', { serverId: srv.id, name: n, minutes: 0 }, r => r.error ? toast(r.error) : toast('Susturma kaldırıldı')) : askTimeout(srv, n);
-    else if (a === 'vdeaf' || a === 'vundeaf') socket.emit('voiceMod', { serverId: srv.id, name: n, action: a === 'vdeaf' ? 'deafen' : 'undeafen' }, r => r.error ? toast(r.error) : toast(a === 'vdeaf' ? `${n} seste sağırlaştırıldı` : `${n} kişisinin sağırlaştırması kaldırıldı`));
-    else if (a === 'vmute' || a === 'vunmute') socket.emit('voiceMod', { serverId: srv.id, name: n, action: a === 'vmute' ? 'mute' : 'unmute' }, r => r.error ? toast(r.error) : toast(a === 'vmute' ? `${n} seste susturuldu` : `${n} kişisinin ses susturması kaldırıldı`));
     else if (a === 'vkick') socket.emit('voiceMod', { serverId: srv.id, name: n, action: 'disconnect' }, r => r.error ? toast(r.error) : toast(`${n} sesten çıkarıldı`));
     else if (a === 'kick') confirmBox(`${n} sunucudan atılsın mı?`, () => socket.emit('kick', { serverId: srv.id, name: n }, r => r.error ? toast(r.error) : toast(`${n} atıldı`)));
     else if (a === 'ban') askBan(srv, n);
