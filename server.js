@@ -3894,6 +3894,7 @@ const liveState = () => { const o = {}; for (const [ch, m] of voice) { if (ch.st
 const dinleState = () => { const o = {}; for (const [ch, d] of dinle) { if (ch.startsWith('call:') || (!d?.cur && !d?.jam)) continue; const ls = []; for (const [n, c] of dinleAkt) if (c === ch) ls.push(n); o[ch] = { ...(d.cur ? { vid: d.cur.vid, t: d.cur.t, kanal: d.cur.kanal || '', by: d.cur.by, paused: !!d.cur.paused } : {}), qn: d.q?.length || 0, ...(d.jam ? { jam: d.jam.by } : {}), ls }; } return o; };
 // Odadakileri sesten çıkar (oda silindi, sunucudan atıldı vb.)
 const srvMuted = new Set(); // 'sunucuId|isim': yetkili tarafından seste susturulanlar
+const srvDeaf = new Set(); // 'sunucuId|isim': yetkili tarafından seste sağırlaştırılanlar (duymaz, konuşamaz)
 // Telefonun bağlantısı bir an koptuğunda (ekran kilidi, Wi-Fi ↔ mobil veri, arka plan) ses yeri bir süre tutulur.
 // Önceden kopma anında herkese "ayrıldı" gidiyor, onlar sesi kapatıyordu; telefon geri gelip "kesintisiz dönüş" deneyince karşı
 // tarafta bağlantı kalmadığı için ses bir daha gelmiyordu ("sese girdikten bir süre sonra ses gidiyor", telefonda).
@@ -3920,7 +3921,7 @@ function voiceKick(chIds, onlyName, reason) {
   if (any) pushVoice();
 }
 const voiceFlags = new Map(); // socket.id -> { m: mikrofon kapalı }
-const flagsState = () => { const o = {}; for (const [ch, room] of voice) { if (ch.startsWith('call:')) continue; for (const [sid, n] of room) { const f = voiceFlags.get(sid) || {}, md = voiceMedia.get(sid) || {}; const sm = srvMuted.size && srvMuted.has((findChannel(ch)?.s?.id || '') + '|' + n); if (f.m || f.d || md.cam || md.screen || sm) (o[ch] ||= {})[n] = { m: !!f.m, ...(f.d ? { d: true } : {}), cam: !!md.cam, screen: !!md.screen, ...(sm ? { sm: true } : {}) }; } } return o; };
+const flagsState = () => { const o = {}; for (const [ch, room] of voice) { if (ch.startsWith('call:')) continue; for (const [sid, n] of room) { const f = voiceFlags.get(sid) || {}, md = voiceMedia.get(sid) || {}; const sk = (findChannel(ch)?.s?.id || '') + '|' + n, sm = srvMuted.size && srvMuted.has(sk), sd = srvDeaf.size && srvDeaf.has(sk); if (f.m || f.d || md.cam || md.screen || sm || sd) (o[ch] ||= {})[n] = { m: !!f.m, ...(f.d ? { d: true } : {}), cam: !!md.cam, screen: !!md.screen, ...(sm ? { sm: true } : {}), ...(sd ? { sd: true } : {}) }; } } return o; };
 // Özel sohbet aramaları (DM/grup) sadece o sohbetin üyelerine görünür: "Arama sürüyor · Katıl"
 const callsFor = name => { const o = {}; for (const [k, m] of voice) if (k.startsWith('call:') && m.size && canAccess(name, k.slice(5))) o[k.slice(5)] = [...new Set(m.values())]; return o; };
 let lastCallsSig = '';
@@ -5802,7 +5803,7 @@ function addChannel(s, by, { name, type, cat, priv, topic } = {}) {
   return { c };
 }
 function voiceModDo(s, me, name, action, to) { // kullanıcı arayüzü ve Bot API aynı kuralları kullanır
-  const need = action === 'mute' || action === 'unmute' ? 'voiceMute' : 'voiceMove';
+  const need = ['mute', 'unmute', 'deafen', 'undeafen'].includes(action) ? 'voiceMute' : 'voiceMove';
   if (!can(s, me, need)) return ({ error: need === 'voiceMute' ? 'Seste susturma yetkin yok' : 'Seste taşıma yetkin yok' });
   // Seste taşıma, sesten çıkarma ve seste susturma Discord'daki gibi rol sırasına bakmaz (izin yeter); sunucu sahibine yapılamaz.
   // Yeni açılan "Yönetici" rolü listede üyelerin rolünün altında kaldığında yöneticiler kimseyi taşıyamıyordu.
@@ -5817,6 +5818,12 @@ function voiceModDo(s, me, name, action, to) { // kullanıcı arayüzü ve Bot A
     for (const [sid, n] of voice.get(cur) || []) if (n === name) { io.to(sid).emit('srvMute', { on, by: me }); if (on) { voiceFlags.set(sid, { ...(voiceFlags.get(sid) || {}), m: true }); } }
     pushFlags();
     audit(s, me, on ? 'Seste susturdu' : 'Ses susturmasını kaldırdı', name);
+  } else if (action === 'deafen' || action === 'undeafen') { // sunucuda sağırlaştır: kimseyi duymaz, konuşamaz; sadece yetkili kaldırır
+    const on = action === 'deafen';
+    on ? srvDeaf.add(s.id + '|' + name) : srvDeaf.delete(s.id + '|' + name);
+    for (const [sid, n] of voice.get(cur) || []) if (n === name) { io.to(sid).emit('srvDeaf', { on, by: me }); if (on) voiceFlags.set(sid, { ...(voiceFlags.get(sid) || {}), m: true, d: true }); }
+    pushFlags();
+    audit(s, me, on ? 'Seste sağırlaştırdı' : 'Ses sağırlaştırmasını kaldırdı', name);
   } else if (action === 'disconnect') {
     voiceKick([cur], name, `${me} seni sesli odadan çıkardı`); audit(s, me, 'Sesten çıkardı', name);
   } else if (action === 'move') {
@@ -5863,7 +5870,7 @@ function botVoiceView(a, s) {
   for (const c of s.channels) { if (!voiceLike(c.type) || !seesChannel(s, c, a.bot)) continue; const room = voice.get(c.id); if (!room?.size) continue;
     const seen = new Set(); out[c.id] = [];
     for (const [sid, n] of room) { if (seen.has(n)) continue; seen.add(n); const f = voiceFlags.get(sid) || {}, md = voiceMedia.get(sid) || {}, u = db.users[n];
-      out[c.id].push({ id: u ? uidOf(u) : null, ad: n, mikKapali: !!f.m, sagir: !!f.d, sunucuSusturdu: srvMuted.has(s.id + '|' + n), kamera: !!md.cam, yayin: !!md.screen }); } }
+      out[c.id].push({ id: u ? uidOf(u) : null, ad: n, mikKapali: !!f.m, sagir: !!f.d, sunucuSusturdu: srvMuted.has(s.id + '|' + n), sunucuSagirlastirdi: srvDeaf.has(s.id + '|' + n), kamera: !!md.cam, yayin: !!md.screen }); } }
   return out;
 }
 // ---- Botlar sesli odada (müzik vb.): bot sanal bir katılımcı olur. Ses bottan kullanıcılara doğrudan (WebRTC) gider,
@@ -9919,9 +9926,10 @@ io.on('connection', socket => {
     socket.to('v:' + chId).emit(old ? 'voiceRekey' : 'voiceJoined', { sid: socket.id, name: me, old });
     myVoice = chId; socket.join('v:' + chId);
     pushVoice();
-    cb({ peers, stage: f?.c.type === 'stage' ? stageView(chId) : null, srvMuted: !!f && srvMuted.has(f.s.id + '|' + me) });
+    cb({ peers, stage: f?.c.type === 'stage' ? stageView(chId) : null, srvMuted: !!f && srvMuted.has(f.s.id + '|' + me), srvDeaf: !!f && srvDeaf.has(f.s.id + '|' + me) });
     if (!old) sbEntryPlay(chId);
     if (f && srvMuted.has(f.s.id + '|' + me)) socket.emit('srvMute', { on: true });
+    if (f && srvDeaf.has(f.s.id + '|' + me)) socket.emit('srvDeaf', { on: true });
   }
   socket.on('voiceLeave', leaveVoice);
   // ----- Kanka Wrapped (yıl özeti) -----
@@ -10198,7 +10206,7 @@ io.on('connection', socket => {
   function sbPlayIn(ch, snd, entry) {
     io.to('v:' + ch).emit('sbPlay', { by: me, id: snd.id, url: snd.url, vol: snd.vol, name: snd.name, emoji: snd.emoji, entry: !!entry });
   }
-  function sbAllowed(f) { return !f || (chPerm(f.s, f.c, me, 'soundboard') && !timedOut(f.s, me) && !srvMuted.has(f.s.id + '|' + me) && (f.c.type !== 'stage' || chPerm(f.s, f.c, me, 'speak'))); }
+  function sbAllowed(f) { return !f || (chPerm(f.s, f.c, me, 'soundboard') && !timedOut(f.s, me) && !srvMuted.has(f.s.id + '|' + me) && !srvDeaf.has(f.s.id + '|' + me) && (f.c.type !== 'stage' || chPerm(f.s, f.c, me, 'speak'))); }
   // Enstrüman: nota olayı odadaki herkese gider, ses her cihazda yerelde üretilir (gecikme ve bant genişliği düşük)
   const INSTR = ['gitar', 'piyano', 'bas', 'davul', 'synth'];
   let insT = 0, insN = 0;
@@ -10266,6 +10274,7 @@ io.on('connection', socket => {
   socket.on('vflags', ({ m, d } = {}) => {
     if (!myVoice) return;
     const sv = findChannel(myVoice)?.s; if (sv && !m && srvMuted.has(sv.id + '|' + me)) { m = true; socket.emit('srvMute', { on: true }); }
+    if (sv && (!m || !d) && srvDeaf.has(sv.id + '|' + me)) { m = true; d = true; socket.emit('srvDeaf', { on: true }); }
     const pv = voiceFlags.get(socket.id) || {}; voiceFlags.set(socket.id, { m: !!m, d: !!d }); if (!!pv.m !== !!m || !!pv.d !== !!d) pushFlags(); });
   socket.on('signal', ({ to, data } = {}) => {
     if (!myVoice || !voice.get(myVoice)?.has(to)) return;
