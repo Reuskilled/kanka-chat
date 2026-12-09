@@ -9693,9 +9693,9 @@ function userMenu(n, x, y) {
     (tgt && (perm(srv, 'timeout') || perm(srv, 'kick') || perm(srv, 'ban')) ? '<hr>' + (perm(srv, 'timeout') ? b('to', timedOutLeft(srv, n) ? `${esc(n)} susturmasını kaldır` : `${esc(n)} kullanıcısını sustur`, 'danger') : '') +
       (perm(srv, 'kick') ? b('kick', `${esc(n)} kullanıcısını at`, 'danger') : '') + (perm(srv, 'ban') ? b('ban', `${esc(n)} kullanıcısını yasakla`, 'danger') : '') : '') +
     (() => { // sesli oda moderasyonu
-      if (!srv || self || n === srv.owner) return '';
+      if (!srv || (!self && n === srv.owner)) return ''; // yetkisi varsa kendine de yapabilir
       const vc = srv.channels.find(c => voiceLike(c.type) && (S.voice[c.id] || []).includes(n)); if (!vc) return '';
-      const vm = perm(srv, 'voiceMute'), mv = perm(srv, 'voiceMove'); if (!vm && !mv) return '';
+      const vm = perm(srv, 'voiceMute'), mv = !self && perm(srv, 'voiceMove'); if (!vm && !mv) return '';
       const sm = !!S.vflags?.[vc.id]?.[n]?.sm, sd = !!S.vflags?.[vc.id]?.[n]?.sd, others = srv.channels.filter(c => voiceLike(c.type) && c.id !== vc.id);
       return `<hr><div class="ui" style="padding:4px 10px;font-size:11px;font-weight:800;color:var(--muted);text-transform:uppercase;letter-spacing:.05em">${ic('volume')} ${esc(vc.name)}</div>` +
         (vm ? `<button data-u="${sm ? 'vunmute' : 'vmute'}" class="srvchk" title="${esc(n)} kendi açamaz, sadece yetkililer kaldırır"><span>Sunucuda Sustur</span><span class="box2 ${sm ? 'on' : ''}"></span></button>` +
