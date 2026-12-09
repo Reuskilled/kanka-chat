@@ -443,6 +443,9 @@
   .row:hover .tools, .row.hl .tools { opacity: 1; pointer-events: auto; }
   .tools button { width: 30px; height: 28px; border-radius: 7px; color: var(--muted); display: flex; align-items: center; justify-content: center; }
   .tools button:hover { background: var(--hover); color: var(--ink); }
+  .tools .qa-wrap { display: none; } body.shift-on .tools .qa-wrap { display: contents; }
+  .tools .qa-sep { width: 1px; margin: 4px 3px; background: var(--line); }
+  .tools .qa-e { font-size: 16px; line-height: 1; } .tools button.qa-del { color: #ff6b6b; } .tools button.qa-del:hover { background: rgba(255,90,90,.16); color: #ff8a8a; }
   .tools svg { width: 17px; height: 17px; }
   .pop { position: fixed; z-index: 25; background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 5px; box-shadow: 0 12px 30px rgba(0,0,0,.5); }
   .pop.emo { display: flex; gap: 2px; }
@@ -9815,6 +9818,17 @@ function wireKayitPage() {
   M.querySelectorAll('[data-kdel]').forEach(b => b.onclick = () => socket.emit('savedDel', b.dataset.kdel));
   M.querySelectorAll('[data-krm]').forEach(b => b.onclick = () => { const x = S.saved.find(y => y.id === b.dataset.krm); if (x) remindPick({ id: x.mid }, x.ch); });
 }
+// --- Shift'e basılı tutunca mesajın üstündeki araç çubuğunda hızlı işlemler (Discord gibi): tepki, kaydet, bağlantı, sabitle, onaysız sil ---
+const shiftOn = on => document.body.classList.toggle('shift-on', !!on);
+addEventListener('keydown', e => { if (e.key === 'Shift' && !e.repeat) shiftOn(true); });
+addEventListener('keyup', e => { if (e.key === 'Shift') shiftOn(false); });
+addEventListener('blur', () => shiftOn(false)); document.addEventListener('visibilitychange', () => shiftOn(false));
+function shiftTools(m) {
+  if (!m?.id || m.ephemeral) return '';
+  const acts = msgActs(m), has = a => acts.some(x => x[0] === a), b = (a, i, t, c = '', x = '') => `<button class="qa ${c}" data-qa="${a}" data-qid="${m.id}" ${x} title="${t}" aria-label="${t}">${i}</button>`;
+  const qr = (m.author || m.kind === 'bot') ? quickReacts().slice(0, 3).map(k => { const r = resolveEmojiKey(k), e = r?.url ? `:${r.name}:` : (r?.e || ''); return e && !r?.url ? b('re', `<span class="qa-e">${e}</span>`, e + ' tepkisi', '', `data-e="${esc(e)}"`) : ''; }).join('') : '';
+  return `<span class="qa-wrap">${qr}${has('save') ? b('save', ic('bookmark'), savedOf(m) ? 'Kaydedilenlerden çıkar' : 'Kaydet') : ''}${has('mlink') ? b('mlink', ic('link'), 'Bağlantıyı kopyala') : ''}${has('copy') ? b('copy', ic('copy'), 'Metni kopyala') : ''}${has('pin') ? b('pin', ic('pin'), m.pinned ? 'Sabitlemeyi kaldır' : 'Sabitle') : ''}${has('edit') ? b('edit', ic('edit'), 'Düzenle') : ''}${has('del') ? b('del', ic('trash'), 'Sil (onaysız)', 'qa-del') : ''}<i class="qa-sep"></i></span>`;
+}
 // --- Mesaj işlemleri (⋯ menüsü ve uzun basma menüsü aynı listeyi kullanır) ---
 const fwdable = m => !m.ephemeral && !m.enc && ['text', 'bot', 'plan', 'poll', 'song'].includes(m.kind || 'text') && !!(m.text || m.image || m.audio || m.bot?.text || m.bot?.title);
 function msgActs(m) {
@@ -9890,7 +9904,7 @@ function runMsgAct(m, a) {
   if (a === 'mlink') { const u = msgLinkOf(m); if (u) navigator.clipboard?.writeText(u).then(() => toast('Mesaj bağlantısı kopyalandı. Sadece bu mesajı görebilenler açabilir.')); }
   if (a === 'fwd') openForward(m);
   if (a === 'edit') form('Mesajı düzenle', '', [{ k: 'text', p: 'Mesaj', v: m.text }], v => editMsg(m, v.text));
-  if (a === 'del') confirmBox('Bu mesaj silinsin mi?', () => socket.emit('delete', m.id));
+  if (a === 'del') document.body.classList.contains('shift-on') ? socket.emit('delete', m.id) : confirmBox('Bu mesaj silinsin mi? (İpucu: Shift\'e basılı tutarak silersen onay sorulmaz)', () => socket.emit('delete', m.id));
   if (a === 'report') showReport({ kind: 'msg', msg: m, chId: S.channel.id });
 }
 // --- Uzun basma menüsü (alttan açılan sayfa) ---
@@ -13721,7 +13735,7 @@ function msgHTML(m, prev) {
     body += `<div class="thr" data-thread="${m.id}"><span class="avs">${who.map(n => av(n)).join('')}</span>${ic('thread')} ${m.thread.length} yanıt · son ${hm(m.thread.at(-1).time)}</div>`;
   }
   const reacts = Object.entries(m.reactions || {}).filter(([e]) => m.kind !== 'match' || !['👏', '🔥', '💀', '😂'].includes(e)).map(([e, us]) => reactionHTML(e, m.id, us)).join('');
-  const tools = `<div class="tools"><button data-emo="${m.id}" title="Tepki ver" aria-label="Tepki ver">${ic('smile')}</button><button data-reply="${m.id}" title="Yanıtla" aria-label="Yanıtla">${ic('reply')}</button><button data-more="${m.id}" title="Diğer" aria-label="Diğer">${ic('more')}</button></div>`;
+  const tools = `<div class="tools">${shiftTools(m)}<button data-emo="${m.id}" title="Tepki ver" aria-label="Tepki ver">${ic('smile')}</button><button data-reply="${m.id}" title="Yanıtla" aria-label="Yanıtla">${ic('reply')}</button><button data-more="${m.id}" title="Diğer · Shift'e basılı tut: hızlı işlemler" aria-label="Diğer">${ic('more')}</button></div>`;
   return day + `<div class="row ${mine ? 'own' : ''} ${cont ? 'cont' : ''} ${m.replyTo ? 'reply' : ''}" data-id="${m.id}" data-au="${esc(m.author || '')}">${av(m.author)}<span class="gtime">${hm(m.time)}</span>
     <div class="col">${m.inter ? interTag(m) : ''}${m.pinned ? `<div class="pinned-tag">${ic('pin')} Sabitlendi</div>` : ''}${m.fwd ? `<div class="fwd-tag">${ic('forward')}<span><b>${esc(m.fwd.author || 'Bilinmeyen')}</b> tarafından iletildi</span></div>` : ''}${m.replyTo ? `<div class="rref" data-jump="${m.replyTo.id}" title="Mesaja git"><span class="mini" style="background:${userColor(m.replyTo.author)}">${avInner(m.replyTo.author)}</span><b style="color:${(S.view === 'server' && roleColor(S.server, m.replyTo.author)) || userColor(m.replyTo.author)}">@${esc(dn(m.replyTo.author))}</b><span class="txt">${esc(mdPlain(m.replyTo.text))}</span></div>` : ''}${!cont ? `<div class="who" style="color:${(S.view === 'server' && roleColor(S.server, m.author)) || userColor(m.author)}"><span class="wname">${S.view === 'server' ? roleNameHTML(S.server, m.author, dn(m.author)) : styledNameHTML(dn(m.author), S.users[m.author]?.nameStyle)}</span>${S.view === 'server' ? roleIconHTML(S.server, m.author) : ''}${botTag(m.author)}${srvTag(m.author)}${S.view === 'server' ? badge(roleOf(S.server, m.author)) : ''}${lvl}${m.xfrom ? `<span class="xfrom" title="Takip edilen duyuru">${ic('megaphone')}${esc(m.xfrom.server)} · #${esc(m.xfrom.channel)}</span>` : ''}<span class="t">${m.scheduled ? ic('clock') + ' ' : ''}${whenTxt(m.time)}</span></div>` : ''}${body}${reacts ? `<div class="reacts">${reacts}</div>` : ''}</div>${tools}</div>`;
 }
@@ -14059,6 +14073,10 @@ $('#messages').onclick = e => {
   else if (t.dataset.emo) openPop(t, 'emo', quickReacts().map(k => { const r = resolveEmojiKey(k), e = r?.url ? `:${r.name}:` : (r?.e || ''); return `<button data-e="${esc(e)}" data-k="${esc(k)}" aria-label="${esc(emojiTitle(k))} tepkisi" title="${esc(emojiTitle(k))}">${emojiFace(k)}</button>`; }).join('') + `<button data-emore aria-label="Tüm emojiler" title="Tüm emojiler">${ic('plus')}</button>`,
     b => { if (b.dataset.emore !== undefined) { const m = find(t.dataset.emo), r = t.getBoundingClientRect(); if (m) openReactGrid(m, r.right - 372, r.bottom + 6); return; }
       socket.emit('react', { msgId: t.dataset.emo, emoji: b.dataset.e }); bumpEmoji(b.dataset.k || usageKey(b.dataset.e)); });
+  else if (t.dataset.qa) { const m = find(t.dataset.qid); if (!m) return; const a = t.dataset.qa;
+    if (a === 'del') socket.emit('delete', m.id); // Shift ile: onay sormadan sil (Discord gibi)
+    else if (a === 're') { socket.emit('react', { msgId: m.id, emoji: t.dataset.e }); bumpEmoji(usageKey(t.dataset.e)); }
+    else runMsgAct(m, a); }
   else if (t.dataset.reply) startReply(find(t.dataset.reply));
   else if (t.dataset.more) {
     const m = find(t.dataset.more);
