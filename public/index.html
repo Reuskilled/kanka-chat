@@ -365,6 +365,8 @@
   #voicebar { display: none; margin-bottom: 10px; padding-bottom: 10px; border-bottom: 1px solid var(--line); }
   #voicebar .vt { font-size: 13px; font-weight: 800; color: var(--green); }
   #voicebar .vc { font-size: 12px; color: var(--muted); margin-bottom: 8px; }
+  .linkbtn { color: var(--accent); font-weight: 700; text-decoration: underline; padding: 0; background: none; } body.light .linkbtn { color: var(--ink); }
+  .ks-row { display: flex; align-items: center; gap: 10px; padding: 5px 0; } .ks-row > span:first-child { flex: 1; } .ks-key { width: 150px; flex-shrink: 0; justify-content: center; font-weight: 700; } .ks-key.bos { color: var(--muted); font-weight: 600; } .ks-key.bekle { box-shadow: 0 0 0 2px var(--accent); } .ks-x { width: 30px; height: 30px; flex-shrink: 0; } .ks-x .ic { width: 14px; height: 14px; }
   #vname { cursor: pointer; width: fit-content; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; border-radius: 4px; } #vname:hover { color: var(--ink); text-decoration: underline; } /* tıklayınca bulunduğun sesli odaya gider */
   .vp-where { display: flex; align-items: center; gap: 7px; width: 100%; margin: 10px 0 2px; padding: 8px 10px; border-radius: 10px; background: rgba(35,165,90,.1); color: var(--green); font-size: 12.5px; font-weight: 700; text-align: left; } .vp-where:hover { background: rgba(35,165,90,.18); } .vp-where .ic { width: 15px; height: 15px; flex-shrink: 0; } .vp-where span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .vp-where em { margin-left: auto; font-style: normal; font-size: 11.5px; opacity: .85; flex-shrink: 0; }
   #voicebar .btns { display: flex; gap: 6px; }
@@ -8554,7 +8556,7 @@ function showSettings(tab) {
     ses: () => `<div class="st-page"><h3>Ses ve görüntü</h3><div class="st-field"><label>Ses cihazları</label><div class="devbox" id="st-dev"></div><button class="btns2" id="st-mic" style="margin-top:10px">${ic('mic')} Mikrofonu test et</button></div><div class="st-field"><label>Gürültü engelleme (mikrofon)</label>
         ${[['gt', 'Yapay zekâ (önerilen)', 'Alkış, klavye, köpek, fan, kapı gibi sesleri bastırır, sadece konuşman gider. Discord\'daki Krisp gibi.'], ['rnn', 'Hafif', 'Sadece fan ve uğultu gibi sabit gürültüleri azaltır. Eski bilgisayarlar için.'], ['std', 'Standart', 'Tarayıcının kendi hafif gürültü azaltması.'], ['off', 'Kapalı', 'Mikrofon sesi olduğu gibi gider (stüdyo mikrofonu için).']]
           .map(([k, t, d]) => `<label class="chk"><input type="radio" name="ns" value="${k}" ${nsMode() === k ? 'checked' : ''}><span>${t}<small>${d}</small></span></label>`).join('')}</div><div class="st-field"><label>Bas-konuş</label><label class="switch">Bas-konuş (sesli odada tuşa basılı tutunca konuşursun)<input type="checkbox" id="p-ptt" ${store.get('kanka-ptt') === 'on' ? 'checked' : ''}></label>
-      <div class="st-row" style="display:flex;align-items:center;gap:10px;margin-top:6px"><span>Bas-konuş tuşu</span><button class="btns2" id="p-pttkey">${esc(pttKeyName())}</button><small class="muted">${window.kankaDesktop ? 'Uygulama arka plandayken (oyunda) da çalışır' : 'Tarayıcıda sadece Kanka sekmesi açıkken çalışır'}</small></div></div><div class="st-field"><label>Zil sesi</label><div class="seg" id="st-zil">${Object.entries(ZIL).map(([k, z]) => `<button data-zil="${k}" class="${zil() === z ? 'on' : ''}">${z.ad}</button>`).join('')}</div><p class="hint" style="margin-top:6px">Seçince çalar. Gelen aramada bu melodi çalar, ararken karşı taraf açana kadar da buna uygun bekleme sesi duyarsın.</p><button class="btns2" id="st-zilout" style="margin-top:4px">${ic('phoneCall')} Bekleme sesini dinle</button></div><div class="st-field"><label>Sesli oda giriş/çıkış sesi</label><div class="seg" id="st-giris">${Object.entries(GIRIS).map(([k, z]) => `<button data-giris="${k}" class="${giris() === z ? 'on' : ''}">${z.ad}</button>`).join('')}</div><p class="hint" style="margin-top:6px">Seçince çalar. Bulunduğun sesli odaya biri girince ya da çıkınca bu ses çalar. Herkesin duyacağı kendi giriş sesini Ses panelinde bir sese sağ tıklayıp "Giriş sesim olsun" ile seçebilirsin.</p></div></div>`,
+      <div class="st-row" style="display:flex;align-items:center;gap:10px;margin-top:6px"><span>Bas-konuş tuşu</span><button class="btns2" id="p-pttkey">${esc(pttKeyName())}</button><small class="muted">${window.kankaDesktop ? 'Uygulama arka plandayken (oyunda) da çalışır' : 'Tarayıcıda sadece Kanka sekmesi açıkken çalışır'}</small></div></div><div class="st-field"><label>Kısayollar</label><div id="st-ks"></div></div><div class="st-field"><label>Zil sesi</label><div class="seg" id="st-zil">${Object.entries(ZIL).map(([k, z]) => `<button data-zil="${k}" class="${zil() === z ? 'on' : ''}">${z.ad}</button>`).join('')}</div><p class="hint" style="margin-top:6px">Seçince çalar. Gelen aramada bu melodi çalar, ararken karşı taraf açana kadar da buna uygun bekleme sesi duyarsın.</p><button class="btns2" id="st-zilout" style="margin-top:4px">${ic('phoneCall')} Bekleme sesini dinle</button></div><div class="st-field"><label>Sesli oda giriş/çıkış sesi</label><div class="seg" id="st-giris">${Object.entries(GIRIS).map(([k, z]) => `<button data-giris="${k}" class="${giris() === z ? 'on' : ''}">${z.ad}</button>`).join('')}</div><p class="hint" style="margin-top:6px">Seçince çalar. Bulunduğun sesli odaya biri girince ya da çıkınca bu ses çalar. Herkesin duyacağı kendi giriş sesini Ses panelinde bir sese sağ tıklayıp "Giriş sesim olsun" ile seçebilirsin.</p></div></div>`,
     notif: () => `<div class="st-page"><h3>Bildirimler ve uygulama</h3><p class="hint">Mikrofon, hoparlör, gürültü engelleme ve bas-konuş ayarları <b>Ses ve görüntü</b> sekmesinde.</p><div class="st-field"><label>Başlangıç rehberi</label><button class="btns2" id="st-onb">${ic('sprout')} Rehberi baştan göster</button></div>${window.kankaDesktop ? `<div class="st-field"><label>Uygulama</label>
         <label class="switch">Bilgisayar açılınca Kanka Chat'i başlat<input type="checkbox" id="as-on"></label>
         <label class="switch">Açılışta simge durumunda başlasın (saatin yanında)<input type="checkbox" id="as-hid"></label>
@@ -8805,7 +8807,7 @@ function showSettings(tab) {
         setTimeout(() => { document.addEventListener('keydown', kd, true); document.addEventListener('mousedown', md, true); }, 0);
       };
     }
-    if (t === 'ses') { devPanel($('#st-dev'), ['in', 'out']);
+    if (t === 'ses') { devPanel($('#st-dev'), ['in', 'out']); if ($('#st-ks')) ksPanel($('#st-ks'));
       $('#st-zil')?.querySelectorAll('[data-zil]').forEach(b => b.onclick = () => { store.set('kanka-zil', b.dataset.zil === 'kanka' ? null : b.dataset.zil); $('#st-zil').querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b)); if (!soundOn()) return toast('Bildirim sesleri kapalı (Görünüm › Bildirim sesleri)'); playSound('ring'); });
       $('#st-giris')?.querySelectorAll('[data-giris]').forEach(b => b.onclick = () => { store.set('kanka-giris', b.dataset.giris === 'kanka' ? null : b.dataset.giris); $('#st-giris').querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b)); if (!soundOn()) return toast('Bildirim sesleri kapalı (Görünüm › Bildirim sesleri)'); playSound('vIn'); setTimeout(() => playSound('vOut'), 900); });
       if ($('#st-zilout')) $('#st-zilout').onclick = () => { if (!soundOn()) return toast('Bildirim sesleri kapalı (Görünüm › Bildirim sesleri)'); playSound('callOut'); }; $('#st-mic').onclick = () => micTest(null, () => showSettings('ses')); }
@@ -20518,10 +20520,40 @@ function goVoiceRoom(sid, chId) { // sesli odaya git: zaten oradaysan oda görü
 }
 $('#vname').onclick = () => { if (!myVoice) return; if (myVoice.startsWith('call:')) return openChat(myVoice.slice(5)); const f = vch(); if (f) goVoiceRoom(f.s.id, f.c.id); };
 $('#vname').title = 'Odaya git';
-document.addEventListener('keydown', e => { // Discord gibi: Ctrl+Shift+M mikrofon, Ctrl+Shift+D kulaklık
-  if (!(e.ctrlKey || e.metaKey) || !e.shiftKey || e.altKey || !S.me) return;
-  if (e.code === 'KeyM') { e.preventDefault(); $('#mute').click(); } else if (e.code === 'KeyD') { e.preventDefault(); toggleDeaf(); }
-});
+// ---- Tuş atamaları (Ayarlar › Ses ve görüntü › Kısayollar): kullanıcı istediği tuşu atar ----
+const KS_DEF = { mute: 'Ctrl+Shift+KeyM', deaf: 'Ctrl+Shift+KeyD', leave: '', go: '' };
+const KS_AD = { mute: 'Mikrofonu aç / kapat', deaf: 'Kulaklığı aç / kapat', leave: 'Sesli odadan ayrıl', go: 'Bulunduğun sesli odaya git' };
+const ksAll = () => { let o = {}; try { o = JSON.parse(store.get('kanka-kisayol') || '{}') || {}; } catch {} return { ...KS_DEF, ...o }; };
+const ksSet = (k, v) => { const o = ksAll(); o[k] = v; const d = {}; for (const x in o) if (o[x] !== KS_DEF[x]) d[x] = o[x]; store.set('kanka-kisayol', Object.keys(d).length ? JSON.stringify(d) : null); };
+const ksOf = e => [e.ctrlKey && 'Ctrl', e.altKey && 'Alt', e.shiftKey && 'Shift', e.metaKey && 'Meta', e.code].filter(Boolean).join('+');
+const ksName = c => c ? c.split('+').map(p => /^(Ctrl|Alt|Shift|Meta)$/.test(p) ? (p === 'Meta' ? '⌘' : p) : pttKeyName(p)).join(' + ') : 'Atanmadı';
+const KS_MOD = /^(Control|Shift|Alt|Meta|OS)(Left|Right)?$/;
+let ksPicking = false;
+document.addEventListener('keydown', e => {
+  if (ksPicking || !S.me || e.repeat || KS_MOD.test(e.code)) return;
+  const c = ksOf(e), all = ksAll(), k = Object.keys(all).find(x => all[x] && all[x] === c); if (!k) return;
+  if (!/^(Ctrl|Alt|Meta)\+/.test(c) && typingTarget(e) && pttTyping(e.code)) return; // tek harf atandıysa yazarken çalışmasın
+  e.preventDefault(); e.stopPropagation();
+  if (k === 'mute') $('#mute').click(); else if (k === 'deaf') toggleDeaf(); else if (k === 'leave') { if (myVoice) leaveVoice(false); } else if (k === 'go') $('#vname').click();
+}, true);
+function ksPanel(box) { // ayarlar sayfasındaki tuş atama listesi
+  const draw = () => { const all = ksAll(); box.innerHTML = Object.keys(KS_AD).map(k => `<div class="ks-row"><span>${KS_AD[k]}</span><button class="btns2 ks-key ${all[k] ? '' : 'bos'}" data-ks="${k}">${esc(ksName(all[k]))}</button>${all[k] ? `<button class="ibtn ks-x" data-ksx="${k}" title="Kaldır" aria-label="Kaldır">${ic('x')}</button>` : '<span class="ks-x"></span>'}</div>`).join('') + `<p class="hint" style="margin-top:6px">Değiştirmek için tuşa tıkla, sonra istediğin tuşa ya da Ctrl/Alt/Shift'li bir birleşime bas. Esc vazgeçer. <button class="linkbtn" id="ks-reset">Varsayılana dön</button></p>`; };
+  draw();
+  box.onclick = e => {
+    const x = e.target.closest('[data-ksx]'); if (x) { ksSet(x.dataset.ksx, ''); return draw(); }
+    if (e.target.closest('#ks-reset')) { store.set('kanka-kisayol', null); toast('Kısayollar varsayılana döndü'); return draw(); }
+    const b = e.target.closest('[data-ks]'); if (!b || ksPicking) return;
+    b.textContent = 'Bir tuşa bas…'; b.classList.add('bekle'); ksPicking = true;
+    const kd = ev => { if (KS_MOD.test(ev.code)) return; ev.preventDefault(); ev.stopPropagation(); document.removeEventListener('keydown', kd, true); ksPicking = false;
+      if (ev.code !== 'Escape') { const c = ksOf(ev), all = ksAll(), dup = Object.keys(all).find(k => k !== b.dataset.ks && all[k] === c);
+        if (!/^(Ctrl|Alt|Meta)\+/.test(c) && /^Key[A-Z]$|^Digit/.test(ev.code)) toast('Bilgi: tek harf ya da rakam yazı yazarken çalışmaz, Ctrl/Alt ile birlikte atarsan her yerde çalışır');
+        if (c === pttKey() && store.get('kanka-ptt') === 'on') toast('Bu tuş bas-konuş tuşu da, ikisi birden çalışır');
+        if (dup) { ksSet(dup, ''); toast(`${KS_AD[dup]} kısayolundan kaldırıldı`); }
+        ksSet(b.dataset.ks, c); }
+      draw(); };
+    setTimeout(() => document.addEventListener('keydown', kd, true), 0);
+  };
+}
 function setVView(on) {
   on = !!on && !!myVoice;
   document.body.classList.toggle('vview', on);
