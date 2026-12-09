@@ -365,6 +365,8 @@
   #voicebar { display: none; margin-bottom: 10px; padding-bottom: 10px; border-bottom: 1px solid var(--line); }
   #voicebar .vt { font-size: 13px; font-weight: 800; color: var(--green); }
   #voicebar .vc { font-size: 12px; color: var(--muted); margin-bottom: 8px; }
+  #vname { cursor: pointer; width: fit-content; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; border-radius: 4px; } #vname:hover { color: var(--ink); text-decoration: underline; } /* tıklayınca bulunduğun sesli odaya gider */
+  .vp-where { display: flex; align-items: center; gap: 7px; width: 100%; margin: 10px 0 2px; padding: 8px 10px; border-radius: 10px; background: rgba(35,165,90,.1); color: var(--green); font-size: 12.5px; font-weight: 700; text-align: left; } .vp-where:hover { background: rgba(35,165,90,.18); } .vp-where .ic { width: 15px; height: 15px; flex-shrink: 0; } .vp-where span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .vp-where em { margin-left: auto; font-style: normal; font-size: 11.5px; opacity: .85; flex-shrink: 0; }
   #voicebar .btns { display: flex; gap: 6px; }
   #voicebar .btns button { flex: 1 1 0; min-width: 0; padding: 7px 0; border-radius: 10px; background: var(--hover); font-weight: 800; font-size: 13px; }
   #voicebar .btns .leave { background: #4a2020; color: #ffb3b3; }
@@ -16322,6 +16324,7 @@ function voicePop(n, anchor, chId) {
   if (u.sp) p.classList.add('is-spark');
   const hasB = !!badgeChips(u, 22) || !!u.sp, act = !inVc && actCards(u), dshort = t => new Date(t).toLocaleDateString('tr-TR', { day: 'numeric', month: 'short', year: 'numeric' });
   const stTxt = online ? stLabel(n) : 'Çevrimdışı';
+  const vWhere = inVc ? null : (() => { for (const sv of S.servers) for (const c of sv.channels) if (voiceLike(c.type) && (S.voice?.[c.id] || []).includes(n)) return { s: sv, c }; return null; })();
   p.innerHTML = `<div class="vp-banner" style="${banStyle(n, u)}"><button class="vp-ico" id="vp-prof" title="Tam profili aç" aria-label="Tam profili aç">${ic('expand')}</button></div>
     <div class="vp-head"><button class="vp-avw ${speaking.has(n) ? 'vp-spk' : ''}" id="vp-avb" aria-label="Tam profili aç">${pAv(n, u, 88)}<span class="vp-avh">${ic('user')}Profili<br>görüntüle</span></button>
       ${u.status ? `<div class="vp-bub" title="${esc(u.status)}"><span>${esc(u.status)}</span></div>` : ''}</div>
@@ -16330,6 +16333,7 @@ function voicePop(n, anchor, chId) {
       <div class="vp-un"><span>@${esc(n)}</span>${u.pronouns ? `<i>•</i><span>${esc(u.pronouns)}</span>` : ''}<i>•</i><span class="vp-st"><b style="background:${dotColor(n)}"></b>${esc(stTxt)}</span>${badge(roleOf(srv, n))}</div>
       ${hasB ? `<div class="vp-badges">${badgesHTML(u, 'sm')}</div>` : ''}
       ${tags ? `<div class="vp-tags">${tags}</div>` : ''}
+      ${vWhere ? `<button class="vp-where" id="vp-where">${ic('volume')}<span>Seste · ${esc(vWhere.s.name)} › ${esc(vWhere.c.name)}</span><em>${myVoice === vWhere.c.id ? 'Odaya git' : 'Katıl'}</em></button>` : ''}
       ${act ? `<div class="vp-sec vp-now">${act.replace('<div class="pc-sec">', '<div>')}</div>` : ''}
       ${me ? '' : '<button class="vp-mut" id="vp-mut"></button>'}
       ${!inVc && u.bio ? `<div class="vp-sec"><h5>Hakkımda</h5><div class="vp-bio">${bioFmt(u.bio)}</div></div>` : ''}
@@ -16360,6 +16364,7 @@ function voicePop(n, anchor, chId) {
   $('#vp-nm').onclick = $('#vp-avb').onclick = () => { closeVPop(); showProfile(n); };
   if ($('#vp-dm')) $('#vp-dm').onclick = () => { closeVPop(); openDM(n); };
   if ($('#vp-edit')) $('#vp-edit').onclick = () => { closeVPop(); showSettings('profile'); };
+  if ($('#vp-where')) $('#vp-where').onclick = () => { closeVPop(); goVoiceRoom(vWhere.s.id, vWhere.c.id); };
   if ($('#vp-q')) {
     const send = () => { const text = $('#vp-q').value.trim(); if (!text) return $('#vp-q').focus();
       $('#vp-send').disabled = true;
@@ -20504,6 +20509,19 @@ function openVoiceChat() {
   if (S.server?.id !== sv.id) selectServer(sv.id);
   setTimeout(() => { selectChannel(myVoice); $('#input')?.focus(); }, S.server?.id === sv.id ? 0 : 200);
 }
+function goVoiceRoom(sid, chId) { // sesli odaya git: zaten oradaysan oda görünümünü aç, değilsen sunucuya geç ve katıl
+  const s = S.servers.find(x => x.id === sid), c = s?.channels.find(x => x.id === chId); if (!c) return;
+  if (S.view !== 'server' || S.server?.id !== sid) selectServer(sid);
+  if (myVoice === chId) return setTimeout(() => setVView(true), 60);
+  if (c.canConnect === false) return toast('Bu sesli odaya bağlanma iznin yok');
+  joinVoice(chId);
+}
+$('#vname').onclick = () => { if (!myVoice) return; if (myVoice.startsWith('call:')) return openChat(myVoice.slice(5)); const f = vch(); if (f) goVoiceRoom(f.s.id, f.c.id); };
+$('#vname').title = 'Odaya git';
+document.addEventListener('keydown', e => { // Discord gibi: Ctrl+Shift+M mikrofon, Ctrl+Shift+D kulaklık
+  if (!(e.ctrlKey || e.metaKey) || !e.shiftKey || e.altKey || !S.me) return;
+  if (e.code === 'KeyM') { e.preventDefault(); $('#mute').click(); } else if (e.code === 'KeyD') { e.preventDefault(); toggleDeaf(); }
+});
 function setVView(on) {
   on = !!on && !!myVoice;
   document.body.classList.toggle('vview', on);
