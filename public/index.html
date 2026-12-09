@@ -348,6 +348,12 @@
   #unreadbar span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   #unreadbar button { padding: 5px 10px; border-radius: 8px; background: rgba(26,15,10,.14); color: #1a0f0a; font-weight: 900; font-size: 12.5px; }
   .vusers { margin: 0 10px 4px 52px; }
+  .umenu .ctx-chk { justify-content: space-between; } .umenu .ctx-chk:hover .box2 { border-color: currentColor; } .umenu .ctx-chk:hover .box2.on { border-color: #fff; }
+  body.v-noav .vusers .vuser > .av { display: none; }
+  body.v-nosure .vroom .vtm { display: none; }
+  body.v-nolist .vusers { display: flex !important; flex-wrap: wrap; gap: 4px; }
+  body.v-nolist .vusers .vuser { padding: 2px 0; } body.v-nolist .vusers .vuser > .av { display: flex !important; width: 26px; height: 26px; }
+  body.v-nolist .vusers .vuser > :not(.av) { display: none !important; } body.v-nolist .vusers .vuser { background: none !important; }
   .vuser { display: flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 700; color: var(--muted); padding: 3px 0; }
   .vuser .av { width: 22px; height: 22px; font-size: 10px; border-width: 2px; }
 
@@ -23064,11 +23070,12 @@ function ctxMenu(x, y, items, title) {
   const m = document.createElement('div'); m.className = 'umenu ctxm'; m.setAttribute('role', 'menu');
   const draw = (list, back) => {
     m.innerHTML = (back ? `<button data-back class="ctx-back">${ic('chevron')}<span>Geri</span></button><hr>` : title ? `<div class="ctx-title">${title}</div>` : '') +
-      list.map((it, i) => it === '-' ? '<hr>' : `<button data-i="${i}" class="${it.danger ? 'danger' : ''} ${it.on ? 'on' : ''}">${ic(it.icon || 'chevron')}<span>${it.t}${it.sub2 ? `<small>${it.sub2}</small>` : ''}</span>${it.sub ? `<i class="ctx-arr">${ic('chevron')}</i>` : it.on ? '<i class="ctx-ok">✓</i>' : ''}</button>`).join('');
+      list.map((it, i) => it === '-' ? '<hr>' : it.chk ? `<button data-i="${i}" class="ctx-chk"><span>${it.t}</span><span class="box2 ${it.on ? 'on' : ''}"></span></button>` : `<button data-i="${i}" class="${it.danger ? 'danger' : ''} ${it.on ? 'on' : ''}">${ic(it.icon || 'chevron')}<span>${it.t}${it.sub2 ? `<small>${it.sub2}</small>` : ''}</span>${it.sub ? `<i class="ctx-arr">${ic('chevron')}</i>` : it.on ? '<i class="ctx-ok">✓</i>' : ''}</button>`).join('');
     m.onclick = e => {
       if (e.target.closest('[data-back]')) return draw(items);
       const b = e.target.closest('[data-i]'); if (!b) return; const it = list[+b.dataset.i];
       if (it.sub) { e.stopPropagation(); return draw(it.sub, true); }
+      if (it.chk) { e.stopPropagation(); it.on = !it.on; b.querySelector('.box2')?.classList.toggle('on', it.on); return it.act(it.on); } // tikli seçenek: menü açık kalır
       closeUMenu(); it.act();
     };
     const W = innerWidth, H = innerHeight, w = m.offsetWidth, h = m.offsetHeight;
@@ -23257,9 +23264,16 @@ let railDragged = false, railTouchAt = 0;
     if (touch) holdT = setTimeout(start, 420);
   });
 })();
+// Sesli oda görünüm seçenekleri (sağ tık, Discord gibi): bu cihazda saklanır
+const VOPT = [['av', 'Arama avatarlarını göster'], ['list', 'Odadakileri liste olarak göster'], ['sure', 'Oda süresini göster']];
+const vOpt = k => store.get('kanka-vopt-' + k) !== '0';
+function vOptApply() { for (const [k] of VOPT) document.body.classList.toggle('v-no' + k, !vOpt(k)); }
+function vOptSet(k, on) { store.set('kanka-vopt-' + k, on ? null : '0'); vOptApply(); }
+vOptApply();
 function chMenu(s, c, x, y, lite) {
   const nm = notifMode(c.id), nb = (v, t) => ({ t, on: nm === v, icon: 'bell', act: () => { setChNotif(c.id, v); renderSide(); renderRail(); toast(`#${esc(c.name)}: ${t}`); } });
   const items = [];
+  if (voiceLike(c.type)) items.push(...VOPT.map(([k, t]) => ({ t, chk: true, on: vOpt(k), act: on => vOptSet(k, on) })), '-');
   if (!lite) items.push({ t: 'Odayı düzenle', icon: 'gear', act: () => showChSettings(s, 'ch', c.id, 'general') }, { t: 'İzinleri düzenle', icon: 'shield', act: () => showChSettings(s, 'ch', c.id, 'perms') }, { t: 'Odayı çoğalt', icon: 'copy', act: () => socket.emit('chDuplicate', { serverId: s.id, channelId: c.id }, r => r?.error ? toast(r.error) : toast('Oda çoğaltıldı')) }, '-');
   if (!voiceLike(c.type)) {
     if (nm === 'none') items.push({ t: 'Odanın sesini aç', icon: 'bell', act: () => { setChNotif(c.id, 'mentions'); renderSide(); renderRail(); toast(`#${esc(c.name)} artık sessizde değil`); } });
