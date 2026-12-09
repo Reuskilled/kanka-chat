@@ -7280,6 +7280,63 @@ html.native input, html.native textarea, html.native [contenteditable], html.nat
     #emojipanel .ep-tabs { width: 46px; flex-basis: 46px; padding: 6px 4px; }
     .ep-foot { display: flex !important; height: 40px; flex-basis: 40px; padding: 0 10px; }
   }
+
+  /* ================= GIF PANELİ 2.0 (Görsel Kategori Kartları + Obsidian Masonry) ================= */
+  #gifpanel .gp-bar { display: flex; align-items: center; gap: 8px; padding: 6px 12px 10px; border-bottom: 1px solid rgba(255,255,255,.07); flex: 0 0 auto; }
+  body.light #gifpanel .gp-bar { border-bottom-color: var(--line); }
+  #gifpanel .gp-back { width: 36px; height: 36px; flex: 0 0 36px; border-radius: 10px; background: rgba(255,255,255,.06); border: 1px solid rgba(255,255,255,.1); color: var(--ink); display: grid; place-items: center; transition: background .13s, border-color .13s, transform .12s; }
+  #gifpanel .gp-back[hidden] { display: none !important; }
+  #gifpanel .gp-back:hover { background: rgba(255,255,255,.12); border-color: rgba(255,255,255,.22); transform: translateX(-1px); }
+  body.light #gifpanel .gp-back { background: var(--bg); border-color: var(--line); }
+  #gifpanel .gp-back .ic { width: 17px; height: 17px; }
+  #gifpanel .gp-search { margin: 0; flex: 1; min-width: 0; height: 36px; padding: 0 8px 0 11px; border-radius: 10px; background: #0c0d11; border: 1.5px solid rgba(255,255,255,.09); gap: 8px; transition: border-color .14s, box-shadow .14s; }
+  body.light #gifpanel .gp-search { background: var(--bg); border-color: var(--line); }
+  #gifpanel .gp-search:focus-within { border-color: var(--accent); box-shadow: 0 0 0 3px rgba(212,255,0,.12); }
+  #gifpanel .gp-sic { width: 15px; height: 15px; color: var(--muted); flex: 0 0 auto; }
+  #gifpanel .gp-search input { font-size: 13.5px; font-weight: 600; }
+  #gifpanel .gp-clr { width: 24px; height: 24px; flex: 0 0 24px; border-radius: 7px; display: grid; place-items: center; color: var(--muted); transition: background .12s, color .12s; }
+  #gifpanel .gp-clr[hidden] { display: none !important; }
+  #gifpanel .gp-clr:hover { background: rgba(255,255,255,.1); color: var(--ink); }
+  #gifpanel .gp-clr .ic { width: 13px; height: 13px; }
+
+  /* Görsel kategori ana ekranı (2 sütunlu kart ızgarası) */
+  #gifpanel .gp-grid { padding: 10px 12px 12px; gap: 8px; }
+  #gifpanel .gp-grid.is-home { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; align-content: start; padding: 12px 12px 14px; }
+  #gifpanel .gp-card { position: relative; height: 110px; width: 100%; border-radius: 12px; overflow: hidden; border: 1px solid rgba(255,255,255,.09); background: var(--gp-bg, linear-gradient(135deg, #1d1f2b, #12131b)); display: flex; align-items: center; justify-content: center; text-align: center; padding: 0 12px; cursor: pointer; transition: transform .15s var(--ease-out), border-color .15s, box-shadow .15s; }
+  #gifpanel .gp-card img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0; transition: opacity .26s ease, transform .3s var(--ease-out); pointer-events: none; }
+  #gifpanel .gp-card img.ok { opacity: 1; }
+  #gifpanel .gp-card::after { content: ''; position: absolute; inset: 0; background: linear-gradient(180deg, rgba(10,11,16,.38), rgba(10,11,16,.6)); transition: background .16s; pointer-events: none; }
+  #gifpanel .gp-card:hover, #gifpanel .gp-card:focus-visible { outline: none; border-color: rgba(212,255,0,.78); box-shadow: 0 8px 20px rgba(0,0,0,.44), 0 0 0 1px rgba(212,255,0,.35); transform: translateY(-1px); }
+  #gifpanel .gp-card:hover img { transform: scale(1.07); }
+  #gifpanel .gp-card:hover::after { background: linear-gradient(180deg, rgba(10,11,16,.24), rgba(10,11,16,.44)); }
+  #gifpanel .gp-card-fav { --gp-bg: linear-gradient(135deg, #5261f0, #3a46c4); border-color: rgba(124,138,255,.35); }
+  #gifpanel .gp-card-fav::after { background: linear-gradient(135deg, rgba(88,101,242,.74), rgba(65,78,220,.62)); }
+  #gifpanel .gp-card-fav:hover::after { background: linear-gradient(135deg, rgba(88,101,242,.58), rgba(65,78,220,.46)); }
+  #gifpanel .gp-card-trend { --gp-bg: linear-gradient(135deg, #212c16, #141912); }
+  #gifpanel .gp-card-lbl { position: relative; z-index: 2; display: inline-flex; align-items: center; justify-content: center; gap: 7px; font-size: 14.5px; font-weight: 800; color: #fff; text-shadow: 0 2px 10px rgba(0,0,0,.8); letter-spacing: -.01em; line-height: 1.2; pointer-events: none; }
+  #gifpanel .gp-card-lbl .gp-tic { width: 21px; height: 21px; border-radius: 6px; background: #fff; color: #121319; display: grid; place-items: center; box-shadow: 0 2px 8px rgba(0,0,0,.38); flex: 0 0 auto; }
+  #gifpanel .gp-card-lbl .gp-tic svg { width: 14px; height: 14px; stroke: currentColor; stroke-width: 2.6; fill: none; stroke-linecap: round; stroke-linejoin: round; }
+  #gifpanel .gp-card-lbl .gp-fic { width: 16px; height: 16px; color: #ffe066; filter: drop-shadow(0 2px 6px rgba(0,0,0,.45)); flex: 0 0 auto; }
+  #gifpanel .gp-card-cnt { position: absolute; top: 8px; right: 8px; z-index: 2; min-width: 22px; height: 20px; padding: 0 6px; border-radius: 99px; background: rgba(0,0,0,.45); backdrop-filter: blur(6px); border: 1px solid rgba(255,255,255,.18); color: #fff; font-size: 11px; font-weight: 800; display: inline-flex; align-items: center; justify-content: center; pointer-events: none; }
+
+  /* Sonuç ızgarası (Masonry) */
+  #gifpanel .gp-col { gap: 8px; }
+  #gifpanel .gp-grid:not(.is-home) button[data-g] { border-radius: 10px; background: #1a1c25; border: 1px solid rgba(255,255,255,.06); transition: transform .13s var(--ease-out), border-color .13s, box-shadow .13s; }
+  #gifpanel .gp-grid:not(.is-home) button[data-g]:hover, #gifpanel .gp-grid:not(.is-home) button[data-g]:focus-visible { outline: none; border-color: var(--accent); box-shadow: 0 0 0 1px rgba(212,255,0,.55), 0 6px 16px rgba(0,0,0,.4); transform: translateY(-1px); }
+  #gifpanel .gp-st { width: 28px; height: 28px; border-radius: 8px; background: rgba(14,15,21,.76); backdrop-filter: blur(6px); border: 1px solid rgba(255,255,255,.15); }
+  #gifpanel .gp-st:hover { background: rgba(14,15,21,.95); }
+  #gifpanel .gp-grid .gp-sk { border-radius: 10px; background: rgba(255,255,255,.05); border: 1px solid rgba(255,255,255,.04); }
+  #gifpanel .gp-msg { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; padding: 48px 18px; }
+
+  /* Alt şerit */
+  #gifpanel .gp-foot { height: 34px; flex: 0 0 34px; padding: 0 14px; background: #0f1015; border-top: 1px solid rgba(255,255,255,.075); display: flex; align-items: center; justify-content: space-between; font-size: 11.5px; font-weight: 700; color: var(--muted); text-align: left; letter-spacing: .01em; }
+  body.light #gifpanel .gp-foot { background: var(--panel); border-top-color: var(--line); }
+  #gifpanel .gp-foot-r { font-size: 11px; font-weight: 700; opacity: .7; }
+
+  @media (max-width: 760px), (pointer: coarse) and (max-height: 520px), (pointer: coarse) and (max-width: 900px) {
+    #gifpanel .gp-card { height: 96px; }
+    #gifpanel .gp-card-lbl { font-size: 13.5px; }
+  }
 </style>
 </head>
 <body>
@@ -7339,7 +7396,7 @@ html.native input, html.native textarea, html.native [contenteditable], html.nat
       <button type="button" id="emo-btn" title="Emoji" aria-label="Emoji seç"><svg class="ic " viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M8.5 14.5s1.3 1.8 3.5 1.8 3.5-1.8 3.5-1.8M9 9.5h.01M15 9.5h.01"/></svg></button>
       <button type="button" id="mic-btn" title="Sesli mesaj" aria-label="Sesli mesaj kaydet"><svg class="ic " viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button>
       <div id="emojipanel"><div class="ep-top" id="ep-top"><button type="button" class="ep-mtab" id="ep-sw-gif">GIF'ler</button><button type="button" class="ep-mtab on">Emoji</button></div><div class="ep-search"><svg class="ic ep-sic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg><input id="ep-q" type="text" inputmode="search" placeholder="Mükemmel emojiyi bul" autocomplete="off" spellcheck="false" aria-label="Emoji ara"><div class="ep-tone-wrap" id="ep-tone-wrap"><button type="button" class="ep-tone-btn" id="ep-tone-btn" title="Ten rengi seç" aria-label="Ten rengi seç">👏</button><div class="ep-tone-pop" id="ep-tone-pop" hidden></div></div></div><div class="ep-body"><nav class="ep-tabs" id="ep-tabs" aria-label="Emoji kategorileri"></nav><div class="ep-grid" id="ep-grid"></div></div><div class="ep-foot" id="ep-prev"></div></div>
-      <div id="gifpanel" role="dialog" aria-label="GIF seç"><div class="ep-top" id="gp-top"><button type="button" class="ep-mtab on">GIF'ler</button><button type="button" class="ep-mtab" id="gp-sw-emo">Emoji</button></div><div class="gp-search"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg><input id="gp-q" type="text" inputmode="search" placeholder="GIF ara" autocomplete="off" spellcheck="false" aria-label="GIF ara"></div><div class="gp-chips" id="gp-chips"></div><div class="gp-grid" id="gp-grid"></div><div class="gp-foot" id="gp-foot"></div></div>
+      <div id="gifpanel" role="dialog" aria-label="GIF seç"><div class="ep-top" id="gp-top"><button type="button" class="ep-mtab on">GIF'ler</button><button type="button" class="ep-mtab" id="gp-sw-emo">Emoji</button></div><div class="gp-bar" id="gp-bar"><button type="button" class="gp-back" id="gp-back" title="Kategorilere dön" aria-label="Kategorilere dön" hidden><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg></button><div class="gp-search"><svg class="ic gp-sic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg><input id="gp-q" type="text" inputmode="search" placeholder="GIF ara..." autocomplete="off" spellcheck="false" aria-label="GIF ara"><button type="button" class="gp-clr" id="gp-clr" title="Temizle" aria-label="Aramayı temizle" hidden><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg></button></div></div><div class="gp-grid" id="gp-grid"></div><div class="gp-foot" id="gp-foot"></div></div>
       <div id="einfo" role="dialog" aria-live="polite"></div>
       <button id="send" type="submit" title="Gönder" aria-label="Gönder"><svg class="ic " viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12 20 4l-5 16-3-7z"/><path d="m12 13 8-9"/></svg></button>
     </form>
@@ -21091,72 +21148,239 @@ function gifFavToggle(g, done) {
   });
 }
 function gifFavRefresh() {
-  if (gp.fav && $('#gifpanel')?.classList.contains('on')) gifRenderFav();
-  else $('#gp-grid')?.querySelectorAll('button[data-g]').forEach(b => { const it = gp.items[+b.dataset.g]; const st = b.querySelector('.gp-st'); if (it && st) { const on = isGifFav(it.url); st.classList.toggle('on', on); st.innerHTML = STAR_SVG(on); } });
-  const fb = $('#gp-chips [data-fav]'); if (fb) fb.querySelector('em').textContent = (S.gifFav || []).length || '';
+  const on = $('#gifpanel')?.classList.contains('on');
+  if (on && gp.mode === 'fav') gifRenderFav($('#gp-q')?.value.trim() || '');
+  else if (on && gp.mode === 'home') {
+    const fc = $('#gp-grid [data-gcard="fav"]');
+    if (fc) {
+      const favs = S.gifFav || [], img = fc.querySelector('img'), cnt = fc.querySelector('.gp-card-cnt');
+      const src = favs[0]?.prev || favs[0]?.url || '';
+      if (src) {
+        if (img) { if (img.getAttribute('src') !== src) { img.classList.remove('ok'); img.src = src; } }
+        else fc.insertAdjacentHTML('afterbegin', `<img src="${esc(src)}" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer" onload="this.classList.add('ok')" onerror="this.remove()">`);
+      } else img?.remove();
+      if (favs.length) {
+        if (cnt) cnt.textContent = String(favs.length);
+        else fc.insertAdjacentHTML('beforeend', `<span class="gp-card-cnt">${favs.length}</span>`);
+      } else cnt?.remove();
+    }
+  } else $('#gp-grid')?.querySelectorAll('button[data-g]').forEach(b => { const it = gp.items[+b.dataset.g]; const st = b.querySelector('.gp-st'); if (it && st) { const f = isGifFav(it.url); st.classList.toggle('on', f); st.innerHTML = STAR_SVG(f); } });
 }
 socket.on('gifFavs', d => { S.gifFav = d?.list || []; gifFavRefresh(); });
 function setGifOn(on) { GIF_ON = !!on; const b = $('#gif-btn'); if (b) b.hidden = !GIF_ON; if (!GIF_ON) closeGifPanel(); }
 socket.on('gifOn', setGifOn);
-const GP_TAGS = ['kahkaha', 'tamam', 'üzgün', 'şok', 'alkış', 'dans', 'kedi', 'günaydın', 'iyi geceler', 'teşekkürler', 'facepalm', 'sarıl'];
-const gp = { q: '', page: 1, next: false, busy: false, seq: 0, items: [], fav: false };
+const GP_CATS = [
+  { id: 'selam', label: 'Selam', q: 'hello', bg: 'linear-gradient(135deg,#2a2638,#191a24)' },
+  { id: 'kahkaha', label: 'Kahkaha', q: 'lol', bg: 'linear-gradient(135deg,#33251e,#1a171c)' },
+  { id: 'ask', label: 'Aşk', q: 'love', bg: 'linear-gradient(135deg,#381d2c,#1c1622)' },
+  { id: 'dogum', label: 'İyi ki Doğdun', q: 'happy birthday', bg: 'linear-gradient(135deg,#2d243b,#1b1726)' },
+  { id: 'alkis', label: 'Alkış', q: 'applause', bg: 'linear-gradient(135deg,#212f28,#151b1c)' },
+  { id: 'dans', label: 'Dans', q: 'dance', bg: 'linear-gradient(135deg,#1d293b,#141824)' },
+  { id: 'sok', label: 'Şok', q: 'shocked', bg: 'linear-gradient(135deg,#382a1b,#1c1816)' },
+  { id: 'uzgun', label: 'Üzgün', q: 'sad', bg: 'linear-gradient(135deg,#1c2433,#13161f)' },
+  { id: 'kedi', label: 'Kedi', q: 'cat', bg: 'linear-gradient(135deg,#2e2620,#191718)' },
+  { id: 'oyun', label: 'Oyun', q: 'gaming', bg: 'linear-gradient(135deg,#1f2e22,#14191b)' },
+];
+const GP_TREND_SVG = '<span class="gp-tic" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M3 17l6-6 4 4 8-8"/><path d="M15 7h6v6"/></svg></span>';
+const gp = { mode: 'home', q: '', label: '', page: 1, next: false, busy: false, seq: 0, items: [], hs: [0, 0], thumbsBusy: false };
+const gpResCache = new Map();
+let gpThumbs = (() => {
+  try {
+    const o = JSON.parse(store.get('kanka-gthumbs-v1') || 'null');
+    if (o && Date.now() - o.at < 12 * 3600e3 && o.map) return o.map;
+  } catch {}
+  return {};
+})();
+function gpSaveThumbs() { try { store.set('kanka-gthumbs-v1', JSON.stringify({ at: Date.now(), map: gpThumbs })); } catch {} }
+function gpSetFoot(left, right = 'Tıkla gönder') {
+  const f = $('#gp-foot'); if (f) f.innerHTML = `<span>${esc(left)}</span><span class="gp-foot-r">${esc(right)}</span>`;
+}
+function gpSyncBar() {
+  const qEl = $('#gp-q'), bk = $('#gp-back'), clr = $('#gp-clr');
+  if (bk) bk.hidden = gp.mode === 'home';
+  if (clr) clr.hidden = !(qEl?.value || '').trim();
+  if (qEl) qEl.placeholder = gp.mode === 'fav' ? 'Favorilerde ara...' : gp.mode === 'trend' ? 'Popüler GIF\'lerde veya tümünde ara...' : 'GIF ara...';
+}
+function gpApplyThumb(key, url) {
+  if (!url) return;
+  gpThumbs[key] = url; gpSaveThumbs();
+  const card = $(`#gp-grid [data-gcard="${key}"]`);
+  if (!card) return;
+  let im = card.querySelector('img');
+  if (!im) {
+    card.insertAdjacentHTML('afterbegin', `<img src="${esc(url)}" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer" onload="this.classList.add('ok')" onerror="this.remove()">`);
+  } else if (im.getAttribute('src') !== url) {
+    im.classList.remove('ok'); im.src = url;
+  }
+}
+function gpFillThumbs() {
+  if (gp.thumbsBusy || !GIF_ON) return;
+  const jobs = [];
+  if (!gpThumbs.trend) jobs.push({ key: 'trend', q: '' });
+  for (const c of GP_CATS) if (!gpThumbs[c.id]) jobs.push({ key: c.id, q: c.q });
+  if (!jobs.length) return;
+  gp.thumbsBusy = true;
+  let idx = 0, active = 0;
+  const step = () => {
+    while (active < 2 && idx < jobs.length) {
+      if (!$('#gifpanel')?.classList.contains('on')) { gp.thumbsBusy = false; return; }
+      const job = jobs[idx++]; active++;
+      socket.emit('gifs', { q: job.q, page: 1 }, r => {
+        active--;
+        if (r?.items?.length) {
+          gpResCache.set(job.q, { at: Date.now(), items: r.items, next: !!r.next });
+          const pick = r.items.find(x => x.prev || x.url);
+          if (pick) gpApplyThumb(job.key, pick.prev || pick.url);
+        }
+        if (idx < jobs.length) setTimeout(step, 120);
+        else if (active === 0) gp.thumbsBusy = false;
+      });
+    }
+    if (active === 0) gp.thumbsBusy = false;
+  };
+  step();
+}
+function gifRenderHome() {
+  gp.mode = 'home'; gp.q = ''; gp.label = ''; gp.seq++; gp.busy = false; gp.next = false; gp.items = [];
+  const qEl = $('#gp-q'); if (qEl) qEl.value = '';
+  gpSyncBar();
+  const grid = $('#gp-grid');
+  grid.classList.add('is-home'); grid.scrollTop = 0;
+  const favs = S.gifFav || [], favThumb = favs[0]?.prev || favs[0]?.url || '';
+  const mkImg = u => u ? `<img src="${esc(u)}" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer" onload="this.classList.add('ok')" onerror="this.remove()">` : '';
+  const cards = [
+    `<button type="button" class="gp-card gp-card-fav" data-gcard="fav" aria-label="Favori GIF'ler">${mkImg(favThumb)}<span class="gp-card-lbl"><svg class="gp-fic" viewBox="0 0 24 24" aria-hidden="true" fill="currentColor"><path d="m12 3 2.8 5.7 6.2.9-4.5 4.4 1 6.2L12 17.3 6.5 20.2l1-6.2L3 9.6l6.2-.9z"/></svg>Favoriler</span>${favs.length ? `<span class="gp-card-cnt">${favs.length}</span>` : ''}</button>`,
+    `<button type="button" class="gp-card gp-card-trend" data-gcard="trend" aria-label="Popüler GIF'ler">${mkImg(gpThumbs.trend)}<span class="gp-card-lbl">${GP_TREND_SVG}Popüler GIF'ler</span></button>`,
+    ...GP_CATS.map(c => `<button type="button" class="gp-card" data-gcard="${c.id}" style="--gp-bg:${c.bg}" aria-label="${esc(c.label)} GIF'leri">${mkImg(gpThumbs[c.id])}<span class="gp-card-lbl">${esc(c.label)}</span></button>`)
+  ];
+  grid.innerHTML = cards.join('');
+  gpSetFoot('Kategoriler', `${GP_CATS.length + 2} koleksiyon`);
+  gpFillThumbs();
+}
 function closeGifPanel() { $('#gifpanel')?.classList.remove('on'); $('#gif-btn')?.classList.remove('on'); }
 function openGifPanel() {
   closeEmojiPanel();
   const p = $('#gifpanel'); p.classList.add('on'); $('#gif-btn').classList.add('on');
-  $('#gp-chips').innerHTML = `<button type="button" data-fav class="gp-favc ${gp.fav ? 'on' : ''}" aria-label="Favori GIF'ler">${STAR_SVG(true)}Favoriler<em>${(S.gifFav || []).length || ''}</em></button>` + GP_TAGS.map(t => `<button type="button" data-t="${esc(t)}">${esc(t)}</button>`).join('');
-  if (gp.fav) gifRenderFav();
-  else if (!gp.items.length || gp.q !== $('#gp-q').value.trim()) gifLoad($('#gp-q').value.trim(), true);
+  gifRenderHome();
   if (!matchMedia('(pointer:coarse)').matches) setTimeout(() => $('#gp-q')?.focus(), 30);
 }
 function gifCell(it, i) {
   const ar = it.w && it.h ? `style="aspect-ratio:${it.w}/${it.h}"` : '', on = isGifFav(it.url);
   return `<button type="button" data-g="${i}" ${ar} title="${esc(it.title || 'GIF')}"><img src="${esc(it.prev || it.url)}" alt="${esc(it.title || 'GIF')}" loading="lazy" decoding="async" referrerpolicy="no-referrer"><span class="gp-st ${on ? 'on' : ''}" role="button" tabindex="-1" data-st="${i}" title="${on ? 'Favorilerden çıkar' : 'Favorilere ekle'}" aria-label="${on ? 'Favorilerden çıkar' : 'Favorilere ekle'}">${STAR_SVG(on)}</span></button>`;
 }
-// Favoriler sekmesi: aramaya gerek yok, listeden çizilir
-function gifRenderFav() {
-  gp.fav = true; gp.seq++; gp.items = (S.gifFav || []).slice(); gp.next = false; gp.hs = [0, 0];
-  $('#gp-chips').querySelectorAll('button').forEach(b => b.classList.toggle('on', b.hasAttribute('data-fav')));
+// Favoriler sekmesi: aramaya gerek yok, listeden çizilir (ve canlı filtrelenebilir)
+function gifRenderFav(filter = '') {
+  gp.mode = 'fav'; gp.seq++; gp.busy = false; gp.next = false; gp.hs = [0, 0];
+  const f = String(filter || '').trim().toLocaleLowerCase('tr');
+  const all = (S.gifFav || []).slice();
+  gp.items = f ? all.filter(x => (x.title || '').toLocaleLowerCase('tr').includes(f)) : all;
+  gpSyncBar();
   const grid = $('#gp-grid');
-  if (!gp.items.length) { grid.innerHTML = `<div class="gp-msg">${STAR_SVG(false)}<br>Henüz favori GIF yok.<br><small>Bir GIF'in üstündeki yıldıza bas, burada dursun.</small></div>`; $('#gp-foot').textContent = 'Favori GIF\'ler'; return; }
+  grid.classList.remove('is-home'); grid.scrollTop = 0;
+  if (!all.length) { grid.innerHTML = `<div class="gp-msg">${STAR_SVG(false)}<span>Henüz favori GIF yok.</span><small>Bir GIF'in üstündeki yıldıza bas, burada dursun.</small></div>`; gpSetFoot('Favori GIF\'ler', '0 kayıtlı'); return; }
+  if (!gp.items.length) { grid.innerHTML = `<div class="gp-msg"><span>"${esc(filter)}" ile eşleşen favori yok.</span></div>`; gpSetFoot('Favori GIF\'ler', `0 / ${all.length}`); return; }
   const add = [[], []];
   gp.items.forEach((it, i) => { const k = gp.hs[0] <= gp.hs[1] ? 0 : 1; gp.hs[k] += it.w && it.h ? it.h / it.w : .75; add[k].push(gifCell(it, i)); });
   grid.innerHTML = `<div class="gp-col">${add[0].join('')}</div><div class="gp-col">${add[1].join('')}</div>`;
-  $('#gp-foot').textContent = `Favori GIF'ler · ${gp.items.length}`;
+  gpSetFoot(`Favori GIF'ler · ${gp.items.length}`, '★ ile çıkar');
 }
 const gpSk = () => `<div class="gp-col">${'<button type="button" class="gp-sk" tabindex="-1" disabled></button>'.repeat(4)}</div>`.repeat(2);
-function gifLoad(q, reset) {
+function gpPaintItems(items, reset) {
+  const grid = $('#gp-grid');
+  grid.classList.remove('is-home');
+  const start = reset ? 0 : gp.items.length - items.length;
+  if (reset) grid.innerHTML = gp.items.length ? '<div class="gp-col"></div><div class="gp-col"></div>' : `<div class="gp-msg"><span>"${esc(gp.label || gp.q)}" için GIF bulunamadı</span></div>`;
+  const cols = grid.querySelectorAll('.gp-col'), add = [[], []];
+  if (cols.length === 2) items.forEach((it, i) => { const k = gp.hs[0] <= gp.hs[1] ? 0 : 1; gp.hs[k] += it.w && it.h ? it.h / it.w : .75; add[k].push(gifCell(it, start + i)); });
+  cols.forEach((c, k) => c.insertAdjacentHTML('beforeend', add[k].join('')));
+  gpSetFoot(gp.mode === 'trend' ? 'Popüler GIF\'ler' : (gp.label ? `${gp.label} GIF'leri` : `"${gp.q}" sonuçları`), '★ ile favorile');
+}
+function gifLoad(q, reset, label = '') {
   if (gp.busy && !reset) return;
-  if (reset) gp.fav = false;
-  const seq = ++gp.seq, grid = $('#gp-grid');
-  if (reset) { gp.q = q; gp.page = 1; gp.items = []; gp.hs = [0, 0]; grid.scrollTop = 0; grid.innerHTML = gpSk(); }
-  $('#gp-chips').querySelectorAll('button').forEach(b => b.classList.toggle('on', !!b.dataset.t && b.dataset.t === gp.q));
+  const grid = $('#gp-grid');
+  if (reset) {
+    gp.q = q; gp.label = label; gp.mode = q ? 'search' : 'trend';
+    gp.page = 1; gp.items = []; gp.hs = [0, 0]; gp.busy = false;
+    grid.classList.remove('is-home'); grid.scrollTop = 0;
+    gpSyncBar();
+    const hit = gpResCache.get(q);
+    if (hit && Date.now() - hit.at < 5 * 60e3 && hit.items.length) {
+      gp.seq++; gp.items = hit.items.slice(); gp.next = hit.next;
+      gpPaintItems(gp.items, true);
+      return;
+    }
+    grid.innerHTML = gpSk();
+  }
+  const seq = ++gp.seq;
   gp.busy = true;
   socket.emit('gifs', { q: gp.q, page: gp.page }, r => {
     if (seq !== gp.seq) return; gp.busy = false;
-    if (r?.error) { if (reset) grid.innerHTML = `<div class="gp-msg">${esc(r.error)}</div>`; return; }
-    const start = gp.items.length; gp.items.push(...r.items); gp.next = r.next && r.items.length > 0;
-    if (reset) grid.innerHTML = gp.items.length ? '<div class="gp-col"></div><div class="gp-col"></div>' : `<div class="gp-msg">"${esc(gp.q)}" için GIF bulunamadı</div>`;
-    const cols = grid.querySelectorAll('.gp-col'), add = [[], []];
-    if (cols.length === 2) r.items.forEach((it, i) => { const k = gp.hs[0] <= gp.hs[1] ? 0 : 1; gp.hs[k] += it.w && it.h ? it.h / it.w : .75; add[k].push(gifCell(it, start + i)); });
-    cols.forEach((c, k) => c.insertAdjacentHTML('beforeend', add[k].join('')));
-    $('#gp-foot').textContent = gp.q ? `"${gp.q}" sonuçları` : 'Popüler GIF\'ler';
+    if (r?.error) { if (reset) grid.innerHTML = `<div class="gp-msg"><span>${esc(r.error)}</span></div>`; return; }
+    if (reset && r.items?.length) gpResCache.set(gp.q, { at: Date.now(), items: r.items, next: !!r.next });
+    gp.items.push(...r.items); gp.next = r.next && r.items.length > 0;
+    gpPaintItems(r.items, reset);
   });
 }
 let gpT = 0;
-$('#gp-q').oninput = e => { clearTimeout(gpT); const v = e.target.value.trim(); gpT = setTimeout(() => gifLoad(v, true), 280); };
-$('#gp-q').onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); clearTimeout(gpT); gifLoad(e.target.value.trim(), true); } else if (e.key === 'ArrowDown') { e.preventDefault(); $('#gp-grid button[data-g]')?.focus(); } };
-$('#gp-chips').onclick = e => { if (e.target.closest('button[data-fav]')) { if (gp.fav) { gp.fav = false; gifLoad($('#gp-q').value.trim(), true); } else { $('#gp-q').value = ''; gifRenderFav(); } return; } const b = e.target.closest('button[data-t]'); if (!b) return; const t = gp.q === b.dataset.t ? '' : b.dataset.t; $('#gp-q').value = t; gifLoad(t, true); };
-$('#gp-grid').addEventListener('scroll', e => { const g = e.target; if (!gp.fav && gp.next && !gp.busy && g.scrollHeight - g.scrollTop - g.clientHeight < 300 && gp.page < 10) { gp.page++; gifLoad(gp.q, false); } }, { passive: true });
+$('#gp-q').oninput = e => {
+  clearTimeout(gpT);
+  const v = e.target.value.trim();
+  if ($('#gp-clr')) $('#gp-clr').hidden = !v;
+  if (gp.mode === 'fav') { gifRenderFav(v); return; }
+  if (!v) { gifRenderHome(); return; }
+  gpT = setTimeout(() => gifLoad(v, true, ''), 260);
+};
+$('#gp-q').onkeydown = e => {
+  if (e.key === 'Enter') {
+    e.preventDefault(); clearTimeout(gpT);
+    const v = e.target.value.trim();
+    if (gp.mode === 'fav') gifRenderFav(v);
+    else if (v) gifLoad(v, true, '');
+    else gifRenderHome();
+  } else if (e.key === 'ArrowDown') {
+    e.preventDefault();
+    (gp.mode === 'home' ? $('#gp-grid .gp-card') : $('#gp-grid button[data-g]'))?.focus();
+  }
+};
+$('#gp-back').onclick = e => { e.stopPropagation(); clearTimeout(gpT); gifRenderHome(); $('#gp-q')?.focus(); };
+$('#gp-clr').onclick = e => {
+  e.stopPropagation(); clearTimeout(gpT);
+  $('#gp-q').value = '';
+  if (gp.mode === 'fav') gifRenderFav('');
+  else gifRenderHome();
+  $('#gp-q')?.focus();
+};
+$('#gp-grid').addEventListener('scroll', e => {
+  const g = e.target;
+  if ((gp.mode === 'trend' || gp.mode === 'search') && gp.next && !gp.busy && g.scrollHeight - g.scrollTop - g.clientHeight < 300 && gp.page < 10) {
+    gp.page++; gifLoad(gp.q, false, gp.label);
+  }
+}, { passive: true });
 $('#gp-grid').onclick = e => {
-  const st = e.target.closest('[data-st]'); if (st) { e.stopPropagation(); const it = gp.items[+st.dataset.st]; if (it) gifFavToggle({ url: it.url, prev: it.prev, w: it.w, h: it.h, title: it.title }); return; }
+  e.stopPropagation();
+  const card = e.target.closest('[data-gcard]');
+  if (card) {
+    const id = card.dataset.gcard;
+    if (id === 'fav') { $('#gp-q').value = ''; gifRenderFav(''); return; }
+    if (id === 'trend') { $('#gp-q').value = ''; gifLoad('', true, ''); return; }
+    const cat = GP_CATS.find(c => c.id === id);
+    if (cat) { $('#gp-q').value = cat.label; gifLoad(cat.q, true, cat.label); }
+    return;
+  }
+  const st = e.target.closest('[data-st]');
+  if (st) { const it = gp.items[+st.dataset.st]; if (it) gifFavToggle({ url: it.url, prev: it.prev, w: it.w, h: it.h, title: it.title }); return; }
   const b = e.target.closest('button[data-g]'); if (!b) return;
   const it = gp.items[+b.dataset.g]; if (!it || !S.channel) return;
   const text = $('#input').value.trim();
   send({ kind: 'text', text: '', gif: { url: it.url, prev: it.prev, w: it.w, h: it.h, title: it.title } });
   closeGifPanel(); if (!text) $('#input').focus();
 };
-$('#gifpanel').addEventListener('keydown', e => { if (e.key === 'Escape') { closeGifPanel(); $('#input')?.focus(); } });
+$('#gifpanel').addEventListener('keydown', e => {
+  if (e.key === 'Escape') {
+    if (gp.mode !== 'home') { e.stopPropagation(); clearTimeout(gpT); gifRenderHome(); $('#gp-q')?.focus(); return; }
+    closeGifPanel(); $('#input')?.focus();
+  }
+});
 $('#gif-btn').onclick = e => { e.stopPropagation(); $('#gifpanel').classList.contains('on') ? closeGifPanel() : openGifPanel(); };
 document.addEventListener('click', e => { if (!e.composedPath().some(n => n.id === 'gifpanel' || n.id === 'gif-btn')) closeGifPanel(); });
 function openEmojiPanel() {
