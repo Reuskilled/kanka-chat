@@ -10382,4 +10382,157 @@ setInterval(() => {
 migrateUids();
 // En sonda: başka hiçbir sayfa/dosya eşleşmediyse kankahq.com/isim → o sunucunun daveti
 app.get(/^\/([a-z0-9](?:[a-z0-9-]{1,22}[a-z0-9]))\/?$/i, (req, res, next) => { const s = vanityOf(req.params[0]); if (!s) return next(); res.redirect('/app?davet=' + encodeURIComponent(s.invite)); });
+
+// ---------- Birleşik Hata Sayfaları (404 / 403 / 429 / 500 / 503) ----------
+const errEsc = t => String(t == null ? '' : t).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const ERR_STATIC_RE = /^\/(api|socket\.io|_k|uploads|indir|dosya|emoji|fonts|avatar|effects|sdk|gimg|mail|marka|ses-paneli|vendor)(\/|$)/i;
+const ERR_EXT_RE = /\.(json|js|mjs|css|map|png|jpe?g|gif|webp|svg|ico|woff2?|ttf|mp3|mp4|webm|wav|ogg|xml|txt|exe|nupkg)$/i;
+const wantsHtml = req => req.method === 'GET' && !ERR_STATIC_RE.test(req.path) && !ERR_EXT_RE.test(req.path) && !!req.accepts('html');
+const ERR_META = {
+  404: {
+    pill: 'HATA 404 · SAYFA BULUNAMADI', title: 'Bu oda haritada yok.', status: 'Sistemler aktif', dot: '#4ade80',
+    desc: 'Aradığın sayfa, kanal ya da özel sunucu daveti taşınmış, silinmiş veya linki yanlış yazılmış olabilir.',
+    accent: '#d4ff00', rgb: '212,255,0', btnText: 'Sohbete Dön →', btnHref: '/app', back: true,
+    icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="m16.24 7.76-2.12 6.36-6.36 2.12 2.12-6.36 6.36-2.12z"/></svg>'
+  },
+  403: {
+    pill: 'HATA 403 · ERİŞİM ENGELLENDİ', title: 'Bu alana giriş yetkin yok.', status: 'Sistemler aktif', dot: '#4ade80',
+    desc: 'Bu sayfayı veya kaynağı görüntülemek için gerekli yetkiye sahip değilsin.',
+    accent: '#ff4d6d', rgb: '255,77,109', btnText: 'Sohbete Dön →', btnHref: '/app', back: true,
+    icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>'
+  },
+  429: {
+    pill: 'HATA 429 · HIZ LİMİTİ', title: 'Biraz yavaş, kanka!', status: 'Hız koruması', dot: '#ffb703',
+    desc: 'Çok kısa sürede fazla istek gönderdin. Birkaç saniye bekleyip tekrar deneyebilirsin.',
+    accent: '#ffb703', rgb: '255,183,3', btnText: 'Tekrar Dene', btnReload: true, back: false,
+    icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>'
+  },
+  500: {
+    pill: 'HATA 500 · SUNUCU HATASI', title: 'Kısa bir devre oldu.', status: 'Hata kaydedildi', dot: '#ff4d6d',
+    desc: 'Beklenmeyen bir sunucu hatası oluştu. Ekibimiz kaydı gördü; sayfayı yenileyip tekrar deneyebilirsin.',
+    accent: '#ff4d6d', rgb: '255,77,109', btnText: 'Sayfayı Yenile', btnReload: true, back: false,
+    icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2 4 14h7l-1 8 9-12h-7l1-8z"/></svg>'
+  },
+  503: {
+    pill: 'HATA 503 · BAKIM / YENİDEN BAŞLATMA', title: 'Sunucu nefes alıyor…', status: 'Yeniden bağlanılıyor', dot: '#ffb703',
+    desc: 'Güncelleme veya kısa bir yeniden başlatma sürüyor. Birazdan her şey normale dönecek.',
+    accent: '#ffb703', rgb: '255,183,3', btnText: 'Şimdi Dene', btnReload: true, back: false,
+    icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="6" rx="2"/><rect x="3" y="14" width="18" height="6" rx="2"/><circle cx="7" cy="7" r=".8" fill="currentColor"/><circle cx="7" cy="17" r=".8" fill="currentColor"/></svg>'
+  }
+};
+function renderErrorPage({ code = 404, reqPath = '/', refId = '' } = {}) {
+  const m = ERR_META[code] || ERR_META[404];
+  const safePath = String(reqPath || '/').slice(0, 80);
+  const maybeInvite = code === 404 && /^\/[a-z0-9][a-z0-9_-]{1,30}\/?$/i.test(safePath);
+  const extraBox = refId
+    ? `<div class="ref-box"><span>Referans: <strong id="err-ref">${errEsc(refId)}</strong></span><button type="button" class="ref-cp" id="err-cp">Kopyala</button></div>`
+    : maybeInvite
+      ? `<div class="hint">Bir sunucu daveti mi arıyordun? Linkin yazımını kontrol et veya sunucu sahibinden yeni davet iste.</div>`
+      : '';
+  const primaryBtn = m.btnReload
+    ? `<button type="button" class="btn btn-primary" onclick="location.reload()">${errEsc(m.btnText)}</button>`
+    : `<a class="btn btn-primary" href="${m.btnHref}">${errEsc(m.btnText)}</a>`;
+  const backBtn = m.back ? `<button type="button" class="btn btn-sec" onclick="history.length>1?history.back():location.href='/'">← Geri Git</button>` : '';
+  return `<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<meta name="theme-color" content="#09090d">
+<title>Kanka Chat · ${code} ${errEsc(m.title)}</title>
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 200 200'%3E%3Crect width='200' height='200' rx='44' fill='%2312131a'/%3E%3Cpath fill='%23f4f4f6' d='M48 58c0-10 8-16 17-16s15 6 15 16v28l42-39c8-7 21-6 28 2 6 8 5 20-3 27l-56 50c-6 5-11 11-11 18 0 7-6 12-16 12s-16-6-16-15z'/%3E%3Cpath fill='%23d4ff00' d='M119 116c6-6 16-6 22 0l11 12c7 8 3 28-12 28h-5c-8 0-14-4-18-10l-4-8c-4-8-1-16 6-22z'/%3E%3C/svg%3E">
+<style>
+  :root{--bg:#09090d;--card:rgba(16,17,24,.88);--line:rgba(255,255,255,.1);--ink:#f4f4f8;--muted:#9fa4b8;--accent:${m.accent};--rgb:${m.rgb};--lime:#d4ff00}
+  *{box-sizing:border-box}html,body{height:100%;margin:0}
+  body{background:var(--bg);color:var(--ink);font-family:'Segoe UI',-apple-system,BlinkMacSystemFont,Inter,Roboto,Arial,sans-serif;-webkit-font-smoothing:antialiased;overflow-x:hidden;display:flex;flex-direction:column;min-height:100vh;position:relative}
+  .bg-fx{position:fixed;inset:0;pointer-events:none;z-index:0;overflow:hidden;background-image:linear-gradient(rgba(255,255,255,.028) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,.028) 1px,transparent 1px);background-size:40px 40px}
+  .bg-fx::before,.bg-fx::after{content:'';position:absolute;border-radius:50%;filter:blur(96px);opacity:.26}
+  .bg-fx::before{width:460px;height:460px;left:50%;top:12%;transform:translateX(-50%);background:radial-gradient(circle,rgba(var(--rgb),.72),transparent 70%)}
+  .bg-fx::after{width:380px;height:380px;left:16%;bottom:10%;background:radial-gradient(circle,rgba(124,92,255,.52),transparent 70%)}
+  header,main,footer{position:relative;z-index:2;width:100%;max-width:1120px;margin:0 auto;padding-left:24px;padding-right:24px}
+  header{padding-top:24px;padding-bottom:12px;display:flex;align-items:center;justify-content:space-between;gap:12px}
+  .brand{display:inline-flex;align-items:center;gap:11px;color:var(--ink);text-decoration:none;font-weight:800;font-size:16.5px;letter-spacing:-.01em}
+  .brand-ic{width:34px;height:34px;border-radius:9px;background:#14151d;border:1px solid var(--line);display:grid;place-items:center;flex:0 0 auto}
+  .brand-ic svg{width:22px;height:22px;display:block}
+  .status-pill{display:inline-flex;align-items:center;gap:8px;padding:6px 13px;border-radius:99px;background:rgba(20,22,30,.85);border:1px solid var(--line);font-size:12px;font-weight:700;color:#d5d9e8}
+  .sdot{width:8px;height:8px;border-radius:50%;background:${m.dot};box-shadow:0 0 10px ${m.dot}}
+  main{flex:1;display:grid;place-items:center;padding-top:20px;padding-bottom:28px;position:relative}
+  .wm{position:absolute;left:50%;top:50%;transform:translate(-50%,-56%);font-size:clamp(130px,24vw,240px);font-weight:900;letter-spacing:-.04em;color:rgba(255,255,255,.032);user-select:none;pointer-events:none;line-height:1}
+  .card{position:relative;width:100%;max-width:600px;background:var(--card);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);border:1px solid rgba(255,255,255,.11);border-radius:22px;padding:34px 32px 30px;text-align:center;box-shadow:0 28px 68px rgba(0,0,0,.62)}
+  .card::before{content:'';position:absolute;left:72px;right:72px;top:-1px;height:2px;background:linear-gradient(90deg,transparent,rgba(var(--rgb),.9),transparent);border-radius:2px}
+  .pill{display:inline-flex;align-items:center;gap:6px;padding:5px 13px;border-radius:99px;background:rgba(var(--rgb),.12);border:1px solid rgba(var(--rgb),.38);color:var(--accent);font-size:11px;font-weight:800;letter-spacing:.06em;text-transform:uppercase}
+  .hero-ic{width:64px;height:64px;margin:18px auto 16px;border-radius:50%;background:rgba(24,26,36,.95);border:2px solid rgba(var(--rgb),.45);display:grid;place-items:center;box-shadow:0 0 28px rgba(var(--rgb),.16);color:var(--accent)}
+  .hero-ic svg{width:28px;height:28px}
+  h1{margin:0 0 10px;font-size:clamp(26px,4.5vw,34px);font-weight:900;letter-spacing:-.025em;line-height:1.15}
+  .desc{margin:0 auto;max-width:460px;font-size:15px;line-height:1.55;color:var(--muted)}
+  .hint{margin:18px auto 0;max-width:480px;padding:10px 14px;border-radius:11px;background:rgba(255,255,255,.045);border:1px solid rgba(255,255,255,.09);color:#cdd2e4;font-size:13px;line-height:1.45}
+  .ref-box{margin:18px auto 0;max-width:360px;padding:9px 12px 9px 14px;border-radius:11px;background:rgba(255,255,255,.045);border:1px solid rgba(255,255,255,.1);display:flex;align-items:center;justify-content:space-between;gap:10px;font-family:Consolas,ui-monospace,monospace;font-size:12.5px;color:#d6daea}
+  .ref-cp{border:1px solid rgba(255,255,255,.15);background:rgba(255,255,255,.07);color:#f4f4f8;border-radius:8px;padding:5px 10px;font-size:11.5px;font-weight:700;cursor:pointer;font-family:inherit}
+  .ref-cp:hover{background:rgba(255,255,255,.14)}
+  .actions{margin-top:24px;display:flex;flex-wrap:wrap;justify-content:center;gap:10px}
+  .btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;height:44px;padding:0 20px;border-radius:12px;font-size:14px;font-weight:800;text-decoration:none;cursor:pointer;border:1px solid transparent;transition:transform .13s ease,filter .13s ease,background .13s ease,border-color .13s ease;font-family:inherit}
+  .btn:hover{transform:translateY(-1px)}.btn:active{transform:translateY(0)}
+  .btn-primary{background:var(--accent);color:#0b0c10;box-shadow:0 8px 22px rgba(var(--rgb),.22)}
+  .btn-primary:hover{filter:brightness(1.07)}
+  .btn-sec{background:rgba(28,30,42,.95);color:#edf0fa;border-color:rgba(255,255,255,.14)}
+  .btn-sec:hover{background:rgba(38,41,56,.98);border-color:rgba(255,255,255,.24)}
+  .btn-ghost{background:rgba(20,22,31,.9);color:#c4c9dc;border-color:rgba(255,255,255,.1)}
+  .btn-ghost:hover{background:rgba(30,33,46,.95);color:#fff;border-color:rgba(255,255,255,.2)}
+  footer{padding-top:14px;padding-bottom:22px;border-top:1px solid rgba(255,255,255,.07);display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;font-size:12px;color:#7e849a}
+  .diag{font-family:Consolas,ui-monospace,monospace;word-break:break-all}
+  .flinks{display:flex;align-items:center;gap:14px}
+  .flinks a{color:#a3a9bf;text-decoration:none;font-weight:700;transition:color .12s}
+  .flinks a:hover{color:var(--lime)}
+  @media (max-width:640px){header,main,footer{padding-left:16px;padding-right:16px}.card{padding:26px 20px 24px;border-radius:18px}.actions{flex-direction:column}.btn{width:100%}footer{justify-content:center;text-align:center}}
+</style>
+</head>
+<body>
+<div class="bg-fx" aria-hidden="true"></div>
+<header>
+  <a class="brand" href="/">
+    <span class="brand-ic"><svg viewBox="0 0 200 200" aria-hidden="true"><path fill="#f4f4f6" d="M 48 58 C 48 48 56 42 65 42 C 74 42 80 48 80 58 L 80 86 L 122 47 C 130 40 143 41 150 49 C 156 57 155 69 147 76 L 91 126 C 85 131 80 137 80 144 C 80 151 74 156 64 156 C 55 156 48 150 48 141 Z"/><path fill="#d4ff00" d="M 119 116 C 125 110 135 110 141 116 L 152 128 C 159 136 155 156 140 156 L 135 156 C 127 156 121 152 117 146 L 113 138 C 109 130 112 122 119 116 Z"/></svg></span>
+    <span>Kanka Chat</span>
+  </a>
+  <div class="status-pill"><span class="sdot"></span><span>${errEsc(m.status)}</span></div>
+</header>
+<main>
+  <div class="wm" aria-hidden="true">${code}</div>
+  <section class="card" role="alert">
+    <div class="pill">${errEsc(m.pill)}</div>
+    <div class="hero-ic" aria-hidden="true">${m.icon}</div>
+    <h1>${errEsc(m.title)}</h1>
+    <p class="desc">${errEsc(m.desc)}</p>
+    ${extraBox}
+    <div class="actions">${primaryBtn}${backBtn}<a class="btn btn-ghost" href="/">Ana Sayfa</a></div>
+  </section>
+</main>
+<footer>
+  <div class="diag">Kod: ${code} · Yol: ${errEsc(safePath)}${refId ? ' · Ref: ' + errEsc(refId) : ''} · kankahq.com</div>
+  <nav class="flinks" aria-label="Hızlı bağlantılar">
+    <a href="/destek">Destek</a>
+    <a href="/guvenli">Güvenli mi?</a>
+    <a href="/gelistirici">Geliştirici</a>
+  </nav>
+</footer>
+${refId ? `<script>document.getElementById('err-cp')?.addEventListener('click',function(){var b=this,t=document.getElementById('err-ref')?.textContent||'';navigator.clipboard?.writeText(t).then(function(){b.textContent='Kopyalandı ✓';setTimeout(function(){b.textContent='Kopyala';},1600);}).catch(function(){});});</script>` : ''}
+</body>
+</html>`;
+}
+app.use((req, res) => {
+  res.set('Cache-Control', 'no-store');
+  if (wantsHtml(req)) return res.status(404).type('html').send(renderErrorPage({ code: 404, reqPath: req.path }));
+  if (req.path.startsWith('/api/') || req.accepts('json') && !req.accepts('html')) return res.status(404).json({ hata: 'Bulunamadı' });
+  res.status(404).end();
+});
+app.use((err, req, res, next) => {
+  if (res.headersSent) return next(err);
+  const code = (err?.status === 403 || err?.status === 429 || err?.status === 503) ? err.status : 500;
+  const refId = code >= 500 ? 'ERR-' + crypto.randomBytes(3).toString('hex').toUpperCase() : '';
+  console.error(`[${refId || 'HTTP-' + code}] ${req.method} ${req.originalUrl}`, err?.stack || err);
+  res.set('Cache-Control', 'no-store');
+  if (wantsHtml(req)) return res.status(code).type('html').send(renderErrorPage({ code, reqPath: req.path, refId }));
+  res.status(code).json({ hata: code === 429 ? 'Çok fazla istek' : code === 403 ? 'Yetkin yok' : 'Beklenmeyen bir sunucu hatası oluştu', ...(refId ? { ref: refId } : {}) });
+});
+
 server.listen(PORT, () => console.log(`Kanka Chat çalışıyor: http://localhost:${PORT}`));

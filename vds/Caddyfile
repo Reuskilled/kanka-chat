@@ -8,6 +8,18 @@
 kankahq.com, 185-208-172-60.sslip.io {
 	encode gzip
 	reverse_proxy 127.0.0.1:3000
+	handle_errors {
+		@down {
+			expression `{http.error.status_code} in [502, 503, 504]`
+			not path /api/* /socket.io/* /_k/* /uploads/* /indir/* /dosya/*
+		}
+		handle @down {
+			root * public
+			header Cache-Control "no-store"
+			rewrite * /hata.html
+			file_server
+		}
+	}
 }
 www.kankahq.com {
 	redir https://kankahq.com{uri} permanent

@@ -1,0 +1,239 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<meta name="theme-color" content="#09090d">
+<title>Kanka Chat · Sunucu nefes alıyor…</title>
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 200 200'%3E%3Crect width='200' height='200' rx='44' fill='%2312131a'/%3E%3Cpath fill='%23f4f4f6' d='M48 58c0-10 8-16 17-16s15 6 15 16v28l42-39c8-7 21-6 28 2 6 8 5 20-3 27l-56 50c-6 5-11 11-11 18 0 7-6 12-16 12s-16-6-16-15z'/%3E%3Cpath fill='%23d4ff00' d='M119 116c6-6 16-6 22 0l11 12c7 8 3 28-12 28h-5c-8 0-14-4-18-10l-4-8c-4-8-1-16 6-22z'/%3E%3C/svg%3E">
+<style>
+  :root {
+    --bg: #09090d;
+    --card: rgba(16, 17, 24, .88);
+    --line: rgba(255, 255, 255, .1);
+    --ink: #f4f4f8;
+    --muted: #9fa4b8;
+    --accent: #ffb703;
+    --accent-rgb: 255, 183, 3;
+    --lime: #d4ff00;
+  }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; margin: 0; }
+  body {
+    background: var(--bg);
+    color: var(--ink);
+    font-family: 'Segoe UI', -apple-system, BlinkMacSystemFont, Inter, Roboto, Arial, sans-serif;
+    -webkit-font-smoothing: antialiased;
+    overflow-x: hidden;
+    display: flex;
+    flex-direction: column;
+    min-height: 100vh;
+    position: relative;
+  }
+  .bg-fx {
+    position: fixed; inset: 0; pointer-events: none; z-index: 0; overflow: hidden;
+    background-image:
+      linear-gradient(rgba(255,255,255,.028) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(255,255,255,.028) 1px, transparent 1px);
+    background-size: 40px 40px;
+  }
+  .bg-fx::before, .bg-fx::after {
+    content: ''; position: absolute; border-radius: 50%; filter: blur(96px); opacity: .28;
+  }
+  .bg-fx::before { width: 460px; height: 460px; left: 50%; top: 14%; transform: translateX(-50%); background: radial-gradient(circle, rgba(var(--accent-rgb), .75), transparent 70%); }
+  .bg-fx::after { width: 380px; height: 380px; left: 16%; bottom: 10%; background: radial-gradient(circle, rgba(124, 92, 255, .55), transparent 70%); }
+
+  header, main, footer { position: relative; z-index: 2; width: 100%; max-width: 1120px; margin: 0 auto; padding-left: 24px; padding-right: 24px; }
+  header { padding-top: 24px; padding-bottom: 12px; display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+  .brand { display: inline-flex; align-items: center; gap: 11px; color: var(--ink); text-decoration: none; font-weight: 800; font-size: 16.5px; letter-spacing: -.01em; }
+  .brand-ic { width: 34px; height: 34px; border-radius: 9px; background: #14151d; border: 1px solid var(--line); display: grid; place-items: center; flex: 0 0 auto; }
+  .brand-ic svg { width: 22px; height: 22px; display: block; }
+  .status-pill { display: inline-flex; align-items: center; gap: 8px; padding: 6px 13px; border-radius: 99px; background: rgba(20,22,30,.85); border: 1px solid var(--line); font-size: 12px; font-weight: 700; color: #d5d9e8; }
+  .sdot { width: 8px; height: 8px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 10px rgba(var(--accent-rgb), .85); animation: pulse 1.6s ease-in-out infinite; }
+  @keyframes pulse { 0%, 100% { opacity: 1; transform: scale(1); } 50% { opacity: .45; transform: scale(.82); } }
+
+  main { flex: 1; display: grid; place-items: center; padding-top: 20px; padding-bottom: 28px; position: relative; }
+  .wm {
+    position: absolute; left: 50%; top: 50%; transform: translate(-50%, -56%);
+    font-size: clamp(130px, 24vw, 240px); font-weight: 900; letter-spacing: -.04em;
+    color: rgba(255,255,255,.032); user-select: none; pointer-events: none; line-height: 1;
+  }
+  .card {
+    position: relative; width: 100%; max-width: 580px;
+    background: var(--card); backdrop-filter: blur(18px); -webkit-backdrop-filter: blur(18px);
+    border: 1px solid rgba(255,255,255,.11); border-radius: 22px;
+    padding: 34px 32px 30px; text-align: center;
+    box-shadow: 0 28px 68px rgba(0,0,0,.62);
+  }
+  .card::before {
+    content: ''; position: absolute; left: 72px; right: 72px; top: -1px; height: 2px;
+    background: linear-gradient(90deg, transparent, rgba(var(--accent-rgb), .9), transparent);
+    border-radius: 2px;
+  }
+  .pill {
+    display: inline-flex; align-items: center; gap: 6px;
+    padding: 5px 13px; border-radius: 99px;
+    background: rgba(var(--accent-rgb), .12); border: 1px solid rgba(var(--accent-rgb), .38);
+    color: var(--accent); font-size: 11px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase;
+  }
+  .hero-ic {
+    width: 66px; height: 66px; margin: 18px auto 16px; border-radius: 50%;
+    background: rgba(24,26,36,.95); border: 2px solid rgba(var(--accent-rgb), .42);
+    display: grid; place-items: center; position: relative;
+    box-shadow: 0 0 28px rgba(var(--accent-rgb), .16);
+  }
+  .hero-ic .ring {
+    position: absolute; inset: -6px; border-radius: 50%;
+    border: 2px solid transparent; border-top-color: var(--accent); border-right-color: rgba(var(--accent-rgb), .35);
+    animation: spin 1.6s linear infinite;
+  }
+  .hero-ic svg { width: 28px; height: 28px; color: var(--accent); }
+  @keyframes spin { to { transform: rotate(1turn); } }
+
+  h1 { margin: 0 0 10px; font-size: clamp(25px, 4.5vw, 33px); font-weight: 900; letter-spacing: -.025em; line-height: 1.15; }
+  .desc { margin: 0 auto; max-width: 450px; font-size: 15px; line-height: 1.55; color: var(--muted); }
+
+  .stat-box {
+    margin: 22px auto 0; max-width: 440px; padding: 13px 16px; border-radius: 13px;
+    background: rgba(255,255,255,.04); border: 1px solid rgba(255,255,255,.09);
+    text-align: left;
+  }
+  .stat-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; font-family: Consolas, ui-monospace, monospace; font-size: 12.5px; color: #dfe3f2; }
+  .stat-row small { color: var(--muted); font-size: 11.5px; }
+  .prog { margin-top: 9px; height: 6px; border-radius: 99px; background: rgba(255,255,255,.09); overflow: hidden; }
+  .prog i { display: block; height: 100%; width: 0%; border-radius: 99px; background: linear-gradient(90deg, var(--accent), #ffd166); transition: width .2s linear; }
+
+  .actions { margin-top: 22px; display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; }
+  .btn {
+    display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+    height: 44px; padding: 0 22px; border-radius: 12px;
+    font-size: 14px; font-weight: 800; text-decoration: none; cursor: pointer;
+    border: 1px solid transparent; transition: transform .13s ease, filter .13s ease, background .13s ease, border-color .13s ease;
+    font-family: inherit;
+  }
+  .btn:hover { transform: translateY(-1px); }
+  .btn:active { transform: translateY(0); }
+  .btn-primary { background: var(--accent); color: #0b0c10; box-shadow: 0 8px 22px rgba(var(--accent-rgb), .24); }
+  .btn-primary:hover { filter: brightness(1.07); }
+  .btn-sec { background: rgba(28,30,42,.95); color: #edf0fa; border-color: rgba(255,255,255,.14); }
+  .btn-sec:hover { background: rgba(38,41,56,.98); border-color: rgba(255,255,255,.24); }
+
+  footer {
+    padding-top: 14px; padding-bottom: 22px; border-top: 1px solid rgba(255,255,255,.07);
+    display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px;
+    font-size: 12px; color: #7e849a;
+  }
+  .diag { font-family: Consolas, ui-monospace, monospace; }
+  .flinks { display: flex; align-items: center; gap: 14px; }
+  .flinks a { color: #a3a9bf; text-decoration: none; font-weight: 700; transition: color .12s; }
+  .flinks a:hover { color: var(--lime); }
+
+  @media (max-width: 640px) {
+    header, main, footer { padding-left: 16px; padding-right: 16px; }
+    .card { padding: 26px 20px 24px; border-radius: 18px; }
+    .actions { flex-direction: column; }
+    .btn { width: 100%; }
+    footer { justify-content: center; text-align: center; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .sdot, .hero-ic .ring { animation: none; }
+    .prog i { transition: none; }
+  }
+</style>
+</head>
+<body>
+<div class="bg-fx" aria-hidden="true"></div>
+<header>
+  <a class="brand" href="/">
+    <span class="brand-ic"><svg viewBox="0 0 200 200" aria-hidden="true"><path fill="#f4f4f6" d="M 48 58 C 48 48 56 42 65 42 C 74 42 80 48 80 58 L 80 86 L 122 47 C 130 40 143 41 150 49 C 156 57 155 69 147 76 L 91 126 C 85 131 80 137 80 144 C 80 151 74 156 64 156 C 55 156 48 150 48 141 Z"/><path fill="#d4ff00" d="M 119 116 C 125 110 135 110 141 116 L 152 128 C 159 136 155 156 140 156 L 135 156 C 127 156 121 152 117 146 L 113 138 C 109 130 112 122 119 116 Z"/></svg></span>
+    <span>Kanka Chat</span>
+  </a>
+  <div class="status-pill"><span class="sdot"></span><span id="st-pill">Yeniden bağlanılıyor…</span></div>
+</header>
+<main>
+  <div class="wm" aria-hidden="true">503</div>
+  <section class="card" role="alert">
+    <div class="pill">503 · Bakım / Yeniden Başlatma</div>
+    <div class="hero-ic" aria-hidden="true">
+      <div class="ring"></div>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="6" rx="2"/><rect x="3" y="14" width="18" height="6" rx="2"/><circle cx="7" cy="7" r=".8" fill="currentColor"/><circle cx="7" cy="17" r=".8" fill="currentColor"/><path d="M11 7h6M11 17h4"/></svg>
+    </div>
+    <h1>Sunucu nefes alıyor…</h1>
+    <p class="desc">Güncelleme veya kısa bir yeniden başlatma sürüyor. Hiçbir mesajın silinmiyor; bağlantı gelince sayfa kendiliğinden açılır.</p>
+    <div class="stat-box">
+      <div class="stat-row"><span id="st-txt">Otomatik kontrol: 3 sn içinde deneniyor…</span><small id="st-try">1. deneme</small></div>
+      <div class="prog"><i id="st-bar"></i></div>
+    </div>
+    <div class="actions">
+      <button type="button" class="btn btn-primary" id="btn-retry">Şimdi Dene</button>
+      <a class="btn btn-sec" href="/">Ana Sayfa</a>
+    </div>
+  </section>
+</main>
+<footer>
+  <div class="diag" id="diag">Kod: 503 · kankahq.com</div>
+  <nav class="flinks" aria-label="Hızlı bağlantılar">
+    <a href="/destek">Destek</a>
+    <a href="/guvenli">Güvenli mi?</a>
+    <a href="/gelistirici">Geliştirici</a>
+  </nav>
+</footer>
+<script>
+(function () {
+  var path = location.pathname || '/';
+  var isPreview = /\/hata\.html$/i.test(path);
+  var diag = document.getElementById('diag');
+  if (diag) diag.textContent = 'Kod: 503 · Yol: ' + path.slice(0, 60) + ' · kankahq.com';
+  var txt = document.getElementById('st-txt');
+  var tryEl = document.getElementById('st-try');
+  var bar = document.getElementById('st-bar');
+  var pill = document.getElementById('st-pill');
+  var btn = document.getElementById('btn-retry');
+  var tries = 0, waitMs = 3000, started = Date.now(), timer = null, tick = null, busy = false;
+
+  function renderProgress() {
+    if (busy) { if (bar) bar.style.width = '100%'; return; }
+    var elapsed = Date.now() - started;
+    var left = Math.max(0, Math.ceil((waitMs - elapsed) / 1000));
+    var pct = Math.min(100, Math.round((elapsed / waitMs) * 100));
+    if (bar) bar.style.width = pct + '%';
+    if (txt) txt.textContent = left > 0 ? ('Otomatik kontrol: ' + left + ' sn içinde deneniyor…') : 'Bağlantı kontrol ediliyor…';
+  }
+
+  function schedule(ms) {
+    waitMs = ms; started = Date.now();
+    clearTimeout(timer);
+    timer = setTimeout(probe, ms);
+    renderProgress();
+  }
+
+  function probe() {
+    if (busy) return;
+    busy = true; tries++;
+    if (tryEl) tryEl.textContent = tries + '. deneme';
+    if (txt) txt.textContent = 'Sunucu kontrol ediliyor…';
+    if (bar) bar.style.width = '100%';
+    var target = isPreview ? '/api/surum' : location.href;
+    fetch(target, { cache: 'no-store' }).then(function (r) {
+      if (r.status >= 200 && r.status < 500) {
+        if (pill) pill.textContent = 'Bağlantı geldi!';
+        if (txt) txt.textContent = isPreview ? 'Sunucu aktif! (Önizleme modu)' : 'Bağlantı geldi, yönlendiriliyor…';
+        if (!isPreview) { location.reload(); return; }
+      }
+      busy = false;
+      schedule(Math.min(12000, 3000 + tries * 1500));
+    }).catch(function () {
+      busy = false;
+      schedule(Math.min(12000, 3000 + tries * 1500));
+    });
+  }
+
+  if (btn) btn.addEventListener('click', function () { clearTimeout(timer); probe(); });
+  addEventListener('online', function () { clearTimeout(timer); probe(); });
+  tick = setInterval(renderProgress, 200);
+  schedule(3000);
+})();
+</script>
+</body>
+</html>
