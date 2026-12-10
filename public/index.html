@@ -2678,6 +2678,18 @@
   .devbox { background: rgba(255,255,255,.03); border: 1px solid var(--line); border-radius: 14px; padding: 12px; max-width: 460px; }
      
   .krange { width: 100%; accent-color: var(--accent); }
+  .crp-ov { position: fixed; inset: 0; z-index: 9000; background: rgba(0,0,0,.72); display: grid; place-items: center; padding: 16px; animation: fadeIn .15s; }
+  .crp { background: var(--panel); border: 1px solid var(--line); border-radius: 20px; padding: 18px; box-shadow: 0 30px 80px rgba(0,0,0,.55); max-width: calc(100vw - 24px); }
+  .crp-h { display: flex; align-items: center; justify-content: space-between; margin-bottom: 14px; font-size: 17px; }
+  .crp-x { width: 32px; height: 32px; border-radius: 9px; display: grid; place-items: center; color: var(--muted); } .crp-x:hover { background: var(--hover); color: var(--ink); }
+  .crp-st { position: relative; overflow: hidden; border-radius: 14px; background: #0b0b0e repeating-conic-gradient(#ffffff08 0 25%, transparent 0 50%) 0 0 / 20px 20px; cursor: grab; touch-action: none; user-select: none; margin: 0 auto; }
+  .crp-st:active { cursor: grabbing; }
+  .crp-st img { position: absolute; max-width: none; pointer-events: none; }
+  .crp-fr { position: absolute; box-shadow: 0 0 0 999px rgba(0,0,0,.58); outline: 2px solid #fff; pointer-events: none; border-radius: 8px; }
+  .crp-fr.circle { border-radius: 50%; } .crp-fr.squircle { border-radius: 28%; }
+  .crp-z { display: flex; align-items: center; gap: 10px; margin: 16px 6px 4px; color: var(--muted); } .crp-z .ic { width: 15px; height: 15px; flex-shrink: 0; } .crp-z .ic.big { width: 22px; height: 22px; }
+  .crp-hint { text-align: center; font-size: 12px; color: var(--muted); margin: 4px 0 12px; }
+  .crp-f { display: flex; align-items: center; gap: 8px; } .crp-f > span { flex: 1; }
   .lim-v { color: var(--accent); margin-left: 6px; }
   .seg { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
   .seg button { padding: 12px; border-radius: 12px; background: var(--card); border: 1px solid var(--line); color: var(--ink); font-weight: 900; text-align: left; }
@@ -8448,7 +8460,47 @@ function acctModal() {
 async function logout() { window.kankaDesktop?.logout(); try { NPUSH?.unregister?.(); } catch {} socket.emit('logout', store.get('kanka-token')); forgetToken(store.get('kanka-token')); store.set('kanka-token', null); await Promise.race([E2E.wipe(), new Promise(r => setTimeout(r, 800))]); location.replace('/login'); }
 // Resim seç ve yükle. Büyük fotoğraflar küçültülür, telefonun HEIC/AVIF/BMP gibi biçimleri tarayıcı açabiliyorsa WebP'ye çevrilir.
 // (Eskiden 4,5 MB üstü resimler bağlantı sınırına takılıp hiçbir hata göstermeden yüklenmiyordu.)
-function readImageFile(f, max = 1920) {
+// Görseli düzenle (Discord gibi): sürükleyerek konumla, kaydırıcı / tekerlek / iki parmakla yakınlaştır, çerçeve şekli (daire, yuvarlak kare, afiş)
+// o görselin nerede görüneceğini gösterir. Sonuç: tam istenen oranda kesilmiş tuval. Vazgeçilirse null.
+function cropAsk(img, srcUrl, o) {
+  return new Promise(done => {
+    const iw = img.width, ih = img.height, a = o.aspect || 1, P = 34;
+    const FW = Math.round(Math.min(a >= 1.4 ? 460 : 300, innerWidth - 60 - P * 2)), FH = Math.round(FW / a);
+    const ov = document.createElement('div'); ov.className = 'crp-ov'; ov.setAttribute('role', 'dialog'); ov.setAttribute('aria-label', o.title || 'Görseli düzenle');
+    ov.innerHTML = `<div class="crp"><div class="crp-h"><b>${esc(o.title || 'Görseli düzenle')}</b><button type="button" class="crp-x" aria-label="Kapat">${ic('x')}</button></div>
+      <div class="crp-st" style="width:${FW + P * 2}px;height:${FH + P * 2}px"><img src="${srcUrl}" alt="" draggable="false"><div class="crp-fr ${o.shape || 'rect'}" style="left:${P}px;top:${P}px;width:${FW}px;height:${FH}px"></div></div>
+      <div class="crp-z">${ic('image')}<input type="range" class="krange" min="1" max="4" step="0.01" value="1" aria-label="Yakınlaştır">${ic('image', 'big')}</div>
+      <p class="crp-hint">Sürükleyerek konumla, kaydırarak yakınlaştır.</p>
+      <div class="crp-f"><button type="button" class="btns2 crp-rs">Sıfırla</button><span></span><button type="button" class="btns2 crp-no">Vazgeç</button><button type="button" class="btnp crp-ok">${ic('check')} Uygula</button></div></div>`;
+    document.body.appendChild(ov);
+    const im = ov.querySelector('img'), st = ov.querySelector('.crp-st'), rng = ov.querySelector('input');
+    const s0 = Math.max(FW / iw, FH / ih); let z = 1, ox = (FW - iw * s0) / 2, oy = (FH - ih * s0) / 2;
+    const clamp = () => { const sc = s0 * z; ox = Math.min(0, Math.max(FW - iw * sc, ox)); oy = Math.min(0, Math.max(FH - ih * sc, oy)); };
+    const draw = () => { clamp(); const sc = s0 * z; im.style.width = iw * sc + 'px'; im.style.height = ih * sc + 'px'; im.style.left = P + ox + 'px'; im.style.top = P + oy + 'px'; rng.value = z; };
+    const zoomTo = (nz, cx = FW / 2, cy = FH / 2) => { nz = Math.min(4, Math.max(1, nz)); const k = nz / z; ox = cx - (cx - ox) * k; oy = cy - (cy - oy) * k; z = nz; draw(); };
+    draw();
+    rng.oninput = () => zoomTo(+rng.value);
+    st.addEventListener('wheel', e => { e.preventDefault(); const r = st.getBoundingClientRect(); zoomTo(z * Math.exp(-e.deltaY * .0015), e.clientX - r.left - P, e.clientY - r.top - P); }, { passive: false });
+    const pts = new Map(); let pinch = null;
+    st.onpointerdown = e => { st.setPointerCapture(e.pointerId); pts.set(e.pointerId, [e.clientX, e.clientY]); if (pts.size === 2) { const [p, q] = [...pts.values()]; pinch = { d: Math.hypot(p[0] - q[0], p[1] - q[1]), z }; } };
+    st.onpointermove = e => { const prev = pts.get(e.pointerId); if (!prev) return; pts.set(e.pointerId, [e.clientX, e.clientY]);
+      if (pts.size === 2 && pinch) { const [p, q] = [...pts.values()], r = st.getBoundingClientRect(); zoomTo(pinch.z * Math.hypot(p[0] - q[0], p[1] - q[1]) / pinch.d, (p[0] + q[0]) / 2 - r.left - P, (p[1] + q[1]) / 2 - r.top - P); return; }
+      ox += e.clientX - prev[0]; oy += e.clientY - prev[1]; draw(); };
+    st.onpointerup = st.onpointercancel = e => { pts.delete(e.pointerId); if (pts.size < 2) pinch = null; };
+    const end = res => { ov.remove(); document.removeEventListener('keydown', kd, true); done(res); };
+    const kd = e => { if (e.key === 'Escape') { e.stopPropagation(); e.preventDefault(); end(null); } else if (e.key === 'Enter') { e.preventDefault(); ok(); } };
+    document.addEventListener('keydown', kd, true);
+    const ok = () => { const sc = s0 * z, sw = FW / sc, sh = FH / sc, ow = Math.max(1, Math.round(Math.min(o.out || 1024, sw))), oh = Math.max(1, Math.round(ow / a));
+      const c = document.createElement('canvas'); c.width = ow; c.height = oh; const g = c.getContext('2d'); g.imageSmoothingQuality = 'high';
+      g.drawImage(img, -ox / sc, -oy / sc, sw, sh, 0, 0, ow, oh); end(c); };
+    ov.querySelector('.crp-ok').onclick = ok;
+    ov.querySelector('.crp-no').onclick = ov.querySelector('.crp-x').onclick = () => end(null);
+    ov.querySelector('.crp-rs').onclick = () => { z = 1; ox = (FW - iw * s0) / 2; oy = (FH - ih * s0) / 2; draw(); };
+    ov.onclick = e => { if (e.target === ov) end(null); };
+    setTimeout(() => ov.querySelector('.crp-ok')?.focus(), 30);
+  });
+}
+function readImageFile(f, max = 1920, crop = null) {
   return new Promise((ok, no) => {
     const OK = /^image\/(png|jpeg|gif|webp)$/;
     const fail = msg => { toast(msg); no(Object.assign(new Error(msg), { shown: true })); };
@@ -8467,8 +8519,9 @@ function readImageFile(f, max = 1920) {
         let img;
         try { img = await createImageBitmap(f); }
         catch { img = await new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = URL.createObjectURL(f); }); }
+        if (crop) { const url = URL.createObjectURL(f); const c = await cropAsk(img, url, crop); URL.revokeObjectURL(url); if (!c) return no(Object.assign(new Error('vazgeçildi'), { shown: true })); img = c; }
         const w = img.width, h = img.height, k = Math.min(1, max / Math.max(w, h));
-        if (OK.test(f.type) && k === 1 && f.size <= 1.5 * 1024 * 1024) return ok(await send(await asData(f))); // zaten uygun
+        if (!crop && OK.test(f.type) && k === 1 && f.size <= 1.5 * 1024 * 1024) return ok(await send(await asData(f))); // zaten uygun
         toast('Resim hazırlanıyor…');
         const c = document.createElement('canvas'); c.width = Math.round(w * k); c.height = Math.round(h * k);
         c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
@@ -8480,9 +8533,9 @@ function readImageFile(f, max = 1920) {
     })();
   });
 }
-function readImage(cb, max = 1920) {
+function readImage(cb, max = 1920, crop = null) {
   const inp = document.createElement('input'); inp.type = 'file'; inp.accept = 'image/*';
-  inp.onchange = () => { const f = inp.files[0]; if (f) readImageFile(f, max).then(cb, () => {}); };
+  inp.onchange = () => { const f = inp.files[0]; if (f) readImageFile(f, max, crop).then(cb, () => {}); };
   inp.click();
 }
 async function isAnimWebp(f) { try { const b = new Uint8Array(await f.slice(0, 64).arrayBuffer()); return String.fromCharCode(...b.slice(12, 16)) === 'VP8X' && !!(b[20] & 2); } catch { return false; } }
@@ -8754,7 +8807,7 @@ function showSettings(tab) {
         </div>`;
       const syncBprev = () => { const bp = $('#st-bprev'); if (bp) bp.setAttribute('style', banStyle(S.me, { ...u, ...draft })); };
       if ($('#sw-banner')) swatches('#sw-banner', 'banner', [null, '#ff7a59', '#e5484d', '#ff6b9a', '#b07cff', '#4aa8ff', '#2fd3c3', '#4cc38a', '#f6c445', '#3a2c24'], syncBprev);
-      $('#st-bimg').onclick = () => readImage(url => { draft.bannerImg = url; renderStudioBody(); preview(); });
+      $('#st-bimg').onclick = () => readImage(url => { draft.bannerImg = url; renderStudioBody(); preview(); }, 1500, { aspect: 2.5, out: 1500, title: 'Afişi düzenle' });
       if ($('#st-brm')) $('#st-brm').onclick = () => { draft.bannerImg = null; renderStudioBody(); preview(); };
       root.querySelectorAll('[data-th]').forEach(b => b.onclick = () => {
         if (b.dataset.th !== 'none' && !hasSpark()) return toast('Profil renk teması Kanka Spark ile açılır');
@@ -8798,7 +8851,7 @@ function showSettings(tab) {
         </div>`;
       const avEl = () => { const el = $('#st-av'); if (!el) return; el.style.background = draft.color; el.innerHTML = draft.avatar ? `<img src="${esc(draft.avatar)}" alt="">` : initial(S.me); };
       avEl();
-      $('#st-up').onclick = () => readImage(url => { draft.avatar = url; renderProfTab(); preview(); }, 512);
+      $('#st-up').onclick = () => readImage(url => { draft.avatar = url; renderProfTab(); preview(); }, 512, { aspect: 1, shape: 'circle', out: 512, title: 'Profil resmini düzenle' });
       if ($('#st-rm')) $('#st-rm').onclick = () => { draft.avatar = null; renderProfTab(); preview(); };
       $('#st-presets')?.querySelectorAll('[data-av]').forEach(b => b.onclick = () => { draft.avatar = b.dataset.av; renderProfTab(); preview(); });
       swatches('#sw-color', 'color', PALETTE, avEl); wireTagPicker();
@@ -10927,8 +10980,8 @@ function showServerSettings(s, tab, focus) {
         }));
       };
       $('#sv-save').onclick = () => socket.emit('updateServer', { serverId: s.id, name: $('#sv-name').value, icon: $('#sv-icon').value }, done('Kaydedildi'));
-      $('#sv-img').onclick = () => readImage(url => socket.emit('updateServer', { serverId: s.id, iconImg: url }, done()), 512);
-      $('#sv-bn').onclick = () => readImage(url => socket.emit('updateServer', { serverId: s.id, banner: url }, done('Afiş güncellendi')));
+      $('#sv-img').onclick = () => readImage(url => socket.emit('updateServer', { serverId: s.id, iconImg: url }, done()), 512, { aspect: 1, shape: 'squircle', out: 512, title: 'Sunucu logosunu düzenle' });
+      $('#sv-bn').onclick = () => readImage(url => socket.emit('updateServer', { serverId: s.id, banner: url }, done('Afiş güncellendi')), 1600, { aspect: 16 / 9, out: 1600, title: 'Sunucu afişini düzenle' });
       $('#sv-bnc').onchange = e => socket.emit('updateServer', { serverId: s.id, banner: null, bannerColor: e.target.value }, done('Afiş rengi ayarlandı'));
       $('#sv-th').querySelectorAll('[data-th]').forEach(b => b.onclick = () => socket.emit('updateServer', { serverId: s.id, theme: b.dataset.th }, done('Renk teması ayarlandı')));
       $('#sv-thc').onchange = e => socket.emit('updateServer', { serverId: s.id, theme: e.target.value }, done('Renk teması ayarlandı'));
