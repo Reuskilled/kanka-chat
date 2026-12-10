@@ -14521,7 +14521,7 @@ socket.on('message', viaE2E(({ channelId, msg }) => {
     if (ringing?.chatId === channelId) stopRing();
   }
   { const nr = box.querySelector(`.row[data-id="${msg.id}"]`); if (nr) { nr.classList.add('new'); setTimeout(() => nr.classList.remove('new'), 700); } }
-  if (atBottom || msg.author === S.me || msg.ephemeral) box.scrollTop = box.scrollHeight;
+  if (atBottom || msg.author === S.me || msg.ephemeral) { box.scrollTop = box.scrollHeight; stickBottom = true; if (msg.author === S.me) stickForce = Date.now() + 3000; } // kendi GIF'in/resmin geç yüklense de en altta kal
   else if (msg.author) showJumpNew();
 }));
 // Odaya girince: okunmamış mesaj varsa üstte "N yeni mesaj · saatten beri" şeridi
