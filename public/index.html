@@ -15597,6 +15597,7 @@ function rkWrap(tag) { // seçili yazıyı [tag]...[/] içine al; seçim yoksa e
 }
 function rkPanel() {
   $('#rkpanel')?.remove();
+  if (!S.rkOn) return toast(`${zapSvg} Renkli yazı <b>yakında</b> · Kanka Spark'a özel`, null, true); // kapalıyken sadece görüntü: panel açılmaz, Spark sayfasına gitmez
   if (!rkCan(S.me)) { toast(`${zapSvg} Renkli yazı <b>Kanka Spark</b>'a özel`, null, true); return SPARK_HIDE ? null : showFriends('spark'); }
   const p = document.createElement('div'); p.id = 'rkpanel'; p.setAttribute('role', 'dialog'); p.setAttribute('aria-label', 'Renkli yazı');
   const son = (() => { try { return JSON.parse(store.get('kanka-rk-son') || '[]').filter(x => /^#[0-9a-f]{6}$/.test(x)).slice(0, 6); } catch { return []; } })();
