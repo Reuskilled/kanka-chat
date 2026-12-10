@@ -3440,6 +3440,9 @@
   /* Görünen ad stili (Kurucu — her yerde aynı kalır) */
   .dn-st { display: inline-block; line-height: 1.22; max-width: 100%; vertical-align: baseline; }
   .dn-st.ns-msg { display: block; line-height: inherit; font-weight: 600; }
+  .rk { color: var(--rk); -webkit-text-fill-color: var(--rk); font-weight: 700; } body.light .rk { color: color-mix(in srgb, var(--rk) 72%, #000); -webkit-text-fill-color: color-mix(in srgb, var(--rk) 72%, #000); }
+  .rk.rk-rb { background: linear-gradient(90deg, #ff4d6d, #ffb703, #d4ff00, #00f5d4, #4cc9f0, #a855f7, #ff4d6d) 0 0 / 260% 100%; -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent; animation: nsFlow 4s linear infinite; }
+  .rk.rk-gl { color: #fff; -webkit-text-fill-color: #fff; text-shadow: 0 0 8px var(--accent), 0 0 18px var(--accent); } body.light .rk.rk-gl { color: var(--ink); -webkit-text-fill-color: var(--ink); }
   .ns-msg :is(a, .mention, code, pre, .spoiler, blockquote, .emj, img) { -webkit-text-fill-color: initial; } /* bağlantı, etiket ve kod kendi renginde kalsın */
   .nsf-serif { font-family: 'Playfair Display', Georgia, serif; font-weight: 700; }
   .nsf-cinzel { font-family: 'Cinzel', Georgia, serif; font-weight: 800; letter-spacing: .03em; }
@@ -7479,6 +7482,7 @@ html.native input, html.native textarea, html.native [contenteditable], html.nat
         <button type="button" data-a="coin"><svg class="ic " viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/></svg>Yazı tura</button>
         <button type="button" data-a="xox"><svg class="ic " viewBox="0 0 24 24" aria-hidden="true"><path d="M9 3v18M15 3v18M3 9h18M3 15h18"/></svg>XOX oyna</button>
         <button type="button" data-a="sched"><svg class="ic " viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>Mesajı zamanla</button>
+        <button type="button" data-a="renk" hidden><svg class="ic " viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a9 9 0 1 0 0 18c1.1 0 1.6-.8 1.6-1.6 0-.9-.7-1.3-.7-2.1 0-.9.7-1.5 1.6-1.5H17a4 4 0 0 0 4-4c0-4.9-4-8.8-9-8.8z"/><circle cx="7.5" cy="11" r="1.2"/><circle cx="10.5" cy="7.5" r="1.2"/><circle cx="15" cy="7.5" r="1.2"/></svg>Renkli yazı <span class="pe-tag" style="margin-left:6px">SPARK</span></button>
       </div>
       <div id="suggest"></div><div id="cmdhint" aria-live="polite"></div>
       <textarea id="input" rows="1" autocomplete="off" spellcheck="true"></textarea>
@@ -8323,7 +8327,7 @@ function onAuth(res) {
       <div class="rowb"><button class="primary" id="mx">Anladım</button></div>`); $('#mx').onclick = closeModal;
   }, 2500);
   setTimeout(() => { privMerge(); privFetch(Object.keys(S.users)); }, 0); // 18 altı gizli profiller: kendin ve arkadaşların
-  setPresence(res.online); S.vflags = res.voiceFlags || {}; S.myStatus = res.myStatus || 'online'; S.myStatusUntil = res.myStatusUntil || null; S.customUntil = res.customUntil || null; S.servers = res.servers; S.dms = (res.dms || []).filter(d => !d.req); S.dmReqs = (res.dms || []).filter(d => d.req); socket.emit('privCfgGet', {}, r => { if (r?.cfg) S.privCfg = r.cfg; }); savedLoad(); S.voice = res.voice; S.live = res.live || {}; S.dinle = res.dinle || {}; setVoiceAge(res.voiceAge);
+  setPresence(res.online); S.vflags = res.voiceFlags || {}; S.rkOn = !!res.rkOn; S.myStatus = res.myStatus || 'online'; S.myStatusUntil = res.myStatusUntil || null; S.customUntil = res.customUntil || null; S.servers = res.servers; S.dms = (res.dms || []).filter(d => !d.req); S.dmReqs = (res.dms || []).filter(d => d.req); socket.emit('privCfgGet', {}, r => { if (r?.cfg) S.privCfg = r.cfg; }); savedLoad(); S.voice = res.voice; S.live = res.live || {}; S.dinle = res.dinle || {}; setVoiceAge(res.voiceAge);
   S.social = res.social || S.social; S.badgeInfo = res.badgeInfo || S.badgeInfo;
   if (res.ageGate) return showAgeGate(res.ageGate === 'u15' ? { u15: res.u15 } : res.ageGate === 'locked'); // doğum tarihi girilene kadar uygulama açılmaz
   if (res.ice?.length) ICE.iceServers = res.ice;
@@ -14042,7 +14046,7 @@ function msgHTML(m, prev) {
     const onlyImg = (m.image || m.gif || (m.files?.length && fimgs.length === m.files.length)) && !m.text && !m.replyTo;
     const jumbo = !m.image && !m.audio && m.text && isJumbo(m.text);
     const bots = botInvMatches(m.text);
-    body = `<div class="bubble ${onlyImg ? 'only-img' : ''} ${jumbo ? 'jumbo' : ''}">${m.audio ? voiceHTML(m) : m._auPend ? `<div class="e2e-ph sm">${ic('mic')}<span>Ses mesajı açılıyor…</span></div>` : ''}${m.image ? `<img src="${esc(m.image)}" alt="Gönderilen resim" decoding="async" data-view>` : ''}${m.gif ? gifHTML(m.gif) : ''}${m.text && !invOnly(m.text) && !roomOnly(m.text) && !botInvOnly(m.text) ? nsMsgHTML(m.author, fmt(m.text)) : ''}${m.files?.length ? filesHTML(m.files) : ''}${allInvCodes(m.text).map(invCardHTML).join('')}${roomIds(m.text).map(roomCardHTML).join('')}${bots.map(botCardHTML).join('')}${m.preview && !allInvCodes(m.text).length && !roomIds(m.text).length && !bots.length ? previewHTML(m.preview) : ''}${(() => { const v = m.text && ytId(m.text); return v ? `<a class="yt" href="https://www.youtube.com/watch?v=${v}" target="_blank" rel="noopener" aria-label="YouTube videosunu aç">${S.ytKapali ? '' : `<img src="https://img.youtube.com/vi/${v}/hqdefault.jpg" alt="" loading="lazy" onerror="this.remove()">`}</a>` : ''; })()}${m.edited ? '<span class="edtag">(düzenlendi)</span>' : ''}</div>`;
+    body = `<div class="bubble ${onlyImg ? 'only-img' : ''} ${jumbo ? 'jumbo' : ''}">${m.audio ? voiceHTML(m) : m._auPend ? `<div class="e2e-ph sm">${ic('mic')}<span>Ses mesajı açılıyor…</span></div>` : ''}${m.image ? `<img src="${esc(m.image)}" alt="Gönderilen resim" decoding="async" data-view>` : ''}${m.gif ? gifHTML(m.gif) : ''}${m.text && !invOnly(m.text) && !roomOnly(m.text) && !botInvOnly(m.text) ? nsMsgHTML(m.author, rkHTML(m.author, fmt(m.text))) : ''}${m.files?.length ? filesHTML(m.files) : ''}${allInvCodes(m.text).map(invCardHTML).join('')}${roomIds(m.text).map(roomCardHTML).join('')}${bots.map(botCardHTML).join('')}${m.preview && !allInvCodes(m.text).length && !roomIds(m.text).length && !bots.length ? previewHTML(m.preview) : ''}${(() => { const v = m.text && ytId(m.text); return v ? `<a class="yt" href="https://www.youtube.com/watch?v=${v}" target="_blank" rel="noopener" aria-label="YouTube videosunu aç">${S.ytKapali ? '' : `<img src="https://img.youtube.com/vi/${v}/hqdefault.jpg" alt="" loading="lazy" onerror="this.remove()">`}</a>` : ''; })()}${m.edited ? '<span class="edtag">(düzenlendi)</span>' : ''}</div>`;
   }
   if (m.thread?.length) {
     const who = [...new Set(m.thread.map(t => t.author))].slice(0, 3);
@@ -14626,7 +14630,7 @@ function cancelReply() { S.replyTo = null; $('#replybar').style.display = 'none'
 $('#reply-x').onclick = cancelReply;
 
 $('#plus').onclick = e => { e.stopPropagation(); const m = $('#menu'), open = m.style.display !== 'block';
-  const srv = S.view === 'server'; m.querySelector('[data-a="watch"]').hidden = srv; m.querySelector('[data-a="playlist"]').hidden = !srv; /* birlikte izleme sadece DM'lerde */ m.style.display = open ? 'block' : 'none'; $('#plus').classList.toggle('open', open); };
+  const srv = S.view === 'server'; m.querySelector('[data-a="watch"]').hidden = srv; m.querySelector('[data-a="playlist"]').hidden = !srv; m.querySelector('[data-a="renk"]').hidden = !rkCan(S.me); /* birlikte izleme sadece DM'lerde */ m.style.display = open ? 'block' : 'none'; $('#plus').classList.toggle('open', open); };
 document.addEventListener('click', e => { if (!inside(e, '#menu')) { $('#menu').style.display = 'none'; $('#plus').classList.remove('open'); } });
 $('#menu').onclick = e => {
   const a = e.target.closest('button')?.dataset.a; if (!a) return;
@@ -14638,6 +14642,14 @@ $('#menu').onclick = e => {
   if (a === 'watch') startWatch();
   if (a === 'playlist') showPlaylist_();
   if (a === 'sched') showSchedule();
+  if (a === 'renk') { // seçili yazıyı renklendir (seçim yoksa etiketi ekler, imleç arasında)
+    const inp = $('#input'), a0 = inp.selectionStart ?? inp.value.length, b0 = inp.selectionEnd ?? a0, r = $('#plus').getBoundingClientRect();
+    ctxMenu(r.left, r.top - 8, Object.keys(RK).map(k => ({ t: `<span class="rk${RK[k].startsWith('#') ? '' : ' rk-' + RK[k]}" style="--rk:${RK[k]}">${RK_AD[k]}</span>`, icon: 'palette', act: () => {
+      const tag = RK_AD[k].toLocaleLowerCase('tr'), sel = inp.value.slice(a0, b0) || '';
+      inp.value = inp.value.slice(0, a0) + `[${tag}]${sel}[/]` + inp.value.slice(b0); const p = a0 + tag.length + 2 + sel.length;
+      inp.focus(); inp.setSelectionRange(sel ? p + 3 : p, sel ? p + 3 : p); growInput(); } })), 'Renkli yazı · [renk]yazı[/]');
+    const mm = document.querySelector('.umenu.ctxm'); if (mm) mm.style.top = Math.max(8, r.top - mm.offsetHeight - 8) + 'px';
+  }
   if (a === 'dice') send({ kind: 'dice', sides: 6 });
   if (a === 'coin') send({ kind: 'coin' });
   if (a === 'xox') send({ kind: 'xox' });
@@ -15533,6 +15545,28 @@ const cleanNs = ns => {
   const c2 = NS_HEX.test(ns.c2) ? ns.c2 : '#ec4899';
   return font === 'default' && mode === 'none' && anim === 'none' ? null : { font, mode, c1, c2, anim };
 };
+// ---- Renkli yazı (Spark'a özel; sunucu açana kadar kapalı: S.rkOn): [kırmızı]metin[/] ya da [red]metin[/red] ----
+const RK = { kirmizi: '#ff5c6c', turuncu: '#ff9f43', sari: '#ffd23f', yesil: '#3ddc84', mavi: '#4aa8ff', mor: '#b07cff', pembe: '#ff6bb5', gri: '#9aa0aa', gokkusagi: 'rb', parla: 'gl' };
+const RK_AD = { kirmizi: 'Kırmızı', turuncu: 'Turuncu', sari: 'Sarı', yesil: 'Yeşil', mavi: 'Mavi', mor: 'Mor', pembe: 'Pembe', gri: 'Gri', gokkusagi: 'Gökkuşağı', parla: 'Parlak' };
+const RK_EN = { red: 'kirmizi', orange: 'turuncu', yellow: 'sari', green: 'yesil', blue: 'mavi', purple: 'mor', pink: 'pembe', gray: 'gri', grey: 'gri', rainbow: 'gokkusagi', glow: 'parla' };
+const rkKey = w => { const k = w.toLocaleLowerCase('tr').replace(/ı/g, 'i').replace(/ş/g, 's').replace(/ğ/g, 'g').replace(/ü/g, 'u').replace(/ö/g, 'o').replace(/ç/g, 'c'); return RK[k] ? k : RK_EN[k] || null; };
+const RK_TAG = /\[(\/?)([A-Za-zÇĞİÖŞÜçğıöşü]*)\]/g;
+const rkCan = author => !!S.rkOn && !!S.users[author]?.sp;
+function rkHTML(author, html) {
+  if (!html || html.indexOf('[/') < 0) return html; // kapanış etiketi yoksa düz yazı: "[red] takım" gibi metinlere dokunma
+  const on = rkCan(author);
+  return html.split(/(<pre[\s\S]*?<\/pre>|<code[\s\S]*?<\/code>)/).map((part, i) => {
+    if (i % 2) return part; // kod içinde renk yok
+    // sadece eşleşen açılış/kapanış çiftleri işlenir: "[red] takım" gibi açık kalan etiket yazı olarak kalır
+    const ts = [...part.matchAll(RK_TAG)], st = [], rep = new Map();
+    for (const t of ts) { const [, cl, w] = t;
+      if (!cl) { const k = rkKey(w); if (k) st.push([t, k]); }
+      else if ((!w || rkKey(w)) && st.length) { const [o, k] = st.pop(); rep.set(o.index, [o[0].length, on ? (RK[k].startsWith('#') ? `<span class="rk" style="--rk:${RK[k]}">` : `<span class="rk rk-${RK[k]}">`) : '']); rep.set(t.index, [t[0].length, on ? '</span>' : '']); } }
+    if (!rep.size) return part;
+    let out = '', i0 = 0; for (const at of [...rep.keys()].sort((x, y) => x - y)) { const [len, r] = rep.get(at); out += part.slice(i0, at) + r; i0 = at + len; }
+    return out + part.slice(i0);
+  }).join('');
+}
 // Kurucu rütbesinin isim stili mesaj yazısında da görünür (yazı tipi hariç: uzun yazıda okunsun diye)
 function nsMsgHTML(author, html) {
   const ns = S.users[author]?.nameStyle; if (!ns || !html) return html;
