@@ -993,6 +993,7 @@ const sessGet = t => { if (typeof t !== 'string' || t.length < 20 || t.length > 
 db.sessMeta ||= {};
 function sessNew(name, meta) { const t = crypto.randomBytes(24).toString('hex'), h = tokH(t); db.sessions[h] = name; db.sessAt[h] = Date.now(); if (meta) db.sessMeta[h] = meta; return t; }
 function sessDel(t) { if (typeof t !== 'string') return; const h = tokH(t); delete db.sessions[h]; delete db.sessAt[h]; delete db.sessMeta[h]; }
+function sessDelH(h) { if (typeof h !== 'string') return; delete db.sessions[h]; delete db.sessAt[h]; delete db.sessMeta[h]; }
 function sessDelUser(name) { for (const [h, n] of Object.entries(db.sessions)) if (n === name) { delete db.sessions[h]; delete db.sessAt[h]; delete db.sessMeta[h]; } }
 // Kullanıcının oturumlarını kapat. keep: bu cihaz kimliği açık kalsın (diğerlerinden çıkış). only: sadece bu cihaz kimliği
 function sessKillUser(name, { keep, only } = {}) {
@@ -6733,9 +6734,12 @@ io.on('connection', socket => {
     { const ua = String(socket.handshake.headers['user-agent'] || ''), pf = /Electron\//.test(ua) ? 'app' : /iPhone|iPad|iPod/.test(ua) ? 'ios' : /Android/.test(ua) ? 'android' : /Mobi/.test(ua) ? 'mob' : 'web';
       const u0 = db.users[name]; if (u0) { (u0.plat ||= {})[pf] = (u0.plat[pf] || 0) + 1; u0.plat1 ||= pf; } }
     const reward = touchStreak(name);
-    const meta = { id: sessCarry?.id || crypto.randomBytes(6).toString('hex'), at: sessCarry?.at || Date.now(), seen: Date.now(), ua: myUa.t, k: myUa.k, ip: maskIp(ip) }; sessCarry = null;
+    const carryH = sessCarry?.h && db.sessions[sessCarry.h] ? sessCarry.h : null;
+    const meta = { id: sessCarry?.id || crypto.randomBytes(6).toString('hex'), at: sessCarry?.at || Date.now(), seen: Date.now(), ua: myUa.t, k: myUa.k, ip: maskIp(ip), ...(carryH ? { prev: carryH } : {}) }; sessCarry = null;
     socket.data.sid = meta.id;
-    const token = sessNew(name, meta); save();
+    const token = sessNew(name, meta);
+    if (carryH) db.sessMeta[carryH] = { ...(db.sessMeta[carryH] || {}), next: tokH(token) }; // eski anahtar, yenisi kullanılana kadar geçerli
+    save();
     return { reward, social: social(name), badgeInfo: BADGES, ice: iceServers(),
       token, user: pubUser(db.users[name]), users: allUsersFast(), online: presenceList(), voiceFlags: seenBy(flagsState(), name), myStatus: db.users[name].presence || 'online', myStatusUntil: db.users[name].presenceUntil || null, customUntil: db.users[name].statusUntil || null,
       servers: serversFor(name).map(s => serverView(s, name)), dms: dmsFor(name), voice: seenBy(voiceState(), name), voiceAge: seenBy(voiceAges(), name), calls: callsFor(name), live: seenBy(liveState(), name), dinle: seenBy(dinleState(), name), lastMsg: lastMsgTimes(name), prefs: db.users[name].prefs || null,
@@ -6860,9 +6864,14 @@ io.on('connection', socket => {
   socket.on('auth', (token, cb) => {
     const n = sessGet(token);
     if (!n || !db.users[n]) return cb({ error: 'Oturum bulunamadı' });
-    sessCarry = db.sessMeta[tokH(token)] || null;
-    sessDel(token);
-    if (isBanned(db.users[n])) return cb({ error: banText(db.users[n]), banned: true });
+    if (isBanned(db.users[n])) { sessDel(token); return cb({ error: banText(db.users[n]), banned: true }); }
+    // Anahtar her girişte yenilenir ama eskisi hemen silinmez: yeni anahtar telefona ulaşmadan bağlantı koparsa
+    // (arka plana alma, zayıf çekim, büyük giriş cevabı yarıda kalınca) eskisiyle tekrar girilebilsin, çıkış yapılmış görünmesin.
+    // Yenisiyle ilk girişte eskisi silinir; eskisiyle tekrar gelinirse ulaşmamış olan yenisi silinir (cihaz başına en fazla 2 anahtar).
+    const h = tokH(token), m0 = db.sessMeta[h] || null;
+    if (m0?.prev && m0.prev !== h) sessDelH(m0.prev);
+    if (m0?.next && m0.next !== h) sessDelH(m0.next);
+    sessCarry = { ...(m0 || {}), h };
     cb(start(n));
   });
 
@@ -6956,6 +6965,7 @@ io.on('connection', socket => {
     const live = new Set(); for (const sid of io.sockets.adapter.rooms.get('user:' + me) || []) { const so = io.sockets.sockets.get(sid); if (so?.data.sid) live.add(so.data.sid); }
     const byId = new Map();
     for (const [h, n] of Object.entries(db.sessions)) { if (n !== me) continue; const m = db.sessMeta[h] || {}, id = m.id || 'eski';
+      if (m.next && db.sessions[m.next]) continue; // yenisi verilmiş, kullanılmayı bekleyen eski anahtar: ayrı oturum sayılmaz
       const x = { id, cihaz: m.ua || 'Önceki girişler (cihaz bilgisi yok)', k: m.k || 'screen', ip: m.ip || '', at: m.at || db.sessAt[h] || 0, seen: m.seen || db.sessAt[h] || 0, aktif: live.has(id), bu: id === socket.data.sid, n: 1 };
       const p = byId.get(id); if (p) { p.n++; if (x.at && (!p.at || x.at < p.at)) p.at = x.at; if (x.seen > p.seen) p.seen = x.seen; } else byId.set(id, x); }
     cb({ ok: true, list: [...byId.values()].sort((a, b) => b.bu - a.bu || b.aktif - a.aktif || b.seen - a.seen).slice(0, 50) });
@@ -7538,7 +7548,7 @@ io.on('connection', socket => {
     cb({ ok: true, turnExt: npCfg.turnExt ? { host: npCfg.turnExt.host, ping: (await stunPing(npCfg.turnExt.host)) } : null, lastfm: lfmKey() ? { env: !!process.env.LASTFM_KEY, bagli: Object.values(db.users).filter(u => u.conn?.lastfm).length } : null, youtube: ytKey() ? { env: !!process.env.YT_KEY, bugun: ytGun.gun === new Date().toISOString().slice(0, 10) ? ytGun.n : 0, onb: ytGun.gun === new Date().toISOString().slice(0, 10) ? ytGun.onb : 0, kota: Date.now() < ytKotaBitti } : null, fcm: npCfg.fcm ? { project: npCfg.fcm.project_id, email: npCfg.fcm.client_email } : null, apns: npCfg.apns ? { keyId: npCfg.apns.keyId, teamId: npCfg.apns.teamId, bundle: npCfg.apns.bundle, prod: npCfg.apns.prod } : null, cihaz, stats: npStats,
       play: npCfg.play ? { email: npCfg.play.client_email, rtdn: `${baseUrl()}/play/rtdn?k=${npCfg.playRtdnKey}`, abone: Object.values(db.playSubs || {}).filter(r => PLAY_ON.includes(r.st) && r.exp > Date.now()).length } : null });
   });
-  socket.on('logout', token => { sessDel(token); if (socket.data.npTok && db.users[me]?.npush) db.users[me].npush = db.users[me].npush.filter(d => d.t !== socket.data.npTok); save(); });
+  socket.on('logout', token => { if (typeof token === 'string') { const m = db.sessMeta[tokH(token)]; if (m?.prev) sessDelH(m.prev); if (m?.next) sessDelH(m.next); } sessDel(token); if (socket.data.npTok && db.users[me]?.npush) db.users[me].npush = db.users[me].npush.filter(d => d.t !== socket.data.npTok); save(); });
 
   // ----- Kanallar -----
   socket.on('join', (chId, cb = () => {}) => {
