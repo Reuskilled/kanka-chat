@@ -2204,7 +2204,7 @@ const CO_OWNERS = new Set(['babayim']);
 const isCoOwner = n => !!n && CO_OWNERS.has(String(n).toLowerCase());
 const coOwnerNames = () => Object.keys(db.users || {}).filter(isCoOwner);
 // Renkli yazı ([kırmızı]...[/]) Spark'a özel. Spark satışı açılana kadar kapalı: açmak için true yap (web ve telefon girişte okur).
-const RENKLI_YAZI = false;
+const RENKLI_YAZI = true;
 // Bildirim, gelen kutusu ve yanıt önizlemesinde renk etiketleri görünmesin: [kırmızı]yazı[/] -> yazı
 const RK_ADLAR = new Set(['kirmizi', 'kırmızı', 'red', 'turuncu', 'orange', 'sari', 'sarı', 'yellow', 'yesil', 'yeşil', 'green', 'mavi', 'blue', 'mor', 'purple', 'pembe', 'pink', 'gri', 'gray', 'grey', 'gokkusagi', 'gökkuşağı', 'rainbow', 'parla', 'glow']);
 const rkSil = t => String(t ?? '').replace(/\[\/?(#[0-9A-Fa-f]{6}|#[0-9A-Fa-f]{3}|[A-Za-zÇĞİÖŞÜçğıöşü]*)\]/g, (m, w) => !w || w.startsWith('#') || RK_ADLAR.has(w.toLocaleLowerCase('tr')) ? '' : m);

@@ -14618,6 +14618,7 @@ $('#compose').onsubmit = e => {
   e.preventDefault();
   if (pickSuggestion()) return;
   const text = $('#input').value.trim();
+  if (rkGate(text, duz => { $('#input').value = duz; growInput(); $('#compose').requestSubmit(); })) return; // renkli yazı Spark'a özel: yazı kutuda kalır
   if (att.length) { $('#input').value = ''; growInput(); hideSuggest(); if (S.channel) { delete drafts[S.channel.id]; draftsSave(); } return sendWithFiles(text); }
   if (!text) return;
   $('#input').value = ''; growInput(); hideSuggest(); $('#cmdhint').style.display = 'none'; if (S.channel) { delete drafts[S.channel.id]; draftsSave(); }
@@ -15588,7 +15589,25 @@ function rkHTML(author, html) {
     return out + part.slice(i0);
   }).join('');
 }
-// ---- Mesaj kutusundaki Spark düğmesi: renk paneli (hazır renkler + #hex). Spark'ı olmayan basınca Spark sayfasına gider ----
+// Ham metinden eşleşen renk etiketlerini sil (kod içine dokunmaz). Spark'ı olmayan gönderirken kullanılır
+function rkStrip(t) {
+  if (!t || t.indexOf('[/') < 0) return t;
+  return t.split(/(```[\s\S]*?```|`[^`\n]*`)/).map((part, i) => { if (i % 2) return part;
+    const ts = [...part.matchAll(RK_TAG)], st = [], del = new Map();
+    for (const m of ts) { const [, cl, w] = m; if (!cl) { if (rkKey(w)) st.push(m); } else if ((!w || rkKey(w)) && st.length) { const o = st.pop(); del.set(o.index, o[0].length); del.set(m.index, m[0].length); } }
+    if (!del.size) return part; let out = '', i0 = 0; for (const at of [...del.keys()].sort((x, y) => x - y)) { out += part.slice(i0, at); i0 = at + del.get(at); } return out + part.slice(i0);
+  }).join('');
+}
+// Gönderirken: Spark'ı yoksa "Spark'a özel" de; renksiz gönder ya da Spark'a bak. true = gönderme (bekle)
+function rkGate(text, go) {
+  if (!S.rkOn || SPARK_HIDE || rkCan(S.me) || !text) return false;
+  const duz = rkStrip(text); if (duz === text) return false;
+  modal(`<div class="cbox-h"><span class="cbox-ic">${zapSvg}</span><div><h3>Renkli yazı Kanka Spark'a özel</h3><p class="hint">Mesajındaki renkler sadece Spark'lılarda görünür. Renksiz gönderebilir ya da Spark'a bakabilirsin.</p></div></div><div class="rowb"><button id="rk-spark">Spark'a bak</button><button class="primary" id="rk-duz">Renksiz gönder</button></div>`);
+  $('#rk-spark').onclick = () => { closeModal(); showFriends('spark'); };
+  $('#rk-duz').onclick = () => { closeModal(); go(duz); };
+  return true;
+}
+// ---- Mesaj kutusundaki Spark düğmesi: renk paneli (hazır renkler + #hex). herkes açıp deneyebilir, Spark'ı olmayan gönderirken rkGate sorar ----
 function rkBtnSync() { const b = $('#rk-btn'); if (!b) return; b.hidden = SPARK_HIDE; if (!b.innerHTML) b.innerHTML = zapSvg; b.classList.toggle('kilit', !rkCan(S.me)); }
 function rkWrap(tag) { // seçili yazıyı [tag]...[/] içine al; seçim yoksa etiketi ekle, imleç araya
   const inp = $('#input'), a0 = inp.selectionStart ?? inp.value.length, b0 = inp.selectionEnd ?? a0, sel = inp.value.slice(a0, b0);
@@ -15598,10 +15617,9 @@ function rkWrap(tag) { // seçili yazıyı [tag]...[/] içine al; seçim yoksa e
 function rkPanel() {
   $('#rkpanel')?.remove();
   if (!S.rkOn) return toast(`${zapSvg} Renkli yazı <b>yakında</b> · Kanka Spark'a özel`, null, true); // kapalıyken sadece görüntü: panel açılmaz, Spark sayfasına gitmez
-  if (!rkCan(S.me)) { toast(`${zapSvg} Renkli yazı <b>Kanka Spark</b>'a özel`, null, true); return SPARK_HIDE ? null : showFriends('spark'); }
   const p = document.createElement('div'); p.id = 'rkpanel'; p.setAttribute('role', 'dialog'); p.setAttribute('aria-label', 'Renkli yazı');
   const son = (() => { try { return JSON.parse(store.get('kanka-rk-son') || '[]').filter(x => /^#[0-9a-f]{6}$/.test(x)).slice(0, 6); } catch { return []; } })();
-  p.innerHTML = `<div class="rkp-h">${zapSvg}<b>Renkli yazı</b><small>Önce yazıyı seç, sonra rengi</small></div>
+  p.innerHTML = `<div class="rkp-h">${zapSvg}<b>Renkli yazı</b><small>${rkCan(S.me) ? 'Önce yazıyı seç, sonra rengi' : 'Deneyebilirsin; renkli göndermek Kanka Spark\'a özel'}</small></div>
     <div class="rkp-g">${Object.keys(RK).map(k => `<button type="button" data-rk="${k}" title="${RK_AD[k]}" class="${RK[k].startsWith('#') ? '' : 'fx-' + RK[k]}" style="${RK[k].startsWith('#') ? '--c:' + RK[k] : ''}"><i></i><span>${RK_AD[k]}</span></button>`).join('')}</div>
     ${son.length ? `<div class="rkp-son">${son.map(c => `<button type="button" data-hex="${c}" title="${c}" style="--c:${c}"></button>`).join('')}</div>` : ''}
     <div class="rkp-hex"><input type="color" id="rkp-pick" value="${son[0] || '#ff5c6c'}" aria-label="Renk seç"><input id="rkp-in" maxlength="7" placeholder="#ff5c6c" value="${son[0] || ''}" spellcheck="false" autocomplete="off" aria-label="Renk kodu"><button type="button" class="btnp" id="rkp-ok">Uygula</button></div>
