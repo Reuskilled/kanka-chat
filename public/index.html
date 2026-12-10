@@ -880,7 +880,8 @@
   .uemoji { font-size: 1.35em; line-height: 1; vertical-align: -.1em; }
   .bubble.jumbo .uemoji { font-size: 1em; }
   .bubble.jumbo { font-size: 38px; line-height: 1.15; background: transparent !important; padding: 2px 4px; }
-  #emo-btn, #mic-btn { width: 40px; height: 40px; border-radius: 12px; font-size: 20px; flex-shrink: 0; color: var(--muted); }
+  #emo-btn, #mic-btn, #rk-btn { width: 40px; height: 40px; border-radius: 12px; font-size: 20px; flex-shrink: 0; color: var(--muted); }
+  #rk-btn { width: 32px; display: grid; place-items: center; }
   #emo-btn:hover, #mic-btn:hover { background: var(--hover); }
   #mic-btn.rec { background: #5a1f1f; color: #ff8a8a; animation: pulse 1.4s infinite; }
   #recbar { display: none; flex: 1; align-items: center; gap: 10px; padding: 0 8px; font-weight: 800; color: #ff8a8a; }
@@ -3440,6 +3441,18 @@
   /* Görünen ad stili (Kurucu — her yerde aynı kalır) */
   .dn-st { display: inline-block; line-height: 1.22; max-width: 100%; vertical-align: baseline; }
   .dn-st.ns-msg { display: block; line-height: inherit; font-weight: 600; }
+  #rk-btn { color: #f5c542; opacity: .85; } #rk-btn:hover { opacity: 1; } #rk-btn .ic { width: 19px; height: 19px; } #rk-btn.kilit { color: var(--muted); } #rk-btn.kilit:hover { color: #f5c542; } #rk-btn[hidden] { display: none !important; }
+  #rkpanel { position: fixed; z-index: 800; width: 300px; padding: 14px; border-radius: 16px; background: var(--panel); border: 1px solid var(--line); box-shadow: 0 20px 50px rgba(0,0,0,.45); animation: fadeIn .12s; }
+  .rkp-h { display: flex; align-items: center; gap: 7px; margin-bottom: 10px; } .rkp-h .ic { width: 17px; height: 17px; color: #f5c542; } .rkp-h small { margin-left: auto; font-size: 11px; color: var(--muted); }
+  .rkp-g { display: grid; grid-template-columns: repeat(2, 1fr); gap: 5px; }
+  .rkp-g button { display: flex; align-items: center; gap: 8px; padding: 7px 9px; border-radius: 9px; font-weight: 700; font-size: 13px; color: var(--c, var(--ink)); background: var(--card); text-align: left; }
+  .rkp-g button:hover { background: var(--hover); } .rkp-g i { width: 14px; height: 14px; border-radius: 50%; background: var(--c); flex-shrink: 0; }
+  .rkp-g .fx-rb i { background: conic-gradient(#ff4d6d, #ffb703, #d4ff00, #00f5d4, #4cc9f0, #a855f7, #ff4d6d); } .rkp-g .fx-rb span { background: linear-gradient(90deg, #ff4d6d, #ffb703, #00f5d4, #a855f7); -webkit-background-clip: text; background-clip: text; color: transparent; }
+  .rkp-g .fx-gl i { background: #fff; box-shadow: 0 0 8px var(--accent); } .rkp-g .fx-gl span { color: #fff; text-shadow: 0 0 8px var(--accent); }
+  .rkp-son { display: flex; gap: 6px; margin-top: 10px; } .rkp-son button { width: 24px; height: 24px; border-radius: 50%; background: var(--c); border: 2px solid var(--line); }
+  .rkp-hex { display: flex; gap: 6px; margin-top: 10px; align-items: center; } .rkp-hex input[type=color] { width: 36px; height: 34px; padding: 0; border: none; border-radius: 8px; background: none; cursor: pointer; flex-shrink: 0; }
+  .rkp-hex #rkp-in { flex: 1; min-width: 0; height: 34px; padding: 0 10px; border-radius: 8px; background: var(--card); border: 1px solid var(--line); color: var(--ink); font: 700 13px ui-monospace, monospace; } .rkp-hex .btnp { height: 34px; padding: 0 12px; }
+  .rkp-tip { margin-top: 9px; font-size: 11.5px; color: var(--muted); } .rkp-tip code { font-size: 11px; }
   .rk { color: var(--rk); -webkit-text-fill-color: var(--rk); font-weight: 700; } body.light .rk { color: color-mix(in srgb, var(--rk) 72%, #000); -webkit-text-fill-color: color-mix(in srgb, var(--rk) 72%, #000); }
   .rk.rk-rb { background: linear-gradient(90deg, #ff4d6d, #ffb703, #d4ff00, #00f5d4, #4cc9f0, #a855f7, #ff4d6d) 0 0 / 260% 100%; -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent; animation: nsFlow 4s linear infinite; }
   .rk.rk-gl { color: #fff; -webkit-text-fill-color: #fff; text-shadow: 0 0 8px var(--accent), 0 0 18px var(--accent); } body.light .rk.rk-gl { color: var(--ink); -webkit-text-fill-color: var(--ink); }
@@ -4743,7 +4756,7 @@
     #stage.vfs .tile.focus .tbadge { top: calc(64px + env(safe-area-inset-top)); left: max(14px, env(safe-area-inset-left)); flex-wrap: wrap; }
     body.invoice:not(.vview) #messages { padding-bottom: 76px; }
     /* kayıt çubuğu sığsın */
-    #compose.recording #emo-btn, #compose.recording #plus { display: none; } #recbar { min-width: 0; white-space: nowrap; overflow: hidden; font-size: 14px; } #recbar #rec-cancel { flex-shrink: 0; }
+    #compose.recording #emo-btn, #compose.recording #rk-btn, #compose.recording #plus { display: none; } #recbar { min-width: 0; white-space: nowrap; overflow: hidden; font-size: 14px; } #recbar #rec-cancel { flex-shrink: 0; }
     /* emoji paneli tam genişlik */
     #gifpanel { position: fixed !important; left: 10px !important; right: 10px !important; width: auto !important; bottom: calc(84px + env(safe-area-inset-bottom)) !important; height: min(60vh, 470px) !important; z-index: 30; box-shadow: 0 -10px 40px rgba(0,0,0,.45); }
     #compose.recording #gif-btn { display: none; }
@@ -4751,7 +4764,7 @@
     #compose.has-text :is(#gif-btn, #mic-btn) { display: none; }
     body.ui2 #compose { margin: 0 8px 8px; padding: 6px; gap: 4px; }
     #plus { width: 36px; height: 36px; } #send { width: 40px; height: 40px; }
-    #emo-btn, #mic-btn { width: 34px; height: 36px; } #gif-btn { height: 36px; padding: 0 3px; }
+    #emo-btn, #mic-btn { width: 34px; height: 36px; } #rk-btn { width: 28px; height: 36px; } #gif-btn { height: 36px; padding: 0 3px; }
     #compose:not(.has-text) #send { opacity: .55; }
     #input { padding-left: 6px; padding-right: 4px; }
     #emojipanel { position: fixed !important; left: 10px !important; right: 10px !important; width: auto !important; bottom: calc(84px + env(safe-area-inset-bottom)) !important; height: min(56vh, 440px) !important; z-index: 30; box-shadow: 0 -10px 40px rgba(0,0,0,.45); }
@@ -7482,12 +7495,13 @@ html.native input, html.native textarea, html.native [contenteditable], html.nat
         <button type="button" data-a="coin"><svg class="ic " viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/></svg>Yazı tura</button>
         <button type="button" data-a="xox"><svg class="ic " viewBox="0 0 24 24" aria-hidden="true"><path d="M9 3v18M15 3v18M3 9h18M3 15h18"/></svg>XOX oyna</button>
         <button type="button" data-a="sched"><svg class="ic " viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>Mesajı zamanla</button>
-        <button type="button" data-a="renk" hidden><svg class="ic " viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a9 9 0 1 0 0 18c1.1 0 1.6-.8 1.6-1.6 0-.9-.7-1.3-.7-2.1 0-.9.7-1.5 1.6-1.5H17a4 4 0 0 0 4-4c0-4.9-4-8.8-9-8.8z"/><circle cx="7.5" cy="11" r="1.2"/><circle cx="10.5" cy="7.5" r="1.2"/><circle cx="15" cy="7.5" r="1.2"/></svg>Renkli yazı <span class="pe-tag" style="margin-left:6px">SPARK</span></button>
+        <button type="button" data-a="renk-eski" hidden><svg class="ic " viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a9 9 0 1 0 0 18c1.1 0 1.6-.8 1.6-1.6 0-.9-.7-1.3-.7-2.1 0-.9.7-1.5 1.6-1.5H17a4 4 0 0 0 4-4c0-4.9-4-8.8-9-8.8z"/><circle cx="7.5" cy="11" r="1.2"/><circle cx="10.5" cy="7.5" r="1.2"/><circle cx="15" cy="7.5" r="1.2"/></svg>Renkli yazı <span class="pe-tag" style="margin-left:6px">SPARK</span></button>
       </div>
       <div id="suggest"></div><div id="cmdhint" aria-live="polite"></div>
       <textarea id="input" rows="1" autocomplete="off" spellcheck="true"></textarea>
       <div id="recbar"><span class="dot"></span><span id="rectime">0:00</span> kaydediliyor... <button type="button" id="rec-cancel">Vazgeç</button></div>
       <button type="button" id="gif-btn" title="GIF" aria-label="GIF gönder" hidden><span>GIF</span></button>
+      <button type="button" id="rk-btn" title="Renkli yazı · Kanka Spark" aria-label="Renkli yazı (Kanka Spark)"></button>
       <button type="button" id="emo-btn" title="Emoji" aria-label="Emoji seç"><svg class="ic " viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M8.5 14.5s1.3 1.8 3.5 1.8 3.5-1.8 3.5-1.8M9 9.5h.01M15 9.5h.01"/></svg></button>
       <button type="button" id="mic-btn" title="Sesli mesaj" aria-label="Sesli mesaj kaydet"><svg class="ic " viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button>
       <div id="emojipanel"><div class="ep-top" id="ep-top"><button type="button" class="ep-mtab" id="ep-sw-gif">GIF'ler</button><button type="button" class="ep-mtab on">Emoji</button></div><div class="ep-search"><svg class="ic ep-sic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg><input id="ep-q" type="text" inputmode="search" placeholder="Mükemmel emojiyi bul" autocomplete="off" spellcheck="false" aria-label="Emoji ara"><div class="ep-tone-wrap" id="ep-tone-wrap"><button type="button" class="ep-tone-btn" id="ep-tone-btn" title="Ten rengi seç" aria-label="Ten rengi seç">👏</button><div class="ep-tone-pop" id="ep-tone-pop" hidden></div></div></div><div class="ep-body"><nav class="ep-tabs" id="ep-tabs" aria-label="Emoji kategorileri"></nav><div class="ep-grid" id="ep-grid"></div></div><div class="ep-foot" id="ep-prev"></div></div>
@@ -7938,7 +7952,8 @@ const MD_FENCE = /^ {0,3}(```|~~~)/;
 const quoteOf = l => { const m = /^>(?:[ \t](.*))?$/.exec(l); return m ? (m[1] ?? '') : null; };
 // Önizlemeler (mesaj menüsü, yanıt satırı, bildirim) için düz metin: biçim işaretleri silinir, spoiler gizli kalır
 function mdPlain(t) {
-  return String(t || '').replace(/\|\|[\s\S]*?\|\|/g, '▒▒▒').replace(/```[a-z]*\n?|```/gi, '').replace(/^ {0,3}(#{1,3}|>)[ \t]+/gm, '')
+  return String(t || '').replace(/\[\/?(#[0-9A-Fa-f]{6}|#[0-9A-Fa-f]{3}|[A-Za-zÇĞİÖŞÜçğıöşü]*)\]/g, (m, w) => !w || w.startsWith('#') || rkKey(w) ? '' : m) // renk etiketleri önizlemede görünmez
+    .replace(/\|\|[\s\S]*?\|\|/g, '▒▒▒').replace(/```[a-z]*\n?|```/gi, '').replace(/^ {0,3}(#{1,3}|>)[ \t]+/gm, '')
     .replace(/(\*\*|__|~~)(.+?)\1/g, '$2').replace(/(^|[^*\w])\*(?!\s)([^*\n]+?)\*(?!\w)/g, '$1$2').replace(/`([^`\n]+)`/g, '$1').replace(/\s+/g, ' ').trim();
 }
 function fmt(t) {
@@ -8327,7 +8342,7 @@ function onAuth(res) {
       <div class="rowb"><button class="primary" id="mx">Anladım</button></div>`); $('#mx').onclick = closeModal;
   }, 2500);
   setTimeout(() => { privMerge(); privFetch(Object.keys(S.users)); }, 0); // 18 altı gizli profiller: kendin ve arkadaşların
-  setPresence(res.online); S.vflags = res.voiceFlags || {}; S.rkOn = !!res.rkOn; S.myStatus = res.myStatus || 'online'; S.myStatusUntil = res.myStatusUntil || null; S.customUntil = res.customUntil || null; S.servers = res.servers; S.dms = (res.dms || []).filter(d => !d.req); S.dmReqs = (res.dms || []).filter(d => d.req); socket.emit('privCfgGet', {}, r => { if (r?.cfg) S.privCfg = r.cfg; }); savedLoad(); S.voice = res.voice; S.live = res.live || {}; S.dinle = res.dinle || {}; setVoiceAge(res.voiceAge);
+  setPresence(res.online); S.vflags = res.voiceFlags || {}; S.rkOn = !!res.rkOn; setTimeout(rkBtnSync, 0); S.myStatus = res.myStatus || 'online'; S.myStatusUntil = res.myStatusUntil || null; S.customUntil = res.customUntil || null; S.servers = res.servers; S.dms = (res.dms || []).filter(d => !d.req); S.dmReqs = (res.dms || []).filter(d => d.req); socket.emit('privCfgGet', {}, r => { if (r?.cfg) S.privCfg = r.cfg; }); savedLoad(); S.voice = res.voice; S.live = res.live || {}; S.dinle = res.dinle || {}; setVoiceAge(res.voiceAge);
   S.social = res.social || S.social; S.badgeInfo = res.badgeInfo || S.badgeInfo;
   if (res.ageGate) return showAgeGate(res.ageGate === 'u15' ? { u15: res.u15 } : res.ageGate === 'locked'); // doğum tarihi girilene kadar uygulama açılmaz
   if (res.ice?.length) ICE.iceServers = res.ice;
@@ -14630,7 +14645,7 @@ function cancelReply() { S.replyTo = null; $('#replybar').style.display = 'none'
 $('#reply-x').onclick = cancelReply;
 
 $('#plus').onclick = e => { e.stopPropagation(); const m = $('#menu'), open = m.style.display !== 'block';
-  const srv = S.view === 'server'; m.querySelector('[data-a="watch"]').hidden = srv; m.querySelector('[data-a="playlist"]').hidden = !srv; m.querySelector('[data-a="renk"]').hidden = !rkCan(S.me); /* birlikte izleme sadece DM'lerde */ m.style.display = open ? 'block' : 'none'; $('#plus').classList.toggle('open', open); };
+  const srv = S.view === 'server'; m.querySelector('[data-a="watch"]').hidden = srv; m.querySelector('[data-a="playlist"]').hidden = !srv;  /* birlikte izleme sadece DM'lerde */ m.style.display = open ? 'block' : 'none'; $('#plus').classList.toggle('open', open); };
 document.addEventListener('click', e => { if (!inside(e, '#menu')) { $('#menu').style.display = 'none'; $('#plus').classList.remove('open'); } });
 $('#menu').onclick = e => {
   const a = e.target.closest('button')?.dataset.a; if (!a) return;
@@ -14642,7 +14657,7 @@ $('#menu').onclick = e => {
   if (a === 'watch') startWatch();
   if (a === 'playlist') showPlaylist_();
   if (a === 'sched') showSchedule();
-  if (a === 'renk') { // seçili yazıyı renklendir (seçim yoksa etiketi ekler, imleç arasında)
+  if (a === 'renk-eski') { // (eski yol; yerine mesaj kutusundaki Spark düğmesi geldi)
     const inp = $('#input'), a0 = inp.selectionStart ?? inp.value.length, b0 = inp.selectionEnd ?? a0, r = $('#plus').getBoundingClientRect();
     ctxMenu(r.left, r.top - 8, Object.keys(RK).map(k => ({ t: `<span class="rk${RK[k].startsWith('#') ? '' : ' rk-' + RK[k]}" style="--rk:${RK[k]}">${RK_AD[k]}</span>`, icon: 'palette', act: () => {
       const tag = RK_AD[k].toLocaleLowerCase('tr'), sel = inp.value.slice(a0, b0) || '';
@@ -15549,8 +15564,14 @@ const cleanNs = ns => {
 const RK = { kirmizi: '#ff5c6c', turuncu: '#ff9f43', sari: '#ffd23f', yesil: '#3ddc84', mavi: '#4aa8ff', mor: '#b07cff', pembe: '#ff6bb5', gri: '#9aa0aa', gokkusagi: 'rb', parla: 'gl' };
 const RK_AD = { kirmizi: 'Kırmızı', turuncu: 'Turuncu', sari: 'Sarı', yesil: 'Yeşil', mavi: 'Mavi', mor: 'Mor', pembe: 'Pembe', gri: 'Gri', gokkusagi: 'Gökkuşağı', parla: 'Parlak' };
 const RK_EN = { red: 'kirmizi', orange: 'turuncu', yellow: 'sari', green: 'yesil', blue: 'mavi', purple: 'mor', pink: 'pembe', gray: 'gri', grey: 'gri', rainbow: 'gokkusagi', glow: 'parla' };
-const rkKey = w => { const k = w.toLocaleLowerCase('tr').replace(/ı/g, 'i').replace(/ş/g, 's').replace(/ğ/g, 'g').replace(/ü/g, 'u').replace(/ö/g, 'o').replace(/ç/g, 'c'); return RK[k] ? k : RK_EN[k] || null; };
-const RK_TAG = /\[(\/?)([A-Za-zÇĞİÖŞÜçğıöşü]*)\]/g;
+const rkKey = w => { const k = w.toLocaleLowerCase('tr').replace(/ı/g, 'i').replace(/ş/g, 's').replace(/ğ/g, 'g').replace(/ü/g, 'u').replace(/ö/g, 'o').replace(/ç/g, 'c'); return /^#([0-9a-f]{3}|[0-9a-f]{6})$/i.test(w) ? w.toLowerCase() : RK[k] ? k : RK_EN[k] || null; };
+const RK_TAG = /\[(\/?)(#[0-9A-Fa-f]{6}|#[0-9A-Fa-f]{3}|[A-Za-zÇĞİÖŞÜçğıöşü]*)\]/g;
+// [#ff5c6c]metin[/]: kendi rengi. Çok koyu ya da çok açık renk okunsun diye biraz düzeltilir
+function rkHex(w) { let h = w.slice(1); if (h.length === 3) h = [...h].map(c => c + c).join(''); let [r, g, b] = [0, 2, 4].map(i => parseInt(h.slice(i, i + 2), 16) / 255);
+  const mx = Math.max(r, g, b), mn = Math.min(r, g, b); let l = (mx + mn) / 2, sa = 0, hu = 0; const d = mx - mn;
+  if (d) { sa = l > .5 ? d / (2 - mx - mn) : d / (mx + mn); hu = mx === r ? (g - b) / d + (g < b ? 6 : 0) : mx === g ? (b - r) / d + 2 : (r - g) / d + 4; hu *= 60; }
+  l = Math.min(.86, Math.max(.5, l)); return `hsl(${Math.round(hu)} ${Math.round(sa * 100)}% ${Math.round(l * 100)}%)`; }
+const rkColor = k => k.startsWith('#') ? rkHex(k) : RK[k];
 const rkCan = author => !!S.rkOn && !!S.users[author]?.sp;
 function rkHTML(author, html) {
   if (!html || html.indexOf('[/') < 0) return html; // kapanış etiketi yoksa düz yazı: "[red] takım" gibi metinlere dokunma
@@ -15561,12 +15582,44 @@ function rkHTML(author, html) {
     const ts = [...part.matchAll(RK_TAG)], st = [], rep = new Map();
     for (const t of ts) { const [, cl, w] = t;
       if (!cl) { const k = rkKey(w); if (k) st.push([t, k]); }
-      else if ((!w || rkKey(w)) && st.length) { const [o, k] = st.pop(); rep.set(o.index, [o[0].length, on ? (RK[k].startsWith('#') ? `<span class="rk" style="--rk:${RK[k]}">` : `<span class="rk rk-${RK[k]}">`) : '']); rep.set(t.index, [t[0].length, on ? '</span>' : '']); } }
+      else if ((!w || rkKey(w)) && st.length) { const [o, k] = st.pop(); rep.set(o.index, [o[0].length, on ? (/^(#|hsl)/.test(rkColor(k)) ? `<span class="rk" style="--rk:${rkColor(k)}">` : `<span class="rk rk-${RK[k]}">`) : '']); rep.set(t.index, [t[0].length, on ? '</span>' : '']); } }
     if (!rep.size) return part;
     let out = '', i0 = 0; for (const at of [...rep.keys()].sort((x, y) => x - y)) { const [len, r] = rep.get(at); out += part.slice(i0, at) + r; i0 = at + len; }
     return out + part.slice(i0);
   }).join('');
 }
+// ---- Mesaj kutusundaki Spark düğmesi: renk paneli (hazır renkler + #hex). Spark'ı olmayan basınca Spark sayfasına gider ----
+function rkBtnSync() { const b = $('#rk-btn'); if (!b) return; b.hidden = SPARK_HIDE; if (!b.innerHTML) b.innerHTML = zapSvg; b.classList.toggle('kilit', !rkCan(S.me)); }
+function rkWrap(tag) { // seçili yazıyı [tag]...[/] içine al; seçim yoksa etiketi ekle, imleç araya
+  const inp = $('#input'), a0 = inp.selectionStart ?? inp.value.length, b0 = inp.selectionEnd ?? a0, sel = inp.value.slice(a0, b0);
+  inp.value = inp.value.slice(0, a0) + `[${tag}]${sel}[/]` + inp.value.slice(b0); const p = a0 + tag.length + 2 + sel.length;
+  inp.focus(); inp.setSelectionRange(sel ? p + 3 : p, sel ? p + 3 : p); growInput();
+}
+function rkPanel() {
+  $('#rkpanel')?.remove();
+  if (!rkCan(S.me)) { toast(`${zapSvg} Renkli yazı <b>Kanka Spark</b>'a özel`, null, true); return SPARK_HIDE ? null : showFriends('spark'); }
+  const p = document.createElement('div'); p.id = 'rkpanel'; p.setAttribute('role', 'dialog'); p.setAttribute('aria-label', 'Renkli yazı');
+  const son = (() => { try { return JSON.parse(store.get('kanka-rk-son') || '[]').filter(x => /^#[0-9a-f]{6}$/.test(x)).slice(0, 6); } catch { return []; } })();
+  p.innerHTML = `<div class="rkp-h">${zapSvg}<b>Renkli yazı</b><small>Önce yazıyı seç, sonra rengi</small></div>
+    <div class="rkp-g">${Object.keys(RK).map(k => `<button type="button" data-rk="${k}" title="${RK_AD[k]}" class="${RK[k].startsWith('#') ? '' : 'fx-' + RK[k]}" style="${RK[k].startsWith('#') ? '--c:' + RK[k] : ''}"><i></i><span>${RK_AD[k]}</span></button>`).join('')}</div>
+    ${son.length ? `<div class="rkp-son">${son.map(c => `<button type="button" data-hex="${c}" title="${c}" style="--c:${c}"></button>`).join('')}</div>` : ''}
+    <div class="rkp-hex"><input type="color" id="rkp-pick" value="${son[0] || '#ff5c6c'}" aria-label="Renk seç"><input id="rkp-in" maxlength="7" placeholder="#ff5c6c" value="${son[0] || ''}" spellcheck="false" autocomplete="off" aria-label="Renk kodu"><button type="button" class="btnp" id="rkp-ok">Uygula</button></div>
+    <p class="rkp-tip">Elle de yazabilirsin: <code>[kırmızı]yazı[/]</code> · <code>[#ff5c6c]yazı[/]</code></p>`;
+  document.body.appendChild(p);
+  const b = $('#rk-btn').getBoundingClientRect(); p.style.left = Math.max(8, Math.min(b.right - p.offsetWidth, innerWidth - p.offsetWidth - 8)) + 'px'; p.style.top = Math.max(8, b.top - p.offsetHeight - 10) + 'px';
+  const hexOk = v => /^#?([0-9a-f]{3}|[0-9a-f]{6})$/i.test(v.trim());
+  const useHex = v => { v = v.trim(); if (!v.startsWith('#')) v = '#' + v; if (!hexOk(v)) return toast('Renk kodu #ff5c6c gibi olmalı');
+    let h = v.toLowerCase(); if (h.length === 4) h = '#' + [...h.slice(1)].map(c => c + c).join('');
+    store.set('kanka-rk-son', JSON.stringify([h, ...son.filter(x => x !== h)].slice(0, 6))); p.remove(); rkWrap(h); };
+  p.onclick = e => { e.stopPropagation(); const k = e.target.closest('[data-rk]')?.dataset.rk; if (k) { p.remove(); return rkWrap(RK_AD[k].toLocaleLowerCase('tr')); }
+    const hx = e.target.closest('[data-hex]')?.dataset.hex; if (hx) return useHex(hx); };
+  $('#rkp-pick').oninput = e => { $('#rkp-in').value = e.target.value; };
+  $('#rkp-in').oninput = e => { if (hexOk(e.target.value)) { let v = e.target.value.trim(); if (!v.startsWith('#')) v = '#' + v; if (v.length === 7) $('#rkp-pick').value = v.toLowerCase(); } };
+  $('#rkp-in').onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); useHex(e.target.value); } else if (e.key === 'Escape') p.remove(); };
+  $('#rkp-ok').onclick = () => useHex($('#rkp-in').value || $('#rkp-pick').value);
+  setTimeout(() => document.addEventListener('pointerdown', function off(e) { if (!p.contains(e.target) && !e.target.closest('#rk-btn')) { p.remove(); document.removeEventListener('pointerdown', off, true); } }, true), 0);
+}
+document.addEventListener('click', e => { if (e.target.closest('#rk-btn')) { e.preventDefault(); $('#rkpanel') ? $('#rkpanel').remove() : rkPanel(); } });
 // Kurucu rütbesinin isim stili mesaj yazısında da görünür (yazı tipi hariç: uzun yazıda okunsun diye)
 function nsMsgHTML(author, html) {
   const ns = S.users[author]?.nameStyle; if (!ns || !html) return html;

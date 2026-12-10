@@ -2205,6 +2205,9 @@ const isCoOwner = n => !!n && CO_OWNERS.has(String(n).toLowerCase());
 const coOwnerNames = () => Object.keys(db.users || {}).filter(isCoOwner);
 // Renkli yazı ([kırmızı]...[/]) Spark'a özel. Spark satışı açılana kadar kapalı: açmak için true yap (web ve telefon girişte okur).
 const RENKLI_YAZI = false;
+// Bildirim, gelen kutusu ve yanıt önizlemesinde renk etiketleri görünmesin: [kırmızı]yazı[/] -> yazı
+const RK_ADLAR = new Set(['kirmizi', 'kırmızı', 'red', 'turuncu', 'orange', 'sari', 'sarı', 'yellow', 'yesil', 'yeşil', 'green', 'mavi', 'blue', 'mor', 'purple', 'pembe', 'pink', 'gri', 'gray', 'grey', 'gokkusagi', 'gökkuşağı', 'rainbow', 'parla', 'glow']);
+const rkSil = t => String(t ?? '').replace(/\[\/?(#[0-9A-Fa-f]{6}|#[0-9A-Fa-f]{3}|[A-Za-zÇĞİÖŞÜçğıöşü]*)\]/g, (m, w) => !w || w.startsWith('#') || RK_ADLAR.has(w.toLocaleLowerCase('tr')) ? '' : m);
 const staffRank = n => !n || !db.users?.[n] ? null : (db.servers.find(x => x.id === 's1')?.owner === n || isCoOwner(n)) ? 'owner' : db.staff?.[n]?.rank || ((db.siteAdmins || []).includes(n) ? 'admin' : null);
 const siteAdmin = n => ['owner', 'admin'].includes(staffRank(n));
 const siteMod = n => !!staffRank(n);
@@ -3634,7 +3637,7 @@ function inboxAdd(name, n) {
   const t = n.friend ? 'friend' : n.dm ? 'dm' : n.kind || 'direct', now = Date.now();
   // Özel mesajlar: aynı sohbetten okunmamış kayıt varsa yenisi onu günceller (sayı artar), liste sel olmaz
   const old = t === 'dm' ? (u.inbox || []).find(x => x.t === 'dm' && x.ch === n.channelId && !x.r) : null;
-  const e = { id: old?.id || id(), t, from: n.from, text: String(n.text || '').slice(0, 160), ch: n.channelId || null, sid: n.sid || null, mid: n.mid || null, where: n.where || '', at: now, ...(t === 'dm' ? { n: (old?.n || 0) + 1, grp: n.channelId?.startsWith('g:') ? 1 : undefined } : {}) };
+  const e = { id: old?.id || id(), t, from: n.from, text: rkSil(n.text || '').slice(0, 160), ch: n.channelId || null, sid: n.sid || null, mid: n.mid || null, where: n.where || '', at: now, ...(t === 'dm' ? { n: (old?.n || 0) + 1, grp: n.channelId?.startsWith('g:') ? 1 : undefined } : {}) };
   u.inbox = [e, ...(u.inbox || []).filter(x => x.id !== e.id && !(e.mid && x.mid === e.mid))].slice(0, 80); save();
   io.to('user:' + name).emit('inbox+', e); return e;
 }
@@ -3668,7 +3671,7 @@ function notifyUser(name, n) {
   const many = n.dm && ie?.n > 1 ? ie.n : 0; // aynı sohbetten üst üste gelenler tek bildirimde toplanır ("Mert · 3 yeni mesaj"), eskisinin yerine geçer
   const title0 = n.kind === 'hatirlat' ? '⏰ Hatırlatma' : n.friend ? n.from : n.dm && n.channelId?.startsWith('g:') ? `${n.from} · ${n.where}` : n.dm ? n.from : n.kind === 'reply' ? `${n.from} sana yanıt verdi` : n.kind === 'everyone' ? `${n.from} · @everyone` : n.kind === 'role' ? `${n.from} rolünü etiketledi` : `${n.from} seni etiketledi`;
   const title = many ? `${title0} · ${many} yeni mesaj` : title0;
-  sendPush(name, { direct: !!n.mention, title, body: n.friend ? 'sana arkadaşlık isteği gönderdi' : String(n.text || '').slice(0, 160) + (n.dm ? '' : n.where ? `\n${n.where}` : ''),
+  sendPush(name, { direct: !!n.mention, title, body: n.friend ? 'sana arkadaşlık isteği gönderdi' : rkSil(n.text || '').slice(0, 160) + (n.dm ? '' : n.where ? `\n${n.where}` : ''),
     tag: n.channelId || (n.friend ? 'friends' : 'kanka'), ch: n.channelId || null, from: n.from, dm: !!n.dm, friend: !!n.friend, mid: n.mid || undefined, badge: badgeOf(db.users[name] || {}),
     e: n.e && n.e.enc.ct.length <= 2400 ? n.e : undefined }); // bildirim boyutu sınırlı: kısa şifreli mesaj telefonda çözülüp gösterilir
 }
@@ -4058,7 +4061,7 @@ function postMessage(me, chId, p = {}) {
 
   if (p.replyTo) {
     const r = findMsg(chId, p.replyTo);
-    if (r) msg.replyTo = { id: r.id, author: r.author, text: r.enc ? '' : (r.text || r.plan?.title || r.poll?.question || r.song?.title || 'görsel').slice(0, 100), enc: !!r.enc || undefined };
+    if (r) msg.replyTo = { id: r.id, author: r.author, text: r.enc ? '' : rkSil(r.text || r.plan?.title || r.poll?.question || r.song?.title || 'görsel').slice(0, 100), enc: !!r.enc || undefined };
   }
 
   const list = (db.messages[chId] ||= []);
@@ -4094,7 +4097,7 @@ function postMessage(me, chId, p = {}) {
 
   // Bildirimler
   const where = chId.startsWith('dm:') ? 'özel mesaj' : chId.startsWith('g:') ? groupTitle(groupOf(chId)) : (() => { const f = findChannel(chId); return `${f.s.name} › ${f.c.name}`; })();
-  const preview = msg.enc ? 'Yeni mesaj' : (msg.text || msg.plan?.title || msg.poll?.question || msg.song?.title || (msg.game ? 'bir oyun başlattı' : msg.files?.length ? (msg.files.every(f => f.kind === 'image') ? 'resim gönderdi' : 'dosya gönderdi: ' + msg.files[0].name) : 'görsel gönderdi')).slice(0, 120);
+  const preview = msg.enc ? 'Yeni mesaj' : (rkSil(msg.text) || msg.plan?.title || msg.poll?.question || msg.song?.title || (msg.game ? 'bir oyun başlattı' : msg.files?.length ? (msg.files.every(f => f.kind === 'image') ? 'resim gönderdi' : 'dosya gönderdi: ' + msg.files[0].name) : 'görsel gönderdi')).slice(0, 120);
   if (isPrivateChat(chId)) {
     for (const n of chatMembers(chId)) {
       io.to('user:' + n).emit('dms', dmsFor(n));
@@ -4107,7 +4110,7 @@ function postMessage(me, chId, p = {}) {
       io.to('user:' + n).emit('chanActivity', { channelId: chId, serverId: f.s.id });
       const pr = prefsOf(db.users[n]);
       if ((pr.ch?.[chId] === 'all' || (pr.ch?.[chId] == null && pr.srv?.[f.s.id]?.lvl === 'all')) && !(pr.muted || []).includes(f.s.id) && seesChannel(f.s, f.c, n) && !(msg.text || '').includes('@' + n) && msg.replyTo?.author !== n)
-        sendPush(n, { title: `${me} · #${f.c.name}`, body: (msg.text || (msg.files?.length ? 'dosya gönderdi' : 'görsel gönderdi')).slice(0, 160), tag: chId, ch: chId, from: me });
+        sendPush(n, { title: `${me} · #${f.c.name}`, body: (rkSil(msg.text) || (msg.files?.length ? 'dosya gönderdi' : 'görsel gönderdi')).slice(0, 160), tag: chId, ch: chId, from: me });
     }
     const noUrl = (msg.text || '').replace(/https?:\/\/\S+/g, ' '); // link içindeki @ad etiket sayılmaz
     // Kim nasıl bahsedildi: doğrudan > rol > @everyone. Kişi sunucu ayarında @everyone / rol bahsetmelerini bastırdıysa bildirim gitmez (Discord gibi)
