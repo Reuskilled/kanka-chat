@@ -3439,6 +3439,8 @@
   .tile.has-video .tnb, .tile.screen .tnb { display: none; }
   /* Görünen ad stili (Kurucu — her yerde aynı kalır) */
   .dn-st { display: inline-block; line-height: 1.22; max-width: 100%; vertical-align: baseline; }
+  .dn-st.ns-msg { display: block; line-height: inherit; font-weight: 600; }
+  .ns-msg :is(a, .mention, code, pre, .spoiler, blockquote, .emj, img) { -webkit-text-fill-color: initial; } /* bağlantı, etiket ve kod kendi renginde kalsın */
   .nsf-serif { font-family: 'Playfair Display', Georgia, serif; font-weight: 700; }
   .nsf-cinzel { font-family: 'Cinzel', Georgia, serif; font-weight: 800; letter-spacing: .03em; }
   .nsf-rounded { font-family: 'Fredoka', 'Nunito', sans-serif; font-weight: 700; }
@@ -14040,7 +14042,7 @@ function msgHTML(m, prev) {
     const onlyImg = (m.image || m.gif || (m.files?.length && fimgs.length === m.files.length)) && !m.text && !m.replyTo;
     const jumbo = !m.image && !m.audio && m.text && isJumbo(m.text);
     const bots = botInvMatches(m.text);
-    body = `<div class="bubble ${onlyImg ? 'only-img' : ''} ${jumbo ? 'jumbo' : ''}">${m.audio ? voiceHTML(m) : m._auPend ? `<div class="e2e-ph sm">${ic('mic')}<span>Ses mesajı açılıyor…</span></div>` : ''}${m.image ? `<img src="${esc(m.image)}" alt="Gönderilen resim" decoding="async" data-view>` : ''}${m.gif ? gifHTML(m.gif) : ''}${m.text && !invOnly(m.text) && !roomOnly(m.text) && !botInvOnly(m.text) ? fmt(m.text) : ''}${m.files?.length ? filesHTML(m.files) : ''}${allInvCodes(m.text).map(invCardHTML).join('')}${roomIds(m.text).map(roomCardHTML).join('')}${bots.map(botCardHTML).join('')}${m.preview && !allInvCodes(m.text).length && !roomIds(m.text).length && !bots.length ? previewHTML(m.preview) : ''}${(() => { const v = m.text && ytId(m.text); return v ? `<a class="yt" href="https://www.youtube.com/watch?v=${v}" target="_blank" rel="noopener" aria-label="YouTube videosunu aç">${S.ytKapali ? '' : `<img src="https://img.youtube.com/vi/${v}/hqdefault.jpg" alt="" loading="lazy" onerror="this.remove()">`}</a>` : ''; })()}${m.edited ? '<span class="edtag">(düzenlendi)</span>' : ''}</div>`;
+    body = `<div class="bubble ${onlyImg ? 'only-img' : ''} ${jumbo ? 'jumbo' : ''}">${m.audio ? voiceHTML(m) : m._auPend ? `<div class="e2e-ph sm">${ic('mic')}<span>Ses mesajı açılıyor…</span></div>` : ''}${m.image ? `<img src="${esc(m.image)}" alt="Gönderilen resim" decoding="async" data-view>` : ''}${m.gif ? gifHTML(m.gif) : ''}${m.text && !invOnly(m.text) && !roomOnly(m.text) && !botInvOnly(m.text) ? nsMsgHTML(m.author, fmt(m.text)) : ''}${m.files?.length ? filesHTML(m.files) : ''}${allInvCodes(m.text).map(invCardHTML).join('')}${roomIds(m.text).map(roomCardHTML).join('')}${bots.map(botCardHTML).join('')}${m.preview && !allInvCodes(m.text).length && !roomIds(m.text).length && !bots.length ? previewHTML(m.preview) : ''}${(() => { const v = m.text && ytId(m.text); return v ? `<a class="yt" href="https://www.youtube.com/watch?v=${v}" target="_blank" rel="noopener" aria-label="YouTube videosunu aç">${S.ytKapali ? '' : `<img src="https://img.youtube.com/vi/${v}/hqdefault.jpg" alt="" loading="lazy" onerror="this.remove()">`}</a>` : ''; })()}${m.edited ? '<span class="edtag">(düzenlendi)</span>' : ''}</div>`;
   }
   if (m.thread?.length) {
     const who = [...new Set(m.thread.map(t => t.author))].slice(0, 3);
@@ -15531,6 +15533,13 @@ const cleanNs = ns => {
   const c2 = NS_HEX.test(ns.c2) ? ns.c2 : '#ec4899';
   return font === 'default' && mode === 'none' && anim === 'none' ? null : { font, mode, c1, c2, anim };
 };
+// Kurucu rütbesinin isim stili mesaj yazısında da görünür (yazı tipi hariç: uzun yazıda okunsun diye)
+function nsMsgHTML(author, html) {
+  const ns = S.users[author]?.nameStyle; if (!ns || !html) return html;
+  const sp = styledNameHTML('\u0000', ns); if (!sp.startsWith('<span')) return html;
+  const cls = (sp.match(/class="([^"]*)"/) || [])[1] || '', st = (sp.match(/style="([^"]*)"/) || [])[1] || '';
+  return `<div class="${cls.split(' ').filter(c => !c.startsWith('nsf-')).join(' ')} ns-msg" style="${st}">${html}</div>`;
+}
 function styledNameHTML(txt, ns) {
   const s = cleanNs(ns);
   if (!s) return esc(txt);
