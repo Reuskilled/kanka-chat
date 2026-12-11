@@ -77,7 +77,7 @@ while bar * 2.4 < STOP - .01:
 MEL = [0, 3, 7, 10, 7, 3, 12, 7]
 for m in K:
     t, k = m['t'], m['k']; BUF[0] = FX if (k in ('quiet', 'flip') or t >= STOP) else MUS; b = m.get('bar', int(t // 2.4)) % 4; st = m.get('st', 0)
-    if k == 'tick': add(tick(), t, .35 if t < 7 or t >= STOP else .22, .3)
+    if k == 'tick': add(tick(), t, .9 if (t < PHONE or t >= STOP) else .35 if t < 7 else .22, .3); add(bell(2637, .12), t, .05 if (t < PHONE or t >= STOP) else 0)
     elif k == 'kick': add(kick(), t, .95)
     elif k == 'snare': add(snare(), t, .55, -.1)
     elif k == 'hav': add(bark(), t, .5, .25)
@@ -96,8 +96,11 @@ for m in K:
     elif k == 'zoom': add(whoosh(.8), t, .3)
     elif k == 'quiet': add(shout(), t, 1.0)
     elif k == 'flip': [add(tick(), t + j * .06, .4) for j in range(4)]
-# sessizlikte cırcır böcekleri
+# sessizlikte cırcır böcekleri; kancada ve dönüşte alçak oda uğultusu (gece sessizliği boş kalmasın)
 BUF[0] = FX
+hum = lambda n: lp(rng.standard_normal(n), .01) * 3 + np.sin(2 * np.pi * 55 * np.arange(n) / SR) * .15
+add(hum(int(PHONE * SR)) * np.minimum(1, (PHONE - np.arange(int(PHONE * SR)) / SR) / .3), 0, .35)
+add(hum(int((T - 22.8) * SR)), 22.8, .35)
 for j, t in enumerate(np.arange(STOP + 1.0, T - .4, .9)): add(cricket(), t, 1, .6 if j % 2 else -.6)
 # doruk 20.4'te aniden kesilir: müzik tamponunda STOP'tan sonrası (ve başa sarılan kuyruklar hariç) susar
 a = int(STOP * SR); f = int(.02 * SR)
