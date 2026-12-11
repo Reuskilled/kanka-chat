@@ -2878,6 +2878,7 @@ function partnerAct(s, n) {
   const c = s.partnerCamp, now = Date.now(); if (!c || now < c.start || now > c.end + 864e5 || n === s.owner || db.users[n]?.bot) return;
   const d = dayKeyTR(), a = ((s.actDays ||= {})[n] ||= []); if (a[a.length - 1] !== d) { a.push(d); if (a.length > 62) a.splice(0, a.length - 62); }
 }
+const DUP_KURAL = Date.parse('2026-12-12T00:25:00+03:00'); // "aynı cihaz sayılmaz" kuralı bu andan sonra katılanlara uygulanır
 function partnerStats(s, admin = false) {
   const c = s.partnerCamp; if (!c) return null;
   const from = dayKeyTR(c.start), to = dayKeyTR(c.end), now = Date.now();
@@ -2894,13 +2895,13 @@ function partnerStats(s, admin = false) {
     const oD = devOf(s.owner);
     for (const r of rows) { const sus = [], dv = devOf(r.name), own = [...dv].some(h => oD.has(h)), dm = Math.max(0, ...[...dv].map(h => dCnt.get(h) || 0));
       if (own) sus.push('sahiple aynı cihaz'); if (dm > 1) sus.push(`${dm} hesap aynı cihaz`);
-      if (own || dm > 1) { r.dup = true; r.ok = false; }
+      if ((own || dm > 1) && r.joined >= DUP_KURAL) { r.dup = true; r.ok = false; } // kural öncesi katılanlar sayılmaya devam eder (haksızlık olmasın)
       if (admin) { const im = Math.max(0, ...[...ipOf(r.name)].map(h => iCnt.get(h) || 0)); if (im > 3) sus.push(`${im} hesap aynı bağlantı`); if (!dv.size) sus.push('cihaz bilgisi yok'); if (sus.length) r.sus = sus; } }
   }
   const paid = rows.filter(r => r.ok).length, bonus = paid >= c.bonusAt ? c.bonus : 0;
   const daily = {}; for (const r of rows) { const k = dayKeyTR(r.joined); daily[k] = (daily[k] || 0) + 1; }
   return { camp: { start: c.start, end: c.end, rate: c.rate, bonusAt: c.bonusAt, bonus: c.bonus, minDays: c.minDays, onlyNew: c.onlyNew }, now, ended: now > c.end,
-    sum: { joined: rows.length, fresh: rows.filter(r => r.isNew).length, stayed: rows.filter(r => r.still).length, paid, bonus, total: paid * c.rate + bonus, dup: rows.filter(r => r.dup).length, ...(admin ? { sus: 1 } : {}) }, daily, rows: rows.slice(0, 500) };
+    sum: { joined: rows.length, fresh: rows.filter(r => r.isNew).length, stayed: rows.filter(r => r.still).length, paid, bonus, total: paid * c.rate + bonus, dup: rows.filter(r => r.dup).length, dupFrom: DUP_KURAL, ...(admin ? { sus: 1 } : {}) }, daily, rows: rows.slice(0, 500) };
 }
 
 // ---- İlgi alanı seçimi (Discord'daki "onboarding" gibi): üye katılınca ne ile ilgilendiğini seçer, seçeneğe bağlı roller verilir.
