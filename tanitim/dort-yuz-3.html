@@ -49,7 +49,7 @@ html,body{width:1080px;height:1920px;overflow:hidden;background:#0c0d10;font-fam
 #vw{position:absolute;left:200px;top:70px;background:#000a;font:800 40px 'Inter';padding:8px 20px;border-radius:12px}
 #fil{position:absolute;right:30px;top:1020px;width:760px;transform-origin:100% 50%}
 </style></head><body>
-<div id="hk" class="L"><div id="err"><div class="ic"><i></i><b></b><u></u></div><h1>Bu siteye ulaşılamıyor</h1><p><b>discord.com</b> bağlantıyı sıfırladı.</p><small>ERR_CONNECTION_RESET</small><div class="btn">Yeniden yükle</div></div></div>
+<div id="hk" class="L"><div id="err"><div class="ic"><i></i><b></b><u></u></div><h1>Bu siteye ulaşılamıyor</h1><p><b>discord.com</b> bağlantıyı sıfırladı.</p><small>ERR_CONNECTION_RESET</small><div class="btn" id="rbtn">Yeniden yükle</div></div><svg id="cur" width="90" height="110" viewBox="0 0 18 22" style="position:absolute;left:0;top:0;display:none"><path d="M1 1 L1 17 L5.5 13 L8.5 20 L11.5 18.8 L8.6 12 L14.5 12 Z" fill="#fff" stroke="#000" stroke-width="1.3" stroke-linejoin="round"/></svg><div id="rip" style="position:absolute;border-radius:50%;border:6px solid #8ab4f8;display:none"></div></div>
 <div id="ch" class="L"><img class="shot" id="chs" src="k/dortyuz/ch-c1.jpg"><div id="ring" style="position:absolute;border:8px solid #D4FF00;border-radius:34px;box-shadow:0 0 0 2000px #0009"></div></div>
 <div id="kb" class="L"><img class="shot" id="kbs" src="k/dortyuz/b-bot.jpg"></div>
 <div id="rz" class="L"><div id="rzc"><b id="rzi">1</b> / 17</div><img id="rzm"><div id="rzn"></div><div id="rzr"></div></div>
@@ -60,7 +60,7 @@ html,body{width:1080px;height:1920px;overflow:hidden;background:#0c0d10;font-fam
 <div id="yp" class="L"><img class="shot" id="yps" src="k/dortyuz/e-yayinci.jpg"></div>
 <div id="cta2" class="L"><img src="k/logo.png"><div class="u">kankahq.com</div><div class="s">Sohbet · ses · oyun · ücretsiz</div></div><div id="gl"></div>
 <div id="pr" class="L" style="background:#121318;display:none!important"><img class="shot" id="prs" src="k/dortyuz/d-profil.jpg"><img id="prm" src="k/dortyuz/m-beta.png" style="position:absolute;opacity:0"></div>
-<div id="cap"></div><div id="wmk">kankahq.com</div><div id="fl"></div>
+<div id="wring" style="position:absolute;border-radius:50%;border:26px solid #D4FF00;box-shadow:0 0 60px #D4FF00,inset 0 0 60px #D4FF00;z-index:45;display:none;pointer-events:none"></div><div id="cap"></div><div id="wmk">kankahq.com</div><div id="fl"></div>
 <script>
 const TOT=20, $=id=>document.getElementById(id);
 const cl=(x,a=0,b=1)=>Math.max(a,Math.min(b,x)), eo=x=>1-Math.pow(1-cl(x),3), eio=x=>{x=cl(x);return x<.5?4*x*x*x:1-Math.pow(-2*x+2,3)/2};
@@ -156,8 +156,13 @@ function setT(t){
   let fl=0;const flash=(t0,a,d=.1)=>{const x=t-t0;if(x>=0&&x<d)fl=Math.max(fl,a*(1-x/d))};
   const show=(id,on)=>{$(id).style.display=on?'block':'none'};
   // kanca
-  const HKEND=19.75;show('hk',t<W||t>=HKEND);
+  const HKEND=19.75;show('hk',t<W+.36||t>=HKEND);
   if(t<W){$('hk').style.transform=`translateX(${shake(t,0,26,.25)+shake(t,1,14)}px)`}else $('hk').style.transform='none';
+  { // imleç "Yeniden yükle"ye gider, basar; basınca Kanka yeşili düğmeden yayılır (bir sonraki sahne)
+    const cu=$('cur'),bt=$('rbtn'),rp=$('rip'),a=t-1.3,BXc=274,BYc=967;
+    if(t>=1.3&&t<W+.36){const m=eio(a/.45),px=980+(BXc-980)*m,py=1700+(BYc-1700)*m,pr=t>=1.8&&t<1.92;cu.style.display='block';cu.style.transform=`translate(${px-8}px,${py-6}px) scale(${pr?.88:1})`}else cu.style.display='none';
+    bt.style.transform=t>=1.8&&t<1.95?'scale(.93)':'none';bt.style.filter=t>=1.8&&t<W+.4?'brightness(.8)':'none';
+    const r=t-1.82;if(r>=0&&r<.4){rp.style.display='block';const R2=40+r*500;rp.style.left=(BXc-R2)+'px';rp.style.top=(BYc-R2)+'px';rp.style.width=rp.style.height=2*R2+'px';rp.style.opacity=1-r/.4}else rp.style.display='none';}
   flash(1,.3);
   // sohbet: karşılama kartı → spam kartı (gerçek ekran)
   show('w4',t>=W&&t<B);if(t>=W&&t<B)drawW4(t-W);
@@ -167,11 +172,11 @@ function setT(t){
     if(t<B){const x=eo((t-W)/1.2),k=1.22-.1*x;cam($('chs'),k,597,1470,540,960);ring(k,597,1470,150,1282,894,376);r.style.opacity=t>=W+.4?1:0;r.style.borderColor='#D4FF00'}
     else{const x=eio((t-B)/.5),cy=1470+(1056-1470)*x,k=1.12+.1*x;cam($('chs'),k,597,cy,540,960);ring(k,597,cy,150,948,894,218);r.style.opacity=t>=B+.6?1:0;r.style.borderColor='#f5b53d'}
     $('ch').style.transform=`translateX(${shake(t,W+.4,18)+shake(t,B+1,18)}px)`}
-  flash(W,.2);flash(W+.9,.35);flash(B,.15);
+  flash(W,.2);flash(W+.9,.35);
   // Kanka Bot ayarları
   show('kb',t>=K&&t<R);
   if(t>=K&&t<R){const x=eo((t-K)/1.5);cam($('kbs'),1.18,540,700+500*x,540,960)}
-  flash(K,.15);
+  
   // rozet geçidi
   show('rz',t>=R&&t<T);
   if(t>=R&&t<T){const i=cl(Math.floor((t-RST)/RD),0,RZ.length-1),a=t-RST-i*RD,r=RZ[i];
@@ -179,19 +184,20 @@ function setT(t){
     else{const im=$('rzm'),src=`k/dortyuz/m-${r[0]}.png`;if(!im.src.endsWith(src))im.src=src;im.style.opacity=1;
       const last=i===RZ.length-1,hold=last?(t-RST-i*RD):0;im.style.transform=`scale(${(.82+.18*back(a/.12))*(last?1+.04*Math.sin(hold*8)*cl(hold):1)})`;
       $('rzn').textContent=r[1];$('rzr').textContent=r[2].toLocaleUpperCase('tr');$('rzr').style.color=r[3];$('rzi').textContent=i+1;
-      $('rz').style.background=`radial-gradient(900px 900px at 50% 40%,${r[3]}2e,#0c0d10 70%)`}}
+      $('rz').style.background=`radial-gradient(900px 900px at 50% 40%,${r[3]}2e,#0c0d10 70%)`;
+      const fo=cl((t-(T-.3))/.3);if(fo>0){const e=eio(fo);im.style.transform=`translate(${0}px,${(470-770)*e}px) scale(${1-.57*e})`;['rzn','rzr','rzc'].forEach(k=>$(k).style.opacity=1-fo)}else['rzn','rzr','rzc'].forEach(k=>$(k).style.opacity=1)}}
   // sunucu kademeleri (gerçek Rozetler sayfası)
   show('lv',t>=T&&t<Y);if(t>=T&&t<Y)drawLv(t-T);
-  flash(T,.15);
+  
   // partner
   show('pt',false);
   if(t>=P&&t<Y){const lt=t-P;$('ptm').style.transform=`scale(${back(lt/.25)}) rotate(${(1-eo(lt/.4))*-25}deg)`;$('ptn').style.opacity=cl((lt-.15)/.1)}
-  flash(P,.2);
+  
   // yayın + gerçek OBS filigranı
   show('yy',t>=Y&&t<YP);
   if(t>=Y&&t<YP){const lt=t-Y;drawGame(lt);$('vw').textContent='👁 '+(1284+Math.floor(lt*41)).toLocaleString('tr-TR');
     const f=lt-1.25;$('fil').style.opacity=cl(f/.08);$('fil').style.transform=`scale(${f<0?.3:back(f/.2)})`}
-  flash(Y,.15);
+  
   show('yp',t>=YP&&t<E);
   if(t>=YP&&t<E){cam($('yps'),1.1+.06*(t-YP),540,620,540,960)}
   // kankahq.com kartı → bozulma → bağlantı hatası (ilk kare)
@@ -202,6 +208,22 @@ function setT(t){
   if(false){const x=eio((t-E-.4)/(TOT-E-.4)),k=1+(HM.s/PM.s-1)*x,cx=PM.x+(HM.x-PM.x)*0,X=PM.x+(HM.x-PM.x)*x,Yc=PM.y+(HM.y-PM.y)*x;
     cam($('prs'),k,PM.x,PM.y,X,Yc);const m=$('prm'),s=PM.s*k;m.style.left=(X-s/2)+'px';m.style.top=(Yc-s/2)+'px';m.style.width=s+'px';m.style.height=s+'px';m.style.opacity=cl((x-.35)/.4);
     $('prs').style.opacity=1-cl((x-.6)/.35)}
+  // ---- geçişler: her sahne kendi aralığında girer/çıkar (kesme yok)
+  const TRS=[['w4',W,B,'circle',null],['ch',W+1.15,K,null,'whipU'],['kb',K,R,'whipU','zoomOut'],['rz',R,T,'zoomIn',null],['lv',T,Y,'pop','zoomOut'],['yy',Y,YP,'zoomIn','whipL'],['yp',YP,E,'whipL','zoomOut'],['cta2',E,HKEND,'zoomIn',null]];
+  TRS.forEach(([id,a,b,en,ex])=>{const el=$(id);if(!el||t<a||t>=b)return;const D=.22;let tf='',fi='',op=1,cp='none';
+    const ei=(t-a)/D,xo=(b-t)/D;
+    if(en&&ei<1){const p=eo(ei),q=1-p;
+      if(en==='whipU'){tf=`translateY(${q*900}px)`;fi=`blur(${q*28}px)`}
+      else if(en==='whipL'){tf=`translateX(${q*1080}px)`;fi=`blur(${q*28}px)`}
+      else if(en==='zoomIn'){tf=`scale(${.6+.4*p})`;fi=`blur(${q*22}px)`;op=p}
+      else if(en==='pop'){op=cl(ei/.6)}
+      else if(en==='circle'){const ec=eio((t-a)/.36);cp=`circle(${ec*2400}px at 274px 967px)`}}
+    if(ex&&xo<1){const p=eo(xo),q=1-p;
+      if(ex==='whipU'){tf=`translateY(${-q*900}px)`;fi=`blur(${q*28}px)`}
+      else if(ex==='whipL'){tf=`translateX(${-q*1080}px)`;fi=`blur(${q*28}px)`}
+      else if(ex==='zoomOut'){tf=`scale(${1+q*1.6})`;fi=`blur(${q*26}px)`;op=p}}
+    if(id!=='ch'||tf)el.style.transform=tf||'none';el.style.filter=fi||'none';el.style.opacity=id==='w4'?el.style.opacity:op;el.style.clipPath=cp;el.style.transformOrigin=id==='lv'?'540px 820px':'50% 50%';el.style.zIndex=en==='circle'&&ei<1.7?3:''});
+  { const r=$('wring'),a=t-W;if(a>=0&&a<.42){const R2=eio(a/.36)*2400;r.style.display='block';r.style.left=(274-R2)+'px';r.style.top=(967-R2)+'px';r.style.width=r.style.height=2*R2+'px';r.style.opacity=1-cl((a-.25)/.17)}else r.style.display='none'; }
   capAt(t);$('fl').style.opacity=fl;
 }
 const MARKS2=MARKS; setT(0);
