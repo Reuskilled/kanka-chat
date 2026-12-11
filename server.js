@@ -2887,21 +2887,20 @@ function partnerStats(s, admin = false) {
     const u = db.users[n], days = (s.actDays?.[n] || []).filter(d => d >= from && d <= to).length, isNew = (u.createdAt || 0) >= c.start - 6e5, still = s.members.includes(n);
     return { name: n, joined: t, isNew, still, days, ok: still && days >= c.minDays && (!c.onlyNew || isNew) };
   }).sort((a, b) => b.joined - a.joined);
-  if (admin) { // yan hesap şüphesi (sadece Kanka yönetimi görür): aynı cihaz sahibinkiyle ya da başka katılanlarla ortak mı, aynı bağlantıdan kaç kişi
-    const devOf = n => new Set((db.users[n]?.idSeen?.d || []).map(x => x.h)), ipOf = n => new Set((db.users[n]?.idSeen?.i || []).map(x => x.h));
+  // Aynı cihazdan açılan hesaplar sayılmaz (12 Aralık 2026 kararı): sahiple ya da başka bir katılanla ortak cihazı olan hiçbiri ödemeye girmez.
+  // Cihazlar `u.idSeen.d` özetlerinden (ham kimlik saklanmaz). Ayrıntı (kaç hesap, bağlantı) sadece Kanka yönetimine gösterilir.
+  { const devOf = n => new Set((db.users[n]?.idSeen?.d || []).map(x => x.h)), ipOf = n => new Set((db.users[n]?.idSeen?.i || []).map(x => x.h));
     const dCnt = new Map(), iCnt = new Map(); for (const r of rows) { for (const h of devOf(r.name)) dCnt.set(h, (dCnt.get(h) || 0) + 1); for (const h of ipOf(r.name)) iCnt.set(h, (iCnt.get(h) || 0) + 1); }
     const oD = devOf(s.owner);
-    for (const r of rows) { const sus = [], dv = devOf(r.name);
-      if ([...dv].some(h => oD.has(h))) sus.push('sahiple aynı cihaz');
-      const dm = Math.max(0, ...[...dv].map(h => dCnt.get(h) || 0)); if (dm > 1) sus.push(`${dm} hesap aynı cihaz`);
-      const im = Math.max(0, ...[...ipOf(r.name)].map(h => iCnt.get(h) || 0)); if (im > 3) sus.push(`${im} hesap aynı bağlantı`);
-      if (!dv.size) sus.push('cihaz bilgisi yok');
-      if (sus.length) r.sus = sus; }
+    for (const r of rows) { const sus = [], dv = devOf(r.name), own = [...dv].some(h => oD.has(h)), dm = Math.max(0, ...[...dv].map(h => dCnt.get(h) || 0));
+      if (own) sus.push('sahiple aynı cihaz'); if (dm > 1) sus.push(`${dm} hesap aynı cihaz`);
+      if (own || dm > 1) { r.dup = true; r.ok = false; }
+      if (admin) { const im = Math.max(0, ...[...ipOf(r.name)].map(h => iCnt.get(h) || 0)); if (im > 3) sus.push(`${im} hesap aynı bağlantı`); if (!dv.size) sus.push('cihaz bilgisi yok'); if (sus.length) r.sus = sus; } }
   }
   const paid = rows.filter(r => r.ok).length, bonus = paid >= c.bonusAt ? c.bonus : 0;
   const daily = {}; for (const r of rows) { const k = dayKeyTR(r.joined); daily[k] = (daily[k] || 0) + 1; }
   return { camp: { start: c.start, end: c.end, rate: c.rate, bonusAt: c.bonusAt, bonus: c.bonus, minDays: c.minDays, onlyNew: c.onlyNew }, now, ended: now > c.end,
-    sum: { joined: rows.length, fresh: rows.filter(r => r.isNew).length, stayed: rows.filter(r => r.still).length, paid, bonus, total: paid * c.rate + bonus, ...(admin ? { sus: rows.filter(r => r.ok && r.sus?.some(x => !x.includes('bağlantı') && !x.includes('bilgisi'))).length } : {}) }, daily, rows: rows.slice(0, 500) };
+    sum: { joined: rows.length, fresh: rows.filter(r => r.isNew).length, stayed: rows.filter(r => r.still).length, paid, bonus, total: paid * c.rate + bonus, dup: rows.filter(r => r.dup).length, ...(admin ? { sus: 1 } : {}) }, daily, rows: rows.slice(0, 500) };
 }
 
 // ---- İlgi alanı seçimi (Discord'daki "onboarding" gibi): üye katılınca ne ile ilgilendiğini seçer, seçeneğe bağlı roller verilir.
