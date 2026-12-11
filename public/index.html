@@ -8704,7 +8704,7 @@ function showSettings(tab) {
         return `<button data-theme="${k}" class="${(store.get('kanka-theme') || 'noir') === k ? 'on' : ''}" style="background:${v['--panel']};color:${t.light ? '#09090b' : '#f4f4f5'}"><div class="pv" style="background:${v['--bg']}"><i style="background:${v['--card']}"></i><i style="background:${v['--card']}"></i></div>${t.name}</button>`; }).join('')}</div></div>
       <div class="st-field"><label>Vurgu rengi</label><div class="swatches">${Object.entries(ACCENTS).map(([k, a]) => `<button data-acc="${k}" class="${(store.get('kanka-accent') || 'asit') === k ? 'on' : ''}" style="background:linear-gradient(135deg,${a[2]},${a[1]})" title="${k}" aria-label="Vurgu ${k}"></button>`).join('')}</div></div>
       <div class="pc-sec" style="margin-top:18px"><label class="switch" hidden>Yeni arayüz<input type="checkbox" id="p-ui2" ${uiNew() ? 'checked' : ''}></label>
-      <label class="switch">Bildirim sesleri<input type="checkbox" id="p-snd" ${soundOn() ? 'checked' : ''}></label>
+      <label class="switch">Bildirim sesleri<input type="checkbox" id="p-snd" ${soundOn() ? 'checked' : ''}></label><p class="hint" style="margin:-2px 0 8px">Hangi ses çalsın ve ne kadar yüksek olsun: <a href="#" data-gotab="ses">Ses ve görüntü</a></p>
       <label class="switch">Animasyonları azalt (daha az işlemci, oyunda daha yüksek FPS)<input type="checkbox" id="p-lowfx" ${store.get('kanka-lowfx') === '1' ? 'checked' : ''}></label>
       <label class="switch">Kanka emojileri (her cihazda aynı görünür; kapatırsan cihazının kendi emojileri)<input type="checkbox" id="p-kemoji" ${store.get('kanka-emoji') === 'sistem' ? '' : 'checked'}></label>
       <p class="hint" style="margin:-4px 0 10px">Emojiler: <a href="https://github.com/jdecked/twemoji" target="_blank" rel="noopener noreferrer">Twemoji</a> · <a href="/emoji/v17/LICENSE-GRAPHICS.txt" target="_blank" rel="noopener">CC-BY 4.0</a></p>
@@ -8713,7 +8713,9 @@ function showSettings(tab) {
     ses: () => `<div class="st-page"><h3>Ses ve görüntü</h3><div class="st-field"><label>Ses cihazları</label><div class="devbox" id="st-dev"></div><button class="btns2" id="st-mic" style="margin-top:10px">${ic('mic')} Mikrofonu test et</button></div><div class="st-field"><label>Gürültü engelleme (mikrofon)</label>
         ${[['gt', 'Yapay zekâ (önerilen)', 'Alkış, klavye, köpek, fan, kapı gibi sesleri bastırır, sadece konuşman gider. Discord\'daki Krisp gibi.'], ['rnn', 'Hafif', 'Sadece fan ve uğultu gibi sabit gürültüleri azaltır. Eski bilgisayarlar için.'], ['std', 'Standart', 'Tarayıcının kendi hafif gürültü azaltması.'], ['off', 'Kapalı', 'Mikrofon sesi olduğu gibi gider (stüdyo mikrofonu için).']]
           .map(([k, t, d]) => `<label class="chk"><input type="radio" name="ns" value="${k}" ${nsMode() === k ? 'checked' : ''}><span>${t}<small>${d}</small></span></label>`).join('')}</div><div class="st-field"><label>Bas-konuş</label><label class="switch">Bas-konuş (sesli odada tuşa basılı tutunca konuşursun)<input type="checkbox" id="p-ptt" ${store.get('kanka-ptt') === 'on' ? 'checked' : ''}></label>
-      <div class="st-row" style="display:flex;align-items:center;gap:10px;margin-top:6px"><span>Bas-konuş tuşu</span><button class="btns2" id="p-pttkey">${esc(pttKeyName())}</button><small class="muted">${window.kankaDesktop ? 'Uygulama arka plandayken (oyunda) da çalışır' : 'Tarayıcıda sadece Kanka sekmesi açıkken çalışır'}</small></div></div><div class="st-field"><label>Zil sesi</label><div class="seg" id="st-zil">${Object.entries(ZIL).map(([k, z]) => `<button data-zil="${k}" class="${zil() === z ? 'on' : ''}">${z.ad}</button>`).join('')}</div><p class="hint" style="margin-top:6px">Seçince çalar. Gelen aramada bu melodi çalar, ararken karşı taraf açana kadar da buna uygun bekleme sesi duyarsın.</p><button class="btns2" id="st-zilout" style="margin-top:4px">${ic('phoneCall')} Bekleme sesini dinle</button></div><div class="st-field"><label>Sesli oda giriş/çıkış sesi</label><div class="seg" id="st-giris">${Object.entries(GIRIS).map(([k, z]) => `<button data-giris="${k}" class="${giris() === z ? 'on' : ''}">${z.ad}</button>`).join('')}</div><p class="hint" style="margin-top:6px">Seçince çalar. Bulunduğun sesli odaya biri girince ya da çıkınca bu ses çalar. Herkesin duyacağı kendi giriş sesini Ses panelinde bir sese sağ tıklayıp "Giriş sesim olsun" ile seçebilirsin.</p></div></div>`,
+      <div class="st-row" style="display:flex;align-items:center;gap:10px;margin-top:6px"><span>Bas-konuş tuşu</span><button class="btns2" id="p-pttkey">${esc(pttKeyName())}</button><small class="muted">${window.kankaDesktop ? 'Uygulama arka plandayken (oyunda) da çalışır' : 'Tarayıcıda sadece Kanka sekmesi açıkken çalışır'}</small></div></div><div class="st-field"><label>Mesaj bildirim sesi</label><div class="seg" id="st-bil">${Object.entries(BILDIRIM).map(([k, z]) => `<button data-bil="${k}" class="${bildirim() === z ? 'on' : ''}">${z.ad}</button>`).join('')}</div>
+      <div class="st-row" style="display:flex;align-items:center;gap:12px;margin-top:10px"><span style="white-space:nowrap">Ses seviyesi</span><input type="range" class="krange" id="st-bses" min="0" max="150" step="5" value="${bSes()}" aria-label="Bildirim ses seviyesi"><b id="st-bsesv" style="min-width:44px;text-align:right">%${bSes()}</b></div>
+      <p class="hint" style="margin-top:6px">Seçince çalar. Mesaj gelince kısa sesi, biri seni etiketleyince ya da özel mesaj atınca daha belirgin sesi duyarsın. Seviye sadece bu sesleri etkiler.</p><button class="btns2" id="st-bment" style="margin-top:4px">${ic('bell')} Etiket sesini dinle</button></div><div class="st-field"><label>Zil sesi</label><div class="seg" id="st-zil">${Object.entries(ZIL).map(([k, z]) => `<button data-zil="${k}" class="${zil() === z ? 'on' : ''}">${z.ad}</button>`).join('')}</div><p class="hint" style="margin-top:6px">Seçince çalar. Gelen aramada bu melodi çalar, ararken karşı taraf açana kadar da buna uygun bekleme sesi duyarsın.</p><button class="btns2" id="st-zilout" style="margin-top:4px">${ic('phoneCall')} Bekleme sesini dinle</button></div><div class="st-field"><label>Sesli oda giriş/çıkış sesi</label><div class="seg" id="st-giris">${Object.entries(GIRIS).map(([k, z]) => `<button data-giris="${k}" class="${giris() === z ? 'on' : ''}">${z.ad}</button>`).join('')}</div><p class="hint" style="margin-top:6px">Seçince çalar. Bulunduğun sesli odaya biri girince ya da çıkınca bu ses çalar. Herkesin duyacağı kendi giriş sesini Ses panelinde bir sese sağ tıklayıp "Giriş sesim olsun" ile seçebilirsin.</p></div></div>`,
     kisayol: () => `<div class="st-page"><h3>Tuş atamaları</h3><p class="hint">Sık yaptığın işlere kendi tuşunu ata. Bas-konuş tuşu <a href="#" data-gotab="ses">Ses ve görüntü</a> sayfasında.</p>
       <div class="st-field"><label>Özel tuş atamaları</label><div id="st-ks"></div></div>
       <div class="st-field"><label>Varsayılan tuş atamaları</label><div class="ks-def">${[['Ctrl + K', 'Hızlı geçiş: oda, sunucu ya da kişi bul'], ['Alt + ↑ / ↓', 'Önceki / sonraki odaya geç'], ['↑', 'Son mesajını düzenle (yazı kutusu boşken)'], ['Enter', 'Mesajı gönder'], ['Shift + Enter', 'Alt satıra geç'], ['Shift (basılı tut)', 'Mesajlarda hızlı işlemler: tepki, kaydet, sil…'], ['T', 'Yayında sinema modu'], ['Esc', 'Açık pencereyi kapat']].map(([k, d]) => `<div class="ks-row"><span>${d}</span><kbd>${k}</kbd></div>`).join('')}</div></div></div>`,
@@ -8972,6 +8974,9 @@ function showSettings(tab) {
     }
     if (t === 'ses') { devPanel($('#st-dev'), ['in', 'out']);
       $('#st-zil')?.querySelectorAll('[data-zil]').forEach(b => b.onclick = () => { store.set('kanka-zil', b.dataset.zil === 'kanka' ? null : b.dataset.zil); $('#st-zil').querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b)); if (!soundOn()) return toast('Bildirim sesleri kapalı (Görünüm › Bildirim sesleri)'); playSound('ring'); });
+      $('#st-bil')?.querySelectorAll('[data-bil]').forEach(b => b.onclick = () => { store.set('kanka-bildirim', b.dataset.bil === 'kanka' ? null : b.dataset.bil); $('#st-bil').querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b)); if (!soundOn()) return toast('Bildirim sesleri kapalı (Görünüm › Bildirim sesleri)'); playSound('msg'); });
+      if ($('#st-bses')) { let tT = 0; $('#st-bses').oninput = e => { const v = +e.target.value; store.set('kanka-bses', v === 100 ? null : String(v)); $('#st-bsesv').textContent = '%' + v; clearTimeout(tT); tT = setTimeout(() => soundOn() && playSound('msg'), 140); }; }
+      if ($('#st-bment')) $('#st-bment').onclick = () => { if (!soundOn()) return toast('Bildirim sesleri kapalı (Görünüm › Bildirim sesleri)'); playSound('mention'); };
       $('#st-giris')?.querySelectorAll('[data-giris]').forEach(b => b.onclick = () => { store.set('kanka-giris', b.dataset.giris === 'kanka' ? null : b.dataset.giris); $('#st-giris').querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b)); if (!soundOn()) return toast('Bildirim sesleri kapalı (Görünüm › Bildirim sesleri)'); playSound('vIn'); setTimeout(() => playSound('vOut'), 900); });
       if ($('#st-zilout')) $('#st-zilout').onclick = () => { if (!soundOn()) return toast('Bildirim sesleri kapalı (Görünüm › Bildirim sesleri)'); playSound('callOut'); }; $('#st-mic').onclick = () => micTest(null, () => showSettings('ses')); }
     if (t === 'ses') $('#st-main').querySelectorAll('input[name=ns]').forEach(r => r.onchange = () => { setNS(r.value); toast('Gürültü engelleme ayarlandı'); });
@@ -9018,7 +9023,7 @@ function showSettings(tab) {
   }
   { let moT = 0; new MutationObserver(() => { clearTimeout(moT); moT = setTimeout(() => { if ($('#st-main')) stSubs(); }, 250); }).observe($('#st-main'), { childList: true, subtree: true }); } // sonradan yüklenen sayfalar
   // Ayarlarda ara: sayfa adı ya da içindeki ayarlar
-  const ST_ARA = { profile: 'profil avatar banner hakkımda biyografi renk tema çerçeve efekt isim afişi stil doğum günü müzik zamir sosyal bağlantı rozet görünen ad botlar özel mesaj', account: 'hesap şifre parola e-posta mail oturum cihaz iki adım kullanıcı adı hesabı sil veri indir', priv: 'gizlilik güvenlik dm özel mesaj istek arkadaşlık engel bulanık resim grup arama kim', act: 'etkinlik oyun oynuyor müzik dinliyor gizle durum spotify süre', look: 'görünüm tema karanlık açık koyu yazı boyutu yoğun kompakt renk animasyon hareket bildirim sesleri dil', ses: 'ses görüntü mikrofon hoparlör kulaklık cihaz gürültü engelleme bas-konuş tuşu zil giriş sesi kamera test', kisayol: 'tuş atama kısayol klavye ctrl shift alt mikrofon kulaklık sustur ayrıl', notif: 'bildirim uygulama masaüstü başlangıç otomatik başlat rehber telefon push', dev: 'bot geliştirici api anahtar token uygulama komut webhook', admin: 'yönetim panel site' };
+  const ST_ARA = { profile: 'profil avatar banner hakkımda biyografi renk tema çerçeve efekt isim afişi stil doğum günü müzik zamir sosyal bağlantı rozet görünen ad botlar özel mesaj', account: 'hesap şifre parola e-posta mail oturum cihaz iki adım kullanıcı adı hesabı sil veri indir', priv: 'gizlilik güvenlik dm özel mesaj istek arkadaşlık engel bulanık resim grup arama kim', act: 'etkinlik oyun oynuyor müzik dinliyor gizle durum spotify süre', look: 'görünüm tema karanlık açık koyu yazı boyutu yoğun kompakt renk animasyon hareket bildirim sesleri dil', ses: 'ses görüntü mikrofon hoparlör kulaklık cihaz gürültü engelleme bas-konuş tuşu zil giriş sesi kamera test bildirim sesi mesaj sesi etiket sesi ses seviyesi', kisayol: 'tuş atama kısayol klavye ctrl shift alt mikrofon kulaklık sustur ayrıl', notif: 'bildirim uygulama masaüstü başlangıç otomatik başlat rehber telefon push', dev: 'bot geliştirici api anahtar token uygulama komut webhook', admin: 'yönetim panel site' };
   const trn = x => x.toLocaleLowerCase('tr').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/ı/g, 'i');
   $('#st-q').oninput = () => { const q = trn($('#st-q').value.trim());
     const nav = document.querySelector('.st-nav'); nav.classList.toggle('araniyor', !!q);
@@ -22341,11 +22346,24 @@ const GIRIS = {
   kapali: { ad: 'Kapalı', in: [], out: [] },
 };
 const giris = () => GIRIS[store.get('kanka-giris')] || GIRIS.kanka;
-function tone(f, st, d, type = 'sine', f2, vol = .12) {
+// Mesaj ve etiket bildirim sesi (Ayarlar › Ses ve görüntü). Eskisi (Sade) tek, 80 ms'lik kısık bir bipti; üyeler duyamıyordu (12 Aralık 2026).
+const BILDIRIM = {
+  kanka: { ad: 'Kanka', msg: [[1047, 0, .4, 'mar', null, .3], [1568, .08, .6, 'mar', null, .3]], mention: [[1047, 0, .3, 'mar', null, .3], [1319, .08, .3, 'mar', null, .3], [1568, .16, .7, 'mar', null, .3]] },
+  damla: { ad: 'Damla', msg: [[800, 0, .22, 'sine', 1700, .6], [1200, .14, .2, 'sine', 2300, .36]], mention: [[700, 0, .2, 'sine', 1500, .6], [1000, .13, .22, 'sine', 2100, .6]] },
+  pop: { ad: 'Pop', msg: [[1175, 0, .2, 'triangle', null, .42], [1568, .08, .32, 'triangle', null, .42]], mention: [[988, 0, .18, 'triangle', null, .4], [1319, .08, .18, 'triangle', null, .4], [1760, .16, .34, 'triangle', null, .4]] },
+  zil: { ad: 'Çan', msg: [[1760, 0, 1, 'mar', null, .3]], mention: [[1760, 0, .6, 'mar', null, .28], [2093, .14, 1, 'mar', null, .28]] },
+  retro: { ad: 'Retro', msg: [[1319, 0, .16, 'square', null, .24], [1976, .07, .26, 'square', null, .24]], mention: [[1047, 0, .14, 'square', null, .22], [1568, .07, .14, 'square', null, .22], [2093, .14, .28, 'square', null, .22]] },
+  sade: { ad: 'Sade (eski)', msg: SND.msg, mention: SND.mention },
+  kapali: { ad: 'Kapalı', msg: [], mention: [] },
+};
+const bildirim = () => BILDIRIM[store.get('kanka-bildirim')] || BILDIRIM.kanka;
+const bSes = () => { const v = parseInt(store.get('kanka-bses')); return Number.isFinite(v) ? Math.max(0, Math.min(150, v)) : 100; }; // yüzde
+let notifBus = null; // bildirim sesleri sınırlayıcıdan geçer: ses %150'ye çıkınca da cızırdamasın
+function tone(f, st, d, type = 'sine', f2, vol = .12, dest = actx.destination) {
   const parts = type === 'mar' ? [[1, 1, 1], [3.93, .32, 3.5], [9.2, .1, 8]] : [[1, 1, 1]]; // [oran, ses, sönme hızı]
   for (const [r, a, k] of parts) {
     const o = actx.createOscillator(), g = actx.createGain();
-    o.type = type === 'mar' ? 'sine' : type; o.connect(g); g.connect(actx.destination);
+    o.type = type === 'mar' ? 'sine' : type; o.connect(g); g.connect(dest);
     o.frequency.setValueAtTime(f * r, st); if (f2) o.frequency.exponentialRampToValueAtTime(f2 * r, st + d);
     const v = vol * a, end = st + d / k;
     g.gain.setValueAtTime(0, st); g.gain.linearRampToValueAtTime(v, st + (type === 'mar' ? .004 : .01));
@@ -22359,8 +22377,14 @@ function playSound(kind) {
   try {
     actx ||= new (window.AudioContext || window.webkitAudioContext)();
     if (actx.state === 'suspended') actx.resume().catch(() => {});
+    if (kind === 'msg' || kind === 'mention') {
+      if (!notifBus) { notifBus = actx.createDynamicsCompressor(); notifBus.threshold.value = -8; notifBus.knee.value = 4; notifBus.ratio.value = 16; notifBus.attack.value = .002; notifBus.release.value = .2; notifBus.connect(actx.destination); }
+      const k = bSes() / 100; if (!k) return;
+      for (const [f, t, d, type, f2, vol] of bildirim()[kind]) tone(f, actx.currentTime + t, d, type, f2, (vol ?? .12) * k, notifBus);
+      return;
+    }
     const list = kind === 'ring' ? zil().ring : kind === 'callOut' ? zil().out : kind === 'vIn' ? giris().in : kind === 'vOut' ? giris().out : SND[kind] || [];
-    for (const [f, t, d, type, f2, vol] of list) tone(f, actx.currentTime + t, d, type, f2, vol);
+    for (const [f, t, d, type, f2, vol] of list) tone(f, actx.currentTime + t, d, type, f2, vol ?? undefined);
   } catch {}
 }
 // Giden aramada karşı taraf açana kadar çevir sesi
