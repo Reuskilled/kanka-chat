@@ -2878,30 +2878,93 @@ function partnerAct(s, n) {
   const c = s.partnerCamp, now = Date.now(); if (!c || now < c.start || now > c.end + 864e5 || n === s.owner || db.users[n]?.bot) return;
   const d = dayKeyTR(), a = ((s.actDays ||= {})[n] ||= []); if (a[a.length - 1] !== d) { a.push(d); if (a.length > 62) a.splice(0, a.length - 62); }
 }
-const DUP_KURAL = Date.parse('2026-12-12T00:25:00+03:00'); // "aynı cihaz sayılmaz" kuralı bu andan sonra katılanlara uygulanır
+// ==== Kanka Kalkan: partner kampanyasında yan hesap koruması (12 Aralık 2026) ====
+// Kural bu andan sonra katılanlara uygulanır; önceki davetler eskisi gibi sayılır (kullanıcı kararı: "haksızlık olmasın").
+const DUP_KURAL = Date.parse('2026-12-12T00:25:00+03:00');
+// Gerçek aktivite: o gün sunucuda mesaj yazmak ya da seste, odada en az 2 kişi varken mikrofonu açık en az 10 dakika durmak.
+// (Eski kuralda seste sadece durmak da sayılıyordu; yan hesaplar sessizce bekletilerek gün dolduruluyordu.)
+function partnerReal(s, n) {
+  const c = s.partnerCamp, now = Date.now(); if (!c || now < c.start || now > c.end + 864e5 || n === s.owner || db.users[n]?.bot) return;
+  const d = dayKeyTR(), a = ((s.actReal ||= {})[n] ||= []); if (a[a.length - 1] !== d) { a.push(d); if (a.length > 62) a.splice(0, a.length - 62); }
+}
+function partnerVoiceMin(s, n) { // dakikalık ses döngüsünden: mikrofonu açık bir dakika
+  const d = dayKeyTR(), v = ((s.actVm ||= {})[n] ||= { d, m: 0 }); if (v.d !== d) { v.d = d; v.m = 0; }
+  if (++v.m === 10) partnerReal(s, n);
+}
+// Geçici (tek kullanımlık) e-posta alan adları
+const GECICI_MAIL = new Set(['mailinator.com', 'yopmail.com', 'yopmail.fr', 'yopmail.net', '10minutemail.com', '10minutemail.net', 'guerrillamail.com', 'guerrillamail.net', 'guerrillamail.org', 'guerrillamail.biz', 'guerrillamailblock.com', 'grr.la', 'sharklasers.com', 'pokemail.net', 'spam4.me',
+  'temp-mail.org', 'temp-mail.io', 'tempmail.com', 'tempmail.net', 'tempmail.plus', 'tempmailo.com', 'tempmail.dev', 'tempail.com', 'tempr.email', 'tmpmail.org', 'tmpmail.net', 'tmpeml.com', 'emltmp.com', 'trashmail.com', 'trashmail.de', 'trashmail.net', 'getnada.com', 'nada.email',
+  'dispostable.com', 'maildrop.cc', 'mohmal.com', 'emailondeck.com', 'fakeinbox.com', 'throwawaymail.com', 'mintemail.com', 'burnermail.io', 'discard.email', 'discardmail.com', 'spamgourmet.com', 'mailnesia.com', 'moakt.com', 'moakt.cc', 'emailfake.com', 'email-fake.com',
+  '1secmail.com', '1secmail.org', '1secmail.net', 'inboxkitten.com', 'mail.tm', 'minuteinbox.com', 'dropmail.me', 'byom.de', 'cmail.club', 'mailpoof.com', 'mytemp.email', 'tempinbox.com', 'mail7.io', 'linshiyouxiang.net', 'mvrht.net', 'mailcatch.com', 'fexbox.org', 'rover.info',
+  'tempmailaddress.com', 'temporary-mail.net', 'spambox.us', 'mailforspam.com', 'wegwerfmail.de', 'jetable.org', 'harakirimail.com', 'anonbox.net', 'mailsac.com', 'luxusmail.org', 'zetmail.com', 'smailpro.com', 'emailtemporanea.net', 'disposablemail.com', 'gufum.com', 'tmail.ws']);
+const geciciMail = e => { const d = String(e || '').toLowerCase().split('@')[1] || ''; return GECICI_MAIL.has(d) || [...GECICI_MAIL].some(x => d.endsWith('.' + x)); };
+// Bütün hesapların cihaz izleri: tür:özet → hesaplar (60 sn önbellek). d: tarayıcı/uygulama kimliği, n: telefonun donanım kimliği, f: tarayıcı izi
+let idxCache = { at: 0, m: null };
+function idIndex() {
+  if (idxCache.m && Date.now() - idxCache.at < 60e3) return idxCache.m;
+  const m = new Map(), add = (k, n) => { let st = m.get(k); if (!st) m.set(k, st = new Set()); st.add(n); };
+  for (const u of Object.values(db.users)) { if (!u || u.bot) continue; const S = u.idSeen || {}, R = u.reg || {};
+    for (const t of ['d', 'n', 'f']) { for (const x of S[t] || []) add(t + ':' + x.h, u.name); if (R[t]) add(t + ':' + R[t], u.name); } }
+  idxCache = { at: Date.now(), m }; return m;
+}
+const idsOf = (n, t) => { const u = db.users[n]; const st = new Set((u?.idSeen?.[t] || []).map(x => x.h)); if (u?.reg?.[t]) st.add(u.reg[t]); return st; };
+const nm3 = a => a.slice(0, 3).join(', ') + (a.length > 3 ? ` +${a.length - 3}` : '');
+// Her katılan için durum: ok (sayılır) · inceleme (ekip bakana kadar sayılmaz) · red (sayılmaz) · eski (kural öncesi, eskisi gibi)
+function kalkan(s, rows) {
+  const idx = idIndex(), owner = s.owner, O = { d: idsOf(owner, 'd'), n: idsOf(owner, 'n'), f: idsOf(owner, 'f'), s: idsOf(owner, 's'), i: idsOf(owner, 'i') };
+  const R = new Set(rows.map(r => r.name)), rev = s.partnerReview || {};
+  const fCnt = new Map(); for (const r of rows) for (const h of idsOf(r.name, 'f')) fCnt.set(h, [...(fCnt.get(h) || []), r.name]);
+  // yaygın iz: aynı model telefon/tarayıcıda iz herkeste aynı çıkabilir; kampanya dışında 8+ hesapta görülen iz kimseyi işaretlemez
+  const yaygin = h => [...(idx.get('f:' + h) || [])].filter(o => !R.has(o) && o !== owner).length >= 8;
+  const iCnt = new Map(); for (const r of rows) for (const h of idsOf(r.name, 'i')) iCnt.set(h, [...(iCnt.get(h) || []), r.name]);
+  const regI = new Map(); for (const r of rows) { const g = db.users[r.name]?.reg; if (g?.i) regI.set(g.i, [...(regI.get(g.i) || []), { n: r.name, at: g.at || 0 }]); }
+  for (const r of rows) {
+    const u = db.users[r.name], red = [], inc = [], D = idsOf(r.name, 'd'), N = idsOf(r.name, 'n'), F = idsOf(r.name, 'f'), Sn = idsOf(r.name, 's'), I = idsOf(r.name, 'i');
+    // 1) sert kurallar: cihaz ortaklığı
+    if ([...D].some(h => O.d.has(h)) || [...N].some(h => O.n.has(h))) red.push('sahiple aynı cihaz');
+    const others = new Set(); for (const [t, H] of [['d', D], ['n', N]]) for (const h of H) for (const o of idx.get(t + ':' + h) || []) if (o !== r.name && o !== owner) others.add(o);
+    if (others.size) red.push(`başka hesapla aynı cihaz: ${nm3([...others])}`);
+    const fOwn = [...F].some(h => O.f.has(h) && !yaygin(h)), iOwn = [...I].some(h => O.i.has(h));
+    if (fOwn && iOwn) red.push('sahiple aynı tarayıcı ve bağlantı');
+    // 2) şüphe: ekip inceleyip onaylayana kadar sayılmaz
+    if (fOwn && !iOwn) inc.push(`sahiple aynı tarayıcı izi${[...Sn].some(h => O.s.has(h)) ? ' ve ağ' : ''}`);
+    if (iOwn && !fOwn) inc.push('sahiple aynı bağlantı');
+    const fSame = new Set(); for (const h of F) if (!yaygin(h)) for (const o of fCnt.get(h) || []) if (o !== r.name) fSame.add(o);
+    if (fSame.size) inc.push(`aynı tarayıcı izi: ${nm3([...fSame])}`);
+    const g = u?.reg; if (g?.i) { const near = (regI.get(g.i) || []).filter(x => x.n !== r.name && Math.abs(x.at - (g.at || 0)) <= 2 * 3600e3); if (near.length >= 2) inc.push(`aynı bağlantıdan toplu kayıt: ${nm3(near.map(x => x.n))}`); }
+    const iSame = new Set(); for (const h of I) for (const o of iCnt.get(h) || []) if (o !== r.name) iSame.add(o);
+    if (iSame.size >= 3 && !inc.some(x => x.startsWith('aynı bağlantıdan'))) inc.push(`${iSame.size + 1} katılan aynı bağlantıda: ${nm3([...iSame])}`);
+    if (geciciMail(u?.email)) inc.push('geçici e-posta');
+    if (g && g.k === 'w' && !g.f && !g.n) inc.push('kayıtta cihaz izi yok');
+    r.why = [...red, ...inc];
+    if (r.joined < DUP_KURAL) { r.st = 'eski'; continue; }
+    const ov = rev[r.name]?.v;
+    r.st = ov === 'ok' ? 'ok' : ov === 'red' ? 'red' : red.length ? 'red' : inc.length ? 'inceleme' : 'ok';
+    if (ov) r.ovBy = rev[r.name].by;
+  }
+}
 function partnerStats(s, admin = false) {
   const c = s.partnerCamp; if (!c) return null;
-  const from = dayKeyTR(c.start), to = dayKeyTR(c.end), now = Date.now();
+  const from = dayKeyTR(c.start), to = dayKeyTR(c.end), now = Date.now(), kDay = dayKeyTR(DUP_KURAL);
   // ayrılan da listede kalsın (ödemeye sayılmaz ama görünür): kampanya içindeki ilk katılış
   const joins = { ...Object.fromEntries(Object.entries(s.joinedAt || {}).filter(([n, t]) => t >= c.start && t <= c.end)), ...(s.partnerJoins || {}) };
   const rows = Object.entries(joins).filter(([n, t]) => t >= c.start && t <= c.end && n !== s.owner && db.users[n] && !db.users[n].bot && !staffRank(n)) /* Kanka ekibi (rozet vermek için katılan) sayılmaz */.map(([n, t]) => {
-    const u = db.users[n], days = (s.actDays?.[n] || []).filter(d => d >= from && d <= to).length, isNew = (u.createdAt || 0) >= c.start - 6e5, still = s.members.includes(n);
-    return { name: n, joined: t, isNew, still, days, ok: still && days >= c.minDays && (!c.onlyNew || isNew) };
+    const u = db.users[n], isNew = (u.createdAt || 0) >= c.start - 6e5, still = s.members.includes(n);
+    // kural öncesi katılan: her türlü aktivite; sonrası: kural gününe kadar eski, sonra gerçek aktivite
+    const old = (s.actDays?.[n] || []).filter(d => d >= from && d <= to), real = (s.actReal?.[n] || []).filter(d => d >= from && d <= to);
+    const days = t < DUP_KURAL ? old.length : new Set([...old.filter(d => d < kDay), ...real]).size;
+    return { name: n, joined: t, isNew, still, days };
   }).sort((a, b) => b.joined - a.joined);
-  // Aynı cihazdan açılan hesaplar sayılmaz (12 Aralık 2026 kararı): sahiple ya da başka bir katılanla ortak cihazı olan hiçbiri ödemeye girmez.
-  // Cihazlar `u.idSeen.d` özetlerinden (ham kimlik saklanmaz). Ayrıntı (kaç hesap, bağlantı) sadece Kanka yönetimine gösterilir.
-  { const devOf = n => new Set((db.users[n]?.idSeen?.d || []).map(x => x.h)), ipOf = n => new Set((db.users[n]?.idSeen?.i || []).map(x => x.h));
-    const dCnt = new Map(), iCnt = new Map(); for (const r of rows) { for (const h of devOf(r.name)) dCnt.set(h, (dCnt.get(h) || 0) + 1); for (const h of ipOf(r.name)) iCnt.set(h, (iCnt.get(h) || 0) + 1); }
-    const oD = devOf(s.owner);
-    for (const r of rows) { const sus = [], dv = devOf(r.name), own = [...dv].some(h => oD.has(h)), dm = Math.max(0, ...[...dv].map(h => dCnt.get(h) || 0));
-      if (own) sus.push('sahiple aynı cihaz'); if (dm > 1) sus.push(`${dm} hesap aynı cihaz`);
-      if ((own || dm > 1) && r.joined >= DUP_KURAL) { r.dup = true; r.ok = false; } // kural öncesi katılanlar sayılmaya devam eder (haksızlık olmasın)
-      if (admin) { const im = Math.max(0, ...[...ipOf(r.name)].map(h => iCnt.get(h) || 0)); if (im > 3) sus.push(`${im} hesap aynı bağlantı`); if (!dv.size) sus.push('cihaz bilgisi yok'); if (sus.length) r.sus = sus; } }
-  }
+  kalkan(s, rows);
+  for (const r of rows) { r.ok = r.still && r.days >= c.minDays && (!c.onlyNew || r.isNew) && (r.st === 'ok' || r.st === 'eski'); r.dup = r.st === 'red'; r.rev = r.st === 'inceleme'; }
   const paid = rows.filter(r => r.ok).length, bonus = paid >= c.bonusAt ? c.bonus : 0;
   const daily = {}; for (const r of rows) { const k = dayKeyTR(r.joined); daily[k] = (daily[k] || 0) + 1; }
+  // partner sebepleri görmez (kuralların nasıl atlatılacağı öğrenilmesin); sadece durum
+  const out = rows.slice(0, 500).map(r => { const o = { name: r.name, joined: r.joined, isNew: r.isNew, still: r.still, days: r.days, ok: r.ok, dup: r.dup, rev: r.rev, st: r.st };
+    if (admin) { if (r.why?.length) o.sus = r.why; if (r.ovBy) o.ovBy = r.ovBy; } return o; });
   return { camp: { start: c.start, end: c.end, rate: c.rate, bonusAt: c.bonusAt, bonus: c.bonus, minDays: c.minDays, onlyNew: c.onlyNew }, now, ended: now > c.end,
-    sum: { joined: rows.length, fresh: rows.filter(r => r.isNew).length, stayed: rows.filter(r => r.still).length, paid, bonus, total: paid * c.rate + bonus, dup: rows.filter(r => r.dup).length, dupFrom: DUP_KURAL, ...(admin ? { sus: 1 } : {}) }, daily, rows: rows.slice(0, 500) };
+    sum: { joined: rows.length, fresh: rows.filter(r => r.isNew).length, stayed: rows.filter(r => r.still).length, paid, bonus, total: paid * c.rate + bonus,
+      dup: rows.filter(r => r.dup).length, review: rows.filter(r => r.rev && r.still).length, dupFrom: DUP_KURAL, ...(admin ? { sus: 1 } : {}) }, daily, rows: out };
 }
 
 // ---- İlgi alanı seçimi (Discord'daki "onboarding" gibi): üye katılınca ne ile ilgilendiğini seçer, seçeneğe bağlı roller verilir.
@@ -3813,7 +3876,8 @@ setInterval(() => {
     for (const n of names) { if (STAT.off(n)) continue; STAT.add(n, 'vs'); if (f) { STAT.add(n, 'vch:' + ch); STAT.add(n, 'vsv:' + f.s.id); }
       if (names.length <= 16) for (const o of names) if (o !== n && !STAT.off(o)) STAT.add(n, 'vk:' + o); }
     if (f && !f.s.public) { const g = '#' + f.s.id; STAT.add(g, 'vs', names.length); STAT.add(g, 'vch:' + ch, names.length); for (const n of names) if (!STAT.off(n)) STAT.add(g, 'v:' + n); }
-    if (f && f.s.partnerCamp) for (const n of names) partnerAct(f.s, n);
+    if (f && f.s.partnerCamp) { for (const n of names) partnerAct(f.s, n);
+      if (names.length >= 2) { const acik = new Set(); for (const [sid, n] of m) { const fl = voiceFlags.get(sid); if (fl && fl.m === false && fl.d === false) acik.add(n); } /* istemci mikrofon durumunu bildirmediyse sayılmaz */ for (const n of acik) partnerVoiceMin(f.s, n); } }
   }
   for (const n of who) { const u = db.users[n]; if (!u) continue; u.firstVoiceAt ||= Date.now(); u.vtot = (u.vtot || 0) + 1; const v = (u.vmin ||= {}); v[d] = (v[d] || 0) + 1; for (const k of Object.keys(v)) if (k < cut) delete v[k]; }
   for (const [ch, m] of voice) { // sesli XP
@@ -4098,7 +4162,7 @@ function postMessage(me, chId, p = {}) {
     if (real && fresh && crowd && now - (u.xpAt || 0) >= 60e3) { u.xpAt = now; addXp(me, 3 + Math.floor(Math.random() * 4), 'mesaj', f0?.s || null, chId); }
     if (txt) u.xpLast = txt.slice(0, 200); }
   if (!p.scheduled && !p.xfrom) statMsg(me, chId, msg.text);
-  if (!chId.startsWith('dm:') && !chId.startsWith('g:')) { const pf = findChannel(chId); if (pf?.s.partnerCamp) partnerAct(pf.s, me); }
+  if (!chId.startsWith('dm:') && !chId.startsWith('g:')) { const pf = findChannel(chId); if (pf?.s.partnerCamp) { partnerAct(pf.s, me); if (!p.scheduled && !p.xfrom && (kind !== 'text' || String(msg.text || '').replace(/\s+/g, '').length >= 2 || msg.image || msg.files?.length)) partnerReal(pf.s, me); } /* zamanlanmış mesaj ve tek harf sayılmaz */ }
   u.msgs = (u.msgs || 0) + 1; u.firstMsgAt ||= Date.now();
   const hr = new Date().getHours(); if (hr >= 0 && hr < 5) u.night = true;
   save();
@@ -4525,7 +4589,7 @@ const reportView = (r, n) => ({ ...r, by: siteAdmin(n) ? r.by : null, reasonText
   msgAlive: r.msg ? !!findMsg(r.chId, r.msg.id) : null, priors: db.reports.filter(x => x.target === r.target && x.id !== r.id).length });
 function siteBanUser(name, by, reason, until) {
   const u = db.users[name]; if (!u) return false;
-  u.siteBan = { by, at: Date.now(), reason: clean(reason, 160), ...(until ? { until } : {}), devs: (u.idSeen?.d || []).map(x => x.h), ips: (u.idSeen?.i || []).map(x => x.h) };
+  u.siteBan = { by, at: Date.now(), reason: clean(reason, 160), ...(until ? { until } : {}), devs: [...(u.idSeen?.d || []), ...(u.idSeen?.n || [])].map(x => x.h), ips: (u.idSeen?.i || []).map(x => x.h) };
   staffLog(by, until ? 'Askıya aldı' : 'Hesabı kapattı', name, (until ? (h => h < 24 ? `${h} saat · ` : `${Math.round(h / 24)} gün · `)(Math.round((until - Date.now()) / 3600e3)) : '') + clean(reason, 160));
   sessDelUser(name); setTimeout(() => io.in('user:' + name).disconnectSockets(true), 300); // açık bağlantılar da kapansın
   for (const s of db.servers) voiceKick(s.channels.map(c => c.id), name, 'Hesabın kapatıldı');
@@ -4546,17 +4610,18 @@ const banText = u => (u.siteBan?.until ? `Bu hesap ${new Date(u.siteBan.until).t
 // Ham IP ya da cihaz kimliği saklanmaz; sunucuya özel anahtarla özetlenir (geri çevrilemez). Kişi başı son 8 cihaz/bağlantı.
 const idH = x => x ? crypto.createHmac('sha256', (db.idKey ||= crypto.randomBytes(24).toString('hex'))).update(String(x)).digest('hex').slice(0, 20) : null;
 const IP_BAN_MS = 864e5; // bağlantı (IP) eşleşmesi en çok 24 saat: mobil operatörde yüzlerce kişi aynı IP'yi paylaşır, masumlar uzun süre engellenmesin
-function seenAdd(u, dH, iH) {
+function seenAdd(u, dH, iH, ek = {}) { // ek: f tarayıcı izi, n telefon donanım kimliği, s ağ (alt ağ) — hepsi geri çevrilemez özet
   const s = (u.idSeen ||= { d: [], i: [] }), now = Date.now();
-  for (const [k, v] of [['d', dH], ['i', iH]]) if (v) { s[k] = s[k].filter(x => x.h !== v && now - x.at < 90 * 864e5); s[k].unshift({ h: v, at: now }); s[k] = s[k].slice(0, 8); }
+  for (const [k, v] of [['d', dH], ['i', iH], ['f', ek.f], ['n', ek.n], ['s', ek.s]]) if (v) { s[k] = (s[k] || []).filter(x => x.h !== v && now - x.at < 90 * 864e5); s[k].unshift({ h: v, at: now }); s[k] = s[k].slice(0, 8); }
+  if (idxCache.m) for (const [k, v] of [['d', dH], ['n', ek.n], ['f', ek.f]]) if (v) { const key = k + ':' + v; let st = idxCache.m.get(key); if (!st) idxCache.m.set(key, st = new Set()); st.add(u.name); }
 }
 // Bu cihaz/bağlantı askıdaki başka bir hesaba ait mi? (dev: cihaz eşleşmesi girişi de engeller, ip: sadece yeni kayıt)
-function evasionOf(dH, iH, self) {
+function evasionOf(dH, iH, self, nH = null) { // nH: telefonun donanım kimliği (uygulamayı silip kurmak yasağı aşmaz)
   const now = Date.now();
   for (const u of Object.values(db.users)) {
     if (u.name === self || !u.siteBan || !isBanned(u)) continue;
-    const b = u.siteBan, devs = b.devs || (u.idSeen?.d || []).map(x => x.h), ips = b.ips || (u.idSeen?.i || []).map(x => x.h);
-    if (dH && devs.includes(dH)) return { u, by: 'dev' };
+    const b = u.siteBan, devs = [...(b.devs || (u.idSeen?.d || []).map(x => x.h)), ...(u.idSeen?.n || []).map(x => x.h)], ips = b.ips || (u.idSeen?.i || []).map(x => x.h);
+    if ((dH && devs.includes(dH)) || (nH && devs.includes(nH))) return { u, by: 'dev' };
     if (iH && ips.includes(iH) && now - (b.at || 0) < IP_BAN_MS) return { u, by: 'ip' };
   }
   return null;
@@ -4568,10 +4633,10 @@ const mailKey = e => { const [a, d] = String(e || '').toLowerCase().split('@'); 
 function linkedOf(u) {
   // Ağ (IP) eşleşmesi tek başına zayıf: mobil operatör, okul, yurt yüzlerce kişiyi aynı IP'ye koyar. Yetkili ayırt edebilsin diye her eşleşmeye
   // ipuçları eklenir: ortak IP'yi kaç hesabın kullandığı (kalabalık = operatör/okul), aynı saatlerde mi bağlandıkları, aynı kişinin daveti, kayıt yakınlığı.
-  const d = new Set((u.idSeen?.d || []).map(x => x.h)), iMap = new Map((u.idSeen?.i || []).map(x => [x.h, x.at])), out = [];
+  const d = new Set([...(u.idSeen?.d || []), ...(u.idSeen?.n || [])].map(x => x.h)), iMap = new Map((u.idSeen?.i || []).map(x => [x.h, x.at])), out = [];
   const crowd = new Map(); for (const o of Object.values(db.users)) if (!o.bot) for (const x of o.idSeen?.i || []) if (iMap.has(x.h)) crowd.set(x.h, (crowd.get(x.h) || 0) + 1);
   for (const o of Object.values(db.users)) { if (o === u || o.bot) continue;
-    const sd = (o.idSeen?.d || []).some(x => d.has(x.h)), ortak = (o.idSeen?.i || []).filter(x => iMap.has(x.h)); if (!sd && !ortak.length) continue;
+    const sd = [...(o.idSeen?.d || []), ...(o.idSeen?.n || [])].some(x => d.has(x.h)), ortak = (o.idSeen?.i || []).filter(x => iMap.has(x.h)); if (!sd && !ortak.length) continue;
     const kalabalik = ortak.length ? Math.min(...ortak.map(x => crowd.get(x.h) || 0)) : 0; // en az kalabalık ortak IP: küçükse güçlü işaret
     const yakin = ortak.some(x => Math.abs(x.at - iMap.get(x.h)) < 6 * 3600e3); // son görülmeleri 6 saat içinde
     const davet = !!(u.invitedBy && o.invitedBy === u.invitedBy) || o.invitedBy === u.name || u.invitedBy === o.name;
@@ -6714,6 +6779,11 @@ io.on('connection', socket => {
   for (const ms of [6e3, 4 * 60e3, 12 * 60e3]) setTimeout(() => { if (socket.connected && online.has(socket.id) && !socket.data.yeni && buildParts?.major) socket.emit('toast', '🎉 Büyük güncelleme geldi: Kanka Arena (sesli odada oyunlar), ses paneli ve yıl özeti! Görmek için sayfayı yenile. Telefonda uygulamayı kapatıp yeniden aç.'); }, ms);
   const ip = clientIp(socket.handshake.address, socket.handshake.headers['x-forwarded-for'], socket.handshake.headers['cf-connecting-ip']);
   const devRaw = socket.handshake.auth?.d, dH = typeof devRaw === 'string' && /^[a-z0-9-]{16,64}$/i.test(devRaw) ? idH('d|' + devRaw) : null, iH = ip && ip !== 'bilinmiyor' ? idH('i|' + ip) : null;
+  // Kanka Kalkan izleri: f tarayıcı izi (web; gizli sekmede ve temizlenen depoda da aynı kalır), n telefonun donanım kimliği (uygulama silinip kurulsa da aynı), s alt ağ
+  const fpRaw = socket.handshake.auth?.f, nRaw = socket.handshake.auth?.n;
+  const fH = typeof fpRaw === 'string' && /^[a-f0-9]{16,64}$/.test(fpRaw) ? idH('f|' + fpRaw) : null, nH = typeof nRaw === 'string' && /^[A-Za-z0-9-]{8,64}$/.test(nRaw) ? idH('n|' + nRaw) : null;
+  const sH = (() => { if (!ip || ip === 'bilinmiyor') return null; const v4 = ip.replace(/^::ffff:/, ''); if (/^\d+\.\d+\.\d+\.\d+$/.test(v4)) return idH('s|' + v4.split('.').slice(0, 3).join('.')); if (ip.includes(':')) return idH('s|' + ip.split(':').slice(0, 4).join(':')); return null; })();
+  const IZ = { f: fH, n: nH, s: sH };
   let me = null, cur = null, myVoice = null, sessCarry = null;
   const myUa = uaLabel(socket.handshake.headers['user-agent']);
   // Kullanıcı başına sınırlar: tek bağlantı sınırı (10 sn'de 400) aynı hesapla açılan çok sayıda bağlantıyla aşılamasın.
@@ -6734,8 +6804,8 @@ io.on('connection', socket => {
   });
 
   function start(name) {
-    { const ev = evasionOf(dH, null, name); if (ev) { secLog('yan-hesap', name, `askıdaki ${ev.u.name} ile aynı cihaz`); staffLog('Kanka', 'Yan hesap girişi engellendi', name, `askıdaki hesap: ${ev.u.name}`); return { error: evadeText(ev.u), banned: true }; } }
-    { const u0 = db.users[name]; if (u0 && !u0.bot) { seenAdd(u0, dH, iH); save(); } }
+    { const ev = evasionOf(dH, null, name, nH); if (ev) { secLog('yan-hesap', name, `askıdaki ${ev.u.name} ile aynı cihaz`); staffLog('Kanka', 'Yan hesap girişi engellendi', name, `askıdaki hesap: ${ev.u.name}`); return { error: evadeText(ev.u), banned: true }; } }
+    { const u0 = db.users[name]; if (u0 && !u0.bot) { seenAdd(u0, dH, iH, IZ); save(); } }
     me = name;
     socket.join('user:' + name);
     { const u0 = db.users[name]; if (u0 && !u0.bot && !u0.mobilOncu && mobilOncuAcik() && socket.handshake.auth?.app === 'mobil' && /^KankaApp\/\S+ \((Android|iPhone)\)/.test(String(socket.handshake.headers['user-agent'] || ''))) {
@@ -6770,13 +6840,14 @@ io.on('connection', socket => {
     if (!terms) return cb({ error: 'Devam etmek için kullanım şartlarını ve gizlilik politikasını kabul etmelisin.', field: 'terms' });
     if (age < 18 && veli !== true) return cb({ error: '18 yaşından küçüksen velinin bilgisi ve izniyle kullandığını onaylamalısın.', field: 'veli' });
     if (nameTaken(name)) return cb({ error: 'Bu kullanıcı adı alınmış.', field: 'name' });
-    { const ev = evasionOf(dH, iH, null); if (ev) { secLog('yan-hesap', name, `kayıt engellendi, askıdaki ${ev.u.name} (${ev.by === 'dev' ? 'cihaz' : 'bağlantı'})`); return cb({ error: evadeText(ev.u, ev.by) }); } }
+    { const ev = evasionOf(dH, iH, null, nH); if (ev) { secLog('yan-hesap', name, `kayıt engellendi, askıdaki ${ev.u.name} (${ev.by === 'dev' ? 'cihaz' : 'bağlantı'})`); return cb({ error: evadeText(ev.u, ev.by) }); } }
     if (Object.values(db.users).some(u => u.email === email || (u.email && mailKey(u.email) === mailKey(email)))) return cb({ error: 'Bu e-posta ile zaten bir hesap var. Şifreni unuttuysan giriş ekranından sıfırlayabilirsin.', field: 'email' });
     const gate = betaGate(code, invite); if (gate.error) return cb({ ...gate, field: 'code' });
     const w = limited('reg|' + ip, 5, 3600e3);
     if (w) return cb({ error: `Bu bağlantıdan çok fazla hesap açıldı. ${Math.ceil(w / 60)} dakika sonra tekrar dene.` });
     const salt = crypto.randomBytes(16).toString('hex');
     joinReset(); db.users[name] = { name, email, terms: { v: 1, at: Date.now() }, color: COLORS[Object.keys(db.users).length % COLORS.length], salt, hash: hashPw(password, salt), xp: 0, createdAt: Date.now(), avatar: pickPresetAv(), onb: {} }; uidOf(db.users[name]);
+    db.users[name].reg = { at: Date.now(), d: dH, i: iH, f: fH, n: nH, s: sH, k: socket.handshake.auth?.app === 'mobil' ? 'm' : 'w' }; // Kanka Kalkan: kayıt anının izleri (özet)
     const sr = cleanSrc(src); if (sr) db.users[name].src = sr;
     db.users[name].dob = String(dob); db.users[name].birthday = String(dob).slice(5); if (age < 18) db.users[name].guardian = { at: Date.now(), v: 1, where: 'kayit' }; // tam tarih gizli tutulur; profilde sadece gün-ay (istersen kaldırabilirsin)
     { const iv = clean(invite, 40).split(/[=/]/).pop(), sv = iv && findInvite(iv)?.s; if (sv) db.users[name].via = { srv: sv.id, name: clean(sv.name, 40) }; else if (gate.code) db.users[name].via = { code: 1 }; } // hangi reklamdan / kelimeden geldi (ilk ziyaret)
@@ -8966,7 +9037,7 @@ io.on('connection', socket => {
   socket.on('partnerCampSet', ({ serverId, camp } = {}, cb = () => {}) => {
     if (!siteAdmin(me)) return cb({ error: 'Kampanyayı sadece Kanka Chat yönetimi ayarlar' });
     const s = db.servers.find(x => x.id === serverId); if (!s || s.public) return cb({ error: 'Geçersiz' });
-    if (camp === null) { delete s.partnerCamp; delete s.actDays; delete s.partnerJoins; audit(s, me, 'Partner kampanyasını sildi', ''); save(); pushServers(membersOf(s)); return cb({ ok: true }); }
+    if (camp === null) { delete s.partnerCamp; delete s.actDays; delete s.actReal; delete s.actVm; delete s.partnerReview; delete s.partnerJoins; audit(s, me, 'Partner kampanyasını sildi', ''); save(); pushServers(membersOf(s)); return cb({ ok: true }); }
     if (camp?.endNow) { // sonlandır: sayılar o an donar, kayıtlar kalır
       if (!s.partnerCamp) return cb({ error: 'Kampanya yok' });
       s.partnerCamp.end = Math.min(s.partnerCamp.end, Date.now()); s.partnerCamp.endedBy = me;
@@ -8985,6 +9056,14 @@ io.on('connection', socket => {
     if (s.owner !== me && !siteAdmin(me)) return cb({ error: 'Partner panelini sadece sunucu sahibi görür' });
     if (limited('pstat|' + me, 30, 60e3)) return cb({ error: 'Biraz yavaş' });
     cb({ ok: true, stats: partnerStats(s, siteAdmin(me)), partner: !!s.badges?.partner });
+  });
+  socket.on('partnerReview', ({ serverId, names, v } = {}, cb = () => {}) => { // Kanka Kalkan: incelemedeki ya da sayılmayan hesabı ekip onaylar / reddeder / otomatiğe bırakır
+    if (!siteAdmin(me)) return cb({ error: 'Bunu sadece Kanka yönetimi yapabilir' });
+    const s = db.servers.find(x => x.id === serverId); if (!s?.partnerCamp) return cb({ error: 'Kampanya yok' });
+    if (!['ok', 'red', null].includes(v ?? null)) return cb({ error: 'Geçersiz' });
+    const list = (Array.isArray(names) ? names : [names]).map(String).filter(n => db.users[n]).slice(0, 500); if (!list.length) return cb({ error: 'Kişi yok' });
+    const R = (s.partnerReview ||= {}); for (const n of list) { if (v) R[n] = { v, by: me, at: Date.now() }; else delete R[n]; }
+    audit(s, me, v === 'ok' ? 'Partner sayımına onayladı' : v === 'red' ? 'Partner sayımından çıkardı' : 'Partner kararını geri aldı', nm3(list)); save(); cb({ ok: true, stats: partnerStats(s, true) });
   });
   socket.on('partnerFind', (q, cb = () => {}) => {
     if (!siteAdmin(me)) return cb({ error: 'Yetkin yok' });

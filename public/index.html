@@ -5669,6 +5669,8 @@ body.has-tb.has-eb #toasts,body.has-tb.has-eb #updbar{top:86px}
   .sec-opt input { position: absolute; opacity: 0; pointer-events: none; } .sec-opt.on { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 8%, var(--bg)); }
   .sec-dot { width: 16px; height: 16px; border-radius: 50%; border: 2px solid var(--muted); flex-shrink: 0; } .sec-opt.on .sec-dot { border-color: var(--accent); background: radial-gradient(var(--accent) 45%, transparent 50%); }
   .sec-opt b { display: block; font-size: 14px; } .sec-opt small { color: var(--muted); font-size: 12.5px; }
+  .pt-tile.rev { border-color: rgba(245,181,61,.5); } .pt-tile.rev b { color: #f5b53d; } .pt-uyari ul { margin: 6px 0 6px 18px; padding: 0; } .pt-uyari li { margin: 2px 0; }
+  .pt-act { display: inline-flex; gap: 4px; margin-left: 8px; } .pt-act { flex-wrap: wrap; } .pt-act button { font-family: inherit; font-weight: 700; font-size: 11.5px; padding: 3px 8px; border-radius: 8px; border: 1px solid var(--line); background: var(--card); color: var(--text) !important; cursor: pointer; } .pt-act button:hover { border-color: var(--accent); }
   .pt-uyari { margin: 12px 0 4px; padding: 12px 14px; border-radius: 14px; background: rgba(245,181,61,.1); border: 1px solid rgba(245,181,61,.45); font-size: 13.5px; line-height: 1.45; } .pt-uyari b { display: block; color: #f5b53d; margin-bottom: 2px; }
   .pt-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 10px; margin: 12px 0; }
   .pt-tile { padding: 14px; border-radius: 16px; background: var(--card); border: 1px solid var(--line); } .pt-tile b { display: block; font-size: 26px; font-weight: 900; letter-spacing: -.02em; } .pt-tile small { color: var(--muted); font-size: 12.5px; }
@@ -7552,7 +7554,18 @@ html.native input, html.native textarea, html.native [contenteditable], html.nat
 // Cihaz kimliği: rastgele, kişisel bilgi içermez. Sunucu bunu sadece özetleyip askıya alınan hesapların yan hesap açmasını engellemek için kullanır.
 const kDev = (() => { const ck = (document.cookie.match(/(?:^|; )kdid=([a-z0-9-]{16,64})/i) || [])[1]; let d = null; try { d = localStorage.getItem('kanka-did'); } catch {} d = d || ck || (crypto.randomUUID ? crypto.randomUUID() : Array.from(crypto.getRandomValues(new Uint8Array(16)), b => b.toString(16).padStart(2, '0')).join(''));
   try { localStorage.setItem('kanka-did', d); } catch {} try { document.cookie = `kdid=${d}; max-age=${400 * 86400}; path=/; SameSite=Lax${location.protocol === 'https:' ? '; Secure' : ''}`; } catch {} return d; })();
-const socket = io({ auth: { d: kDev } });
+// Kanka Kalkan: tarayıcı izi. Ekran, saat dilimi, işlemci, ekran kartı ve tuval çiziminden üretilen özet; gizli sekmede ve temizlenen depoda da aynı kalır.
+// Kişisel bilgi içermez, sunucu da sadece geri çevrilemez özetini tutar (partner kampanyasında aynı kişinin yan hesaplarını ayırmak için).
+const kFp = (() => { try {
+  const h = (str, seed) => { let a = 0xdeadbeef ^ seed, b = 0x41c6ce57 ^ seed; for (let i = 0; i < str.length; i++) { const c = str.charCodeAt(i); a = Math.imul(a ^ c, 2654435761); b = Math.imul(b ^ c, 1597334677); }
+    a = Math.imul(a ^ (a >>> 16), 2246822507) ^ Math.imul(b ^ (b >>> 13), 3266489909); b = Math.imul(b ^ (b >>> 16), 2246822507) ^ Math.imul(a ^ (a >>> 13), 3266489909); return (4294967296 * (2097151 & b) + (a >>> 0)).toString(16).padStart(14, '0'); };
+  const p = [navigator.userAgent, screen.width, screen.height, screen.colorDepth, Math.round((devicePixelRatio || 1) * 100), Intl.DateTimeFormat().resolvedOptions().timeZone, navigator.language, (navigator.languages || []).join(','), navigator.hardwareConcurrency || 0, navigator.deviceMemory || 0, navigator.platform || '', navigator.maxTouchPoints || 0];
+  try { const g = document.createElement('canvas').getContext('webgl'); const e = g && g.getExtension('WEBGL_debug_renderer_info'); if (e) p.push(g.getParameter(e.UNMASKED_VENDOR_WEBGL), g.getParameter(e.UNMASKED_RENDERER_WEBGL)); } catch {}
+  try { const c = document.createElement('canvas'); c.width = 240; c.height = 60; const x = c.getContext('2d'); x.textBaseline = 'top'; x.font = "16px 'Arial'"; x.fillStyle = '#f60'; x.fillRect(100, 1, 62, 20);
+    x.fillStyle = '#069'; x.fillText('Kanka ğüşiöç 😃 ₺', 2, 15); x.fillStyle = 'rgba(102,204,0,0.7)'; x.font = "18px 'Times New Roman'"; x.fillText('Kanka ğüşiöç 😃 ₺', 4, 30); x.beginPath(); x.arc(200, 30, 18, 0, 5); x.stroke(); p.push(c.toDataURL()); } catch {}
+  const t = p.join('|'); return h(t, 1) + h(t, 7);
+} catch { return null; } })();
+const socket = io({ auth: { d: kDev, ...(kFp ? { f: kFp } : {}) } });
 // ---- Mobil uygulama (Capacitor: Android / iOS). Tarayıcıda ve Windows uygulamasında NATIVE=false, hiçbir şey değişmez ----
 const NATIVE = !!window.Capacitor?.isNativePlatform?.(), NPLAT = NATIVE ? window.Capacitor.getPlatform() : null;
 // Uygulama görünümü (Discord mobil gibi: tam ekran liste + üstüne kayan sohbet + alt sekmeler): mobil uygulama, ana ekrana eklenmiş sürüm,
@@ -9581,19 +9594,30 @@ function showWelcome(s, force) {
 
 // ================= Partner kampanyası: analiz (sahip ve yönetim aynı görünümü görür) =================
 const ptTL = n => n.toLocaleString('tr-TR') + ' TL', ptDay = t => new Date(t).toLocaleDateString('tr-TR', { day: 'numeric', month: 'long', year: 'numeric' }), ptIso = t => new Date(t + 3 * 3600e3).toISOString().slice(0, 10);
-function partnerStatsHTML(st) {
+function partnerStatsHTML(st, sid = '') {
   if (!st) return '<p class="hint">Bu sunucuda şu an bir partner kampanyası yok.</p>';
-  const c = st.camp, sm = st.sum, left = Math.max(0, Math.ceil((c.end - st.now) / 864e5));
-  let h = `<p class="hint">${ptDay(c.start)} – ${ptDay(c.end)} · ${st.ended ? '<b>Kampanya bitti</b>' : `<b>${left} gün kaldı</b>`}<br>Sayılan üye: davetinle ${c.onlyNew ? 'Kanka\'ya yeni katılan, ' : ''}sunucunda kalan ve kampanya içinde en az <b>${c.minDays} farklı gün</b> mesaj atan ya da sese giren kişi. </p>
-    ${sm.dupFrom && c.end > sm.dupFrom ? `<div class="pt-uyari"><b>⚠️ Kural güncellemesi</b>12 Aralık 2026'dan itibaren aynı telefon ya da bilgisayardan açılan hesaplar kampanyaya sayılmaz. Bu tarihten önceki davetlerin aynen geçerli. Sayılar ödemeden önce Kanka ekibi tarafından kontrol edilir; gerçek kankalarını davet etmeye devam et 💚</div>` : ''}<div class="pt-tiles"><div class="pt-tile"><b>${sm.joined}</b><small>Davetle katılan</small></div><div class="pt-tile"><b>${sm.fresh}</b><small>Kanka'ya yeni gelen</small></div><div class="pt-tile"><b>${sm.stayed}</b><small>Sunucuda kalan</small></div><div class="pt-tile"><b>${sm.paid}</b><small>Aktif sayılan</small></div><div class="pt-tile big"><b>${ptTL(sm.total)}</b><small>${sm.paid} × ${ptTL(c.rate)}${sm.bonus ? ' + ' + ptTL(sm.bonus) + ' bonus' : ''}</small></div></div>
-    ${sm.dup ? `<div class="st-field"><label style="color:#f23f43">Aynı cihazdan açıldığı için sayılmayan: ${sm.dup} hesap</label></div>` : ''}<div class="st-field"><label>Bonusa kalan: ${Math.min(sm.paid, c.bonusAt)} / ${c.bonusAt} aktif üye ${sm.bonus ? '🎉 bonus kazanıldı' : `(+${ptTL(c.bonus)})`}</label><div class="pt-bar"><i style="width:${Math.min(100, sm.paid / c.bonusAt * 100)}%"></i></div></div>`;
+  const c = st.camp, sm = st.sum, left = Math.max(0, Math.ceil((c.end - st.now) / 864e5)), adm = sm.sus !== undefined;
+  let h = `<div class="pt-wrap" data-sid="${esc(sid)}"><p class="hint">${ptDay(c.start)} – ${ptDay(c.end)} · ${st.ended ? '<b>Kampanya bitti</b>' : `<b>${left} gün kaldı</b>`}<br>Sayılan üye: davetinle ${c.onlyNew ? 'Kanka\'ya yeni katılan, ' : ''}sunucunda kalan ve kampanya içinde en az <b>${c.minDays} farklı gün</b> aktif olan kişi.</p>
+    ${sm.dupFrom && c.end > sm.dupFrom ? `<div class="pt-uyari"><b>⚠️ Kural güncellemesi</b>12 Aralık 2026'dan itibaren katılanlarda:<ul><li>Aynı telefon ya da bilgisayardan açılan hesaplar sayılmaz.</li><li>Aktif gün için o gün sunucuda mesaj yazmak ya da seste mikrofonu açık en az 10 dakika durmak gerekir; seste sessizce beklemek sayılmaz.</li><li>Şüpheli görülen hesaplar Kanka ekibi inceleyip onaylayınca sayılır.</li></ul>Bu tarihten önceki davetlerin aynen geçerli. Gerçek kankalarını davet etmeye devam et 💚</div>` : ''}<div class="pt-tiles"><div class="pt-tile"><b>${sm.joined}</b><small>Davetle katılan</small></div><div class="pt-tile"><b>${sm.fresh}</b><small>Kanka'ya yeni gelen</small></div><div class="pt-tile"><b>${sm.stayed}</b><small>Sunucuda kalan</small></div><div class="pt-tile"><b>${sm.paid}</b><small>Aktif sayılan</small></div>${sm.review ? `<div class="pt-tile rev"><b>${sm.review}</b><small>İncelemede</small></div>` : ''}<div class="pt-tile big"><b>${ptTL(sm.total)}</b><small>${sm.paid} × ${ptTL(c.rate)}${sm.bonus ? ' + ' + ptTL(sm.bonus) + ' bonus' : ''}</small></div></div>
+    ${sm.dup ? `<div class="st-field"><label style="color:#f23f43">Kurallara uymadığı için sayılmayan: ${sm.dup} hesap</label></div>` : ''}${sm.review ? `<div class="st-field"><label style="color:#f5b53d">Kanka ekibinin incelemesini bekleyen: ${sm.review} hesap</label></div>` : ''}${adm && sm.review ? `<div style="display:flex;gap:8px;flex-wrap:wrap;margin:-4px 0 12px"><button class="lrow" data-ptbulk="ok" style="width:auto;padding:8px 14px">İncelemedekilerin hepsini onayla</button><button class="lrow" data-ptbulk="red" style="width:auto;padding:8px 14px;color:#f23f43">Hepsini reddet</button></div>` : ''}<div class="st-field"><label>Bonusa kalan: ${Math.min(sm.paid, c.bonusAt)} / ${c.bonusAt} aktif üye ${sm.bonus ? '🎉 bonus kazanıldı' : `(+${ptTL(c.bonus)})`}</label><div class="pt-bar"><i style="width:${Math.min(100, sm.paid / c.bonusAt * 100)}%"></i></div></div>`;
   const days = []; for (let t = c.start; t <= Math.min(c.end, st.now) + 864e5 && days.length < 120; t += 864e5) days.push(ptIso(t));
   const mx = Math.max(1, ...days.map(d => st.daily[d] || 0));
   h += `<div class="st-field"><label>Günlük katılım</label><div class="pt-spark">${days.map(d => `<i title="${d}: ${st.daily[d] || 0} kişi" style="height:${Math.max(4, (st.daily[d] || 0) / mx * 100)}%"></i>`).join('')}</div></div>`;
-  h += st.rows.length ? `<div class="st-field"><label>Katılanlar (${st.rows.length})</label><div style="overflow-x:auto"><table class="pt-tbl"><thead><tr><th>Kişi</th><th>Katıldı</th><th>Yeni hesap</th><th>Aktif gün</th><th>Sayılıyor</th>${st.rows.some(r => r.sus) || sm.sus !== undefined ? '<th>Şüphe</th>' : ''}</tr></thead><tbody>${st.rows.map(x => `<tr><td>${esc(dn(x.name))}${x.still ? '' : ' <small style="color:var(--muted)">(ayrıldı)</small>'}</td><td>${new Date(x.joined).toLocaleDateString('tr-TR')}</td><td>${x.isNew ? 'Evet' : 'Hayır'}</td><td>${x.days} / ${c.minDays}</td><td class="${x.ok ? 'ok' : 'no'}">${x.ok ? '✓' : x.dup ? '<span style="color:#f23f43">Aynı cihaz</span>' : '–'}</td>${sm.sus !== undefined ? `<td style="color:${x.sus?.some(y => !y.includes('bağlantı') && !y.includes('bilgisi')) ? '#f23f43' : 'var(--muted)'}">${x.sus ? esc(x.sus.join(', ')) : ''}</td>` : ''}</tr>`).join('')}</tbody></table></div></div>`
+  const durum = x => x.ok ? '✓' : x.st === 'red' ? '<span style="color:#f23f43">Sayılmaz</span>' : x.st === 'inceleme' ? '<span style="color:#f5b53d">İncelemede</span>' : '–';
+  const tus = x => !adm || x.st === 'eski' ? '' : `<span class="pt-act">${x.st !== 'ok' ? `<button data-ptrev="${esc(x.name)}" data-v="ok" title="Say">Onayla</button>` : ''}${x.st !== 'red' ? `<button data-ptrev="${esc(x.name)}" data-v="red" title="Sayma">Reddet</button>` : ''}${x.ovBy ? `<button data-ptrev="${esc(x.name)}" data-v="" title="Kararı geri al, otomatik kurallara bırak">Otomatik</button>` : ''}</span>`;
+  h += st.rows.length ? `<div class="st-field"><label>Katılanlar (${st.rows.length})</label><div style="overflow-x:auto"><table class="pt-tbl"><thead><tr><th>Kişi</th><th>Katıldı</th><th>Yeni hesap</th><th>Aktif gün</th><th>Sayılıyor</th>${adm ? '<th>Kanka Kalkan</th>' : ''}</tr></thead><tbody>${st.rows.map(x => `<tr><td>${esc(dn(x.name))}${x.still ? '' : ' <small style="color:var(--muted)">(ayrıldı)</small>'}</td><td>${new Date(x.joined).toLocaleDateString('tr-TR')}</td><td>${x.isNew ? 'Evet' : 'Hayır'}</td><td>${x.days} / ${c.minDays}</td><td class="${x.ok ? 'ok' : 'no'}">${durum(x)}</td>${adm ? `<td style="color:${x.st === 'red' ? '#f23f43' : x.st === 'inceleme' ? '#f5b53d' : 'var(--muted)'}">${x.st === 'eski' && x.sus ? '<small>kural öncesi · </small>' : ''}${x.sus ? esc(x.sus.join(' · ')) : ''}${x.ovBy ? ` <small>(karar: ${esc(dn(x.ovBy))})</small>` : ''}${tus(x)}</td>` : ''}</tr>`).join('')}</tbody></table></div></div>`
     : `<p class="hint">Henüz davetle katılan yok. Davet linki paylaşılınca burada görünecek.</p>`;
-  return h + `<p class="hint">Sayılar canlı; ödeme kampanya bitince bu tabloya göre yapılır.</p>`;
+  return h + `<p class="hint">Sayılar canlı; ödeme kampanya bitince bu tabloya göre yapılır.</p></div>`;
 }
+// Kanka Kalkan yönetim düğmeleri: tek kişi ya da incelemedekilerin hepsi için onay / ret / otomatiğe bırak
+document.addEventListener('click', e => {
+  const b = e.target.closest('[data-ptrev],[data-ptbulk]'); if (!b) return; const w = b.closest('.pt-wrap'), sid = w?.dataset.sid; if (!sid) return;
+  let names, v;
+  if (b.dataset.ptbulk) { names = [...w.querySelectorAll('tr')].filter(tr => tr.querySelector('td.no span')?.textContent === 'İncelemede').map(tr => tr.querySelector('[data-ptrev]')?.dataset.ptrev).filter(Boolean); v = b.dataset.ptbulk; if (!names.length) return; }
+  else { names = [b.dataset.ptrev]; v = b.dataset.v || null; }
+  b.disabled = true;
+  socket.emit('partnerReview', { serverId: sid, names, v }, r => { if (r?.error) { b.disabled = false; return toast(r.error); } toast(v === 'ok' ? `✓ ${names.length} hesap sayıma alındı` : v === 'red' ? `${names.length} hesap sayımdan çıkarıldı` : 'Otomatik kurallara bırakıldı'); w.outerHTML = partnerStatsHTML(r.stats, sid); });
+});
 
 // ================= İlgi alanı seçimi =================
 // Sunucu sahibi seçenekleri rollere bağlar; üye seçince o roller verilir, odalar rol izinlerine göre görünür
@@ -11306,7 +11330,7 @@ function showServerSettings(s, tab, focus) {
     },
     partner: () => { // sadece analiz: kampanyayı Kanka yönetimi, yönetim panelinden açar ve kapatır
       main.innerHTML = `<div class="st-page"><h3>${ic('star')}Partner paneli</h3><div id="pt-box"><p class="hint">Yükleniyor…</p></div></div>`;
-      socket.emit('partnerStats', { serverId: s.id }, r => { const box = $('#pt-box'); if (!box) return; box.innerHTML = r?.ok ? partnerStatsHTML(r.stats) : `<p class="hint">${esc(r?.error || 'Açılamadı')}</p>`; });
+      socket.emit('partnerStats', { serverId: s.id }, r => { const box = $('#pt-box'); if (!box) return; box.innerHTML = r?.ok ? partnerStatsHTML(r.stats, s.id) : `<p class="hint">${esc(r?.error || 'Açılamadı')}</p>`; });
     },
     picks: () => {
       const cur = s.picksCfg || s.picks || null;
@@ -24838,7 +24862,7 @@ function admPartners(B) {
       socket.emit('partnerStats', { serverId: id }, r => {
         if (!r?.ok) { cell.innerHTML = `<p class="hint">${esc(r?.error || 'Açılamadı')}</p>`; return; }
         const st = r.stats, c = st?.camp;
-        cell.innerHTML = `<div style="padding:8px 4px">${partnerStatsHTML(st)}<div class="st-field" style="margin-top:14px;padding-top:12px;border-top:1px solid var(--line)"><label><b>${c ? 'Kampanyayı düzenle' : 'Kampanya başlat'}</b></label>${form(c || DEF())}
+        cell.innerHTML = `<div style="padding:8px 4px">${partnerStatsHTML(st, id)}<div class="st-field" style="margin-top:14px;padding-top:12px;border-top:1px solid var(--line)"><label><b>${c ? 'Kampanyayı düzenle' : 'Kampanya başlat'}</b></label>${form(c || DEF())}
           <div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap"><button class="primary" data-a="save" style="width:auto;padding:10px 20px">${c ? 'Kaydet' : 'Kampanyayı başlat'}</button>${c && !st.ended ? '<button class="lrow" data-a="end" style="margin:0">Kampanyayı şimdi sonlandır</button>' : ''}${c ? '<button class="lrow danger" data-a="del" style="margin:0">Sil</button>' : ''}</div></div></div>`;
         const done = msg => y => { if (y?.error) return toast(y.error); toast(msg); draw(); };
         cell.querySelector('[data-a="save"]').onclick = () => socket.emit('partnerCampSet', { serverId: id, camp: read(cell) }, done('Kampanya kaydedildi'));
