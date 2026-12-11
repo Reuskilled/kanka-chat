@@ -2878,7 +2878,7 @@ function partnerAct(s, n) {
   const c = s.partnerCamp, now = Date.now(); if (!c || now < c.start || now > c.end + 864e5 || n === s.owner || db.users[n]?.bot) return;
   const d = dayKeyTR(), a = ((s.actDays ||= {})[n] ||= []); if (a[a.length - 1] !== d) { a.push(d); if (a.length > 62) a.splice(0, a.length - 62); }
 }
-function partnerStats(s) {
+function partnerStats(s, admin = false) {
   const c = s.partnerCamp; if (!c) return null;
   const from = dayKeyTR(c.start), to = dayKeyTR(c.end), now = Date.now();
   // ayrılan da listede kalsın (ödemeye sayılmaz ama görünür): kampanya içindeki ilk katılış
@@ -2887,10 +2887,21 @@ function partnerStats(s) {
     const u = db.users[n], days = (s.actDays?.[n] || []).filter(d => d >= from && d <= to).length, isNew = (u.createdAt || 0) >= c.start - 6e5, still = s.members.includes(n);
     return { name: n, joined: t, isNew, still, days, ok: still && days >= c.minDays && (!c.onlyNew || isNew) };
   }).sort((a, b) => b.joined - a.joined);
+  if (admin) { // yan hesap şüphesi (sadece Kanka yönetimi görür): aynı cihaz sahibinkiyle ya da başka katılanlarla ortak mı, aynı bağlantıdan kaç kişi
+    const devOf = n => new Set((db.users[n]?.idSeen?.d || []).map(x => x.h)), ipOf = n => new Set((db.users[n]?.idSeen?.i || []).map(x => x.h));
+    const dCnt = new Map(), iCnt = new Map(); for (const r of rows) { for (const h of devOf(r.name)) dCnt.set(h, (dCnt.get(h) || 0) + 1); for (const h of ipOf(r.name)) iCnt.set(h, (iCnt.get(h) || 0) + 1); }
+    const oD = devOf(s.owner);
+    for (const r of rows) { const sus = [], dv = devOf(r.name);
+      if ([...dv].some(h => oD.has(h))) sus.push('sahiple aynı cihaz');
+      const dm = Math.max(0, ...[...dv].map(h => dCnt.get(h) || 0)); if (dm > 1) sus.push(`${dm} hesap aynı cihaz`);
+      const im = Math.max(0, ...[...ipOf(r.name)].map(h => iCnt.get(h) || 0)); if (im > 3) sus.push(`${im} hesap aynı bağlantı`);
+      if (!dv.size) sus.push('cihaz bilgisi yok');
+      if (sus.length) r.sus = sus; }
+  }
   const paid = rows.filter(r => r.ok).length, bonus = paid >= c.bonusAt ? c.bonus : 0;
   const daily = {}; for (const r of rows) { const k = dayKeyTR(r.joined); daily[k] = (daily[k] || 0) + 1; }
   return { camp: { start: c.start, end: c.end, rate: c.rate, bonusAt: c.bonusAt, bonus: c.bonus, minDays: c.minDays, onlyNew: c.onlyNew }, now, ended: now > c.end,
-    sum: { joined: rows.length, fresh: rows.filter(r => r.isNew).length, stayed: rows.filter(r => r.still).length, paid, bonus, total: paid * c.rate + bonus }, daily, rows: rows.slice(0, 500) };
+    sum: { joined: rows.length, fresh: rows.filter(r => r.isNew).length, stayed: rows.filter(r => r.still).length, paid, bonus, total: paid * c.rate + bonus, ...(admin ? { sus: rows.filter(r => r.ok && r.sus?.some(x => !x.includes('bağlantı') && !x.includes('bilgisi'))).length } : {}) }, daily, rows: rows.slice(0, 500) };
 }
 
 // ---- İlgi alanı seçimi (Discord'daki "onboarding" gibi): üye katılınca ne ile ilgilendiğini seçer, seçeneğe bağlı roller verilir.
@@ -8973,7 +8984,7 @@ io.on('connection', socket => {
     const s = db.servers.find(x => x.id === serverId); if (!me || !s || s.public) return cb({ error: 'Geçersiz' });
     if (s.owner !== me && !siteAdmin(me)) return cb({ error: 'Partner panelini sadece sunucu sahibi görür' });
     if (limited('pstat|' + me, 30, 60e3)) return cb({ error: 'Biraz yavaş' });
-    cb({ ok: true, stats: partnerStats(s), partner: !!s.badges?.partner });
+    cb({ ok: true, stats: partnerStats(s, siteAdmin(me)), partner: !!s.badges?.partner });
   });
   socket.on('partnerFind', (q, cb = () => {}) => {
     if (!siteAdmin(me)) return cb({ error: 'Yetkin yok' });
