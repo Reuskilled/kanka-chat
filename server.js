@@ -5913,11 +5913,11 @@ function voiceModDo(s, me, name, action, to) { // kullanıcı arayüzü ve Bot A
     if (!chPerm(s, c, me, 'connect')) return ({ error: 'Bu odaya giriş yetkin yok' });
     if (!seesChannel(s, c, name)) return ({ error: `${name} bu odayı göremiyor` });
     if (timedOut(s, name)) return ({ error: `${name} susturulduğu için sesli odaya giremiyor` });
-    if (c.limit && (voice.get(c.id)?.size || 0) >= c.limit) return ({ error: `${c.name} dolu` });
-    const pass = !chPerm(s, c, name, 'connect');
+    // Discord gibi: taşıma yetkisi olan, kişi sınırı dolu odaya da taşıyabilir (sınır üyelerin kendi girişi için)
+
     for (const [sid, n] of voice.get(cur) || []) if (n === name && botVoice.has(sid)) { const a = db.apps?.[botVoice.get(sid).appId]; if (a) botVoiceJoin(a, c.id, botVoice.get(sid).conn, true); }
     for (const [sid, n] of voice.get(cur) || []) if (n === name && !botVoice.has(sid)) {
-      if (pass) voicePass.set(sid, { ch: c.id, until: Date.now() + 60000 });
+      voicePass.set(sid, { ch: c.id, until: Date.now() + 60000 }); // kilitli ya da dolu odaya bu taşıma için tek seferlik izin
       io.to(sid).emit('voiceMoveTo', { ch: c.id, by: me });
     }
     audit(s, me, 'Sesli odaya taşıdı', `${name} → ${c.name}`);
@@ -9991,15 +9991,14 @@ io.on('connection', socket => {
     if (!me) return 'Erişim yok';
     if (isCall && chatMinorBlock(me, chId.slice(5))) return chatMinorBlock(me, chId.slice(5));
     if (isCall ? !canAccess(me, chId.slice(5)) || !isPrivateChat(chId.slice(5)) : (!f || !voiceLike(f.c.type) || !(f.s.public || f.s.members.includes(me)) || f.s.bans?.[me] || !seesChannel(f.s, f.c, me))) return 'Erişim yok';
-    if (f && !chPerm(f.s, f.c, me, 'connect')) {
-      const pass = voicePass.get(socket.id);
-      if (!pass || pass.ch !== chId || pass.until < Date.now()) return 'Bu sesli odaya bağlanma iznin yok';
-      if (consume) voicePass.delete(socket.id);
-    }
+    const pass = voicePass.get(socket.id), passOk = !!(f && pass && pass.ch === chId && pass.until >= Date.now()); // yetkili taşıdı
+    if (f && !chPerm(f.s, f.c, me, 'connect') && !passOk) return 'Bu sesli odaya bağlanma iznin yok';
     if (f && timedOut(f.s, me)) return 'Susturulduğun için sesli odalara giremezsin';
     if (f && !f.s.public && f.s.welcome?.enabled && f.s.owner !== me && !f.s.accepted?.[me]) return f.s.applications?.[me]?.st === 'bekliyor' ? 'Katılım başvurun onay bekliyor' : 'Önce sunucu kurallarını kabul etmelisin';
     { const sb = f && secBlock(f.s, me); if (sb) return sb; }
-    if (f?.c.limit && myVoice !== chId && [...(voice.get(chId) || new Map())].filter(([sid, n]) => !(n === me && vGhost.has(sid))).length >= f.c.limit && !can(f.s, me, 'manageChannels') && f.s.owner !== me) return `Oda dolu (${f.c.limit}/${f.c.limit})`;
+    // dolu oda: sahip, oda yönetimi ya da üye taşıma yetkisi olan (Discord'daki gibi) ve yetkilinin taşıdığı kişi yine girer
+    if (f?.c.limit && myVoice !== chId && !passOk && [...(voice.get(chId) || new Map())].filter(([sid, n]) => !(n === me && vGhost.has(sid))).length >= f.c.limit && !can(f.s, me, 'manageChannels') && !can(f.s, me, 'voiceMove') && f.s.owner !== me) return `Oda dolu (${f.c.limit}/${f.c.limit})`;
+    if (passOk && consume) voicePass.delete(socket.id);
     return null;
   }
   // İstemci mikrofonu açmadan önce sorar: izin yoksa mikrofona hiç dokunulmaz
