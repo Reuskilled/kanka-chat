@@ -64,6 +64,8 @@
   body.ui2 .srv .rvc .ic { width: 10px; height: 10px; stroke-width: 2.8; flex-shrink: 0; }
   body.ui2 .srv.rfold-btn .rvc { min-width: 0; width: 14px; height: 14px; padding: 0; right: -6px; bottom: -6px; border-width: 2px; } /* klasörde sadece küçük hoparlör: iç simgeleri kapatmasın */
   body.ui2 .srv.rfold-btn .rvc .ic { width: 8px; height: 8px; }
+  body.ui2 .srv:has(.mcnt) .rvc { right: auto; left: -4px; } body.ui2 .srv.rfold-btn:has(.mcnt) .rvc { left: -6px; } /* kırmızı bahsetme sayısı sağ altta, ses rozeti sol alta: üst üste binmesin */
+  .srv .mcnt { z-index: 3; }
   body.ui2 #side { width: 280px; }
   body.ui2 .room { border-radius: 12px; margin: 1px 10px; padding: 7px 9px; }
   body.ui2 .room .ico { width: 28px; height: 28px; border-radius: 9px; background: rgba(255,255,255,.05); }
@@ -7955,7 +7957,8 @@ function roleMentionFmt(h, codes) {
   if (!rs.length || !h.includes('@')) return h;
   for (const r of rs) {
     const en = esc(r.name); if (!h.includes('@' + en)) continue;
-    h = h.replace(new RegExp('@' + reEsc(en) + '(?![\\p{L}\\p{N}_])', 'gu'), () => `\u0000${codes.push(`<span class="mention role" style="color:${esc(r.color || 'inherit')}">@${en}</span>`) - 1}\u0000`);
+    const benim = (S.server?.memberRoles?.[S.me] || []).includes(r.id); // rolüm etiketlendi: satır sarı yansın
+    h = h.replace(new RegExp('@' + reEsc(en) + '(?![\\p{L}\\p{N}_])', 'gu'), () => `\u0000${codes.push(`<span class="mention role${benim ? ' me' : ''}" style="color:${esc(r.color || 'inherit')}">@${en}</span>`) - 1}\u0000`);
   }
   return h;
 }
@@ -13423,6 +13426,12 @@ function initReadState(res) {
     }
   }
   store.set('kanka-read', JSON.stringify(lastRead));
+  // Uygulama kapalıyken / başka cihazdayken gelen bahsetmeler: sunucu simgesinde kırmızı sayı çıksın
+  if (Array.isArray(res.ments) && res.ments.length) {
+    const l = mentionsAll(), var_ = new Set(l.map(x => x.channelId + '|' + x.text));
+    for (const x of res.ments) if (x?.channelId && !var_.has(x.channelId + '|' + x.text)) { l.push({ from: x.from, text: String(x.text || '').slice(0, 140), channelId: x.channelId, where: x.where, t: x.t }); var_.add(x.channelId + '|' + x.text); }
+    store.set(MENT_KEY, JSON.stringify(l.sort((a, b) => b.t - a.t).slice(0, 20)));
+  }
 }
 let histMore = false, histBusy = false, newLineAt = null;
 // Taslaklar: oda değişince ya da sayfa yenilenince yazdığın kaybolmasın (bu cihazda saklanır, 2 günden eskisi silinir)
@@ -14139,7 +14148,7 @@ function msgHTML(m, prev) {
   }
   const reacts = Object.entries(m.reactions || {}).filter(([e]) => m.kind !== 'match' || !['👏', '🔥', '💀', '😂'].includes(e)).map(([e, us]) => reactionHTML(e, m.id, us)).join('');
   const tools = `<div class="tools">${shiftTools(m)}<button data-emo="${m.id}" title="Tepki ver" aria-label="Tepki ver">${ic('smile')}</button><button data-reply="${m.id}" title="Yanıtla" aria-label="Yanıtla">${ic('reply')}</button><button data-more="${m.id}" title="Diğer · Shift'e basılı tut: hızlı işlemler" aria-label="Diğer">${ic('more')}</button></div>`;
-  return day + `<div class="row ${mine ? 'own' : ''} ${cont ? 'cont' : ''} ${m.replyTo ? 'reply' : ''}" data-id="${m.id}" data-au="${esc(m.author || '')}">${av(m.author)}<span class="gtime">${hm(m.time)}</span>
+  return day + `<div class="row ${mine ? 'own' : ''} ${cont ? 'cont' : ''} ${m.replyTo ? 'reply' : ''} ${m.replyTo?.author === S.me && !mine ? 'mentioned' : ''}" data-id="${m.id}" data-au="${esc(m.author || '')}">${av(m.author)}<span class="gtime">${hm(m.time)}</span>
     <div class="col">${m.inter ? interTag(m) : ''}${m.pinned ? `<div class="pinned-tag">${ic('pin')} Sabitlendi</div>` : ''}${m.fwd ? `<div class="fwd-tag">${ic('forward')}<span><b>${esc(m.fwd.author || 'Bilinmeyen')}</b> tarafından iletildi</span></div>` : ''}${m.replyTo ? `<div class="rref" data-jump="${m.replyTo.id}" title="Mesaja git"><span class="mini" style="background:${userColor(m.replyTo.author)}">${avInner(m.replyTo.author)}</span><b style="color:${(S.view === 'server' && roleColor(S.server, m.replyTo.author)) || userColor(m.replyTo.author)}">@${esc(dn(m.replyTo.author))}</b><span class="txt">${esc(mdPlain(m.replyTo.text))}</span></div>` : ''}${!cont ? `<div class="who" style="color:${(S.view === 'server' && roleColor(S.server, m.author)) || userColor(m.author)}"><span class="wname">${S.view === 'server' ? roleNameHTML(S.server, m.author, dn(m.author)) : styledNameHTML(dn(m.author), S.users[m.author]?.nameStyle)}</span>${S.view === 'server' ? roleIconHTML(S.server, m.author) : ''}${botTag(m.author)}${srvTag(m.author)}${S.view === 'server' ? badge(roleOf(S.server, m.author)) : ''}${lvl}${m.xfrom ? `<span class="xfrom" title="Takip edilen duyuru">${ic('megaphone')}${esc(m.xfrom.server)} · #${esc(m.xfrom.channel)}</span>` : ''}<span class="t">${m.scheduled ? ic('clock') + ' ' : ''}${whenTxt(m.time)}</span></div>` : ''}${body}${reacts ? `<div class="reacts">${reacts}${m.ephemeral || m.enc && !m._e2e ? '' : `<button class="rx-add" data-emo="${m.id}" title="Tepki ekle" aria-label="Tepki ekle">${ic('smile')}<b>+</b></button>`}</div>` : ''}</div>${tools}</div>`;
 }
 
@@ -17442,6 +17451,9 @@ async function joinVoiceNow0(chId, keep = null) {
     const kept = keep || (prev ? { muted, deaf, deafWasMuted } : null);
     if (prev) { // sunucu eski odadan çıkardı; burada da eski bağlantıları kapat
       if (KCALL && prev.startsWith('call:')) KCALL.end({ chId: prev.slice(5) });
+      // Discord gibi: oda değişince yayın ve kamera biter. Eskiden yayın sende "CANLI" görünmeye devam ediyordu ama yeni odada kimse göremiyordu
+      if (videoStream) { const yayin = videoKind === 'screen'; stopVideo(); if (yayin) toast('Başka odaya geçtin, yayının bitti. Bu odada yayın açmak için Ekran paylaş\'a bas.'); }
+      sbStopAll();
       srvMutedNow = false; srvDeafNow = false; cleanupVoice(); bgRaw = false;
     }
     myVoice = chId; myVoiceAt = Date.now(); tickVoiceTimes(); try { dnKatildi(); } catch {}
@@ -17712,6 +17724,11 @@ function sbAudio(url, vol) {
   a.play().catch(() => sbPlaying.delete(a)); return a;
 }
 const sbTalkT = {};
+// Odadan çıkınca ya da oda değiştirince çalan panel sesleri dursun (eski odanın sesi yeni odada / sesten çıktıktan sonra çalmaya devam ediyordu)
+function sbStopAll() {
+  for (const a of sbPlaying) { try { a.pause(); a.removeAttribute('src'); a.load(); } catch {} } sbPlaying.clear();
+  for (const k of Object.keys(sbTalkT)) { clearTimeout(sbTalkT[k]); delete sbTalkT[k]; try { setSpeaking(k.slice(3), k, false); } catch {} }
+}
 socket.on('sbPlay', d => {
   if (!myVoice || deaf || sbOff() || sbMute.has(d.by) || uMuted.has(d.by)) return;
   if (sbPlaying.size >= 4) return; // aynı anda en fazla 4 ses
@@ -20158,8 +20175,9 @@ function leaveVoice(switching) {
   const wasCall = myVoice?.startsWith('call:'); callOutStop();
   if (KCALL && myVoice?.startsWith('call:')) KCALL.end({ chId: myVoice.slice(5) }); // iPhone arama ekranını da kapat
   srvMutedNow = false; if (srvDeafNow) { srvDeafNow = false; deaf = false; applyDeaf(); }
-  socket.emit('voiceLeave'); cleanupVoice(); bgRaw = false;
+  socket.emit('voiceLeave'); cleanupVoice(); bgRaw = false; sbStopAll();
   if (!switching) {
+    closeSoundboard();
     stopVideo(true); localStream?.getTracks().forEach(t => t.stop()); localStream = null; stopMic(); stopSpeakDetect();
     $('#voicebar').style.display = 'none'; playSound(wasCall ? 'callEnd' : 'vOut'); voiceMediaSession(null); try { dnAyrildi(); } catch {}
   }
@@ -21207,7 +21225,7 @@ function renderStage() {
     ctl = document.createElement('div'); ctl.className = 'vv-ctl';
     ctl.innerHTML = `<div class="vc-mid"><div class="vc-grp"><button type="button" class="vc-b" data-vc="mic"></button><button type="button" class="vc-car" data-vc="set" title="Ses ayarları" aria-label="Ses ayarları">${ic('chevron')}</button></div>
       <div class="vc-grp"><button type="button" class="vc-b" data-vc="cam" title="Kamera" aria-label="Kamera">${ic('video')}</button><button type="button" class="vc-car" data-vc="set" title="Görüntü ayarları" aria-label="Görüntü ayarları">${ic('chevron')}</button></div>
-      <div class="vc-grp"><button type="button" class="vc-b" data-vc="scr" title="Ekran paylaş" aria-label="Ekran paylaş">${ic('screen')}</button><button type="button" class="vc-b" data-vc="ar" title="Kanka Arena: odada oyun" aria-label="Kanka Arena">${ic('gamepad')}</button><button type="button" class="vc-b" data-vc="sb" title="Ses paneli" aria-label="Ses paneli">${ic('sboard')}</button><button type="button" class="vc-b" data-vc="more" title="Diğer" aria-label="Diğer">${ic('more')}</button></div>
+      <div class="vc-grp"><button type="button" class="vc-b" data-vc="scr" title="Ekran paylaş" aria-label="Ekran paylaş">${ic('screen')}</button><button type="button" class="vc-b" data-vc="ar" title="Kanka Arena: odada oyun" aria-label="Kanka Arena">${ic('gamepad')}</button><button type="button" class="vc-b" data-vc="sb" title="Ses paneli" aria-label="Ses paneli" data-sbopen>${ic('sboard')}</button><button type="button" class="vc-b" data-vc="more" title="Diğer" aria-label="Diğer">${ic('more')}</button></div>
       <button type="button" class="vc-b leave" data-vc="leave" title="Bağlantıyı kes" aria-label="Bağlantıyı kes">${ic('hangup')}</button></div>
       <div class="vc-right"><button type="button" class="vc-b" data-vc="deaf"></button><button type="button" class="vc-b" data-vc="pop" title="Ayrı pencerede aç" aria-label="Ayrı pencerede aç" hidden>${ic('popout')}</button><button type="button" class="vc-b" data-vc="fs" title="Tam ekran" aria-label="Tam ekran">${ic('expand')}</button></div>`;
     ctl.addEventListener('click', e => {
