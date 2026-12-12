@@ -3472,6 +3472,13 @@
   .rkf-poster { font-family: 'Bebas Neue', Impact, sans-serif; font-weight: 400; font-size: 1.32em; letter-spacing: .03em; line-height: 1.1; } .rkf-cizgi { font-family: 'Bangers', Impact, cursive; font-weight: 400; font-size: 1.2em; letter-spacing: .06em; }
   .rkf-piksel { font-family: 'Silkscreen', monospace; font-weight: 400; font-size: .9em; } .rkf-siber { font-family: 'Chakra Petch', sans-serif; font-weight: 700; letter-spacing: .04em; }
   .rkf-daktilo { font-family: 'JetBrains Mono', ui-monospace, monospace; font-weight: 700; font-size: .92em; } .rkf-genis { letter-spacing: .32em; } .rkf-kucuk { font-variant-caps: all-small-caps; letter-spacing: .05em; font-size: 1.1em; }
+  .mft.rkf-imza { font-size: 1.34em; line-height: 1.2; } .mft.rkf-kalem { font-size: 1.24em; line-height: 1.25; } .mft.rkf-poster { font-size: 1.2em; line-height: 1.25; } .mft.rkf-cizgi { font-size: 1.1em; } .mft.rkf-retro { font-size: 1.04em; }
+  .mft :is(pre, code) { font-family: ui-monospace, Consolas, monospace; letter-spacing: normal; font-variant-caps: normal; font-style: normal; font-weight: 400; }
+  .mf-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 10px; }
+  .mf-grid button { display: flex; flex-direction: column; gap: 6px; align-items: flex-start; padding: 10px 12px; border-radius: 14px; background: var(--card); border: 1.5px solid transparent; text-align: left; color: var(--ink); }
+  .mf-grid button.on { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 10%, var(--card)); } .mf-grid button:hover { background: var(--hover); }
+  .mf-grid .mf-pv.rkf-imza { font-size: 20px; line-height: 1.15; } .mf-grid .mf-pv.rkf-kalem { font-size: 18px; line-height: 1.2; } .mf-grid .mf-pv.rkf-poster { font-size: 17px; }
+  .mf-grid .mf-pv { font-size: 14px; line-height: 1.35; color: var(--ink2, var(--ink)); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; min-height: 2.7em; } .mf-grid b { font-size: 12px; color: var(--muted); }
   .rkf .rk { font-weight: inherit; } .rkf-elyazisi, .rkf-imza, .rkf-kalem, .rkf-retro, .rkf-poster, .rkf-cizgi, .rkf-piksel { font-synthesis: none; }
   .rkf .mention, .rkf a, .rk .mention { font-family: inherit; } .rk .mention { -webkit-text-fill-color: currentColor; }
   .rk.rk-gl { color: #fff; -webkit-text-fill-color: #fff; text-shadow: 0 0 8px var(--accent), 0 0 18px var(--accent); } body.light .rk.rk-gl { color: var(--ink); -webkit-text-fill-color: var(--ink); }
@@ -7523,7 +7530,7 @@ html.native input, html.native textarea, html.native [contenteditable], html.nat
       <textarea id="input" rows="1" autocomplete="off" spellcheck="true"></textarea>
       <div id="recbar"><span class="dot"></span><span id="rectime">0:00</span> kaydediliyor... <button type="button" id="rec-cancel">Vazgeç</button></div>
       <button type="button" id="gif-btn" title="GIF" aria-label="GIF gönder" hidden><span>GIF</span></button>
-      <button type="button" id="rk-btn" title="Renk ve yazı tipi · Kanka Spark" aria-label="Renk ve yazı tipi (Kanka Spark)"></button>
+      <button type="button" id="rk-btn" title="Renkli yazı · Kanka Spark" aria-label="Renkli yazı (Kanka Spark)"></button>
       <button type="button" id="emo-btn" title="Emoji" aria-label="Emoji seç"><svg class="ic " viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M8.5 14.5s1.3 1.8 3.5 1.8 3.5-1.8 3.5-1.8M9 9.5h.01M15 9.5h.01"/></svg></button>
       <button type="button" id="mic-btn" title="Sesli mesaj" aria-label="Sesli mesaj kaydet"><svg class="ic " viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button>
       <div id="emojipanel"><div class="ep-top" id="ep-top"><button type="button" class="ep-mtab" id="ep-sw-gif">GIF'ler</button><button type="button" class="ep-mtab on">Emoji</button></div><div class="ep-search"><svg class="ic ep-sic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg><input id="ep-q" type="text" inputmode="search" placeholder="Mükemmel emojiyi bul" autocomplete="off" spellcheck="false" aria-label="Emoji ara"><div class="ep-tone-wrap" id="ep-tone-wrap"><button type="button" class="ep-tone-btn" id="ep-tone-btn" title="Ten rengi seç" aria-label="Ten rengi seç">👏</button><div class="ep-tone-pop" id="ep-tone-pop" hidden></div></div></div><div class="ep-body"><nav class="ep-tabs" id="ep-tabs" aria-label="Emoji kategorileri"></nav><div class="ep-grid" id="ep-grid"></div></div><div class="ep-foot" id="ep-prev"></div></div>
@@ -8623,8 +8630,8 @@ function showSettings(tab) {
   if (tab && !$('#modal').classList.contains('open')) msetDirect = true;
   tab ||= 'profile';
   const u = S.users[S.me];
-  const KEYS = ['avatar', 'status', 'bio', 'banner', 'color', 'birthday', 'music', 'displayName', 'pronouns', 'theme', 'bannerImg', 'frame', 'effect', 'nameBanner', 'nameStyle', 'socials', 'intro'];
-  const OBJ = { intro: null, theme: null, socials: {}, frame: null, effect: null, nameBanner: null, nameStyle: null, bannerImg: null, avatar: null, banner: null };
+  const KEYS = ['avatar', 'status', 'bio', 'banner', 'color', 'birthday', 'music', 'displayName', 'pronouns', 'theme', 'bannerImg', 'frame', 'effect', 'nameBanner', 'nameStyle', 'socials', 'intro', 'mf'];
+  const OBJ = { intro: null, mf: null, theme: null, socials: {}, frame: null, effect: null, nameBanner: null, nameStyle: null, bannerImg: null, avatar: null, banner: null };
   let nbCat = 'all', profTab = 'identity', studioTab = 'frame';
   const initDraft = () => Object.fromEntries(KEYS.map(k => [k, k in OBJ ? (u[k] && typeof u[k] === 'object' ? JSON.parse(JSON.stringify(u[k])) : u[k] || OBJ[k]) : u[k] || '']));
   const draft = initDraft();
@@ -8644,7 +8651,7 @@ function showSettings(tab) {
     const st = esc(draft.status || 'Çevrimiçi');
     return `<div class="st-live-h"><span>ÜYE LİSTESİ & SOHBET</span><em>Üstüne gel</em></div>
       <div class="nb-prev-row ${id ? 'has-nb nb-' + id : ''}">${id ? nbLayers(id) : ''}${nbAvHTML()}<div class="info"><b>${nm}</b><span>${st}</span></div></div>
-      <div class="ns-prev-chat">${nbAvHTML()}<div class="nc-b"><div class="nc-h" style="color:${draft.color || u.color}">${nm}${S.staff === 'owner' ? '<span class="pe-tag" style="margin:0">KURUCU</span>' : ''}<small>şimdi</small></div><div class="nc-t">Yeni profil görünümüm nasıl duruyor?</div></div></div>`;
+      <div class="ns-prev-chat">${nbAvHTML()}<div class="nc-b"><div class="nc-h" style="color:${draft.color || u.color}">${nm}${S.staff === 'owner' ? '<span class="pe-tag" style="margin:0">KURUCU</span>' : ''}<small>şimdi</small></div><div class="nc-t${draft.mf && MF_AD[draft.mf] ? ' mft rkf rkf-' + draft.mf : ''}">Yeni profil görünümüm nasıl duruyor?</div></div></div>`;
   };
   const drawLiveStrip = () => {
     const html = liveStripHTML();
@@ -8667,6 +8674,7 @@ function showSettings(tab) {
       { id: 'nameBanner', lbl: 'İsim Afişi', sub: nb ? nb.name : 'Yok', on: !!nb, ico: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="6" width="18" height="12" rx="3"/><circle cx="8" cy="12" r="2"/><path d="M13 10h5M13 14h3"/></svg>' },
       ...(S.staff === 'owner' ? [{ id: 'nameStyle', lbl: 'Ad Stili', sub: nsLbl, on: !!ns, tag: 'KURUCU', ico: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7V5h16v2M12 5v14M9 19h6"/></svg>' }] : []),
       { id: 'intro', lbl: 'Açılış Efekti', sub: draft.intro ? (PINTROS.find(x => x[0] === draft.intro)?.[1] || 'Özel') : 'Yok', on: !!draft.intro, tag: 'SPARK', ico: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M5.6 18.4l2.1-2.1M16.3 7.7l2.1-2.1"/><circle cx="12" cy="12" r="3"/></svg>' },
+      { id: 'msgFont', lbl: 'Yazı Tipi', sub: draft.mf ? MF_AD[draft.mf] || 'Özel' : 'Normal', on: !!draft.mf, tag: 'SPARK', ico: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M3 19 8.5 5h1L15 19M5.2 14h6.6M17 11.5a3 3 0 1 1 3 3.2V19"/></svg>' },
       { id: 'bannerTheme', lbl: 'Afiş & Tema', sub: btLbl, on: hasBT, ico: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M3 10h18"/><circle cx="8.5" cy="15" r="1.5"/></svg>' },
     ];
     return { items, count: items.filter(x => x.on).length, total: items.length };
@@ -8767,9 +8775,10 @@ function showSettings(tab) {
       nameStyle: ['Görünen Ad Stili', 'Sadece Kurucu rütbesine özeldir. Sohbet, üye listesi, sesli odalar ve profil kartında aynı görünür.'],
       bannerTheme: ['Afiş & Profil Teması', 'Profilinin üst afişini ve kart arka plan renklerini özelleştir. Profil renk teması Kanka Spark ile açılır.'],
       intro: ['Profil Açılış Efekti', 'Biri profilini açtığında kartın üstünde bir kez oynar. Kanka Spark ile açılır.'],
+      msgFont: ['Mesaj Yazı Tipi', 'Bütün mesajların bu yazı tipiyle görünür, herkes böyle görür. Bir kez seçersin, her mesajda kalır. Kanka Spark ile açılır.'],
     };
     const [title, desc] = META[studioTab];
-    const head = `<div class="st-sh"><div><h4>${title}${studioTab === 'nameStyle' ? ' <span class="pe-tag" style="margin:0">KURUCU</span>' : studioTab === 'intro' ? ' <span class="pe-tag sp-tag" style="margin:0">SPARK</span>' : ''}</h4><p>${desc}</p></div>
+    const head = `<div class="st-sh"><div><h4>${title}${studioTab === 'nameStyle' ? ' <span class="pe-tag" style="margin:0">KURUCU</span>' : studioTab === 'intro' || studioTab === 'msgFont' ? ' <span class="pe-tag sp-tag" style="margin:0">SPARK</span>' : ''}</h4><p>${desc}</p></div>
       <div class="st-sh-r"><span class="st-sh-cur ${cur.on ? 'on' : ''}" id="st-sh-cur">${esc(cur.sub)}</span><button type="button" class="st-sh-clr" id="st-sh-clr" style="${cur.on ? '' : 'display:none'}">Sıfırla</button></div></div>`;
 
     if (studioTab === 'frame') {
@@ -8808,6 +8817,16 @@ function showSettings(tab) {
         draft.intro = b.dataset.pi === 'none' ? null : b.dataset.pi;
         root.querySelectorAll('[data-pi]').forEach(x => x.classList.toggle('on', x === b));
         preview(); if (draft.intro) playIntro($('#st-card .pf-side') || $('#st-card'), draft.intro, { ...u, ...draft });
+      });
+    } else if (studioTab === 'msgFont') {
+      const sp = hasSpark(), ornek = 'Selam kanka, bu gece sese gelen var mı? 🎧';
+      root.innerHTML = head + (sp ? '' : `<div class="sp-lock-note">${ic('lock')}<span>Mesaj yazı tipi <b>Kanka Spark</b> abonelerine özel. Burada deneyebilirsin ama kaydetmek için Spark gerekir.${SPARK_HIDE ? '' : ' <a href="#" id="st-golspark">Spark\'ı incele</a>'}</span></div>`)
+        + `<div class="mf-grid">${[['none', 'Normal'], ...MF_LIST.map(k => [k, MF_AD[k]])].map(([k, t]) => `<button type="button" data-mf="${k}" class="${(draft.mf || 'none') === k ? 'on' : ''}"><span class="mf-pv ${k === 'none' ? '' : 'mft rkf rkf-' + k}">${esc(ornek)}</span><b>${t}</b></button>`).join('')}</div>
+        <p class="hint" style="margin-top:10px">Kaydedince eski ve yeni bütün mesajların bu yazı tipiyle görünür. Kod blokları ve bağlantı önizlemeleri değişmez. Türkçe harflerin hepsi desteklenir.</p>`;
+      root.querySelectorAll('[data-mf]').forEach(b => b.onclick = () => {
+        draft.mf = b.dataset.mf === 'none' ? null : b.dataset.mf;
+        root.querySelectorAll('[data-mf]').forEach(x => x.classList.toggle('on', x === b));
+        preview();
       });
     } else if (studioTab === 'nameBanner') {
       const list = nbCat === 'all' ? NAME_BANNERS : NAME_BANNERS.filter(b => b.id === 'none' || b.cat === nbCat);
@@ -8882,6 +8901,7 @@ function showSettings(tab) {
       else if (studioTab === 'nameBanner') draft.nameBanner = null;
       else if (studioTab === 'nameStyle') draft.nameStyle = null;
       else if (studioTab === 'intro') draft.intro = null;
+      else if (studioTab === 'msgFont') draft.mf = null;
       else if (studioTab === 'bannerTheme') { draft.bannerImg = null; draft.banner = null; draft.theme = null; }
       renderStudioBody(); preview();
     };
@@ -8963,7 +8983,7 @@ function showSettings(tab) {
       drawLiveStrip();
       $('#st-reset').onclick = () => { Object.assign(draft, initDraft()); renderProfTab(); preview(); };
       $('#st-saveb').onclick = () => socket.emit('updateProfile', { avatar: draft.avatar, status: draft.status, bio: draft.bio, banner: draft.banner || '', color: draft.color, birthday: draft.birthday || '', music: draft.music || '',
-        displayName: draft.displayName, pronouns: draft.pronouns, theme: draft.theme, bannerImg: draft.bannerImg, frame: draft.frame || 'none', effect: draft.effect || 'none', nameBanner: draft.nameBanner || 'none', ...(S.staff === 'owner' ? { nameStyle: draft.nameStyle } : {}), socials: draft.socials, intro: hasSpark() ? draft.intro || 'none' : undefined }, r => {
+        displayName: draft.displayName, pronouns: draft.pronouns, theme: draft.theme, bannerImg: draft.bannerImg, frame: draft.frame || 'none', effect: draft.effect || 'none', nameBanner: draft.nameBanner || 'none', ...(S.staff === 'owner' ? { nameStyle: draft.nameStyle } : {}), socials: draft.socials, intro: hasSpark() ? draft.intro || 'none' : undefined, msgFont: hasSpark() ? draft.mf || 'none' : undefined }, r => {
         if (r.error) return toast(r.error);
         const bar = $('.st-save'); flashSaved(bar); Object.assign(u, JSON.parse(JSON.stringify(draft))); renderMe(); renderMembers(); if (S.view === 'dm') renderDMSide(); else if (S.server) renderSide(); if (myVoice) renderStage(); if (S.msgs.length) renderMessages(); setTimeout(preview, 1400); toast('Profilin kaydedildi');
       });
@@ -14111,7 +14131,7 @@ function msgHTML(m, prev) {
     const onlyImg = (m.image || m.gif || (m.files?.length && fimgs.length === m.files.length)) && !m.text && !m.replyTo;
     const jumbo = !m.image && !m.audio && m.text && isJumbo(m.text);
     const bots = botInvMatches(m.text);
-    body = `<div class="bubble ${onlyImg ? 'only-img' : ''} ${jumbo ? 'jumbo' : ''}">${m.audio ? voiceHTML(m) : m._auPend ? `<div class="e2e-ph sm">${ic('mic')}<span>Ses mesajı açılıyor…</span></div>` : ''}${m.image ? `<img src="${esc(m.image)}" alt="Gönderilen resim" decoding="async" data-view>` : ''}${m.gif ? gifHTML(m.gif) : ''}${m.text && !invOnly(m.text) && !roomOnly(m.text) && !botInvOnly(m.text) ? rkHTML(m.author, fmt(m.text)) : ''}${m.files?.length ? filesHTML(m.files) : ''}${allInvCodes(m.text).map(invCardHTML).join('')}${roomIds(m.text).map(roomCardHTML).join('')}${bots.map(botCardHTML).join('')}${m.preview && !allInvCodes(m.text).length && !roomIds(m.text).length && !bots.length ? previewHTML(m.preview) : ''}${(() => { const v = m.text && ytId(m.text); return v ? `<a class="yt" href="https://www.youtube.com/watch?v=${v}" target="_blank" rel="noopener" aria-label="YouTube videosunu aç">${S.ytKapali ? '' : `<img src="https://img.youtube.com/vi/${v}/hqdefault.jpg" alt="" loading="lazy" onerror="this.remove()">`}</a>` : ''; })()}${m.edited ? '<span class="edtag">(düzenlendi)</span>' : ''}</div>`;
+    body = `<div class="bubble ${onlyImg ? 'only-img' : ''} ${jumbo ? 'jumbo' : ''}">${m.audio ? voiceHTML(m) : m._auPend ? `<div class="e2e-ph sm">${ic('mic')}<span>Ses mesajı açılıyor…</span></div>` : ''}${m.image ? `<img src="${esc(m.image)}" alt="Gönderilen resim" decoding="async" data-view>` : ''}${m.gif ? gifHTML(m.gif) : ''}${m.text && !invOnly(m.text) && !roomOnly(m.text) && !botInvOnly(m.text) ? mfWrap(m.author, rkHTML(m.author, fmt(m.text))) : ''}${m.files?.length ? filesHTML(m.files) : ''}${allInvCodes(m.text).map(invCardHTML).join('')}${roomIds(m.text).map(roomCardHTML).join('')}${bots.map(botCardHTML).join('')}${m.preview && !allInvCodes(m.text).length && !roomIds(m.text).length && !bots.length ? previewHTML(m.preview) : ''}${(() => { const v = m.text && ytId(m.text); return v ? `<a class="yt" href="https://www.youtube.com/watch?v=${v}" target="_blank" rel="noopener" aria-label="YouTube videosunu aç">${S.ytKapali ? '' : `<img src="https://img.youtube.com/vi/${v}/hqdefault.jpg" alt="" loading="lazy" onerror="this.remove()">`}</a>` : ''; })()}${m.edited ? '<span class="edtag">(düzenlendi)</span>' : ''}</div>`;
   }
   if (m.thread?.length) {
     const who = [...new Set(m.thread.map(t => t.author))].slice(0, 3);
@@ -15631,6 +15651,10 @@ function rkHex(w) { let h = w.slice(1); if (h.length === 3) h = [...h].map(c => 
 const rkColor = k => k.startsWith('#') ? rkHex(k) : RK[k];
 const rkOpen = k => k.startsWith('f:') ? `<span class="rkf rkf-${k.slice(2)}">` : /^(#|hsl)/.test(rkColor(k)) ? `<span class="rk" style="--rk:${rkColor(k)}">` : `<span class="rk rk-${RK[k]}">`;
 const rkCan = author => !!S.rkOn && !!S.users[author]?.sp;
+// Kalıcı mesaj yazı tipi (Spark, Profil › Stüdyo › Yazı Tipi; sunucu Spark'ı bitince mf göndermez). Mesaj etiketiyle değil: kişi bir kez seçer, bütün mesajları öyle görünür
+const MF_LIST = ['klasik', 'italik', 'kraliyet', 'yuvarlak', 'elyazisi', 'imza', 'kalem', 'retro', 'poster', 'cizgi', 'piksel', 'siber', 'daktilo', 'kucuk'];
+const MF_AD = { klasik: 'Klasik', italik: 'İtalik', kraliyet: 'Kraliyet', yuvarlak: 'Yuvarlak', elyazisi: 'El yazısı', imza: 'İmza', kalem: 'Kalem', retro: 'Retro', poster: 'Poster', cizgi: 'Çizgi roman', piksel: 'Piksel', siber: 'Siber', daktilo: 'Daktilo', kucuk: 'Küçük harf' };
+const mfWrap = (author, html) => { const f = S.users[author]?.mf; return f && MF_AD[f] && html ? `<div class="mft rkf rkf-${f}">${html}</div>` : html; };
 function rkHTML(author, html) {
   if (!html || html.indexOf('[/') < 0) return html; // kapanış etiketi yoksa düz yazı: "[red] takım" gibi metinlere dokunma
   const on = rkCan(author);
@@ -15678,12 +15702,11 @@ function rkPanel() {
   if (!S.rkOn) return toast(`${zapSvg} Renkli yazı <b>yakında</b> · Kanka Spark'a özel`, null, true); // kapalıyken sadece görüntü: panel açılmaz, Spark sayfasına gitmez
   const p = document.createElement('div'); p.id = 'rkpanel'; p.setAttribute('role', 'dialog'); p.setAttribute('aria-label', 'Renkli yazı');
   const son = (() => { try { return JSON.parse(store.get('kanka-rk-son') || '[]').filter(x => /^#[0-9a-f]{6}$/.test(x)).slice(0, 6); } catch { return []; } })();
-  p.innerHTML = `<div class="rkp-h">${zapSvg}<b>Renk ve yazı tipi</b><small>${rkCan(S.me) ? 'Önce yazıyı seç, sonra stili' : 'Deneyebilirsin; göndermek Kanka Spark\'a özel'}</small></div>
+  p.innerHTML = `<div class="rkp-h">${zapSvg}<b>Renkli yazı</b><small>${rkCan(S.me) ? 'Önce yazıyı seç, sonra rengi' : 'Deneyebilirsin; renkli göndermek Kanka Spark\'a özel'}</small></div>
     <div class="rkp-t">Renk</div><div class="rkp-g">${Object.keys(RK).map(k => `<button type="button" data-rk="${k}" title="${RK_AD[k]}" class="${RK[k].startsWith('#') ? '' : 'fx-' + RK[k]}" style="${RK[k].startsWith('#') ? '--c:' + RK[k] : ''}"><i></i><span>${RK_AD[k]}</span></button>`).join('')}</div>
     ${son.length ? `<div class="rkp-son">${son.map(c => `<button type="button" data-hex="${c}" title="${c}" style="--c:${c}"></button>`).join('')}</div>` : ''}
     <div class="rkp-hex"><input type="color" id="rkp-pick" value="${son[0] || '#ff5c6c'}" aria-label="Renk seç"><input id="rkp-in" maxlength="7" placeholder="#ff5c6c" value="${son[0] || ''}" spellcheck="false" autocomplete="off" aria-label="Renk kodu"><button type="button" class="btnp" id="rkp-ok">Uygula</button></div>
-    <div class="rkp-t">Yazı tipi</div><div class="rkp-f">${Object.keys(RKF).map(k => `<button type="button" data-rkf="${k}" title="[${RKF_TAG[k]}]yazı[/]"><span class="rkf rkf-${k}">${RKF[k]}</span></button>`).join('')}</div>
-    <p class="rkp-tip">Elle de yazabilirsin: <code>[kırmızı]yazı[/]</code> · <code>[#ff5c6c]yazı[/]</code> · <code>[imza]yazı[/]</code>. İkisi birlikte: <code>[mor][elyazısı]yazı[/][/]</code></p>`;
+    <p class="rkp-tip">Elle de yazabilirsin: <code>[kırmızı]yazı[/]</code> · <code>[#ff5c6c]yazı[/]</code>. Yazı tipini bir kez seçmek için: Profil › Yazı Tipi</p>`;
   document.body.appendChild(p);
   const b = $('#rk-btn').getBoundingClientRect(); p.style.left = Math.max(8, Math.min(b.right - p.offsetWidth, innerWidth - p.offsetWidth - 8)) + 'px'; p.style.top = Math.max(8, b.top - p.offsetHeight - 10) + 'px';
   const hexOk = v => /^#?([0-9a-f]{3}|[0-9a-f]{6})$/i.test(v.trim());
