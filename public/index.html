@@ -2665,7 +2665,7 @@
   .dv-h .ic { width: 15px; height: 15px; }
   .dv-l { display: flex; flex-direction: column; gap: 2px; max-height: 210px; overflow-y: auto; }
   .umenu .dv, .devbox .dv { display: flex; align-items: center; justify-content: space-between; gap: 8px; width: 100%; padding: 8px 10px; border-radius: 9px; text-align: left; font-weight: 600; font-size: 13.5px; color: var(--ink); background: none; }
-  .dv span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .dv span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .dv-def { color: var(--muted); font-weight: 500; }
   .dv i { font-style: normal; color: var(--accent); opacity: 0; font-weight: 800; }
   .dv.on { background: rgba(255,138,76,.13); } .dv.on i { opacity: 1; }
   .umenu .dv:hover, .devbox .dv:hover { background: rgba(255,255,255,.06); color: var(--ink); }
@@ -17165,9 +17165,9 @@ async function routeNS() {
   micConstraints(m, !!nsNode);
 }
 async function getMic() {
-  const base = { echoCancellation: true, noiseSuppression: nsMode() === 'std', autoGainControl: true }, dev = store.get('kanka-mic'); // yapay zekâ modu: tarayıcınınki kapalı başlar (routeNS ayarlar)
+  await devList(); const base = { echoCancellation: true, noiseSuppression: nsMode() === 'std', autoGainControl: true }, dev = micWant(); // yapay zekâ modu: tarayıcınınki kapalı başlar (routeNS ayarlar)
   try { rawStream = await navigator.mediaDevices.getUserMedia({ audio: dev ? { ...base, deviceId: { exact: dev } } : base }); }
-  catch (e) { if (!dev) throw e; store.set('kanka-mic', null); rawStream = await navigator.mediaDevices.getUserMedia({ audio: base }); }
+  catch (e) { if (!dev) throw e; rawStream = await navigator.mediaDevices.getUserMedia({ audio: base }); } // seçili mikrofon açılamadı: bu sefer varsayılan (tercih kalır)
   try {
     nsCtx ||= new AudioContext({ sampleRate: 48000 }); nsCtx.onstatechange ||= nsCtxState; if (nsCtx.state === 'suspended') await nsCtx.resume();
     if (nsCtx.state !== 'running') throw new Error('Ses motoru başlamadı: ' + nsCtx.state);
@@ -17252,8 +17252,33 @@ function renderNSBtn() { const b = $('#vns'); if (!b) return; const on = !!NS_AI
 // ── Ses cihazları: mikrofon ve kulaklık butonlarındaki ok / sağ tık ile hızlı seçim ──
 const CARET = k => `<span class="vcar" data-dev="${k}" title="${k === 'in' ? 'Mikrofon ayarları' : 'Ses çıkışı ayarları'}">${ic('chevron')}</span>`;
 const canSink = () => 'setSinkId' in HTMLMediaElement.prototype;
-function applySink(a) { const id = store.get('kanka-spk') || ''; if (a?.setSinkId && (a.sinkId || '') !== id) a.setSinkId(id).catch(() => { if (id) { store.set('kanka-spk', null); a.setSinkId('').catch(() => {}); } }); }
-function setSpk(id) { store.set('kanka-spk', id || null); document.querySelectorAll('audio').forEach(applySink); if (mt?.loop) applySink(mt.loop); }
+// ── Cihaz takibi (12 Aralık 2026, topluluk: "kablosuz kulaklığın şarjı bitince kabloluyu takıyorum, ses gelmiyor, her seferinde ayarlardan seçmem gerekiyor") ──
+// Chrome/Electron "varsayılan" çıkışta kalan sesi bazen ilk cihazda unutuyor; sistemin şu anki varsayılanını gerçek cihaz kimliğine çevirip uyguluyoruz.
+// Seçilen cihaz çıkarılırsa tercih silinmez: o sırada varsayılana geçilir, cihaz geri takılınca ona dönülür. Mikrofon da aynı mantıkla izlenir.
+let outDevs = [], inDevs = [];
+async function devList() { try { const d = await navigator.mediaDevices.enumerateDevices(); outDevs = d.filter(x => x.kind === 'audiooutput' && x.deviceId); inDevs = d.filter(x => x.kind === 'audioinput' && x.deviceId); } catch {} }
+const realOf = (list, alias) => { const a = list.find(d => d.deviceId === alias); return a && list.find(d => d.groupId === a.groupId && d.deviceId !== 'default' && d.deviceId !== 'communications'); };
+function sinkId() { const id = store.get('kanka-spk') || ''; if (!outDevs.length) return id; if (id && outDevs.some(d => d.deviceId === id)) return id; return realOf(outDevs, 'default')?.deviceId || ''; }
+const micWant = () => { const id = store.get('kanka-mic') || ''; return id && (!inDevs.length || inDevs.some(d => d.deviceId === id)) ? id : ''; };
+function applySink(a, id = sinkId()) { if (a?.setSinkId && (a.sinkId || '') !== id) a.setSinkId(id).then(() => { if (a.srcObject && a.paused && a.autoplay) a.play().catch(() => {}); }).catch(() => { if (id) a.setSinkId('').catch(() => {}); }); }
+function sinkAll() { const id = sinkId(); document.querySelectorAll('audio').forEach(a => applySink(a, id)); if (mt?.loop) applySink(mt.loop, id);
+  for (const c of [typeof actx !== 'undefined' && actx, typeof insCtx !== 'undefined' && insCtx]) if (c?.setSinkId && (c.sinkId || '') !== id) c.setSinkId(id).catch(() => {}); return id; }
+function setSpk(id) { store.set('kanka-spk', id || null); sinkAll(); }
+let lastSink = null;
+async function devChanged() {
+  await devList();
+  const id = sinkAll();
+  if (myVoice && lastSink !== null && id !== lastSink) { const d = outDevs.find(x => x.deviceId === id); toast(`🎧 Ses çıkışı: ${d ? devName(d, 0, 'Hoparlör') : 'sistem varsayılanı'}`); }
+  lastSink = id;
+  if (!myVoice || !rawStream || micRecovering) return;
+  const tr = rawStream.getAudioTracks()[0], cur = tr?.getSettings?.() || {}, want = micWant();
+  let why = '';
+  if (!tr || tr.readyState === 'ended') why = 'Mikrofon çıkarıldı, yenisine geçildi';
+  else if (want && cur.deviceId && cur.deviceId !== want) why = 'Seçtiğin mikrofon takıldı, ona geçildi';
+  else if (!want) { const def = inDevs.find(d => d.deviceId === 'default'); if (def?.groupId && cur.groupId && def.groupId !== cur.groupId) why = 'Mikrofon değişti, yenisine geçildi'; } // sistem varsayılanı değişti
+  if (why) micRecover(why);
+}
+{ let dt = 0; navigator.mediaDevices?.addEventListener?.('devicechange', () => { clearTimeout(dt); dt = setTimeout(devChanged, 400); }); devList().then(() => { lastSink = sinkAll(); }); }
 function setInGain(v) { store.set('kanka-ingain', v === 1 ? null : String(v)); if (nsGain) nsGain.gain.setTargetAtTime(v, nsCtx.currentTime, .02); }
 function setOutVol(v) { store.set('kanka-outvol', v === 1 ? null : String(v)); applyPeerAudio(); }
 async function switchMic(id) {
@@ -17267,7 +17292,8 @@ async function devPanel(el, kinds, foot) {
   const real = k => all.filter(d => d.kind === k && d.deviceId && d.deviceId !== 'default' && d.deviceId !== 'communications');
   const ins = real('audioinput'), outs = real('audiooutput'), noLabel = ins.length && ins.every(d => !d.label);
   const curIn = store.get('kanka-mic') || '', curOut = store.get('kanka-spk') || '';
-  const list = (arr, cur, attr, w) => `<div class="dv-l"><button class="dv ${!cur || !arr.some(d => d.deviceId === cur) ? 'on' : ''}" data-${attr}=""><span>Sistem varsayılanı</span><i>✓</i></button>${arr.map((d, i) => `<button class="dv ${d.deviceId === cur ? 'on' : ''}" data-${attr}="${esc(d.deviceId)}"><span>${esc(devName(d, i, w))}</span><i>✓</i></button>`).join('')}</div>`;
+  const defN = k => { const l = all.filter(d => d.kind === k), r = realOf(l, 'default'); return r ? devName(r, 0, '') : ''; };
+  const list = (arr, cur, attr, w) => `<div class="dv-l"><button class="dv ${!cur || !arr.some(d => d.deviceId === cur) ? 'on' : ''}" data-${attr}=""><span>Sistem varsayılanı${(attr === 'mic' ? defN('audioinput') : defN('audiooutput')) ? ` <small class="dv-def">· ${esc(attr === 'mic' ? defN('audioinput') : defN('audiooutput'))}</small>` : ''}</span><i>✓</i></button>${arr.map((d, i) => `<button class="dv ${d.deviceId === cur ? 'on' : ''}" data-${attr}="${esc(d.deviceId)}"><span>${esc(devName(d, i, w))}</span><i>✓</i></button>`).join('')}</div>`;
   const pIn = Math.round(inGain() * 100), pOut = Math.round(ovol() * 100);
   el.innerHTML = (kinds.includes('in') ? `<div class="dv-h">${ic('mic')} Giriş cihazı</div>${list(ins, curIn, 'mic', 'Mikrofon')}
       ${noLabel ? `<button class="dv-perm" data-perm>Cihaz adlarını göstermek için izin ver</button>` : ''}
@@ -17491,7 +17517,6 @@ async function micRecover(msg) {
   micRecovering = false;
 }
 window.addEventListener('online', () => { Object.values(peers).forEach(pc => pc.restartIce?.()); setTimeout(vqTick, 1500); });
-navigator.mediaDevices?.addEventListener?.('devicechange', () => { if (myVoice && rawStream && !store.get('kanka-mic') && rawStream.getAudioTracks().every(t => t.readyState === 'ended')) micRecover('Mikrofon değişti, yenisine geçildi'); });
 function makePeer(sid) {
   const pc = new RTCPeerConnection(ICE);
   Object.assign(pc, { _sid: sid, _polite: socket.id < sid, _making: false, _ignore: false, _re: true });
@@ -17721,7 +17746,7 @@ let insCtx = null, insOut = null;
 const insBufs = new Map();
 function insAc() {
   if (!insCtx) { insCtx = new (window.AudioContext || window.webkitAudioContext)(); insOut = insCtx.createDynamicsCompressor(); insOut.threshold.value = -14; insOut.ratio.value = 4; insOut.connect(insCtx.destination);
-    try { const sid = store.get('kanka-spk'); if (sid && insCtx.setSinkId) insCtx.setSinkId(sid).catch(() => {}); } catch {} }
+    try { const sid = sinkId(); if (sid && insCtx.setSinkId) insCtx.setSinkId(sid).catch(() => {}); } catch {} }
   if (insCtx.state === 'suspended') insCtx.resume().catch(() => {});
   return insCtx;
 }
@@ -22375,7 +22400,7 @@ function tone(f, st, d, type = 'sine', f2, vol = .12, dest = actx.destination) {
 function playSound(kind) {
   if (!soundOn()) return;
   try {
-    actx ||= new (window.AudioContext || window.webkitAudioContext)();
+    if (!actx) { actx = new (window.AudioContext || window.webkitAudioContext)(); try { const sid = sinkId(); if (sid && actx.setSinkId) actx.setSinkId(sid).catch(() => {}); } catch {} }
     if (actx.state === 'suspended') actx.resume().catch(() => {});
     if (kind === 'msg' || kind === 'mention') {
       if (!notifBus) { notifBus = actx.createDynamicsCompressor(); notifBus.threshold.value = -8; notifBus.knee.value = 4; notifBus.ratio.value = 16; notifBus.attack.value = .002; notifBus.release.value = .2; notifBus.connect(actx.destination); }
