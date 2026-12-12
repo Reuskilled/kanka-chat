@@ -2209,7 +2209,10 @@ const coOwnerNames = () => Object.keys(db.users || {}).filter(isCoOwner);
 // Renkli yazı ([kırmızı]...[/]) Spark'a özel. Spark satışı açılana kadar kapalı: açmak için true yap (web ve telefon girişte okur).
 const RENKLI_YAZI = true;
 // Bildirim, gelen kutusu ve yanıt önizlemesinde renk etiketleri görünmesin: [kırmızı]yazı[/] -> yazı
-const RK_ADLAR = new Set(['kirmizi', 'kırmızı', 'red', 'turuncu', 'orange', 'sari', 'sarı', 'yellow', 'yesil', 'yeşil', 'green', 'mavi', 'blue', 'mor', 'purple', 'pembe', 'pink', 'gri', 'gray', 'grey', 'gokkusagi', 'gökkuşağı', 'rainbow', 'parla', 'glow']);
+const RK_ADLAR = new Set(['kirmizi', 'kırmızı', 'red', 'turuncu', 'orange', 'sari', 'sarı', 'yellow', 'yesil', 'yeşil', 'green', 'mavi', 'blue', 'mor', 'purple', 'pembe', 'pink', 'gri', 'gray', 'grey', 'gokkusagi', 'gökkuşağı', 'rainbow', 'parla', 'parlak', 'glow',
+  // yazı tipleri (Spark): [imza]yazı[/] (önizleme ve bildirimlerde etiket görünmesin)
+  'klasik', 'italik', 'kraliyet', 'yuvarlak', 'elyazısı', 'elyazisi', 'imza', 'kalem', 'retro', 'poster', 'çizgi', 'cizgi', 'piksel', 'siber', 'daktilo', 'geniş', 'genis', 'küçük', 'kucuk',
+  'serif', 'italic', 'royal', 'rounded', 'script', 'signature', 'hand', 'comic', 'pixel', 'cyber', 'mono', 'typewriter', 'wide', 'smallcaps']);
 const rkSil = t => String(t ?? '').replace(/\[\/?(#[0-9A-Fa-f]{6}|#[0-9A-Fa-f]{3}|[A-Za-zÇĞİÖŞÜçğıöşü]*)\]/g, (m, w) => !w || w.startsWith('#') || RK_ADLAR.has(w.toLocaleLowerCase('tr')) ? '' : m);
 const staffRank = n => !n || !db.users?.[n] ? null : (db.servers.find(x => x.id === 's1')?.owner === n || isCoOwner(n)) ? 'owner' : db.staff?.[n]?.rank || ((db.siteAdmins || []).includes(n) ? 'admin' : null);
 const siteAdmin = n => ['owner', 'admin'].includes(staffRank(n));
