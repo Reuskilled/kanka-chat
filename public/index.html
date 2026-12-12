@@ -25652,7 +25652,9 @@ function pushOverlay() {
     if (!names.includes(S.me)) names.unshift(S.me);
     const abs = u => !u ? null : /^https:\/\//.test(u) ? u : location.origin.startsWith('https') ? location.origin + u : null;
     const users = [...new Set(names)].map(n => { const u = S.users[n] || {}, fl = S.vflags?.[myVoice]?.[n] || {};
-      return { k: n, n: dn(n), c: u.color || userColor(n), av: abs(u.avatar), sp: speaking.has(n), m: n === S.me ? muted : !!fl.m }; }); // sıra sabit: konuşan öne zıplamasın
+      const me = n === S.me, sm = me ? !!srvMutedNow : !!fl.sm, sd = me ? !!srvDeafNow : !!fl.sd;
+      // d: kulaklığı kapalı (sağırlaştırılmış), s: yetkili yaptı (katmanda kırmızı); eskiden katman sağırlaştırmayı hiç göstermiyordu
+      return { k: n, n: dn(n), c: u.color || userColor(n), av: abs(u.avatar), sp: speaking.has(n), m: (me ? muted : !!fl.m) || sm || sd, d: (me ? deaf : !!fl.d) || sd, s: sm || sd }; }); // sıra sabit: konuşan öne zıplamasın
     window.kankaDesktop.overlay({ room: call ? 'Arama' : f?.c.name || 'Sesli oda', server: call ? '' : f?.s.name || '', users });
   }, 60);
 }
