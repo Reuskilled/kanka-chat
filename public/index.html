@@ -1651,6 +1651,12 @@
   #jumpnew { position: absolute; left: 50%; transform: translateX(-50%); bottom: 96px; z-index: 5; display: flex; align-items: center; gap: 6px; padding: 8px 16px; border-radius: 99px;
     background: var(--accent); color: #1a120c; font-weight: 900; font-size: 13px; box-shadow: 0 8px 24px rgba(0,0,0,.4); animation: popIn .2s var(--ease-out); }
   #jumpnew .ic { width: 15px; height: 15px; }
+  /* sesli oda görünümünde oda sohbetine gelen yeni mesaj (12 Aralık 2026, kullanıcı: "ses kanallarında da böyle olsa") */
+  #vv-new { position: absolute; left: 50%; transform: translateX(-50%); bottom: 92px; z-index: 6; display: flex; align-items: center; gap: 7px; max-width: min(520px, calc(100% - 40px)); padding: 9px 16px; border-radius: 99px; border: 0; cursor: pointer;
+    background: var(--accent); color: #1a120c; font: inherit; font-weight: 900; font-size: 13px; box-shadow: 0 8px 24px rgba(0,0,0,.4); animation: popIn .2s var(--ease-out); }
+  #vv-new .ic { width: 15px; height: 15px; flex-shrink: 0; } #vv-new b { white-space: nowrap; } #vv-new span { font-weight: 700; opacity: .8; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+  #vv-new:hover { filter: brightness(1.06); } #stage.vfs #vv-new { bottom: 24px; }
+  .vv-chat .vv-cnt { min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px; background: #f23f43; color: #fff; font: 800 11px/18px inherit; font-style: normal; text-align: center; }
   .row .who .wname, .row > .av { cursor: pointer; } .row .who .wname:hover { text-decoration: underline; }
   #modal .box.qsbox { width: min(560px, 94vw); padding: 14px; }
   #qs input { width: 100%; box-sizing: border-box; font-size: 17px; padding: 14px 16px; border-radius: 14px; border: 2px solid var(--accent); background: var(--bg); color: var(--ink); outline: none; }
@@ -14559,6 +14565,7 @@ socket.on('message', viaE2E(({ channelId, msg }) => {
   if (roomLoading === channelId) return; // oda henüz yükleniyor, join cevabı tüm mesajları getirecek
   if (msg?.id && S.msgs.some(x => x.id === msg.id)) return; // tekrar mesajı önle
   if (msg.author && msg.author !== S.me && !document.hasFocus() && !isDnd() && !(S.view === 'server' && mutedServers.has(S.server?.id))) playSound('msg');
+  if (channelId === myVoice && msg.author && !msg.ephemeral) vcNewAdd(channelId, msg.author, mdPlain(msg.text || '').replace(/\s+/g, ' ').slice(0, 90) || (msg.files?.length ? '📎 dosya' : 'görsel'));
   typers.delete(msg.author); renderTyping();
   S.msgs.push(msg);
   if (S.view === 'server' && S.channel?.type === 'forum') { renderMessages(); return; }
@@ -16891,7 +16898,8 @@ socket.on('dms', list => {
   if (S.channel?.group) { const g = list.find(d => d.id === S.channel.id); if (!g) { toast('Artık bu grupta değilsin'); return showFriends(); } S.channel.members = g.members; S.channel.name = groupName(g); $('#subtitle').textContent = `${g.members.length} üye`; renderMembers(); }
   if (S.view === 'dm') renderDMSide();
 });
-socket.on('chanActivity', ({ channelId, serverId }) => {
+socket.on('chanActivity', ({ channelId, serverId, from, p }) => {
+  if (channelId === myVoice) vcNewAdd(channelId, from, p);
   if (channelId === S.channel?.id) return;
   const nmode = notifMode(channelId); if (nmode === 'none') return;
   if (nmode === 'all' && !isDnd() && !mutedServers.has(serverId)) playSound('msg');
@@ -20855,6 +20863,28 @@ function vchatHead() {
   h.innerHTML = `${ic('chat')}<b>${esc(c?.name || 'Oda sohbeti')}</b><button type="button" id="vchat-x" title="Sohbeti kapat" aria-label="Sohbeti kapat">${ic('x')}</button>`;
   h.querySelector('#vchat-x').onclick = vchatClose;
 }
+// Sesli oda görünümündeyken (oda sohbeti kapalı) oda sohbetine yeni mesaj: sahnede "N yeni mesaj · Ad: önizleme", tıklayınca sohbet açılır
+let vcNew = { n: 0, ch: null, from: '', p: '' };
+const vcChatSeen = () => S.channel?.id === myVoice && (!vview() || document.body.classList.contains('vchat'));
+function vcNewAdd(ch, from, p) {
+  if (!myVoice || ch !== myVoice || !from || from === S.me || vcChatSeen()) return;
+  if (vcNew.ch !== ch) vcNew = { n: 0, ch, from: '', p: '' };
+  vcNew.n++; vcNew.from = from; vcNew.p = p || ''; vcNewSync();
+}
+function vcNewClear() { if (!vcNew.n) return; vcNew = { n: 0, ch: null, from: '', p: '' }; vcNewSync(); }
+function vcNewSync() {
+  const st = $('#stage'); if (!st) return;
+  if (vcNew.n && (vcNew.ch !== myVoice || vcChatSeen())) vcNew = { n: 0, ch: null, from: '', p: '' };
+  let b = st.querySelector('#vv-new');
+  const on = vcNew.n > 0 && vview();
+  if (!on) b?.remove();
+  else {
+    if (!b) { b = document.createElement('button'); b.id = 'vv-new'; b.type = 'button'; b.onclick = () => { vcNewClear(); openVoiceChat(); }; st.appendChild(b); }
+    b.innerHTML = `${ic('chat')}<b>${vcNew.n > 99 ? '99+' : vcNew.n} yeni mesaj</b>${vcNew.p ? `<span>· ${esc(dn(vcNew.from))}: ${esc(vcNew.p)}</span>` : `<span>· ${esc(dn(vcNew.from))}</span>`}`;
+    b.title = 'Oda sohbetini aç';
+  }
+  const cb = st.querySelector('.vv-bar .vv-chat'); if (cb) { cb.querySelector('.vv-cnt')?.remove(); if (vcNew.n) cb.insertAdjacentHTML('beforeend', `<i class="vv-cnt">${vcNew.n > 99 ? '99+' : vcNew.n}</i>`); }
+}
 function vchatClose() { // sağdaki oda sohbetini kapat, sesli oda görünümü açık kalır
   document.body.classList.remove('vchat'); document.querySelector('.ktip')?.remove();
   const p = vchatPrev; vchatPrev = null;
@@ -20870,11 +20900,11 @@ function openVoiceChat() {
     if (document.body.classList.contains('vchat')) return vchatClose();
     if (S.channel?.id !== myVoice) vchatPrev = S.channel?.id || null;
     selectChannel(myVoice);
-    document.body.classList.add('vview', 'vchat'); vchatHead(); renderStage();
+    document.body.classList.add('vview', 'vchat'); vchatHead(); vcNewClear(); renderStage();
     setTimeout(() => $('#input')?.focus(), 60);
     return;
   }
-  setVView(false);
+  setVView(false); vcNewClear();
   if (S.server?.id !== sv.id) selectServer(sv.id);
   setTimeout(() => { selectChannel(myVoice); $('#input')?.focus(); }, S.server?.id === sv.id ? 0 : 200);
 }
@@ -21082,6 +21112,7 @@ function renderStage() {
   bar.innerHTML = `<b>${gmv ? `<span class="vv-game" title="${esc(gmv.t)}">${gmv.e}</span>` : ic('volume')}<span class="vv-tt"><span>${esc(vch()?.c?.name || $('#vname')?.textContent || 'Sesli oda')}</span>${vtop ? `<small>${esc(vtop)}</small>` : ''}</span></b><button class="vv-mem" title="${hideMem ? 'Üyeleri göster' : 'Üyeleri gizle'}" aria-label="${hideMem ? 'Üyeleri göster' : 'Üyeleri gizle'}">${ic(hideMem ? 'eye' : 'eyeOff')} ${hideMem ? 'Üyeleri göster' : 'Üyeleri gizle'}</button><button class="vv-ar" title="Kanka Arena" aria-label="Kanka Arena" data-arcount="${myVoice ? arCount(myVoice) || '' : ''}">${ic('gamepad')} Arena</button><button class="vv-muz ${dnCalar() ? 'on' : ''}" title="Birlikte dinle" aria-label="Birlikte dinle" data-dnopen>${ic('music')} Müzik</button><button class="vv-sb" title="Ses paneli" aria-label="Ses paneli" data-sbopen>${ic('sboard')} Ses paneli</button><button class="vv-chat" title="Oda sohbeti" aria-label="Oda sohbeti">${ic('chat')} Oda sohbeti</button><button class="vv-back" title="Geri dön" aria-label="Geri dön">${ic('x')} Geri dön</button>`;
   bar.querySelector('.vv-chat').onclick = openVoiceChat;
   bar.querySelector('.vv-chat').classList.toggle('on', document.body.classList.contains('vchat'));
+  vcNewSync();
   bar.querySelector('.vv-sb').onclick = e => openSoundboard(e.currentTarget);
   bar.querySelector('.vv-muz').onclick = () => dnAc();
   bar.querySelector('.vv-ar').onclick = () => openArena();

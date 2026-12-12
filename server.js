@@ -679,7 +679,7 @@ function deliverMatch(u, m) {
   save();
   io.to(chId).emit('message', { channelId: chId, msg });
   const f = findChannel(chId);
-  if (f) for (const n of membersOf(f.s)) if (n !== u.name && canAccess(n, chId)) io.to('user:' + n).emit('chanActivity', { channelId: chId, serverId: f.s.id });
+  if (f) for (const n of membersOf(f.s)) if (n !== u.name && canAccess(n, chId)) io.to('user:' + n).emit('chanActivity', { channelId: chId, serverId: f.s.id, ...actExtra(f, u.name, msg) });
 }
 const autoSrc = new Map(); // kullanıcı -> (kaynak -> son bildirim)
 // ---- Webhook'lar: dışarıdan bir odaya mesaj gönderme (Discord webhook biçimiyle uyumlu) ----
@@ -1751,6 +1751,8 @@ const CH_KEYS = ['view', 'send', 'history', 'connect', 'attach', 'embed', 'react
 // 'video' (kamera) eskiden 'stream' ile birlikteydi: bir katmanda video yazılmamışsa o katmandaki stream değeri geçerli
 const ovGet = (o, k) => o?.[k] !== undefined ? o[k] : k === 'video' ? o?.stream : undefined;
 const voiceLike = t => t === 'voice' || t === 'stage';
+// chanActivity ek bilgisi: sadece sesli oda sohbetinde (oda görünümündeki "N yeni mesaj · Ad: önizleme" şeridi için)
+const actExtra = (f, from, msg) => !f || !voiceLike(f.c.type) ? {} : { from, p: String(rkSil(msg?.text || '') || (msg?.files?.length ? '📎 dosya' : msg?.embeds?.length ? 'kart' : 'görsel')).replace(/\s+/g, ' ').slice(0, 90) };
 const stage = new Map(); // sahne odası: chId -> { speakers: Set, hands: Set }
 const stageOf = ch => { if (!stage.has(ch)) stage.set(ch, { speakers: new Set(), hands: new Set() }); return stage.get(ch); };
 const stageView = ch => { const st = stageOf(ch); return { speakers: [...st.speakers], hands: [...st.hands] }; };
@@ -4183,7 +4185,7 @@ function postMessage(me, chId, p = {}) {
   } else {
     const f = findChannel(chId);
     for (const n of membersOf(f.s)) if (n !== me && canAccess(n, chId)) {
-      io.to('user:' + n).emit('chanActivity', { channelId: chId, serverId: f.s.id });
+      io.to('user:' + n).emit('chanActivity', { channelId: chId, serverId: f.s.id, ...actExtra(f, me, msg) });
       const pr = prefsOf(db.users[n]);
       if ((pr.ch?.[chId] === 'all' || (pr.ch?.[chId] == null && pr.srv?.[f.s.id]?.lvl === 'all')) && !(pr.muted || []).includes(f.s.id) && seesChannel(f.s, f.c, n) && !(msg.text || '').includes('@' + n) && msg.replyTo?.author !== n)
         sendPush(n, { title: `${me} · #${f.c.name}`, body: (rkSil(msg.text) || (msg.files?.length ? 'dosya gönderdi' : 'görsel gönderdi')).slice(0, 160), tag: chId, ch: chId, from: me });
@@ -6071,7 +6073,7 @@ function appPost(a, chId, body, extra = {}) {
   const list = (db.messages[chId] ||= []); list.push(msg); if (list.length > 2000) list.shift();
   save(); io.to(chId).emit('message', { channelId: chId, msg });
   if (chId.startsWith('dm:')) for (const n of dmPeers(chId)) { io.to('user:' + n).emit('dms', dmsFor(n)); if (n !== a.bot) notifyUser(n, { from: a.bot, text: msg.text || msg.embeds?.[0]?.baslik || 'Yeni mesaj', channelId: chId, where: 'özel mesaj', dm: true }); }
-  else { const f = findChannel(chId); if (f) for (const n of membersOf(f.s)) if (n !== a.bot && canAccess(n, chId)) io.to('user:' + n).emit('chanActivity', { channelId: chId, serverId: f.s.id });
+  else { const f = findChannel(chId); if (f) for (const n of membersOf(f.s)) if (n !== a.bot && canAccess(n, chId)) io.to('user:' + n).emit('chanActivity', { channelId: chId, serverId: f.s.id, ...actExtra(f, a.bot, msg) });
     for (const n of new Set((msg.text.match(/@([\p{L}\p{N}_.-]{2,20})/gu) || []).map(x => x.slice(1)))) if (f && f.s.members.includes(n) && !isBotUser(n) && seesChannel(f.s, f.c, n)) notifyUser(n, { from: a.bot, text: msg.text.slice(0, 160), channelId: chId, where: `${f.s.name} › ${f.c.name}`, mention: true }); }
   return { msg };
 }
