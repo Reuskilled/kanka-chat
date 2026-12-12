@@ -92,5 +92,7 @@ Testler Playwright ile, sayfa içinden `socket.emit(...)` çağırarak yazılıy
   - **Partner sebepleri görmez** (kural atlatılmasın): sadece ✓ / İncelemede / Sayılmaz ve `sum.review`, `sum.dup`. Yönetim "Kanka Kalkan" sütununda sebepleri görür.
   - Bilinen yanlış alarm: internet kafe / aile ortak bilgisayarı (aynı d) → `red`; ekip gerekirse onaylar. Gizlilik politikası Sürüm 11'de "Cihaz özeti" satırı var; Play Veri güvenliği ve App Store gizlilik etiketinde "Cihaz kimliği: dolandırıcılık önleme / güvenlik" işaretli olmalı.
 
+- **Yönetim paneli görünürlüğü (12 Aralık 2026, kullanıcı: "herkes görebiliyor, acil kapat"):** Ayarlar › Kanka ekibi › Yönetim paneli sadece ekipte (`S.staff`) görünür; normal üye görmez. Genel Bakış (toplam üye, çevrimiçi, nereden geldiler, yeni katılanlar, TURN) artık sadece Kurucu ve Yönetici: sunucuda `adminStats` `SA`, webde `overview` sekmesi `A` ile. Moderatör/Destek panele Şikayetler'den girer (Şikayetler, Kullanıcılar, Kayıtlar, Bot geliştiriciler).
+
 ## Tanıtım videoları
 Kaynaklar `tanitim/` klasöründe; nasıl render edildiği `tanitim/README.md`'de. Seri: **Yorumlarla Kanka** (bir üyenin yorumu → "Tamam kanka. YAPTIK." → özellik → "sıradaki bölüm senin yorumun"). #1 Rob Run, #2 telefon uygulaması. Bir sonraki bölüm için gerçek bir yorum kullan, uydurma yorum koyma.

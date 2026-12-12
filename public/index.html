@@ -25005,7 +25005,7 @@ function adminPanel(el, sub = 'overview') {
   // Her rütbe sadece işlem yapabildiği bölümleri görür — 4 mantıklı grupta düzenli komuta menüsü
   const groups = [
     ['Operasyon', [
-      ['overview', 'Genel Bakış', 'activity'],
+      ...(A ? [['overview', 'Genel Bakış', 'activity']] : []), // site istatistikleri (üye sayısı, nereden geldiler, yeni katılanlar) sadece Kurucu ve Yönetici
       ['reports', 'Şikayetler', 'flag'],
       ['users', 'Kullanıcılar', 'users'],
       ['log', 'Kayıtlar', 'clock'],
@@ -25023,7 +25023,7 @@ function adminPanel(el, sub = 'overview') {
     ]],
   ].filter(([, items]) => items.length);
   const subs = groups.flatMap(([, items]) => items);
-  if (!subs.some(x => x[0] === sub)) sub = 'overview';
+  if (!subs.some(x => x[0] === sub)) sub = subs[0][0];
   const cur = subs.find(x => x[0] === sub) || subs[0];
   const repN = S.rc?.site || 0;
   el.innerHTML = `<div class="st-page adm-page"><div class="adm-shell">

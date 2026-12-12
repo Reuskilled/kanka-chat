@@ -7461,7 +7461,7 @@ io.on('connection', socket => {
   });
   socket.on('adminBanned', (cb = () => {}) => { if (!SM(cb)) return; cb({ ok: true, list: Object.values(db.users).filter(isBanned).map(u => ({ name: u.name, ...u.siteBan })) }); });
   socket.on('adminStats', (cb = () => {}) => {
-    if (!SM(cb)) return;
+    if (!SA(cb)) return; // site istatistikleri sadece Kurucu ve Yönetici (moderatör/destek görmez)
     const now = Date.now(), us = Object.values(db.users), day = now - 864e5, on = onlineNames();
     let msgsToday = 0; for (const l of Object.values(msgRaw)) for (let i = l.length - 1; i >= 0 && l[i].time > day; i--) msgsToday++;
     const inVoice = new Set(); for (const [, m] of voice) for (const n of m.values()) inVoice.add(n);
