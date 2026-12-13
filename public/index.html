@@ -3072,6 +3072,9 @@
   .fr-geceyarisi::before { background: conic-gradient(#312e81, #7c3aed, #ec4899, #7c3aed, #312e81); animation: spin 3.5s linear infinite; box-shadow: 0 0 18px rgba(168,85,247,.6); }
   .fr-prizma::before { background: conic-gradient(#ffc2d4, #c1f0ff, #e2d1ff, #fff3b8, #c4ffe3, #ffc2d4); animation: spin 6s linear infinite; box-shadow: 0 0 18px rgba(255,255,255,.5); }
   .fr-elmas::before { background: conic-gradient(#e0fbff, #7dd3fc, #ffffff, #a5b4fc, #67e8f9, #e0fbff); animation: spin 4s linear infinite; box-shadow: 0 0 18px rgba(125,211,252,.7); }
+  .fr-kuzey::before { background: conic-gradient(#22d3ee, #a3e635, #c084fc, #22d3ee); animation: spin 7s linear infinite; box-shadow: 0 0 20px rgba(163,230,53,.55); }
+  .fr-karadelik::before { background: conic-gradient(#0b0b14, #6d28d9, #0b0b14, #f97316, #0b0b14); animation: spin 2.8s linear infinite; box-shadow: 0 0 20px rgba(109,40,217,.7); }
+  .fr-efsane::before { background: conic-gradient(#D4FF00, #ff5c7a, #2ee6d6, #a66bff, #D4FF00); animation: spin 2.5s linear infinite; box-shadow: 0 0 20px rgba(212,255,0,.65); }
   .fr-kurucu::before { background: conic-gradient(#ff8a4c, #ffb347, #ff6b3d, #ff8a4c); box-shadow: 0 0 14px rgba(255,138,76,.55); }
   .fr-kurucu::after { content: '🦝'; position: absolute; z-index: 3; left: 50%; bottom: calc(var(--s) * -.08); transform: translateX(-50%); font-size: calc(var(--s) * .2); line-height: 1; padding: 2px 5px; border-radius: 99px; background: #2b1d15; border: 2px solid #ff8a4c; }
   /* Stüdyo şeffaf hareketli avatar çerçeveleri (14 koleksiyon: Gece Kedisi → Zaman & Çark) */
@@ -3141,6 +3144,18 @@
   .av.fr-zumrut > .av-fr { background: linear-gradient(135deg, #d1fae5, #10b981 35%, #065f46 60%, #6ee7b7 85%, #047857); }
   .av.fr-geceyarisi > .av-fr { background: conic-gradient(#312e81, #7c3aed, #ec4899, #7c3aed, #312e81); }
   .av.fr-prizma > .av-fr { background: conic-gradient(#ffc2d4, #c1f0ff, #e2d1ff, #fff3b8, #c4ffe3, #ffc2d4); }
+  .av.fr-kuzey > .av-fr { background: conic-gradient(#22d3ee, #a3e635, #c084fc, #22d3ee); }
+  :is(.mem, .room, .row, .vuser, .frow, #me-av, .mk-card):hover .av.fr-kuzey > .av-fr,
+  :is(.mk-fr-av, .mk-setmod) .av.fr-kuzey > .av-fr,
+  .av.fr-kuzey:hover > .av-fr { animation: spin 7s linear infinite; filter: drop-shadow(0 0 4px rgba(163,230,53,.55)); }
+  .av.fr-karadelik > .av-fr { background: conic-gradient(#0b0b14, #6d28d9, #0b0b14, #f97316, #0b0b14); }
+  :is(.mem, .room, .row, .vuser, .frow, #me-av, .mk-card):hover .av.fr-karadelik > .av-fr,
+  :is(.mk-fr-av, .mk-setmod) .av.fr-karadelik > .av-fr,
+  .av.fr-karadelik:hover > .av-fr { animation: spin 2.8s linear infinite; filter: drop-shadow(0 0 4px rgba(109,40,217,.7)); }
+  .av.fr-efsane > .av-fr { background: conic-gradient(#D4FF00, #ff5c7a, #2ee6d6, #a66bff, #D4FF00); }
+  :is(.mem, .room, .row, .vuser, .frow, #me-av, .mk-card):hover .av.fr-efsane > .av-fr,
+  :is(.mk-fr-av, .mk-setmod) .av.fr-efsane > .av-fr,
+  .av.fr-efsane:hover > .av-fr { animation: spin 2.5s linear infinite; filter: drop-shadow(0 0 4px rgba(212,255,0,.65)); }
   .av.fr-elmas > .av-fr { background: conic-gradient(#e0fbff, #7dd3fc, #ffffff, #a5b4fc, #67e8f9, #e0fbff); }
   :is(.mem, .room, .row, .vuser, .frow, #me-av, .mk-card):hover .av.fr-okyanus > .av-fr,
   :is(.mk-fr-av, .mk-setmod) .av.fr-okyanus > .av-fr,
@@ -4982,11 +4997,12 @@
 .lvl.lv-s{background:rgba(200,210,225,.16);color:#d6dee9}
 .lvl.lv-g{background:linear-gradient(120deg,rgba(255,207,92,.22),rgba(255,160,40,.18));color:#ffd36b}
 .lvl.lv-d{background:linear-gradient(120deg,rgba(124,240,255,.22),rgba(155,123,255,.25));color:#bff6ff;box-shadow:0 0 0 1px rgba(160,220,255,.25) inset}
+.lvl.lv-e{background:linear-gradient(120deg,rgba(212,255,0,.22),rgba(255,92,122,.2),rgba(46,230,214,.2));color:#e9ff8a;box-shadow:0 0 0 1px rgba(212,255,0,.35) inset}
 [data-lv]{cursor:pointer}.lvl[data-lv]:hover{filter:brightness(1.25)}
 /* Seviye paneli */
 #modal-box.svp-box{width:min(460px,94vw);padding:0;overflow:hidden}
 .svp{--tc:#e0a26a;position:relative;padding:22px 22px 18px;max-height:min(80vh,720px);overflow:auto}
-.svp.lv-s{--tc:#d6dee9}.svp.lv-g{--tc:#ffd36b}.svp.lv-d{--tc:#9fefff}
+.svp.lv-s{--tc:#d6dee9}.svp.lv-g{--tc:#ffd36b}.svp.lv-d{--tc:#9fefff}.svp.lv-e{--tc:#D4FF00}
 .svp-x{position:absolute;top:12px;right:12px;width:32px;height:32px;border-radius:10px;display:grid;place-items:center;background:transparent;color:var(--muted)}
 .svp-x:hover{background:var(--hover,rgba(255,255,255,.06));color:var(--ink)}
 .svp-h{display:flex;align-items:center;gap:14px;margin-bottom:16px}
@@ -5007,7 +5023,7 @@
 .svp-r.next{background:color-mix(in srgb,var(--tc) 10%,transparent);box-shadow:0 0 0 1px color-mix(in srgb,var(--tc) 35%,transparent) inset}
 .svp-r:not(.ok):not(.next){opacity:.6}
 .svp-l{min-width:46px;text-align:center;font-size:11px;font-weight:800;padding:3px 6px;border-radius:99px;background:rgba(127,127,127,.14);color:var(--ink)}
-.svp-l.lv-s{background:rgba(200,210,225,.16);color:#d6dee9}.svp-l.lv-g{background:rgba(255,207,92,.2);color:#ffd36b}.svp-l.lv-d{background:rgba(124,240,255,.18);color:#bff6ff}
+.svp-l.lv-e{background:rgba(212,255,0,.16);color:#e9ff8a}.svp-l.lv-s{background:rgba(200,210,225,.16);color:#d6dee9}.svp-l.lv-g{background:rgba(255,207,92,.2);color:#ffd36b}.svp-l.lv-d{background:rgba(124,240,255,.18);color:#bff6ff}
 .svp-ri{width:30px;height:30px;border-radius:9px;display:grid;place-items:center;background:rgba(127,127,127,.1);flex-shrink:0}.svp-ri .ic{width:16px;height:16px}
 .svp-r.ok .svp-ri{background:color-mix(in srgb,var(--green,#3ddc84) 16%,transparent);color:var(--green,#3ddc84)}
 .svp-rt{flex:1;min-width:0;display:flex;flex-direction:column}.svp-rt b{font-size:13.5px}.svp-rt small{font-size:12px;color:var(--muted)}
@@ -5016,11 +5032,21 @@
 .svp-acik{background:rgba(127,127,127,.07)}
 .svp-fa{width:30px;height:30px;flex-shrink:0;display:grid;place-items:center}.svp-r:not(.ok):not(.next) .svp-fa{opacity:1}
 .svp-not{margin:8px 0 0;font-size:12px;color:var(--muted)}
+.svp-gorev{display:grid;gap:6px}.svp-g{display:flex;align-items:center;gap:10px;padding:9px 10px;border-radius:12px;background:rgba(127,127,127,.07)}
+.svp-g .svp-bar{height:5px;margin-top:6px}.svp-g em{font-style:normal;font-weight:800;font-size:12.5px;color:var(--tc);white-space:nowrap}
+.svp-g.ok{opacity:.75}.svp-g.ok .svp-ri{background:color-mix(in srgb,var(--green,#3ddc84) 16%,transparent);color:var(--green,#3ddc84)}.svp-g.ok em{color:var(--green,#3ddc84)}
+.svp-gc{display:grid;grid-template-columns:repeat(7,1fr);gap:8px;height:120px;align-items:end}
+.svp-gb{display:flex;flex-direction:column;align-items:center;gap:5px;height:100%;justify-content:flex-end}
+.svp-gs{width:100%;max-width:30px;min-height:3px;border-radius:6px;overflow:hidden;display:flex;flex-direction:column-reverse;background:rgba(127,127,127,.15)}.svp-gs i{display:block;min-height:2px}
+.svp-gb small{font-size:11px;color:var(--muted)}.svp-gb small.bu{color:var(--tc);font-weight:800}
+.svp-lg{display:flex;flex-wrap:wrap;gap:6px 12px;margin-top:10px;font-size:12px;color:var(--muted)}.svp-lg i{display:inline-block;width:8px;height:8px;border-radius:3px;margin-right:5px}
+#modal-box.svp-pbox{width:min(420px,94vw)}.svp-pay h3{margin:0 0 12px}.svp-pay img{width:100%;border-radius:14px;display:block;margin-bottom:12px}
+.lvup .lvbtns{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}.lvup .lvbtns .lvgo{margin-top:0}.lvup .lvpay{display:inline-flex;align-items:center;gap:6px;height:32px;padding:0 12px;border-radius:10px;border:0;background:rgba(255,255,255,.12);color:inherit;font-weight:800;font-size:13px;cursor:pointer}.lvup .lvpay .ic{width:14px;height:14px}
 body.light .svp.lv-g{--tc:#b7791f}body.light .svp.lv-s{--tc:#64748b}body.light .svp.lv-d{--tc:#0891b2}body.light .svp{--tc:#b45309}
 /* Seviye atlama kartı */
 .lvup{--lc:#e0a26a;position:fixed;left:50%;bottom:28px;z-index:10070;transform:translate(-50%,30px) scale(.94);opacity:0;transition:transform .35s cubic-bezier(.2,.9,.3,1.25),opacity .25s;display:flex;align-items:center;gap:16px;min-width:300px;max-width:min(440px,calc(100vw - 24px));background:linear-gradient(120deg,color-mix(in srgb,var(--lc) 16%,#1b1411),#1b1411 70%);border:1px solid color-mix(in srgb,var(--lc) 45%,#3a2c25);border-radius:20px;padding:14px 18px 14px 14px;box-shadow:0 24px 60px rgba(0,0,0,.55),0 0 40px color-mix(in srgb,var(--lc) 20%,transparent)}
 .lvup.in{transform:translate(-50%,0) scale(1);opacity:1}
-.lvup.lv-s{--lc:#d6dee9}.lvup.lv-g{--lc:#ffcf5c}.lvup.lv-d{--lc:#9fe9ff}
+.lvup.lv-s{--lc:#d6dee9}.lvup.lv-g{--lc:#ffcf5c}.lvup.lv-d{--lc:#9fe9ff}.lvup.lv-e{--lc:#D4FF00}
 .lvn{width:72px;height:72px;flex:none;border-radius:20px;display:grid;place-items:center;align-content:center;background:radial-gradient(circle at 50% 30%,color-mix(in srgb,var(--lc) 40%,transparent),transparent 70%),#120d0b;border:2px solid var(--lc)}
 .lvn small{font-size:9.5px;font-weight:900;letter-spacing:.12em;color:var(--lc)}.lvn b{font-size:30px;font-weight:900;line-height:1;color:#fff}
 .lvt h4{margin:0 0 3px;font-size:16px}.lvt p{margin:0;font-size:13px;color:var(--muted)}.lvt p b{color:var(--ink)}
@@ -15275,7 +15301,8 @@ function homeSidePanel(item, mdrH) {
 function memTyping() { $('#members').querySelectorAll('.mem[data-n]').forEach(m => m.classList.toggle('typing', typers.has(m.dataset.n) && m.dataset.n !== S.me)); }
 const lvlFloor = L => 5 * (L - 1) ** 2;
 // Seviye kademeleri: rozet rengi seviyeyle değişir
-const LV_TIERS = [[1, 'Bronz', 'b'], [10, 'Gümüş', 's'], [25, 'Altın', 'g'], [50, 'Elmas', 'd']];
+const LV_TIERS = [[1, 'Bronz', 'b'], [10, 'Gümüş', 's'], [25, 'Altın', 'g'], [50, 'Elmas', 'd'], [100, 'Efsane', 'e']];
+const lvUnvan = L => lvTier(L)[1] + ' Kanka'; // kademe unvanı: profil kartında ve seviye panelinde
 const lvTier = L => [...LV_TIERS].reverse().find(t => (L || 1) >= t[0]);
 const lvTag = (L, n) => `<span class="lvl lv-${lvTier(L)[2]}" title="${lvTier(L)[1]} kademe · Seviye ${L}"${n ? ` data-lv="${esc(n)}" role="button" tabindex="0"` : ''}>Sv ${L}</span>`;
 // Seviye atlama anı: kutlama kartı, açılan çerçeveler, sıradaki hedef
@@ -15299,17 +15326,19 @@ socket.on('levelUp', ({ level: L, from } = {}) => {
   el.innerHTML = `<button class="lvx" aria-label="Kapat">${ic('x')}</button><div class="lvn"><small>SEVİYE</small><b>${L}</b></div>
     <div class="lvt"><h4>${newTier ? `${t[1]} kademeye çıktın! ✨` : 'Seviye atladın! 🎉'}</h4>
       ${opened.length ? `<p>Yeni çerçeve açıldı: <b>${opened.map(f => f[1]).join(', ')}</b></p>` : next ? `<p>Sıradaki ödül: Seviye ${next[2]}'de <b>${next[1]}</b> çerçevesi</p>` : nextTier ? `<p>Sıradaki kademe: Seviye ${nextTier[0]} · ${nextTier[1]}</p>` : '<p>Efsanesin kanka.</p>'}
-      ${opened.length ? `<button class="lvgo">${ic('sparkle')}Çerçeveyi dene</button>` : ''}</div>`;
+      <div class="lvbtns">${opened.length ? `<button class="lvgo">${ic('sparkle')}Çerçeveyi dene</button>` : ''}<button class="lvpay">${ic('share')}Paylaş</button></div></div>`;
   document.body.appendChild(el); requestAnimationFrame(() => el.classList.add('in'));
   try { confetti(el); playSound('reward'); } catch {}
   const close = () => { el.classList.remove('in'); setTimeout(() => el.remove(), 300); };
   el.querySelector('.lvx').onclick = close; setTimeout(close, 9000);
   el.querySelector('.lvgo')?.addEventListener('click', () => { close(); showSettings('profile'); });
+  el.querySelector('.lvpay')?.addEventListener('click', () => { close(); seviyePaylas(L, opened.map(f => f[1])); });
 });
 // ---- Seviye paneli: herhangi bir seviye rozetine (data-lv) tıklayınca açılır ----
 // Kendi panelinde: sıradaki seviyeye kalan XP, bugün (ses XP'si, seri, mesaj XP'si), XP yolları ve seviye ödülleri yolu.
 const XP_YOL = [['chat', 'Sohbet et', '3-6 XP', 'Dakikada bir kez. En az 3 harf, aynı mesajı tekrar yazmak sayılmaz; sunucuda en az 3 üye olmalı.'],
-  ['headset', 'Seste kal', '2 XP / dk', 'Odada en az 2 kişi varken. Mikrofon kapalıysa 1 XP; sağırlaştırılmış ya da AFK odasındaysan XP yok. Günde en çok 240.'],
+  ['headset', 'Seste kal', '2 XP / dk', 'Odada en az 2 kişi varken. Arkadaşınla aynı odadaysan +1 XP. Mikrofon kapalıysa 1 XP; sağırlaştırılmış ya da AFK odasındaysan XP yok. Günde en çok 240.'],
+  ['check', 'Görevleri bitir', '10-60 XP', 'Her gün 3 günlük, her hafta 2 haftalık görev. Bitince XP kendiliğinden gelir.'],
   ['fire', 'Her gün gel', '7-25 XP', 'Günün ilk mesajında seri bonusu. Seri uzadıkça artar (10 günde en yükseğe çıkar).'],
   ['gamepad', 'Arena oyunları', '10-30 XP', 'Oyun bitince herkese 10, kazanana 30.'],
   ['userplus', 'Arkadaşını davet et', '50 XP', 'Davet kodunla katılan her yeni kanka için.']];
@@ -15329,10 +15358,10 @@ function seviyePanel(n) {
     return `<div class="svp lv-${t[2]}">
       <button class="svp-x" aria-label="Kapat">${ic('x')}</button>
       <div class="svp-h"><div class="svp-rk"><small>SEVİYE</small><b>${L}</b></div>
-        <div class="svp-ht"><h3>${mine ? 'Seviyen' : esc(dn(n))}</h3><p>${t[1]} kademe${d?.rank ? ` · Kanka'da <b>${d.rank}.</b>${d.toplam ? ` / ${d.toplam}` : ''}` : ''}${(d?.seri ?? u.streak) ? ` · 🔥 ${d?.seri ?? u.streak} gün seri` : ''}</p></div></div>
+        <div class="svp-ht"><h3>${mine ? 'Seviyen' : esc(dn(n))}</h3><p>${lvUnvan(L)}${d?.rank ? ` · Kanka'da <b>${d.rank}.</b>${d.toplam ? ` / ${d.toplam}` : ''}` : ''}${(d?.seri ?? u.streak) ? ` · 🔥 ${d?.seri ?? u.streak} gün seri` : ''}</p></div></div>
       <div class="svp-ilerle"><div class="svp-bar big"><i style="width:${pct}%"></i></div>
         <div class="svp-xi"><span>${fmtSayi(xp)} XP</span><span>Sv ${L + 1}'e <b>${fmtSayi(kalan)} XP</b></span></div>${mine ? tahmin : ''}</div>
-      ${bugun}
+      ${bugun}${mine && d?.gorevler ? gorevHTML(d.gorevler) : ''}${mine && d?.gecmis ? gecmisHTML(d.gecmis) : ''}
       <div class="svp-sec"><h5>Ödül yolu${sonraki ? `<em>Sıradaki: Sv ${sonraki.L}</em>` : ''}</h5><div class="svp-yol">${acik.length ? `<div class="svp-r ok svp-acik"><span class="svp-ri">${ic('check')}</span><span class="svp-rt"><b>${acik.length} ödül açıldı</b><small>${acik.map(r => esc(r.ad)).join(' · ')}</small></span>${mine && acik.some(r => r.ic === 'sparkle') ? '<button class="svp-dene">Çerçeve seç</button>' : ''}</div>` : ''}${kapali.map(r => `<div class="svp-r ${r === sonraki ? 'next' : ''}"><span class="svp-l ${r.tier ? 'lv-' + r.tier : ''}">Sv ${r.L}</span>${r.fr ? `<span class="svp-fa">${pAv(n, { ...(S.users[n] || {}), frame: r.fr }, 30, false)}</span>` : `<span class="svp-ri">${ic(r.ic)}</span>`}<span class="svp-rt"><b>${esc(r.ad)}</b><small>${fmtSayi(lvlFloor(r.L) - xp)} XP kaldı · ${esc(r.alt)}</small></span></div>`).join('')}${kapali.length ? '' : `<p class="svp-not">Bütün ödülleri açtın. Efsanesin kanka.</p>`}</div></div>
       ${mine ? `<div class="svp-sec"><h5>XP nasıl kazanılır</h5><div class="svp-xp">${XP_YOL.map(([i, a, x, alt]) => `<div class="svp-xr"><span class="svp-ri">${ic(i)}</span><span class="svp-rt"><b>${a}</b><small>${alt}</small></span><em>${x}</em></div>`).join('')}</div><p class="svp-not">Spam ve tek başına beklemek XP getirmez.</p></div>` : ''}
     </div>`;
@@ -15342,6 +15371,40 @@ function seviyePanel(n) {
   socket.emit('seviyeBilgi', n, d => { if (!d || !$('#modal-box .svp')) return; $('#modal-box').innerHTML = ciz(d); bagla(); });
 }
 const fmtSayi = v => Number(v || 0).toLocaleString('tr-TR');
+const gorevHTML = G => `<div class="svp-sec"><h5>Görevler<em>${G.filter(g => g.bitti).length} / ${G.length}</em></h5><div class="svp-gorev">${G.map(g => `<div class="svp-g ${g.bitti ? 'ok' : ''}">
+  <span class="svp-ri">${ic(g.bitti ? 'check' : g.hafta ? 'calendar' : 'sparkle')}</span><span class="svp-rt"><b>${esc(g.ad)}</b><small>${g.hafta ? 'Haftalık' : 'Günlük'} · ${g.bitti ? 'tamamlandı' : `${g.n} / ${g.hedef}`}</small>${g.bitti ? '' : `<div class="svp-bar"><i style="width:${Math.round(g.n / g.hedef * 100)}%"></i></div>`}</span><em>+${g.xp} XP</em></div>`).join('')}</div><p class="svp-not">Günlük görevler gece yarısı, haftalıklar pazartesi yenilenir.</p></div>`;
+const XP_RENK = { mesaj: '#4aa8ff', ses: '#3ddc84', seri: '#fb923c', gorev: '#D4FF00', arena: '#a66bff', davet: '#ff5c7a', diger: '#9aa0aa' };
+const XP_AD = { mesaj: 'Sohbet', ses: 'Ses', seri: 'Seri', gorev: 'Görev', arena: 'Arena', davet: 'Davet', diger: 'Diğer' };
+function gecmisHTML(G) {
+  const top = g => Object.keys(XP_RENK).reduce((a, k) => a + (g[k] || 0), 0), mx = Math.max(20, ...G.map(top)), tum = G.reduce((a, g) => a + top(g), 0);
+  const var_ = Object.keys(XP_RENK).filter(k => G.some(g => g[k]));
+  const gun = d => ['Paz', 'Pzt', 'Sal', 'Çar', 'Per', 'Cum', 'Cmt'][new Date(d + 'T12:00').getDay()];
+  return `<div class="svp-sec"><h5>Son 7 gün<em>${fmtSayi(tum)} XP</em></h5><div class="svp-gc">${G.map((g, i) => `<div class="svp-gb" title="${gun(g.d)}: ${top(g)} XP"><div class="svp-gs" style="height:${Math.round(top(g) / mx * 100)}%">${Object.keys(XP_RENK).filter(k => g[k]).map(k => `<i style="flex:${g[k]};background:${XP_RENK[k]}"></i>`).join('')}</div><small class="${i === 6 ? 'bu' : ''}">${i === 6 ? 'Bugün' : gun(g.d)}</small></div>`).join('')}</div>
+    ${var_.length ? `<div class="svp-lg">${var_.map(k => `<span><i style="background:${XP_RENK[k]}"></i>${XP_AD[k]} ${fmtSayi(G.reduce((a, g) => a + (g[k] || 0), 0))}</span>`).join('')}</div>` : '<p class="svp-not">Bu hafta henüz XP kazanmadın.</p>'}</div>`;
+}
+socket.on('gorevBitti', g => { if (!g) return; toast(`🎯 Görev tamamlandı: ${g.ad} · +${g.xp} XP`, () => seviyePanel(S.me)); if ($('#modal-box .svp') && $('#modal-box .svp h3')?.textContent === 'Seviyen') seviyePanel(S.me); });
+// Seviye atlama kartı: paylaşılabilir görsel (1080x1350) + sohbete yazma
+function seviyePaylas(L, acilan) {
+  const t = lvTier(L), renk = { b: '#e0a26a', s: '#d6dee9', g: '#ffd36b', d: '#9fefff', e: '#D4FF00' }[t[2]];
+  const cv = document.createElement('canvas'); cv.width = 1080; cv.height = 1350; const x = cv.getContext('2d');
+  const g = x.createLinearGradient(0, 0, 0, 1350); g.addColorStop(0, '#16132e'); g.addColorStop(1, '#07060f'); x.fillStyle = g; x.fillRect(0, 0, 1080, 1350);
+  const rg = x.createRadialGradient(540, 560, 40, 540, 560, 520); rg.addColorStop(0, renk + '55'); rg.addColorStop(1, 'transparent'); x.fillStyle = rg; x.fillRect(0, 0, 1080, 1350);
+  x.lineWidth = 18; x.strokeStyle = renk; x.beginPath(); x.arc(540, 560, 280, 0, 7); x.stroke();
+  x.textAlign = 'center'; x.fillStyle = renk; x.font = '800 54px Nunito, system-ui, sans-serif'; x.fillText('SEVİYE', 540, 460);
+  x.font = '900 260px Nunito, system-ui, sans-serif'; x.fillText(String(L), 540, 700);
+  x.fillStyle = '#fff'; x.font = '800 64px Nunito, system-ui, sans-serif'; x.fillText(dn(S.me), 540, 960);
+  x.fillStyle = renk; x.font = '700 44px Nunito, system-ui, sans-serif'; x.fillText(lvUnvan(L), 540, 1030);
+  if (acilan?.length) { x.fillStyle = '#cfcde8'; x.font = '600 38px Nunito, system-ui, sans-serif'; x.fillText(`Yeni çerçeve: ${acilan.join(', ')}`, 540, 1100); }
+  x.fillStyle = '#D4FF00'; x.font = '900 46px Nunito, system-ui, sans-serif'; x.fillText('kankahq.com', 540, 1270);
+  const metin = `🎉 Seviye ${L} oldum! ${lvUnvan(L)}${acilan?.length ? ` · ${acilan.join(', ')} çerçevesi açıldı` : ''} ✨`;
+  cv.toBlob(b => {
+    const url = URL.createObjectURL(b), dosya = new File([b], `kanka-seviye-${L}.png`, { type: 'image/png' });
+    modal(`<div class="svp-pay"><h3>Seviye ${L} kartın</h3><img src="${url}" alt="Seviye ${L} kartı"><div class="rowb">${S.channel ? '<button id="sp-sohbet">Sohbete yaz</button>' : ''}<button class="primary" id="sp-pay">${navigator.canShare?.({ files: [dosya] }) ? 'Paylaş' : 'İndir'}</button></div></div>`, 'svp-pbox');
+    $('#sp-pay').onclick = async () => { try { if (navigator.canShare?.({ files: [dosya] })) return await navigator.share({ files: [dosya], text: metin }); } catch { return; }
+      const a = document.createElement('a'); a.href = url; a.download = dosya.name; a.click(); };
+    $('#sp-sohbet')?.addEventListener('click', () => socket.emit('message', { kind: 'text', text: metin }, r => { if (r?.error) return toast(r.error); closeModal(); toast('Sohbete yazıldı'); }));
+  }, 'image/png');
+}
 document.addEventListener('click', e => { const el = e.target.closest?.('[data-lv]'); if (!el) return; e.preventDefault(); e.stopPropagation(); seviyePanel(el.dataset.lv); }, true);
 document.addEventListener('keydown', e => { if ((e.key === 'Enter' || e.key === ' ') && e.target.matches?.('[data-lv]')) { e.preventDefault(); seviyePanel(e.target.dataset.lv); } });
 function xpBar(u) {
@@ -15360,7 +15423,7 @@ function cardHTML(n, u, { srv, online, preview } = {}) {
     <div class="pc-sec"><h5>Hakkımda</h5><div class="pc-bio ${u?.bio ? '' : 'empty'}">${u?.bio ? bioFmt(u.bio) : (preview ? 'Kendinden biraz bahset...' : 'Henüz bir şey yazmamış.')}</div></div>
     ${u?.badges?.some(b => RARE_B.includes(b)) ? `<div class="pc-sec"><h5>Rozetler</h5><div class="badges">${u.badges.filter(b => RARE_B.includes(b)).map(b => S.badgeInfo[b] ? `<span title="${esc(S.badgeInfo[b][2])}" style="color:${BADGE_IC[b]?.[1] || 'var(--ink)'}">${ic(BADGE_IC[b]?.[0] || 'star')}${esc(S.badgeInfo[b][1])}</span>` : '').join('')}</div></div>` : ''}
     ${u?.music ? `<div class="pc-sec"><h5>Profil şarkısı</h5><a class="music-card" href="${esc(u.music)}" target="_blank" rel="noopener">${ytId(u.music) && !S.ytKapali ? `<img src="https://img.youtube.com/vi/${ytId(u.music)}/mqdefault.jpg" alt="">` : `<span style="font-size:32px;color:var(--accent)">${ic('music')}</span>`}<span><b>Dinlemek için tıkla</b><small>${esc(u.music.replace(/^https?:\/\/(www\.)?/, '').slice(0, 40))}</small></span></a></div>` : ''}
-    <div class="pc-sec"><h5>Seviye ${u?.streak ? `<span class="streak" style="float:right">${ic('fire')} ${u.streak} gün seri</span>` : ''}</h5>${xpBar(u || { level: 1, xp: 0 })}</div>
+    <div class="pc-sec"><h5>Seviye · ${lvUnvan(u?.level || 1)} ${u?.streak ? `<span class="streak" style="float:right">${ic('fire')} ${u.streak} gün seri</span>` : ''}</h5>${xpBar(u || { level: 1, xp: 0 })}</div>
     ${preview ? '' : `<div class="pc-sec"><div class="pc-stats"><div><b>${u?.level || 1}</b><span>Seviye</span></div><div><b>${u?.xp || 0}</b><span>Mesaj</span></div><div><b>${since(u?.createdAt).split(' ').slice(0, 2).join(' ')}</b><span>Katıldı</span></div></div></div>`}
   </div>`;
 }
@@ -15659,7 +15722,7 @@ document.addEventListener('keydown', e => { if ((e.key === 'Enter' || e.key === 
 // ================= Profil 2.0 =================
 const dn = n => uNicks[n] || S.users[n]?.displayName || n;
 const isPisagoMe = () => (S.me || '').toLowerCase() === 'pisago';
-const FRAMES = [['none', 'Yok', 0], ['yinyang', 'Yin & Yang', -2], ['gunesay', 'Güneş & Ay', -2], ['buzalev', 'Buz & Alev', -2], ['isikgolge', 'Işık & Gölge', -2], ['zamancark', 'Zaman & Çark', -2], ['kankaasit', 'Kanka Asit', -2], ['ikizkoi', 'İkiz Koi', -2], ['altinas', 'Altın As', -2], ['kozmik', 'Kozmik Yörünge', -2], ['korcelik', 'Kor & Çelik', -2], ['minikhayalet', 'Minik Hayalet', -2], ['sakuramoon', 'Ay & Sakura', -2], ['kitsune', 'Siber Tilki', -2], ['halka', 'Halka', 2], ['gokkusagi', 'Gökkuşağı', 5], ['ates', 'Ateş', 10], ['neon', 'Neon', 15], ['altin', 'Altın', 25], ['okyanus', 'Okyanus', 30], ['zumrut', 'Zümrüt', 35], ['geceyarisi', 'Gece Yarısı', 40], ['prizma', 'Prizma', 45], ['elmas', 'Elmas', 50], ['kurucu', 'Kurucu', -1]];
+const FRAMES = [['none', 'Yok', 0], ['yinyang', 'Yin & Yang', -2], ['gunesay', 'Güneş & Ay', -2], ['buzalev', 'Buz & Alev', -2], ['isikgolge', 'Işık & Gölge', -2], ['zamancark', 'Zaman & Çark', -2], ['kankaasit', 'Kanka Asit', -2], ['ikizkoi', 'İkiz Koi', -2], ['altinas', 'Altın As', -2], ['kozmik', 'Kozmik Yörünge', -2], ['korcelik', 'Kor & Çelik', -2], ['minikhayalet', 'Minik Hayalet', -2], ['sakuramoon', 'Ay & Sakura', -2], ['kitsune', 'Siber Tilki', -2], ['halka', 'Halka', 2], ['gokkusagi', 'Gökkuşağı', 5], ['ates', 'Ateş', 10], ['neon', 'Neon', 15], ['altin', 'Altın', 25], ['okyanus', 'Okyanus', 30], ['zumrut', 'Zümrüt', 35], ['geceyarisi', 'Gece Yarısı', 40], ['prizma', 'Prizma', 45], ['elmas', 'Elmas', 50], ['kuzey', 'Kuzey Işığı', 60], ['karadelik', 'Kara Delik', 75], ['efsane', 'Efsane', 100], ['kurucu', 'Kurucu', -1]];
 const frameOpen = (u, f) => f[0] === 'none' || (f[2] === -2 ? (u?.name || S.me || '').toLowerCase() === 'pisago' : f[2] < 0 ? !!u.kurucu : (u.level || 1) >= f[2]);
 const SOCIAL_META = {
   instagram: ['Instagram', '#e1306c', h => `https://instagram.com/${h}`], tiktok: ['TikTok', '#25f4ee', h => `https://www.tiktok.com/@${h}`],
