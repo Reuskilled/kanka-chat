@@ -18027,6 +18027,7 @@ socket.on('media', ({ sid, name, cam, screen, streamId, viewers, q, audio }) => 
   const was = peerMedia[sid]?.screen;
   peerNames[sid] = name; peerMedia[sid] = { cam, screen, streamId, viewers, q, audio };
   if (!screen && watching === sid) watching = null;
+  pushOverlay();
   if (!screen && was) playSound('liveEnd');
   if (screen && !was) {
     playSound('live');
@@ -21001,7 +21002,7 @@ let goOpts = { q: '1080p30', audio: true, motion: true }; try { goOpts = { ...go
 let sendStats = null, goCur = null, screenAudio = null, watching = null, autoWatch = null, holdTrack = null;
 const watchers = new Set();
 const mediaState = () => ({ cam: videoKind === 'cam', screen: videoKind === 'screen', streamId: videoStream?.id || null, viewers: watchers.size, q: videoKind === 'screen' ? goCur?.q : null, audio: !!screenAudio });
-const sendMedia = () => myVoice && socket.emit('media', mediaState());
+const sendMedia = () => { if (!myVoice) return; socket.emit('media', mediaState()); pushOverlay(); };
 function feedPeer(sid) {
   const pc = peers[sid]; if (!pc || sid.startsWith('~')) return; // botlara görüntü gitmez
   const share = !!videoStream && (videoKind === 'cam' || watchers.has(sid));
@@ -21337,14 +21338,14 @@ function watchStream(sid, on = true) {
   socket.emit('streamWatch', { to: sid, on });
   if (on) [800, 2500, 6000].forEach(ms => setTimeout(() => watching === sid && smoothRecv(sid), ms));
   const a = document.getElementById('as-' + sid); if (a) a.muted = !on || smuted.has(peerNames[sid]);
-  renderStage();
+  renderStage(); pushOverlay();
 }
 socket.on('streamWatch', ({ from, name, on }) => {
   if (on && videoKind === 'screen') { if (!watchers.has(from)) toast(`${esc(name)} yayınını izliyor`); watchers.add(from); } else watchers.delete(from);
-  feedPeer(from); sendMedia(); renderStage();
+  feedPeer(from); sendMedia(); renderStage(); pushOverlay();
 });
 socket.on('voiceAge', setVoiceAge);
-socket.on('voiceLive', l => { S.live = l; if (S.view === 'server' && S.server) renderSide(); });
+socket.on('voiceLive', l => { S.live = l; if (S.view === 'server' && S.server) renderSide(); pushOverlay(); });
 socket.on('voiceDinle', d => { S.dinle = d || {}; if (S.view === 'server' && S.server) renderSide(); });
 
 // --- Konuşma algılama ---
@@ -26654,7 +26655,12 @@ function pushOverlay() {
     const users = [...new Set(names)].map(n => { const u = S.users[n] || {}, fl = S.vflags?.[myVoice]?.[n] || {};
       const me = n === S.me, sm = me ? !!srvMutedNow : !!fl.sm, sd = me ? !!srvDeafNow : !!fl.sd;
       // d: kulaklığı kapalı (sağırlaştırılmış), s: yetkili yaptı (katmanda kırmızı); eskiden katman sağırlaştırmayı hiç göstermiyordu
-      return { k: n, n: dn(n), c: u.color || userColor(n), av: abs(u.avatar), sp: speaking.has(n), m: (me ? muted : !!fl.m) || sm || sd, d: (me ? deaf : !!fl.d) || sd, s: sm || sd }; }); // sıra sabit: konuşan öne zıplamasın
+      // l: ekran yayını açık, v: izleyen sayısı, w: yayın izliyor (benim izlediğim / benim yayınımı izleyenler)
+      const sids = me ? [] : Object.keys(peerNames).filter(s => peerNames[s] === n);
+      const l = me ? videoKind === 'screen' : sids.some(s => peerMedia[s]?.screen) || (!call && (S.live?.[myVoice] || []).includes(n));
+      const v = !l ? 0 : me ? watchers.size : Math.max(0, ...sids.map(s => peerMedia[s]?.viewers || 0));
+      const w = me ? !!watching && !!peers[watching] : videoKind === 'screen' && sids.some(s => watchers.has(s));
+      return { k: n, n: dn(n), c: u.color || userColor(n), av: abs(u.avatar), sp: speaking.has(n), m: (me ? muted : !!fl.m) || sm || sd, d: (me ? deaf : !!fl.d) || sd, s: sm || sd, l, v, w }; }); // sıra sabit: konuşan öne zıplamasın
     window.kankaDesktop.overlay({ room: call ? 'Arama' : f?.c.name || 'Sesli oda', server: call ? '' : f?.s.name || '', users });
   }, 60);
 }

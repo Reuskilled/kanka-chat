@@ -585,7 +585,7 @@ function ensureOverlay() {
   placeOverlay();
   return overlay;
 }
-const SAMPLE = { room: 'Kanka HQ!', server: 'Önizleme', users: [{ n: 'Sen', c: '#23d18b', sp: true }, { n: 'Kanka', c: '#38bdf8' }, { n: 'Ayşe', c: '#b07cff', m: true }] };
+const SAMPLE = { room: 'Kanka HQ!', server: 'Önizleme', users: [{ n: 'Sen', c: '#23d18b', sp: true, l: true, v: 2 }, { n: 'Kanka', c: '#38bdf8', w: true }, { n: 'Ayşe', c: '#b07cff', m: true, w: true }] };
 const alive = w => !!w && !w.isDestroyed();
 function updateOverlay(force) {
   try { updateOverlay_(force); } catch (e) { console.warn('overlay', e?.message); }
@@ -608,7 +608,7 @@ ipcMain.on('kanka:overlay', (e, st) => {
   if (e.sender !== win?.webContents) return;
   if (st && typeof st === 'object' && Array.isArray(st.users)) {
     const s = v => String(v ?? '').slice(0, 60);
-    ovState = { room: s(st.room), server: s(st.server), users: st.users.slice(0, 40).map(u => ({ k: s(u.k), n: s(u.n), c: /^#[0-9a-f]{3,8}$/i.test(u.c) ? u.c : null, av: /^https:\/\//.test(u.av || '') ? String(u.av).slice(0, 400) : null, sp: !!u.sp, m: !!u.m, d: !!u.d, s: !!u.s })) };
+    ovState = { room: s(st.room), server: s(st.server), users: st.users.slice(0, 40).map(u => ({ k: s(u.k), n: s(u.n), c: /^#[0-9a-f]{3,8}$/i.test(u.c) ? u.c : null, av: /^https:\/\//.test(u.av || '') ? String(u.av).slice(0, 400) : null, sp: !!u.sp, m: !!u.m, d: !!u.d, s: !!u.s, l: !!u.l, v: Math.max(0, Math.min(999, +u.v || 0)), w: !!u.w })) };
   } else ovState = null;
   updateOverlay();
 });

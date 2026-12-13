@@ -24,6 +24,7 @@
   .head .htxt { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: #e4e7f2; }
   .head .hcnt { flex-shrink: 0; font-size: 11px; font-weight: 800; color: #23d18b; }
   .head .hcnt::before { content: '· '; color: rgba(255,255,255,.32); }
+  .head .hlv { flex-shrink: 0; font-size: 10px; font-weight: 800; color: #ff5c6c; }
 
   .u { display: inline-flex; align-items: center; gap: 7px; height: 30px; padding: 0 9px 0 4px; border-radius: 8px; background: rgba(11,12,17,.91); border: 1px solid rgba(255,255,255,.1); color: #c8cedf; max-width: 246px; }
   body.tr .u, body.br .u { flex-direction: row-reverse; padding: 0 4px 0 9px; }
@@ -56,6 +57,15 @@
   .mic svg { width: 13px; height: 13px; flex-shrink: 0; fill: none; stroke: #8f96ab; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
   .mic.srv svg { stroke: #ff5c6c; }
 
+  /* Yayın: CANLI etiketi + izleyen sayısı, izleyenlerde göz simgesi */
+  .lv { display: none; align-items: center; gap: 3px; flex-shrink: 0; height: 16px; padding: 0 5px; border-radius: 4px; background: #e5384c; color: #fff; font-size: 9.5px; font-weight: 800; letter-spacing: .3px; }
+  .lv svg { width: 11px; height: 11px; fill: none; stroke: #fff; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+  .lv em { font-style: normal; display: inline-flex; align-items: center; gap: 2px; padding-left: 4px; margin-left: 1px; border-left: 1px solid rgba(255,255,255,.4); }
+  .u.lv-on .lv { display: inline-flex; }
+  .wt { display: none; flex-shrink: 0; }
+  .wt svg { width: 13px; height: 13px; fill: none; stroke: #ff7b8a; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+  .u.wt-on .wt { display: inline-flex; }
+
   .more { font-size: 11px; font-weight: 700; color: #9ea5ba; padding: 2px 9px; border-radius: 7px; background: rgba(11,12,17,.85); border: 1px solid rgba(255,255,255,.08); }
 
   /* ===== Stil A: Taktik Kart (Birleşik Obsidian HUD) ===== */
@@ -65,7 +75,8 @@
   body.st-card .head .hcnt::before { content: '● '; font-size: 8px; color: #23d18b; }
   body.st-card .u { width: 100%; max-width: none; height: 32px; padding: 0 8px 0 6px; border-radius: 8px; background: transparent; border: 1px solid transparent; }
   body.st-card.tr .u, body.st-card.br .u { padding: 0 6px 0 8px; }
-  body.st-card .u .n { flex: 1; justify-content: space-between; }
+  body.st-card .u .n { flex: 1; justify-content: flex-start; }
+  body.st-card .u .n b { flex: 1; }
   body.st-card .u.sp { background: rgba(17,46,36,.96); border-color: rgba(35,209,139,.45); border-left: 3px solid #23d18b; }
   body.st-card.tr .u.sp, body.st-card.br .u.sp { border-left: 1px solid rgba(35,209,139,.45); border-right: 3px solid #23d18b; }
   body.st-card .more { background: transparent; border: 0; padding: 2px 6px; text-align: center; }
@@ -73,7 +84,7 @@
 
   /* Gizleme kuralları */
   body.nohead .head { display: none; }
-  body.only .u:not(.sp) { display: none; }
+  body.only .u:not(.sp):not(.lv-on) { display: none; }
   body.only .head, body.only .more { display: none; }
   body.only.st-card #voice.empty-sp { display: none; }
 
@@ -95,6 +106,7 @@
 const KLOGO = '<svg viewBox="0 0 200 200" aria-hidden="true"><path fill="#f4f4f6" d="M 48 58 C 48 48 56 42 65 42 C 74 42 80 48 80 58 L 80 86 L 122 47 C 130 40 143 41 150 49 C 156 57 155 69 147 76 L 91 126 C 85 131 80 137 80 144 C 80 151 74 156 64 156 C 55 156 48 150 48 141 Z"/><path fill="#d4ff00" d="M 119 116 C 125 110 135 110 141 116 L 152 128 C 159 136 155 156 140 156 L 135 156 C 127 156 121 152 117 146 L 113 138 C 109 130 112 122 119 116 Z"/></svg>';
 const DEAF = '<svg viewBox="0 0 24 24"><path d="M3 14v-2a9 9 0 0 1 15.4-6.4M21 12v2M3 14h3v6H5a2 2 0 0 1-2-2zM21 14h-3v6h1a2 2 0 0 0 2-2zM3 3l18 18"/></svg>';
 const MIC_OFF = '<svg viewBox="0 0 24 24"><path d="M9 9v2a3 3 0 0 0 5.1 2.1M15 9.3V6a3 3 0 0 0-5.8-1"/><path d="M5 11a7 7 0 0 0 11.7 5.2M19 11a7 7 0 0 1-.6 2.8M12 18v3M3 3l18 18"/></svg>';
+const EYE = '<svg viewBox="0 0 24 24"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>';
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const norm = s => String(s || '').toLocaleLowerCase('tr').replace(/[^a-z0-9çğıöşü]+/g, '');
 let lastCfg = '', lastNotes = '';
@@ -108,10 +120,12 @@ function rowEl(u) {
   const look = JSON.stringify([u.n, u.c, u.av]);
   if (!r || r.look !== look) {
     const el = r?.el || document.createElement('div');
-    el.innerHTML = `${avHTML(u)}<div class="n"><b>${esc(u.n)}</b><span class="eq" aria-hidden="true"><i></i><i></i><i></i></span><span class="mic"></span></div>`;
-    r = { el, look, cls: null, ic: null }; rows.set(k, r);
+    el.innerHTML = `${avHTML(u)}<div class="n"><b>${esc(u.n)}</b><span class="eq" aria-hidden="true"><i></i><i></i><i></i></span><span class="wt" title="Yayın izliyor">${EYE}</span><span class="lv">CANLI<em></em></span><span class="mic"></span></div>`;
+    r = { el, look, cls: null, ic: null, lv: null }; rows.set(k, r);
   }
-  const sp = !!u.sp && !u.d, cls = 'u' + (sp ? ' sp' : '') + (u.d ? ' df' : '');
+  const sp = !!u.sp && !u.d, cls = 'u' + (sp ? ' sp' : '') + (u.d ? ' df' : '') + (u.l ? ' lv-on' : '') + (u.w && !u.l ? ' wt-on' : '');
+  const lv = u.l ? (u.v > 0 ? String(u.v) : '') : null;
+  if (r.lv !== lv) { r.lv = lv; const e = r.el.querySelector('.lv em'); e.innerHTML = lv ? EYE + esc(lv) : ''; e.style.display = lv ? '' : 'none'; }
   if (r.cls !== cls) { r.cls = cls; r.el.className = cls; }
   const ic = u.d ? 'd' + (u.s ? 's' : '') : u.m ? 'm' + (u.s ? 's' : '') : '';
   if (r.ic !== ic) { r.ic = ic; const m = r.el.querySelector('.mic'); m.innerHTML = u.d ? MIC_OFF + DEAF : u.m ? MIC_OFF : ''; m.className = 'mic' + (u.s ? ' srv' : ''); }
@@ -142,7 +156,8 @@ window.render = (st, cfg, notes) => {
   const users = st?.users || [], max = 10, want = [];
   let spCount = 0;
   if (st) {
-    const ht = `<span class="kic">${KLOGO}</span><span class="htxt">${esc(headTitle(st))}</span><span class="hcnt">${users.length}</span>`;
+    const live = users.filter(u => u.l).length;
+    const ht = `<span class="kic">${KLOGO}</span><span class="htxt">${esc(headTitle(st))}</span><span class="hcnt">${users.length}</span>${live ? `<span class="hlv">● ${live > 1 ? live + ' yayın' : 'CANLI'}</span>` : ''}`;
     if (head.innerHTML !== ht) head.innerHTML = ht;
     want.push(head);
     const seen = new Set();
