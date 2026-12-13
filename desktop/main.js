@@ -531,9 +531,14 @@ ipcMain.on('kanka:titlebar', (e, color, symbol) => {
   if (config.tbColor !== color || config.tbSymbol !== symbol) { config.tbColor = color; config.tbSymbol = symbol; saveConfig(); }
 });
 // ---------------- Bilgisayar açılınca başlat ----------------
-// Squirrel kurulumunda uygulama klasörü her güncellemede değişir; bu yüzden kalıcı Update.exe üzerinden başlatılır.
+// Squirrel kurulumunda uygulama klasörü (app-1.2.x) her güncellemede değişir; kayıt kalıcı bir dosyayı göstermeli.
+// Önce kök klasördeki başlatıcı (…\kanka-chat\Kanka Chat.exe): Squirrel onu her güncellemede en yeni sürümü açacak şekilde yazar ve
+// içine uygulamanın adını/simgesini/yayıncısını kopyalar. Update.exe'nin bilgileri Squirrel'in kendisinin ("Update", yayıncı "GitHub"):
+// Görev Yöneticisi › Başlangıç uygulamalarında Kanka Chat "Update · GitHub" görünüyordu (1.2.19'a kadar). Başlatıcı yoksa eski yol.
 const UPDATE_EXE = path.resolve(path.dirname(process.execPath), '..', 'Update.exe');
-const loginOpts = () => fs.existsSync(UPDATE_EXE)
+const STUB_EXE = path.resolve(path.dirname(process.execPath), '..', path.basename(process.execPath));
+const loginOpts = () => fs.existsSync(STUB_EXE) && STUB_EXE !== process.execPath ? { path: STUB_EXE, args: ['--autostart'] }
+  : fs.existsSync(UPDATE_EXE)
   // Tırnak ekleme: Electron boşluklu argümanları kendisi tırnaklar. Elle eklenen tırnaklar kaçışlanıp
   // "\"Kanka Chat.exe\"" olur ve Squirrel uygulamayı bulamaz (1.0.9'a kadarki hata).
   ? { path: UPDATE_EXE, args: ['--processStart', path.basename(process.execPath), '--process-start-args', '--autostart'] }
