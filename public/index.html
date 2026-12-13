@@ -19744,7 +19744,7 @@ const wrCanSee = y => wrOpen(y) || S.siteAdmin;
 const fmtN = n => Number(n || 0).toLocaleString('tr-TR');
 const hrs = dk => dk >= 60 ? `${fmtN(Math.round(dk / 60))} saat` : `${fmtN(dk)} dakika`;
 function wrSlides(d) {
-  const y = d.year, sl = [], pre = d.preview ? `${y} şimdiye kadar` : `Kanka Wrapped ${y}`;
+  const y = d.year, sl = [], pre = d.preview ? `${y} şimdiye kadar` : `Kanka Yılı ${y}`;
   if (d.server) {
     const s = d.server;
     sl.push({ bg: ['#1b1036', '#c8ff00'], kicker: pre, big: s.ad, sub: `${fmtN(s.uye)} kankanın bir yılı`, icon: s.simge || '🏠' });
@@ -19790,7 +19790,7 @@ function openWrapped(opts = {}) {
     if (!d || d.error) return toast(d?.error || 'Özet hazırlanamadı');
     const slides = wrSlides(d); let i = 0, t0 = 0, raf = 0, paused = false;
     $('#wr')?.remove();
-    const el = document.createElement('div'); el.id = 'wr'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-label', 'Kanka Wrapped');
+    const el = document.createElement('div'); el.id = 'wr'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-label', 'Kanka Yılı');
     el.innerHTML = `<div class="wr-frame"><div class="wr-prog">${slides.map(() => '<i><b></b></i>').join('')}</div><button class="wr-x" aria-label="Kapat">${ic('x')}</button><div class="wr-slot"></div>
       <div class="wr-acts"><button class="wr-share">${ic('share')}Paylaş</button></div></div>`;
     document.body.appendChild(el); ovOpen('wr', () => close(true));
@@ -19831,7 +19831,7 @@ async function wrShare(s, d) {
     if (s.who?.length) { for (const [k, n] of s.who.entries()) await avatar(n, L + 50 + k * 80, yy + 50, 48); x.fillStyle = 'rgba(255,255,255,.8)'; x.font = F(700, 40); x.fillText('ve kankaları', L + 40 + s.who.length * 80 + 30, yy + 64); } }
   x.font = F(900, 56); x.textAlign = 'left'; { const w1 = x.measureText('kanka').width, w2 = x.measureText('hq.com').width, x0 = (W - w1 - w2) / 2; x.fillStyle = '#fff'; x.fillText('kanka', x0, H - 110); x.fillStyle = s.bg[1]; x.fillText('hq.com', x0 + w1, H - 110); }
   const blob = await new Promise(r => c.toBlob(r, 'image/png')), name = `kanka-wrapped-${d.year}.png`, file = new File([blob], name, { type: 'image/png' });
-  if (navigator.canShare?.({ files: [file] })) { try { await navigator.share({ files: [file], title: `Kanka Wrapped ${d.year}` }); return; } catch (e) { if (e?.name === 'AbortError') return; } }
+  if (navigator.canShare?.({ files: [file] })) { try { await navigator.share({ files: [file], title: `Kanka Yılı ${d.year}` }); return; } catch (e) { if (e?.name === 'AbortError') return; } }
   const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 4000); toast('Kart indirildi, hikâyende paylaşabilirsin');
 }
 // Yıl sonu: bir kez davet
@@ -19839,7 +19839,7 @@ function wrNudge() {
   const n = trNow(), y = n.getUTCMonth() === 11 ? n.getUTCFullYear() : n.getUTCFullYear() - 1, inWin = (n.getUTCMonth() === 11 && n.getUTCDate() >= 31) || (n.getUTCMonth() === 0 && n.getUTCDate() <= 20);
   if (!inWin || y < 2026 || store.get('kanka-wr-' + y) || $('#modal').classList.contains('open')) return;
   store.set('kanka-wr-' + y, '1');
-  modal(`<div class="wr-nudge"><div class="wr-nudge-art"><b>${y}</b><span>Wrapped</span></div><h3>Kanka yılın hazır 🎁</h3><p class="hint">Seste kaç saat kaldın, en çok kiminle takıldın, yılın şarkın ve oyunun, Arena galibiyetlerin… Hepsi bir hikâyede.</p>
+  modal(`<div class="wr-nudge"><div class="wr-nudge-art"><b>${y}</b><span>Kanka Yılı</span></div><h3>Kanka yılın hazır 🎁</h3><p class="hint">Seste kaç saat kaldın, en çok kiminle takıldın, yılın şarkın ve oyunun, Arena galibiyetlerin… Hepsi bir hikâyede.</p>
     <div class="actions"><button class="btns2" id="wrn-no">Sonra</button><button class="primary" id="wrn-go">Yılımı göster</button></div></div>`, 'wrn');
   $('#wrn-no').onclick = closeModal; $('#wrn-go').onclick = () => { closeModal(); openWrapped({ year: y }); };
 }
@@ -24506,7 +24506,7 @@ function chTreeHTML(s) {
 const REASONS = [['spam', 'Spam ya da reklam', 'Tekrar eden mesajlar, istenmeyen link ve reklamlar'], ['taciz', 'Taciz veya zorbalık', 'Birini hedef alma, aşağılama, ısrarla rahatsız etme'],
   ['nefret', 'Nefret söylemi', 'Irk, din, cinsiyet, yönelim gibi özellikler üzerinden saldırı'], ['cinsel', 'Cinsel içerik', 'İstenmeyen ya da müstehcen paylaşımlar'],
   ['siddet', 'Şiddet ya da tehdit', 'Zarar verme tehdidi, şiddeti övme'], ['dolandir', 'Dolandırıcılık', 'Hesap çalma, sahte çekiliş, para ya da şifre isteme'],
-  ['cocuk', 'Çocuk güvenliği', 'Reşit olmayanları riske atan her şey. Öncelikli incelenir.'], ['taklit', 'Başkasını taklit', 'Başka biri gibi davranan hesap'], ['diger', 'Diğer', 'Listede olmayan bir kural ihlali']];
+  ['cocuk', 'Çocuk güvenliği', 'Reşit olmayanları riske atan her şey. Öncelikli incelenir.'], ['taklit', 'Başkasını taklit', 'Başka biri gibi davranan hesap'], ['telif', 'Telif hakkı ihlali', 'İzinsiz paylaşılan film, müzik, görsel ya da yazı. Hak sahibiysen koşullardaki telif bildirimi yolunu da kullanabilirsin'], ['diger', 'Diğer', 'Listede olmayan bir kural ihlali']];
 function showReport({ kind, msg, chId, name, serverId }) {
   const target = kind === 'msg' ? msg.author : name;
   const srv = serverId ? S.servers.find(x => x.id === serverId) : chId && S.servers.find(x => x.channels?.some(c => c.id === chId));
@@ -24702,8 +24702,8 @@ function accountPageHTML(u) {
     <p class="hint" style="margin-top:0">Hakkında tuttuğumuz her şeyi (profil, sunucular, mesajların) bir dosya olarak indirebilirsin. Ayrıntılar <a href="/gizlilik" target="_blank" style="color:var(--accent)">Gizlilik Politikası</a>'nda.</p>
     <div class="st-field"><button class="btns2" id="acc-export">${ic('download')} Verilerimi indir</button></div>
     <div class="st-sec">Yıl özeti ve zevk eşleşmesi</div>
-    <p class="hint" style="margin-top:0">Yıl sonunda açılan <b style="color:var(--ink)">Kanka Wrapped</b> için sadece sayılar tutulur: seste kaç dakika kaldığın, en çok dinlediğin sanatçılar, oynadığın oyunlar, en çok konuştuğun kankaların. Mesajlarının içeriği tutulmaz.</p>
-    <div class="pc-sec"><label class="switch">Yıl özetim için sayılsın (Kanka Wrapped)<input type="checkbox" id="acc-wrap" ${S.wrapOff ? '' : 'checked'}></label>
+    <p class="hint" style="margin-top:0">Yıl sonunda açılan <b style="color:var(--ink)">Kanka Yılı</b> için sadece sayılar tutulur: seste kaç dakika kaldığın, en çok dinlediğin sanatçılar, oynadığın oyunlar, en çok konuştuğun kankaların. Mesajlarının içeriği tutulmaz.</p>
+    <div class="pc-sec"><label class="switch">Yıl özetim için sayılsın (Kanka Yılı)<input type="checkbox" id="acc-wrap" ${S.wrapOff ? '' : 'checked'}></label>
       <label class="switch">Müzik ve oyun zevkime göre kişilere önerileyim, profilde uyum yüzdesi görünsün<input type="checkbox" id="acc-match" ${S.matchOff ? '' : 'checked'}></label></div>
     <div class="st-field" style="display:flex;gap:8px;flex-wrap:wrap"><button class="btns2" id="acc-wr" ${wrCanSee() ? '' : 'disabled'}>${ic('sparkle')} ${wrOpen() ? `${trNow().getUTCFullYear()} özetimi aç` : S.siteAdmin ? `${trNow().getUTCFullYear()} şimdiye kadar (önizleme)` : `${trNow().getUTCFullYear()} özetin 31 Aralık'ta açılır`}</button><button class="btns2" id="acc-wipe">${ic('trash')} Bu yılın sayılarını sıfırla</button></div>
     <div class="st-sec danger">Tehlikeli bölge</div>
