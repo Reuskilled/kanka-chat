@@ -2562,6 +2562,12 @@
   .atp-durum a { color: #3ddc84; word-break: break-all; }
   .atp-btns { display: flex; gap: 8px; justify-content: flex-end; flex-wrap: wrap; }
   .atp-btns .go { background: #3ddc84; color: #063b1d; border-color: #3ddc84; font-weight: 700; }
+  .atc { display: flex; align-items: center; gap: 12px; width: 420px; max-width: 100%; margin: 6px 0 2px; padding: 12px 14px; border-radius: 16px; background: var(--card); border: 1px solid rgba(61,220,132,.4); white-space: normal; }
+  .atc .at-ic { width: 44px; height: 44px; border-radius: 12px; background: #3ddc84; display: grid; place-items: center; flex-shrink: 0; } .atc .at-ic svg { width: 28px; height: 28px; fill: #063b1d; }
+  .atc-t { flex: 1; min-width: 0; display: grid; gap: 1px; line-height: 1.3; } .atc-t small { font-size: 11px; color: #3ddc84; font-weight: 700; }
+  .atc-t b { font-size: 15px; } .atc-t > span { font-size: 12.5px; color: var(--muted); }
+  .atc-p { display: flex !important; align-items: center; gap: 8px; margin-top: 4px; } .atc-p .at-p { flex: 1; height: 5px; border-radius: 3px; background: rgba(255,255,255,.1); overflow: hidden; } .atc-p .at-p i { display: block; height: 100%; background: #3ddc84; } .atc-p em { font-style: normal; font-size: 11.5px; color: var(--muted); }
+  .atc-go { width: auto !important; padding: 9px 16px !important; background: #3ddc84 !important; color: #063b1d !important; border-color: #3ddc84 !important; font-weight: 700; flex-shrink: 0; }
   .at-adm table { width: 100%; border-collapse: collapse; font-size: 13px; } .at-adm td, .at-adm th { padding: 7px 8px; border-bottom: 1px solid var(--line); text-align: left; }
   .at-adm .at-row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-bottom: 12px; }
   .at-adm textarea { width: 100%; min-height: 70px; font-family: var(--mono, monospace); font-size: 12px; }
@@ -8786,6 +8792,7 @@ function onAuth(res) {
   S.myEmail = res.myEmail || null; setTimeout(remindEmail, 1500); S.tfa = !!res.tfa; S.siteAdmin = !!res.siteAdmin; S.staff = res.staff || null; if (res.warns?.length) setTimeout(() => showWarns(res.warns), 1200); S.rc = res.reportCounts || { site: 0, servers: {} }; S.beta = !!res.beta; setGifOn(res.gif); S.gifSrc = res.gifSrc || 'klipy'; S.gifFav = Array.isArray(res.gifFav) ? res.gifFav : [];
   renderMe(); renderModPill();
   S.onb = res.onb || { done: true }; S.presets = res.presets || []; onbWon = ''; renderOnb();
+  if (new URLSearchParams(location.search).has('androidtest')) { history.replaceState(null, '', APP_PATH); setTimeout(() => { if (S.servers.some(x => x.id === 's1')) selectServer('s1'); atPanel(); }, 700); }
   if (new URLSearchParams(location.search).has('rehber')) { history.replaceState(null, '', APP_PATH); setTimeout(onbRestart, 400); }
   else if (!S.onb.seen && !S.onb.done && !S.onb.dismissed) setTimeout(showOnbWelcome, 650);
   if (res.prefs?.at) { applyServerPrefs(res.prefs); if (!res.prefs.emoji && (eFav.length || Object.keys(eUse).length)) syncPrefs(); } // emoji favorileri eski hesaba ilk kez taşınır
@@ -10189,7 +10196,7 @@ function atBarHTML() {
   const p = m?.added ? Math.round(m.gun / 14 * 100) : pct;
   return `<button type="button" class="at-bar" id="at-bar"><span class="at-ic">${AT_SVG}</span><span class="at-t"><b>Android testine katıl</b><small>${esc(alt)}</small><span class="at-p"><i style="width:${p}%"></i></span></span></button>`;
 }
-function atGuncelle(x) { S.at = { ...(S.at || {}), ...x }; if (S.view === 'server' && S.server?.id === 's1') renderSide(); if ($('#modal-box .atp')) atCiz(); }
+function atGuncelle(x) { S.at = { ...(S.at || {}), ...x }; refreshAtCards(); if (S.view === 'server' && S.server?.id === 's1') renderSide(); if ($('#modal-box .atp')) atCiz(); }
 socket.on('atSayi', x => atGuncelle(x));
 socket.on('atBen', m => atGuncelle({ mine: m }));
 function atCiz() {
@@ -10206,8 +10213,9 @@ function atCiz() {
     <div class="atp-odul"><span>🤖</span><div><b>Android Öncüsü rozeti</b><br><small class="muted">14 günü tamamlayan herkesin profiline kalıcı rozet.</small></div></div>
     <div class="atp-sayac"><span>${a.count || 0}/${a.cap || 25} kişi</span><span class="at-p"><i style="width:${pct}%"></i></span></div>
     ${durum}${form}${!m && !a.on ? '<div class="atp-not">Android testi şu an kapalı.</div>' : ''}${dolu ? '<div class="atp-not">Kontenjan doldu, teşekkürler kanka! 🧡</div>' : ''}
-    <div class="rowb">${m && !m.added ? '<button class="ghost" id="atp-ayril">Kaydımı sil</button>' : ''}<button class="ghost" id="atp-kapat">Kapat</button>${form ? '<button class="primary go" id="atp-katil" style="width:auto;padding:11px 22px">Katıl</button>' : ''}</div></div>`;
+    <div class="rowb">${m && !m.added ? '<button class="ghost" id="atp-ayril">Kaydımı sil</button>' : ''}<button class="ghost" id="atp-link">${ic('link')} Bağlantıyı kopyala</button><button class="ghost" id="atp-kapat">Kapat</button>${form ? '<button class="primary go" id="atp-katil" style="width:auto;padding:11px 22px">Katıl</button>' : ''}</div></div>`;
   $('#atp-kapat').onclick = closeModal;
+  $('#atp-link').onclick = () => atKopyala(AT_LINK, 'Bağlantı kopyalandı, sohbete yapıştırınca kart olarak görünür');
   if ($('#atp-ayril')) $('#atp-ayril').onclick = () => socket.emit('atAyril', r => { if (r?.ok) { atGuncelle({ on: r.on, cap: r.cap, count: r.count, mine: r.mine }); toast('Kaydın silindi'); } });
   if ($('#atp-katil')) {
     const err = $('#atp-err'), sil = () => err.textContent = '';
@@ -10220,6 +10228,7 @@ function atCiz() {
     };
   }
 }
+function atKopyala(t, msg) { (navigator.clipboard?.writeText(t) || Promise.reject()).then(() => toast(msg), () => { const x = document.createElement('textarea'); x.value = t; document.body.appendChild(x); x.select(); document.execCommand('copy'); x.remove(); toast(msg); }); }
 function atPanel() { modal('<div class="atp"></div>', 'at-modal'); atCiz(); socket.emit('atDurum', r => { if (r?.ok) atGuncelle({ on: r.on, cap: r.cap, count: r.count, mine: r.mine }); }); }
 function admAndroid(B) {
   socket.emit('atAdmin', r => {
@@ -10229,6 +10238,7 @@ function admAndroid(B) {
       <div class="at-row"><label class="switch">Android testi açık (HQ'da bar görünür)<input type="checkbox" id="ata-on" ${r.on ? 'checked' : ''}></label>
         <label>Kontenjan <input class="field" type="number" id="ata-cap" min="1" max="2000" value="${r.cap}" style="width:80px"></label></div>
       <div class="at-row" style="flex-wrap:nowrap"><input class="field" id="ata-link" placeholder="Play Console › Kapalı test › Test kullanıcıları › Web'de katıl bağlantısı" value="${esc(r.link || '')}" style="flex:1"><button class="primary" id="ata-kay" style="width:auto;padding:0 18px">Kaydet</button></div>
+      <div class="at-row"><span class="muted" style="font-size:12.5px">Paylaşım bağlantısı: <b>${AT_LINK}</b> (sohbete yapıştırınca katılım kartı olur)</span><button class="lrow" id="ata-pl" style="margin:0">${ic('link')} Bağlantıyı kopyala</button><button class="lrow" id="ata-dy" style="margin:0">${ic('copy')} Duyuru metnini kopyala</button></div>
       <h4>Bekleyenler · ${bekl.length}</h4>
       ${bekl.length ? `<p class="muted" style="font-size:12.5px">1) Adresleri kopyala → Play Console › Test kullanıcıları › e-posta listesine yapıştır, kaydet. 2) "Listeye ekledim" de: herkese Kanka Bot'tan bağlantı gider.</p>
         <textarea class="field" readonly id="ata-mails">${esc(bekl.map(x => x.mail).join(', '))}</textarea>
@@ -10236,6 +10246,8 @@ function admAndroid(B) {
       <h4>Testte olanlar · ${ekli.length} <small class="muted">(Play en az 12 kişi × 14 gün istiyor)</small></h4>
       <table><tr><th>Kişi</th><th>Adres</th><th>Gün</th><th></th></tr>${r.list.map(x => `<tr><td>${esc(dn(x.n))}</td><td>${esc(x.mail)}</td><td>${x.bitti ? '✅ 14/14' : x.added ? x.gun + '/14' : 'bekliyor'}</td><td><button class="lrow danger" style="margin:0;padding:6px 10px" data-atsil="${esc(x.n)}">Sil</button></td></tr>`).join('')}</table></div>`;
     const ayar = o => socket.emit('atAyar', o, x => { if (x?.error) return toast(x.error); toast('Kaydedildi'); admAndroid(B); });
+    $('#ata-pl').onclick = () => atKopyala(AT_LINK, 'Bağlantı kopyalandı');
+    $('#ata-dy').onclick = () => atKopyala(`📱 **Kanka Chat Android uygulaması Play Store'a çıkıyor!** Çıkabilmesi için 14 günlük teste ihtiyacımız var 🙏\n\nKatılmak için aşağıdaki karttan Gmail adresini bırak, ekip seni listeye ekleyince Kanka Bot test bağlantını DM'den gönderecek. 14 günü tamamlayan herkese kalıcı **Android Öncüsü** rozeti 🤖\n\n${AT_LINK}`, 'Duyuru metni kopyalandı');
     $('#ata-on').onchange = e => ayar({ on: e.target.checked });
     $('#ata-cap').onchange = e => ayar({ cap: +e.target.value });
     $('#ata-kay').onclick = () => ayar({ link: $('#ata-link').value });
@@ -13999,7 +14011,7 @@ const invCodes = t => [...new Set([...String(t || '').matchAll(INV_RE)].map(x =>
 // Profildeki davet linkleri (kankahq.com/isim özel linkleri dahil) katıl kartı olarak görünür
 const VAN_RE = /(?:https?:\/\/)?(?:www\.)?kankahq\.com\/(?:s\/)?([a-z0-9][a-z0-9-]{1,38}[a-z0-9])(?![\w./?#-])/gi;
 // Sitedeki sayfalar özel link sayılmaz (kankahq.com/gizlilik gibi)
-const SITE_PATHS = new Set(['kanal', 'app', 'davet', 'gizlilik', 'kosullar', 'destek', 'hesap-silme', 'hesap-sil', 'gelistirici', 'beta', 'indir', 'uploads', 'api', 'sesli-sohbet', 'guvenli', 'bot-ekle', 'marka', 'sdk', 'vendor', 'arena', 'avatar', 'effects', 'ses-paneli', 'index', 'manifest', 'sw', 'logo', 'favicon', 'legal']);
+const SITE_PATHS = new Set(['android-test', 'partner', 'partnerlik', 'kanal', 'app', 'davet', 'gizlilik', 'kosullar', 'destek', 'hesap-silme', 'hesap-sil', 'gelistirici', 'beta', 'indir', 'uploads', 'api', 'sesli-sohbet', 'guvenli', 'bot-ekle', 'marka', 'sdk', 'vendor', 'arena', 'avatar', 'effects', 'ses-paneli', 'index', 'manifest', 'sw', 'logo', 'favicon', 'legal']);
 const vanCodes = t => [...new Set([...String(t || '').matchAll(VAN_RE)].map(x => x[1].toLowerCase()).filter(x => !SITE_PATHS.has(x)).map(x => 's:' + x))];
 const allInvCodes = t => [...new Set([...invCodes(t), ...vanCodes(t)])].slice(0, 3);
 const BIO_INV_STRIP = /(?:https?:\/\/[^\s/]+)?\/davet\/[A-Za-z0-9]{6,16}\b|(?:https?:\/\/)?(?:www\.)?kankahq\.com\/s\/[a-z0-9-]{2,40}\b|\S*[?&]davet=[A-Za-z0-9]{6,16}\b/gi;
@@ -14048,6 +14060,23 @@ document.addEventListener('click', e => {
   const go = e.target.closest('[data-roomgo]'); if (go) { e.preventDefault(); e.stopPropagation(); return roomGo(go.dataset.roomgo); }
   const a = e.target.closest('#messages a[href], #thread a[href]'); if (!a || !ownHost(a.host)) return;
   const id = roomIds(a.getAttribute('href'))[0]; if (id) { e.preventDefault(); e.stopPropagation(); roomGo(id); }
+}, true);
+// ---- Android test kartı: kankahq.com/android-test (ya da ?androidtest) linki sohbette katılım kartı olur ----
+const AT_LINK = 'https://kankahq.com/android-test';
+const AT_RE = /(?:https?:\/\/(?:www\.)?kankahq\.com)?\/android-test(?![\w-])|[?&]androidtest(?![\w-])/i;
+const atLinkVar = t => AT_RE.test(t || '');
+const atOnly = t => atLinkVar(t) && /^\s*\S+\s*$/.test(t || '');
+function atCardHTML() {
+  const a = S.at || {}, m = a.mine, pct = Math.min(100, Math.round((a.count || 0) / Math.max(1, a.cap || 25) * 100));
+  const alt = m?.bitti ? 'Testi tamamladın · Android Öncüsü 🤖' : m?.added ? `Testtesin · ${m.gun}/14 gün` : m ? 'Kaydın alındı · bağlantı bekleniyor' : !a.on ? 'Test şu an kapalı' : (a.count || 0) >= (a.cap || 25) ? 'Kontenjan doldu' : '14 günlük test · Android Öncüsü rozeti';
+  return `<div class="atc"><span class="at-ic">${AT_SVG}</span><span class="atc-t"><small>Kanka Chat · Android</small><b>Android testine katıl</b><span>${esc(alt)}</span>
+    <span class="atc-p"><span class="at-p"><i style="width:${pct}%"></i></span><em>${a.count || 0}/${a.cap || 25}</em></span></span>
+    <button class="primary atc-go" data-atgo>${m ? 'Durumum' : 'Katıl'}</button></div>`;
+}
+const refreshAtCards = () => { const h = atCardHTML(); document.querySelectorAll('.atc').forEach(el => { if (el.outerHTML !== h) el.outerHTML = h; }); };
+document.addEventListener('click', e => {
+  if (e.target.closest('[data-atgo]')) { e.preventDefault(); e.stopPropagation(); return atPanel(); }
+  const a = e.target.closest('#messages a[href], #thread a[href]'); if (a && atLinkVar(a.getAttribute('href')) && /(^|\.)kankahq\.com$|^localhost/.test(a.hostname)) { e.preventDefault(); e.stopPropagation(); atPanel(); }
 }, true);
 function invFetch() {
   const codes = [...invAsk]; invAsk = new Set(); if (!codes.length) return;
@@ -14579,7 +14608,7 @@ function msgHTML(m, prev) {
     const onlyImg = (m.image || m.gif || (m.files?.length && fimgs.length === m.files.length)) && !m.text && !m.replyTo;
     const jumbo = !m.image && !m.audio && m.text && isJumbo(m.text);
     const bots = botInvMatches(m.text);
-    body = `<div class="bubble ${onlyImg ? 'only-img' : ''} ${jumbo ? 'jumbo' : ''}">${m.audio ? voiceHTML(m) : m._auPend ? `<div class="e2e-ph sm">${ic('mic')}<span>Ses mesajı açılıyor…</span></div>` : ''}${m.image ? `<img src="${esc(m.image)}" alt="Gönderilen resim" decoding="async" data-view>` : ''}${m.gif ? gifHTML(m.gif) : ''}${m.text && !invOnly(m.text) && !roomOnly(m.text) && !botInvOnly(m.text) ? mfWrap(m.author, rkHTML(m.author, fmt(m.text))) : ''}${m.files?.length ? filesHTML(m.files) : ''}${allInvCodes(m.text).map(invCardHTML).join('')}${roomIds(m.text).map(roomCardHTML).join('')}${bots.map(botCardHTML).join('')}${m.preview && !allInvCodes(m.text).length && !roomIds(m.text).length && !bots.length ? previewHTML(m.preview) : ''}${(() => { const v = m.text && ytId(m.text); return v ? `<a class="yt" href="https://www.youtube.com/watch?v=${v}" target="_blank" rel="noopener" aria-label="YouTube videosunu aç">${S.ytKapali ? '' : `<img src="https://img.youtube.com/vi/${v}/hqdefault.jpg" alt="" loading="lazy" onerror="this.remove()">`}</a>` : ''; })()}${m.edited ? '<span class="edtag">(düzenlendi)</span>' : ''}</div>`;
+    body = `<div class="bubble ${onlyImg ? 'only-img' : ''} ${jumbo ? 'jumbo' : ''}">${m.audio ? voiceHTML(m) : m._auPend ? `<div class="e2e-ph sm">${ic('mic')}<span>Ses mesajı açılıyor…</span></div>` : ''}${m.image ? `<img src="${esc(m.image)}" alt="Gönderilen resim" decoding="async" data-view>` : ''}${m.gif ? gifHTML(m.gif) : ''}${m.text && !invOnly(m.text) && !roomOnly(m.text) && !botInvOnly(m.text) && !atOnly(m.text) ? mfWrap(m.author, rkHTML(m.author, fmt(m.text))) : ''}${m.files?.length ? filesHTML(m.files) : ''}${allInvCodes(m.text).map(invCardHTML).join('')}${roomIds(m.text).map(roomCardHTML).join('')}${atLinkVar(m.text) ? atCardHTML() : ''}${bots.map(botCardHTML).join('')}${m.preview && !allInvCodes(m.text).length && !roomIds(m.text).length && !bots.length && !atLinkVar(m.text) ? previewHTML(m.preview) : ''}${(() => { const v = m.text && ytId(m.text); return v ? `<a class="yt" href="https://www.youtube.com/watch?v=${v}" target="_blank" rel="noopener" aria-label="YouTube videosunu aç">${S.ytKapali ? '' : `<img src="https://img.youtube.com/vi/${v}/hqdefault.jpg" alt="" loading="lazy" onerror="this.remove()">`}</a>` : ''; })()}${m.edited ? '<span class="edtag">(düzenlendi)</span>' : ''}</div>`;
   }
   if (m.thread?.length) {
     const who = [...new Set(m.thread.map(t => t.author))].slice(0, 3);
