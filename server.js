@@ -365,6 +365,12 @@ function betaMigrate() { // ilk sürümün ayrı listesini bekleme listesine ta�
 const betaCount = () => userCount() + db.waitlist.filter(w => !w.joined).length;
 app.get('/beta', (req, res) => res.sendFile(path.join(__dirname, 'public', 'beta.html')));
 app.get('/api/beta', (req, res) => { betaMigrate(); res.json({ count: Math.min(betaCount(), db.beta.cap || 300), cap: db.beta.cap || 300 }); });
+// Herkese açık üye sayısı (tanıtım serisi "Kanka Şehri" ve canlı sayaç için; sadece sayı, 30 sn önbellek)
+let sayacOnb = { at: 0, uye: 0 };
+app.get('/api/sayac', (req, res) => {
+  if (Date.now() - sayacOnb.at > 30e3) sayacOnb = { at: Date.now(), uye: userCount() };
+  res.set('Cache-Control', 'public, max-age=30').json({ uye: sayacOnb.uye, at: sayacOnb.at });
+});
 app.post('/api/beta', (req, res) => {
   betaMigrate();
   const ip = reqIp(req), cap = db.beta.cap || 300;
