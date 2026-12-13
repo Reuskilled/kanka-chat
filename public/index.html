@@ -9373,7 +9373,7 @@ function showSettings(tab) {
     $('#st-main').querySelectorAll('[data-gotab]').forEach(a => a.onclick = e => { e.preventDefault(); open(a.dataset.gotab); });
     stSubs();
     if (t === 'dev') devPage($('#dev-root'));
-    if (t === 'admin') adminPanel($('#adm-root').parentElement);
+    if (t === 'admin') { adminPanel($('#adm-root').parentElement, admIlk || undefined); admIlk = null; }
     if (t === 'profile') {
       $('#pf-tabs').querySelectorAll('[data-ptab]').forEach(b => b.onclick = () => { profTab = b.dataset.ptab; renderProfTab(); });
       renderProfTab();
@@ -10228,6 +10228,22 @@ function atCiz() {
     };
   }
 }
+const AT_DUYURU = () => `📱 **Kanka Chat Android uygulaması Play Store'a çıkıyor!** Çıkabilmesi için 14 günlük teste ihtiyacımız var 🙏\n\nKatılmak için aşağıdaki karttan Gmail adresini bırak, ekip seni listeye ekleyince Kanka Bot test bağlantını DM'den gönderecek. 14 günü tamamlayan herkese kalıcı **Android Öncüsü** rozeti 🤖\n\n${AT_LINK}`;
+// Bara sağ tık: herkes için katıl/kopyala; İş Birliği ve üstü için duyuru, yönetim, aç/kapa, kontenjan
+function atMenu(x, y) {
+  const a = S.at || {}, items = [
+    { t: a.mine ? 'Durumumu gör' : 'Teste katıl', icon: 'phone', act: atPanel },
+    { t: 'Bağlantıyı kopyala', icon: 'link', act: () => atKopyala(AT_LINK, 'Bağlantı kopyalandı, sohbete yapıştırınca kart olarak görünür') },
+  ];
+  if (sCan('isbirligi')) items.push('-',
+    { t: 'Duyuru metnini kopyala', icon: 'copy', act: () => atKopyala(AT_DUYURU(), 'Duyuru metni kopyalandı') },
+    { t: 'Bu odaya duyuru at', icon: 'megaphone', act: () => { const ch = S.channel; if (!ch) return toast('Önce bir yazı odası seç'); confirmBox(`Duyuru #${ch.name} odasına gönderilsin mi?`, () => socket.emit('message', { channelId: ch.id, text: AT_DUYURU() }, r => r?.error ? toast(r.error) : toast('Duyuru gönderildi'))); } },
+    { t: `Kontenjan · ${a.cap || 25}`, icon: 'users', sub: [15, 20, 25, 30, 40, 60, 100].map(v => ({ t: `${v} kişi${v === (a.cap || 25) ? ' ✓' : ''}`, act: () => socket.emit('atAyar', { cap: v }, r => toast(r?.error || `Kontenjan ${v} kişi oldu`)) })) },
+    { t: 'Yönetimde aç', icon: 'gear', act: () => { admIlk = 'android'; showSettings('admin'); } },
+    { t: 'Testi açık tut', chk: true, on: !!a.on, act: on => socket.emit('atAyar', { on }, r => toast(r?.error || (on ? 'Android testi açıldı' : 'Android testi kapandı, bar gizlendi'))) });
+  ctxMenu(x, y, items, `<span style="color:#3ddc84">●</span> Android testi · ${a.count || 0}/${a.cap || 25}`);
+}
+let admIlk = null;
 function atKopyala(t, msg) { (navigator.clipboard?.writeText(t) || Promise.reject()).then(() => toast(msg), () => { const x = document.createElement('textarea'); x.value = t; document.body.appendChild(x); x.select(); document.execCommand('copy'); x.remove(); toast(msg); }); }
 function atPanel() { modal('<div class="atp"></div>', 'at-modal'); atCiz(); socket.emit('atDurum', r => { if (r?.ok) atGuncelle({ on: r.on, cap: r.cap, count: r.count, mine: r.mine }); }); }
 function admAndroid(B) {
@@ -10247,7 +10263,7 @@ function admAndroid(B) {
       <table><tr><th>Kişi</th><th>Adres</th><th>Gün</th><th></th></tr>${r.list.map(x => `<tr><td>${esc(dn(x.n))}</td><td>${esc(x.mail)}</td><td>${x.bitti ? '✅ 14/14' : x.added ? x.gun + '/14' : 'bekliyor'}</td><td><button class="lrow danger" style="margin:0;padding:6px 10px" data-atsil="${esc(x.n)}">Sil</button></td></tr>`).join('')}</table></div>`;
     const ayar = o => socket.emit('atAyar', o, x => { if (x?.error) return toast(x.error); toast('Kaydedildi'); admAndroid(B); });
     $('#ata-pl').onclick = () => atKopyala(AT_LINK, 'Bağlantı kopyalandı');
-    $('#ata-dy').onclick = () => atKopyala(`📱 **Kanka Chat Android uygulaması Play Store'a çıkıyor!** Çıkabilmesi için 14 günlük teste ihtiyacımız var 🙏\n\nKatılmak için aşağıdaki karttan Gmail adresini bırak, ekip seni listeye ekleyince Kanka Bot test bağlantını DM'den gönderecek. 14 günü tamamlayan herkese kalıcı **Android Öncüsü** rozeti 🤖\n\n${AT_LINK}`, 'Duyuru metni kopyalandı');
+    $('#ata-dy').onclick = () => atKopyala(AT_DUYURU(), 'Duyuru metni kopyalandı');
     $('#ata-on').onchange = e => ayar({ on: e.target.checked });
     $('#ata-cap').onchange = e => ayar({ cap: +e.target.value });
     $('#ata-kay').onclick = () => ayar({ link: $('#ata-link').value });
@@ -10329,6 +10345,7 @@ function renderSide() {
   sl.querySelectorAll('[data-newch]').forEach(b => b.onclick = () => showCreateChannel(s));
   sl.oncontextmenu = e => {
     if (dndOn) return e.preventDefault();
+    if (e.target.closest('#at-bar')) { e.preventDefault(); return atMenu(e.clientX, e.clientY); }
     const r = e.target.closest('.room[data-id]'), h = e.target.closest('.cat-label[data-id]');
     if (!manage) { if (r) { e.preventDefault(); chMenu(s, s.channels.find(c => c.id === r.dataset.id), e.clientX, e.clientY, true); } return; }
     e.preventDefault();
