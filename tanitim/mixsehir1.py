@@ -1,107 +1,94 @@
 #!/usr/bin/env python3
-# "Kanka Şehri" Bölüm 1 müziği (31 sn, döngü değil). Fonksiyonlar mixdunya400.py'den.
-# Gri ada: yağmur + yalnız pad; köprü: hafif ritim; sayaç: yükseliş; tam sayı: tam ritim; sonda sakin kapanış.
+# "Kanka Şehri" Bölüm 1 müziği: 8-bit (kare/üçgen dalga + gürültü davul), piksel sanata uygun. Hepsi burada sentezlenir.
+# Gri ada: yağmur + yavaş La minör arpej · köprü: bas girer · yalnız: seyrek notalar · sayaç: hızlanan arpej + "+1" jetonları
+# · tam sayı: Do majör tam şarkı · son: yükselen kapanış arpeji.  Kullanım: python3 mixsehir1.py out/sehir1-marks.json out/sehir1.wav
 import numpy as np, json, wave, sys
-from scipy.signal import lfilter
 SR = 44100
-M = json.load(open(sys.argv[1])); T = M['TOT']; N = int(round(T * SR)); K = M['M']
-L = np.zeros(N); R = np.zeros(N); rng = np.random.default_rng(11)
-def add(sig, at, g=1.0, pan=0.0):
-    i = int(round(at * SR)); s = sig * g
-    if i >= N: return
-    s = s[:N - i]; L[i:i + len(s)] += s * np.sqrt(.5 * (1 - pan)); R[i:i + len(s)] += s * np.sqrt(.5 * (1 + pan))
-def env(n, a=.005, d=.2): x = np.arange(n) / SR; return np.minimum(1, x / a) * np.exp(-x / d)
-def lp(x, c): return lfilter([c], [1, c - 1], x)
-B = .5
-def kick():
-    n = int(.34 * SR); x = np.arange(n) / SR; f = 45 + 130 * np.exp(-x * 26)
-    return np.tanh(2.4 * np.sin(2 * np.pi * np.cumsum(f) / SR) * env(n, .001, .17))
-def clap():
-    n = int(.25 * SR); w = rng.standard_normal(n); e = np.zeros(n)
-    for o in (0, .01, .021): k = int(o * SR); e[k:] += env(n - k, .0005, .012)
-    e += env(n, .002, .1) * .5; return (w - lp(w, .25)) * e
-def hat(op=False):
-    n = int((.2 if op else .05) * SR); w = rng.standard_normal(n); return (w - lp(w, .6)) * env(n, .0005, .07 if op else .012)
-def saw(f, n, d=0.): x = np.arange(n) / SR; return 2 * ((f * (1 + d) * x) % 1) - 1
-def pad(fs, n):
-    s = sum(saw(f, n, d) for f in fs for d in (-.006, 0, .006)) / (len(fs) * 3); s = lp(s, .05)
-    x = np.arange(n) / SR; return s * np.minimum(1, x / .05) * np.minimum(1, (n / SR - x) / .05)
-def impact(g=1.):
-    n = int(1.4 * SR); x = np.arange(n) / SR; w = rng.standard_normal(n)
-    return (np.sin(2 * np.pi * np.cumsum(38 + 170 * np.exp(-x * 16)) / SR) * np.exp(-x * 3.5) * 1.2 + lp(w, .3) * np.exp(-x * 8) * .8) * g
-def pluck(f, ln=.35):
-    n = int(ln * SR); x = np.arange(n) / SR
-    s = (np.sin(2 * np.pi * f * x) + .5 * np.sin(2 * np.pi * 2 * f * x) + .25 * np.sign(np.sin(2 * np.pi * f * x)))
-    return s * env(n, .002, .09)
-def bell(f, ln=1.2):
-    n = int(ln * SR); x = np.arange(n) / SR
-    return sum(np.sin(2 * np.pi * f * m * x) * a * np.exp(-x * (2 + m)) for m, a in ((1, 1), (2.76, .5), (5.4, .25), (8.9, .12)))
-def riser(ln):
-    n = int(ln * SR); w = rng.standard_normal(n); x = np.arange(n) / SR
-    y = lfilter([.08], [1, -.92], w) * 0  # yer tutucu
-    cs = .01 + .6 * (x / ln) ** 2; a = 0.; y = np.zeros(n)
-    for i in range(n): a += cs[i] * (w[i] - a); y[i] = a
-    tone = np.sin(2 * np.pi * np.cumsum(180 + 1500 * (x / ln) ** 2) / SR) * .25
-    return (y * 1.4 + tone) * (x / ln) ** 2
-
-def whoosh(ln=.35):
-    n = int(ln * SR); w = rng.standard_normal(n); x = np.arange(n) / SR
-    return lp(w, .15) * np.sin(np.pi * x / ln) ** 2 * 1.5
-CH = [[220, 261.6, 329.6], [174.6, 220, 261.6], [261.6, 329.6, 392], [196, 246.9, 293.7]]
-BASS = [55, 43.65, 65.41, 49]
-def music(a, b):
-    bar = int(a // 2)
-    while bar * 2 < b - .01:
-        at = max(a, bar * 2); e = min(b, bar * 2 + 2); c = bar % 4; n = int((e - at) * SR)
-        if n > 100:
-            add(pad(CH[c], n), at, .22, -.2); add(pad([f * 2 for f in CH[c]], n), at, .08, .25)
-            q = at
-            while q < e - .01:
-                m = int(.25 * SR); x = np.arange(m) / SR
-                add(lp(saw(BASS[c] * 2, m), .1) * np.minimum(1, x / .01) * np.exp(-x / .15), q, .5); q += .25
-        bar += 1
-def drums(a, b, half=False, build=False):
-    k = 0
-    while a + k * B < b - .01:
-        at = a + k * B
-        if not half or k % 2 == 0: add(kick(), at, .9)
-        if build: add(kick(), at + B / 2, .6)
-        if (k % 2 == 1) and not half: add(clap(), at, .5)
-        if half and k % 4 == 2: add(clap(), at, .55)
-        add(hat(), at + B / 2, .2, .35); add(hat(), at + B * .75, .09, -.4)
-        k += 1
-
-
-def pop():
-    n = int(.12 * SR); x = np.arange(n) / SR; return np.sin(2 * np.pi * np.cumsum(500 + 900 * np.exp(-x * 40)) / SR) * env(n, .001, .04)
-
-tm = {m['k']: m['t'] for m in K}
-ts = [m['t'] for m in K]
+M = json.load(open(sys.argv[1])); T = M['TOT']; N = int(round(T * SR))
+ts = [m['t'] for m in M['M']]
 V = dict(bak=ts[1], yuru=ts[2], bayrak=ts[3], yalniz=ts[4], sayac=ts[5], gercek=ts[6], akin=ts[7], tam=ts[8], hedef=ts[9], sen=ts[10], url=ts[11])
-# yağmur (gri ada)
-n = int(V['yuru'] * SR); w = rng.standard_normal(n); rain = lp(w, .35) - lp(w, .05); x_ = np.arange(n) / SR
-add(rain * np.minimum(1, (V['yuru'] - x_) / 1.2) * .35, 0)
-# müzik: başta sadece pad, yürüyüşte hafif ritim, yalnızlıkta sadece pad, sayaçta yükseliş, tam sayıda tam ritim
-music(0, T)
-drums(V['yuru'], V['yalniz'], half=True)
-drums(V['sayac'], V['akin'], half=True)
-drums(V['akin'], V['tam'], build=True)
-drums(V['tam'], V['url'])
-drums(V['url'], T, half=True)
-add(riser(V['tam'] - V['akin']), V['akin'], .5)
-for k in ('bayrak', 'tam', 'url'): add(impact(), V[k], .8)
-for k in ('bak', 'hedef'): add(whoosh(), V[k] - .15, .5)
-for k in ('gercek', 'sen'): add(pop(), V[k], .6)
-add(impact(.6), V['sayac'], .6)
-# akın sırasında +1 pıtırtıları (yükselen perde)
-q = V['akin']; i = 0
-while q < V['tam']:
-    u = (q - V['akin']) / (V['tam'] - V['akin']); add(pluck(440 * 2 ** (u * 1.5)), q, .18, (i % 3 - 1) * .4); q += .22 - .14 * u; i += 1
-# yalnızlık anında rüzgâr
-n = int(2.2 * SR); w = rng.standard_normal(n); x_ = np.arange(n) / SR; add(lp(w, .03) * np.sin(np.pi * x_ / 2.2) * 2.5, V['yalniz'], .4)
-# kapanış sönümü
-fade = np.ones(N); fl = int(1.2 * SR); fade[-fl:] = np.linspace(1, 0, fl); L *= fade; R *= fade
-m = max(np.abs(L).max(), np.abs(R).max()); L /= m / .89; R /= m / .89
+L = np.zeros(N); R = np.zeros(N); rng = np.random.default_rng(7)
+def add(sig, at, g=1.0, pan=0.0):
+    i = int(round(at * SR))
+    if i >= N or i < 0: return
+    s = sig[:N - i] * g; L[i:i + len(s)] += s * (1 - max(pan, 0)); R[i:i + len(s)] += s * (1 + min(pan, 0))
+f = lambda m: 440 * 2 ** ((m - 69) / 12)
+def env(n, a=.004, d=None, rel=.02):
+    t = np.arange(n) / SR; e = np.minimum(1, t / a)
+    if d: e = e * np.exp(-t / d)
+    r = int(rel * SR); e[-r:] *= np.linspace(1, 0, r); return e
+def sq(m, dur, duty=.5, d=None):
+    n = int(dur * SR); t = np.arange(n) / SR; ph = (t * f(m)) % 1; return np.where(ph < duty, 1., -1.) * env(n, d=d)
+def tri(m, dur, d=None):
+    n = int(dur * SR); t = np.arange(n) / SR; ph = (t * f(m)) % 1; return (4 * np.abs(ph - .5) - 1) * env(n, d=d)
+def noise(dur, d=.05, step=1):
+    n = int(dur * SR); w = np.repeat(rng.choice([-1., 1.], n // step + 1), step)[:n]; return w * env(n, a=.001, d=d)
+def kick():
+    n = int(.12 * SR); t = np.arange(n) / SR; fr = 160 * np.exp(-t * 30) + 45; ph = np.cumsum(fr) / SR; return np.where(ph % 1 < .5, 1., -1.) * env(n, a=.001, d=.05)
+snare = lambda: noise(.14, .05, 2) * .8
+hat = lambda: noise(.04, .012, 1) * .5
+def coin():
+    return np.concatenate([sq(83, .06, .25), sq(88, .22, .25, d=.08)])
+def sweep(dur, up=True):
+    n = int(dur * SR); t = np.arange(n) / SR; fr = (200 + 1800 * (t / dur)) if up else (1600 - 1400 * (t / dur)); ph = np.cumsum(fr) / SR
+    return np.where(ph % 1 < .5, 1., -1.) * env(n, a=.002) * (t / dur if up else 1 - t / dur) * .5
+BEAT = .5; E = BEAT / 2; S = BEAT / 4
+# --- yağmur (0 → yürüyüş)
+n = int(V['yuru'] * SR); w = rng.standard_normal(n); y = np.zeros(n); a = .18
+for i in range(1, n): y[i] = y[i - 1] + a * (w[i] - y[i - 1])
+add((w * .3 - y) * np.minimum(1, np.linspace(V['yuru'], 0, n) / 1.2) * .22, 0)
+# --- A: La minör arpej (Am F C E), üçgen, yavaş
+CH_A = [[57, 60, 64], [53, 57, 60], [48, 55, 60], [52, 56, 59]]
+t = 0.0; k = 0
+while t < V['yalniz']:
+    ch = CH_A[(k // 8) % 4]; add(tri(ch[k % 3] + 12, E * .95, d=.3), t, .32); t += E; k += 1
+# köprüde bas + hafif hat
+t = V['yuru']; k = 0
+while t < V['yalniz']:
+    ch = CH_A[(int((t) / (E * 8))) % 4]; add(sq(ch[0] - 12, E * .8, .25, d=.15), t, .16); add(hat(), t + E / 2, .25); t += E; k += 1
+# --- B: yalnız (seyrek)
+for i, m in enumerate([69, 67, 64, 62, 64]): add(tri(m, .45, d=.35), V['yalniz'] + .1 + i * .45, .3)
+# --- sayaç geldi
+add(sweep(.35, False), V['sayac'], .35); add(kick(), V['sayac'], .9); add(noise(.5, .2, 3), V['sayac'], .35)
+t = V['sayac'] + .5
+while t < V['akin']:
+    add(tri([45, 45, 52, 45][int((t - V['sayac']) / BEAT) % 4] + 12, E * .8, d=.2), t, .28); add(kick() if int((t - V['sayac']) / E) % 2 == 0 else hat(), t, .6); t += E
+add(coin(), V['gercek'], .35)
+# --- C: akın: hızlanan, yükselen arpej + jetonlar + yükselen süpürme
+dur = V['tam'] - V['akin']; t = V['akin']; k = 0
+CH_C = [[57, 60, 64], [53, 57, 60], [55, 59, 62], [52, 56, 59]]
+while t < V['tam']:
+    u = (t - V['akin']) / dur; ch = CH_C[int(u * 4) % 4]; add(sq(ch[k % 3] + 12 + int(u * 7), S * .9, .25, d=.08), t, .2, .3 * ((k % 2) * 2 - 1))
+    if k % 4 == 0: add(kick(), t, .7)
+    if k % 2 == 0: add(sq(ch[0] - 12, S * 1.6, .5, d=.1), t, .15)
+    t += S * (1.0 - .35 * u); k += 1
+q = V['akin'] + .2; i = 0
+while q < V['tam'] - .1:
+    u = (q - V['akin']) / dur; add(coin(), q, .14, (i % 3 - 1) * .4); q += .55 - .38 * u; i += 1
+add(sweep(dur), V['akin'], .2); add(noise(dur, None, 1) * np.linspace(0, .25, int(dur * SR) + 1)[:int(dur * SR)], V['akin'], .5)
+# --- D: Do majör şarkı (C G Am F), kare melodi + bas + davul
+MEL = [[76, 79, 84, 79, 76, 79, 81, 79], [74, 79, 83, 79, 74, 71, 74, 79], [72, 76, 81, 76, 84, 83, 81, 76], [77, 81, 84, 81, 79, 77, 76, 74]]
+BAS = [48, 43, 45, 41]
+t0 = V['tam']; t = t0; k = 0
+while t < V['url']:
+    bar = (k // 8) % 4; add(sq(MEL[bar][k % 8], E * .9, .5 if bar % 2 == 0 else .25, d=.25), t, .2)
+    add(sq(BAS[bar] - (12 if k % 2 else 0), E * .85, .5, d=.2), t, .2)
+    if k % 2 == 0: add(tri(MEL[bar][k % 8] - 12, BEAT * .9, d=.4), t, .2)
+    add([kick, hat, snare, hat][k % 4](), t, [.8, .35, .55, .35][k % 4])
+    t += E; k += 1
+add(sweep(.3, False), V['hedef'] - .1, .25); add(coin(), V['sen'], .35)
+# vuruşlar: bayrak ve tam sayı
+for at in (V['bayrak'], V['tam']): add(kick(), at, 1); add(noise(.6, .18, 4), at, .45); add(sq(60, .5, .5, d=.2) + sq(67, .5, .5, d=.2), at, .18)
+add(sweep(.3), V['bak'] - .1, .2)
+# yürüyüş adımları
+q = V['yuru']
+while q < V['bayrak'] - .3: add(noise(.03, .008, 6), q, .3); q += .22
+# --- E: kapanış arpeji + akor
+for i, m in enumerate([60, 64, 67, 72, 76, 79, 84]): add(sq(m, .5, .25, d=.3), V['url'] + i * .07, .2)
+add(tri(48, 3.2, d=1.5) + tri(60, 3.2, d=1.5) * .6, V['url'], .4); add(kick(), V['url'], 1); add(noise(1, .3, 4), V['url'], .3)
+# sonlandırma
+fade = np.ones(N); fl = int(1.0 * SR); fade[-fl:] = np.linspace(1, 0, fl); L *= fade; R *= fade
+m = max(np.abs(L).max(), np.abs(R).max()); L /= m / .9; R /= m / .9
 out = (np.stack([L, R], 1) * 32767).astype(np.int16)
-with wave.open(sys.argv[2], 'wb') as f: f.setnchannels(2); f.setsampwidth(2); f.setframerate(SR); f.writeframes(out.tobytes())
+with wave.open(sys.argv[2], 'wb') as fo: fo.setnchannels(2); fo.setsampwidth(2); fo.setframerate(SR); fo.writeframes(out.tobytes())
 print('yazıldı', sys.argv[2], T, 'sn')
