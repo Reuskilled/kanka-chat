@@ -321,6 +321,7 @@ async function changeServer() {
 
 // ---------------- Oyun ve Spotify algılama ----------------
 const RICH = require('./rich');
+app.whenReady().then(() => { try { RICH.setLog(path.join(app.getPath('userData'), 'mac-gunlugu.txt')); } catch {} });
 // PowerShell betikleri: Türkçe karakterler bozulmasın diye UTF-8, komut satırına UTF-16 base64 olarak verilir
 const enc = src => Buffer.from(src, 'utf16le').toString('base64');
 const PS_MEDIA = enc(`[Console]::OutputEncoding=[Text.Encoding]::UTF8
@@ -477,6 +478,13 @@ async function detect() {
     } else if (game === 'Valorant') rich = await RICH.valorantRich();
     else if (game === 'Counter-Strike 2') rich = RICH.cs2Rich();
   } catch { rich = null; }
+  // Maç bitti ama oyun artık "oynuyor" sayılmıyor (oyun kapandı, istemci penceresi görünmüyor/küçültüldü): maç sonucunu yine de al
+  try {
+    const bk = RICH.pending();
+    if (bk.lol && game !== 'League of Legends' && names.has('leagueclientux.exe')) await RICH.lolRich(async () => (await psq('LOL')) ?? ps(PS_LOL));
+    if (bk.val && game !== 'Valorant') await RICH.valorantRich();
+    RICH.tick();
+  } catch {}
   // Pencere başlıkları ve Windows medya oturumu (Spotify şarkısı, süresi, Minecraft sürümü)
   let titles = [], media = [];
   if (names.has('spotify.exe') || (!game && names.has('javaw.exe')) || game === 'Minecraft') {

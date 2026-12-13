@@ -18,7 +18,15 @@ function local(port, p, auth, timeout = 1500) {
 }
 // Biten maçlar burada birikir; main.js sunucuya gönderince siler (maç sonu kartı)
 const matches = [], sentKeys = new Set();
+// Maç algılama günlüğü (%APPDATA%\Kanka Chat\mac-gunlugu.txt): kart çıkmadığında nedenini görmek için. En çok ~200 KB.
+let logFile = null;
+function mlog(...a) {
+  if (!logFile) return;
+  try { if (Math.random() < .05 && fs.existsSync(logFile) && fs.statSync(logFile).size > 200e3) { const s = fs.readFileSync(logFile, 'utf8'); fs.writeFileSync(logFile, s.slice(-100e3)); }
+    fs.appendFileSync(logFile, `${new Date().toISOString()} ${a.map(x => typeof x === 'string' ? x : JSON.stringify(x)).join(' ')}\n`); } catch {}
+}
 function pushMatch(m) {
+  if (m?.key) mlog('kart', m.key, m.game, m.result, m.mode || '', (m.kda || []).join('/'));
   if (!m?.key || sentKeys.has(m.key)) return;
   sentKeys.add(m.key); if (sentKeys.size > 50) sentKeys.delete(sentKeys.values().next().value);
   matches.push({ ...m, at: Date.now() }); if (matches.length > 5) matches.shift();
@@ -82,6 +90,8 @@ async function lolRich(getCmdline) {
         out.kda = [s.kills ?? 0, s.deaths ?? 0, s.assists ?? 0]; out.level = p.level || null;
       }
       if (live.gameData?.gameTime != null) lolStart = Date.now() - Math.round(live.gameData.gameTime * 1000);
+      const ge = live.events?.Events?.find?.(e => e?.EventName === 'GameEnd'); // zafer/yenilgi ekranı: sonuç burada da yazar
+      if (ge) out.liveWin = ge.Result === 'Win' ? true : ge.Result === 'Lose' ? false : null;
     } else {
       const sel = sess?.gameData?.playerChampionSelections, myPuuid = (await q('/lol-summoner/v1/current-summoner'))?.puuid;
       const mine = sel?.find(x => x.puuid === myPuuid) || null;
@@ -94,32 +104,15 @@ async function lolRich(getCmdline) {
   // ---- Maç sonu kartı ----
   if (['InProgress', 'Reconnect'].includes(phase) && sess?.gameData?.gameId) {
     const g = (lolGame?.id === sess.gameData.gameId ? lolGame : null) || { id: sess.gameData.gameId, rankQ: queue.type, rankBefore: thisQ || null, start: Date.now() };
-    Object.assign(g, { mode: out.mode, ranked: out.ranked, champ: out.champ || g.champ, img: out.img || g.img, kda: out.kda || g.kda, level: out.level || g.level });
+    Object.assign(g, { mode: out.mode, ranked: out.ranked, champ: out.champ || g.champ, img: out.img || g.img, kda: out.kda || g.kda, level: out.level || g.level, seen: Date.now(), gameStart: lolStart || g.gameStart });
+    if (typeof out.liveWin === 'boolean') g.liveWin = out.liveWin;
+    if (lolGame?.id !== g.id) mlog('lol maç başladı', g.id, g.mode || '');
     lolGame = g;
   }
-  if (['WaitingForStats', 'PreEndOfGame', 'EndOfGame'].includes(phase) && lolGame && !lolPend) {
-    const eog = await q('/lol-end-of-game/v1/eog-stats-block');
-    if (eog?.localPlayer || phase === 'EndOfGame' || Date.now() - (lolGame.endSeen ||= Date.now()) > 90e3) {
-      const lp = eog?.localPlayer || {}, st = lp.stats || {};
-      const myTeam = lp.teamId ?? eog?.teams?.find(t => t.players?.some(x => x.puuid && x.puuid === lp.puuid))?.teamId;
-      let win = null;
-      if (Array.isArray(eog?.teams) && myTeam != null) { const t = eog.teams.find(t => t.teamId === myTeam); if (t && typeof t.isWinningTeam === 'boolean') win = t.isWinningTeam; }
-      if (win == null && st.WIN != null) win = !!+st.WIN;
-      if (win == null && st.LOSE != null) win = !+st.LOSE;
-      const ch = lp.championId && champs?.[lp.championId];
-      const len = +eog?.gameLength || Math.round((Date.now() - (lolGame.start || Date.now())) / 1000);
-      const kda = st.CHAMPIONS_KILLED != null ? [+st.CHAMPIONS_KILLED || 0, +st.NUM_DEATHS || 0, +st.ASSISTS || 0] : lolGame.kda;
-      const cs = st.MINIONS_KILLED != null ? (+st.MINIONS_KILLED || 0) + (+st.NEUTRAL_MINIONS_KILLED || 0) : null;
-      const remake = len < 300 || eog?.gameEndedInEarlySurrender && len < 420;
-      if (win != null && !remake) {
-        lolPend = { at: Date.now(), m: { key: 'lol:' + lolGame.id, game: 'League of Legends', result: win ? 'win' : 'loss', mode: lolGame.mode, ranked: lolGame.ranked,
-          champ: ch?.name || lolGame.champ, img: ch ? await champImg(ch.alias) : lolGame.img, kda, dur: len,
-          extra: [cs != null ? `${cs} CS` : null, st.LEVEL || lolGame.level ? `Sv ${st.LEVEL || lolGame.level}` : null, st.GOLD_EARNED ? `${(st.GOLD_EARNED / 1000).toFixed(1)}k altın` : null].filter(Boolean) },
-          rankQ: lolGame.rankQ, before: lolGame.rankBefore };
-      }
-      lolGame = null;
-    }
-  }
+  delete out.liveWin;
+  // Maç bitti: oyun dışındaki her aşamada (Riot aşama akışını değiştirse de: eskiden sadece WaitingForStats/PreEndOfGame/EndOfGame'de bakılıyordu).
+  // Sonuç sırasıyla: maç sonu istatistikleri (EOG) → maç içi "GameEnd" olayı → istemcinin maç geçmişi. 4 dakikada bulunamazsa vazgeçilir.
+  if (lolGame && !lolPend && !['InProgress', 'Reconnect'].includes(phase)) await lolFinish(q, phase, ranked);
   if (lolPend) { // dereceli ise LP güncellenene kadar (en çok 75 sn) bekle
     const p = lolPend, now = p.before && p.m.ranked ? ranked?.queueMap?.[p.rankQ] : null;
     if (!p.m.ranked || !p.before || (now && qKey(now) !== qKey(p.before)) || Date.now() - p.at > 75e3) {
@@ -128,6 +121,48 @@ async function lolRich(getCmdline) {
     }
   }
   return out;
+}
+// İstemcinin maç geçmişinden bu maçın sonucu (EOG ekranı gelmediyse ya da Riot uç noktayı değiştirdiyse yedek)
+async function lolHist(q, gameId) {
+  const r = await q('/lol-match-history/v1/products/lol/current-summoner/matches?begIndex=0&endIndex=5');
+  const gm = r?.games?.games?.find?.(x => String(x.gameId) === String(gameId)); if (!gm) return null;
+  let p = gm.participants?.length === 1 ? gm.participants[0] : null;
+  if (!p) { const me = await q('/lol-summoner/v1/current-summoner'); const pid = gm.participantIdentities?.find(x => x.player?.puuid && x.player.puuid === me?.puuid)?.participantId; p = gm.participants?.find(x => x.participantId === pid); }
+  const s = p?.stats; if (!s || typeof s.win !== 'boolean') return null;
+  let len = +gm.gameDuration || null; if (len > 20000) len = Math.round(len / 1000); // bazı sürümlerde milisaniye
+  return { win: s.win, champId: p.championId, kda: [+s.kills || 0, +s.deaths || 0, +s.assists || 0], cs: (+s.totalMinionsKilled || 0) + (+s.neutralMinionsKilled || 0),
+    level: +s.champLevel || null, gold: +s.goldEarned || null, len, early: !!(s.gameEndedInEarlySurrender || s.teamEarlySurrendered) };
+}
+async function lolFinish(q, phase, ranked) {
+  const g = lolGame; g.endSeen ||= Date.now();
+  const waited = Date.now() - g.endSeen;
+  const eog0 = await q('/lol-end-of-game/v1/eog-stats-block'), eog = eog0 && (eog0.gameId == null || String(eog0.gameId) === String(g.id)) ? eog0 : null;
+  const lp = eog?.localPlayer || {}, st = lp.stats || {};
+  const myTeam = lp.teamId ?? eog?.teams?.find(t => t.players?.some(x => x.puuid && x.puuid === lp.puuid))?.teamId;
+  let win = null, src = 'eog';
+  if (Array.isArray(eog?.teams) && myTeam != null) { const t = eog.teams.find(t => t.teamId === myTeam); if (t && typeof t.isWinningTeam === 'boolean') win = t.isWinningTeam; }
+  if (win == null && st.WIN != null) win = !!+st.WIN;
+  if (win == null && st.LOSE != null) win = !+st.LOSE;
+  if (win == null && typeof g.liveWin === 'boolean') { win = g.liveWin; src = 'oyun'; }
+  let h = null;
+  if ((win == null || !eog?.localPlayer) && Date.now() - (g.histAt || 0) > 12e3) { g.histAt = Date.now(); h = await lolHist(q, g.id); if (win == null && h) { win = h.win; src = 'geçmiş'; } }
+  // EOG ekranı bazen biraz geç gelir: sonuç ilk turda başka kaynaktan bulunduysa da ayrıntı için en çok 20 sn bekle
+  if (win != null && !eog?.localPlayer && !h && waited < 20e3) return;
+  if (win == null && waited < 240e3) { if (!g.logged) { g.logged = 1; mlog('lol sonuç bekleniyor', g.id, 'aşama', phase, 'eog', eog0 ? Object.keys(eog0).slice(0, 8).join(',') : 'yok'); } return; }
+  lolGame = null;
+  if (win == null) { mlog('lol sonuç bulunamadı', g.id, 'aşama', phase); return; }
+  const chId = lp.championId || h?.champId, ch = chId && champs?.[chId];
+  const len = +eog?.gameLength || h?.len || Math.round(((g.endSeen || Date.now()) - (g.gameStart || g.start || Date.now())) / 1000); // maç içi saatten (oyun süresi)
+  const kda = st.CHAMPIONS_KILLED != null ? [+st.CHAMPIONS_KILLED || 0, +st.NUM_DEATHS || 0, +st.ASSISTS || 0] : h?.kda || g.kda;
+  const cs = st.MINIONS_KILLED != null ? (+st.MINIONS_KILLED || 0) + (+st.NEUTRAL_MINIONS_KILLED || 0) : h ? h.cs : null;
+  const lvl = +st.LEVEL || h?.level || g.level, gold = +st.GOLD_EARNED || h?.gold;
+  const remake = len < 300 || (eog?.gameEndedInEarlySurrender || h?.early) && len < 420;
+  mlog('lol sonuç', g.id, win ? 'galibiyet' : 'mağlubiyet', 'kaynak', src, remake ? 'remake' : '');
+  if (remake) return;
+  lolPend = { at: Date.now(), m: { key: 'lol:' + g.id, game: 'League of Legends', result: win ? 'win' : 'loss', mode: g.mode, ranked: g.ranked,
+    champ: ch?.name || g.champ, img: ch ? await champImg(ch.alias) : g.img, kda, dur: len,
+    extra: [cs != null ? `${cs} CS` : null, lvl ? `Sv ${lvl}` : null, gold ? `${(gold / 1000).toFixed(1)}k altın` : null].filter(Boolean) },
+    rankQ: g.rankQ, before: g.rankBefore };
 }
 
 // ---------------- Valorant ----------------
@@ -145,13 +180,15 @@ async function valDetails(port, auth, since) {
     if (!tok?.accessToken) return null;
     const args = Object.values(sess || {}).flatMap(x => x?.launchConfiguration?.arguments || []).join(' ');
     const region = args.match(/-ares-deployment=(\w+)/)?.[1] || 'eu', shard = { latam: 'na', br: 'na', na: 'na', eu: 'eu', ap: 'ap', kr: 'kr' }[region] || 'eu';
-    if (!valVer || Date.now() - valVerAt > 6 * 3600e3) { const v = await getJSON('https://valorant-api.com/v1/version'); if (v?.data?.riotClientVersion) { valVer = v.data.riotClientVersion; valVerAt = Date.now(); } }
-    const H = { Authorization: 'Bearer ' + tok.accessToken, 'X-Riot-Entitlements-JWT': tok.token, 'X-Riot-ClientVersion': valVer || '',
+    // İstemci sürümü: önce bilgisayardaki Valorant'ın kendisinden (yamadan hemen sonra valorant-api.com geride kalabiliyor, Riot eski sürümü reddedebilir)
+    const yerelVer = Object.values(sess || {}).find(x => x?.productId === 'valorant' && /^release-/.test(x?.version || ''))?.version;
+    if (!yerelVer && (!valVer || Date.now() - valVerAt > 3 * 3600e3)) { const v = await getJSON('https://valorant-api.com/v1/version'); if (v?.data?.riotClientVersion) { valVer = v.data.riotClientVersion; valVerAt = Date.now(); } }
+    const H = { Authorization: 'Bearer ' + tok.accessToken, 'X-Riot-Entitlements-JWT': tok.token, 'X-Riot-ClientVersion': yerelVer || valVer || '',
       'X-Riot-ClientPlatform': 'ew0KCSJwbGF0Zm9ybVR5cGUiOiAiUEMiLA0KCSJwbGF0Zm9ybU9TIjogIldpbmRvd3MiLA0KCSJwbGF0Zm9ybU9TVmVyc2lvbiI6ICIxMC4wLjE5MDQyLjEuMjU2LjY0Yml0IiwNCgkicGxhdGZvcm1DaGlwc2V0IjogIlVua25vd24iDQp9' };
     const pd = async u => { try { const r = await fetch(`https://pd.${shard}.a.pvp.net${u}`, { headers: H, signal: AbortSignal.timeout(8000) }); return r.ok ? r.json() : null; } catch { return null; } };
     const puuid = tok.subject;
     const hist = await pd(`/match-history/v1/history/${puuid}?startIndex=0&endIndex=1`);
-    const last = hist?.History?.[0]; if (!last || last.GameStartTime < since - 10 * 60e3) return null;
+    const last = hist?.History?.[0]; if (!last || last.GameStartTime < since - 10 * 60e3) { mlog('val geçmiş', hist ? 'maç henüz yok' : 'okunamadı', yerelVer ? 'yerel sürüm' : 'api sürümü'); return null; }
     const md = await pd(`/match-details/v1/matches/${last.MatchID}`); if (!md?.players) return null;
     const me = md.players.find(p => p.subject === puuid); if (!me) return null;
     const team = md.teams?.find(t => t.teamId === me.teamId), other = md.teams?.find(t => t.teamId !== me.teamId);
@@ -179,7 +216,7 @@ async function valorantRich() {
   const port = +parts[2], auth = 'riot:' + parts[3]; if (!port) return null;
   const [me, pres] = await Promise.all([local(port, '/chat/v1/session', auth), local(port, '/chat/v4/presences', auth)]);
   const mine = pres?.presences?.find(p => p.puuid === me?.puuid && p.product === 'valorant');
-  if (!mine?.private) return null;
+  if (!mine?.private) { if (valGame) await valFinish(port, auth); return null; } // maçtan sonra oyun kapatıldı: bekleyen maçı yine de bitir
   let d; try { d = JSON.parse(Buffer.from(mine.private, 'base64').toString('utf8')); } catch { return null; }
   // Riot 2024'te biçimi değiştirdi: eski düz alanlar ya da yeni iç içe nesneler
   const match = d.matchPresenceData || d, party = d.partyPresenceData || d, player = d.playerPresenceData || d;
@@ -199,20 +236,31 @@ async function valorantRich() {
   if (hit && loop !== 'MENUS') out.img = hit.listViewIcon || hit.displayIcon || null;
   // ---- Maç sonu kartı ----
   if (loop === 'INGAME' && !isCustom && !['deathmatch', 'ggteam', 'hurm', ''].includes(qid)) {
+    if (!valGame) mlog('val maç başladı', mode || qid, mapName || '');
     valGame ||= { start: Date.now(), tier };
-    Object.assign(valGame, { mode, ranked: out.ranked, map: mapName, bg: hit?.splash || hit?.listViewIcon || null, ally, enemy });
-  } else if (valGame && loop !== 'INGAME') {
-    const g = valGame; valGame = null;
-    if (Date.now() - g.start > 4 * 60e3) {
-      const d = await valDetails(port, auth, g.start);
-      const sc = d?.score || (g.ally != null && g.enemy != null ? [g.ally, g.enemy] : null);
-      const res = d ? (d.draw ? 'draw' : d.win ? 'win' : 'loss') : sc && sc[0] !== sc[1] ? (sc[0] > sc[1] ? 'win' : 'loss') : null;
-      if (res) pushMatch({ key: 'val:' + (d?.id || `${g.map}:${sc}:${Math.round(g.start / 6e5)}`), game: 'Valorant', result: res, mode: g.mode, ranked: g.ranked, map: g.map,
-        champ: d?.agent || null, img: d?.img || null, bg: g.bg, score: sc, kda: d?.kda || null, dur: d?.dur || Math.round((Date.now() - g.start) / 1000),
-        extra: d?.acs ? [`${d.acs} ACS`] : [], rank: d?.rank || null });
-    }
-  }
+    Object.assign(valGame, { mode, ranked: out.ranked, map: mapName, bg: hit?.splash || hit?.listViewIcon || null, ally: ally ?? valGame.ally, enemy: enemy ?? valGame.enemy, seen: Date.now() });
+    delete valGame.endSeen;
+  } else if (valGame && loop !== 'INGAME') await valFinish(port, auth);
   return out;
+}
+// Maç bitti: Riot'un maç geçmişinden ayrıntı (geçmiş maçtan sonra birkaç saniye-dakika geç güncellenebilir: 15 sn arayla dener).
+// Bulamazsa oyunun durum bilgisindeki skor (bulunursa 1 dk, bulunmazsa 3 dk bekledikten sonra).
+async function valFinish(port, auth) {
+  const g = valGame; g.endSeen ||= Date.now();
+  if (Date.now() - g.start < 4 * 60e3) { valGame = null; return; } // çok kısa (erken çıkış / yeniden bağlanma)
+  if (Date.now() - (g.tryAt || 0) < 15e3) return;
+  g.tryAt = Date.now();
+  const d = port ? await valDetails(port, auth, g.start) : null;
+  const sc = d?.score || (g.ally != null && g.enemy != null ? [g.ally, g.enemy] : null), yedek = !!(sc && sc[0] !== sc[1]);
+  if (!d && Date.now() - g.endSeen < (yedek ? 60e3 : 180e3)) return;
+  valGame = null; valPush(g, d, sc);
+}
+function valPush(g, d, sc) {
+  const res = d ? (d.draw ? 'draw' : d.win ? 'win' : 'loss') : sc && sc[0] !== sc[1] ? (sc[0] > sc[1] ? 'win' : 'loss') : null;
+  mlog('val sonuç', res || 'bulunamadı', 'kaynak', d ? 'geçmiş' : sc ? 'skor' : 'yok', sc ? sc.join('-') : '');
+  if (res) pushMatch({ key: 'val:' + (d?.id || `${g.map}:${sc}:${Math.round(g.start / 6e5)}`), game: 'Valorant', result: res, mode: g.mode, ranked: g.ranked, map: g.map,
+    champ: d?.agent || null, img: d?.img || null, bg: g.bg, score: sc, kda: d?.kda || null, dur: d?.dur || Math.round(((g.endSeen || g.seen || Date.now()) - g.start) / 1000),
+    extra: d?.acs ? [`${d.acs} ACS`] : [], rank: d?.rank || null });
 }
 let valMapList = null, valMapAt = 0, valTry = 0;
 async function valMaps() {
@@ -276,4 +324,12 @@ function cs2Rich() {
   return out;
 }
 
-module.exports = { takeMatches: () => matches.slice(), doneMatch: k => { const i = matches.findIndex(x => x.key === k); if (i >= 0) matches.splice(i, 1); }, lolRich, valorantRich, cs2Rich, startGSI, installGSI, resetLol: () => { lcu = null; } };
+// Oyun/istemci tamamen kapandıysa (algılama artık çağırmıyorsa) bekleyen maçları elde olanla bitir
+function tick() {
+  const now = Date.now();
+  if (valGame && now - (valGame.endSeen || valGame.seen || now) > 200e3) { const g = valGame; valGame = null; g.endSeen ||= g.seen; valPush(g, null, g.ally != null && g.enemy != null ? [g.ally, g.enemy] : null); }
+  if (lolGame && !lolPend && now - (lolGame.endSeen || lolGame.seen || now) > 300e3) { const g = lolGame; lolGame = null; mlog('lol istemci kapandı', g.id, typeof g.liveWin === 'boolean' ? 'oyun sonucu var' : 'sonuç yok');
+    if (typeof g.liveWin === 'boolean' && (g.seen || now) - (g.gameStart || g.start) > 300e3) pushMatch({ key: 'lol:' + g.id, game: 'League of Legends', result: g.liveWin ? 'win' : 'loss', mode: g.mode, ranked: g.ranked, champ: g.champ, img: g.img, kda: g.kda, dur: Math.round(((g.seen || now) - (g.gameStart || g.start)) / 1000), extra: g.level ? [`Sv ${g.level}`] : [] }); }
+  if (lolPend && now - lolPend.at > 120e3) { pushMatch(lolPend.m); lolPend = null; }
+}
+module.exports = { pending: () => ({ lol: !!(lolGame || lolPend), val: !!valGame }), tick, setLog: f => { logFile = f; }, log: mlog, takeMatches: () => matches.slice(), doneMatch: k => { const i = matches.findIndex(x => x.key === k); if (i >= 0) matches.splice(i, 1); }, lolRich, valorantRich, cs2Rich, startGSI, installGSI, resetLol: () => { lcu = null; } };
