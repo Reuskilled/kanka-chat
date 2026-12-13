@@ -3681,10 +3681,10 @@ const BADGES = {
   partner: ['🤝', 'Kanka Partner', 'Kanka\'nın iş birliği yaptığı bir sunucunun sahibi'],
   yildiz: ['⭐', 'Yıldız Sunucu', 'Yıldız kademesine ulaşmış bir sunucunun sahibi'],
   arena: ['🏆', 'Arena Şampiyonu', 'Kanka Arena genel sıralamasında ilk 10'],
-  mobil: ['📱', 'Cep Öncüsü', 'Telefon uygulamasını mağazaya çıkmadan önce deneyen ilk kankalardan'],
+  mobil: ['📱', 'Mobil Öncü', 'Mobil uygulamayı mağaza açılışından önce deneyen ilk kankalardan'],
   android: ['🤖', 'Android Öncüsü', 'Android uygulamasının Play Store testini 14 gün boyunca tamamladı'],
 };
-// Cep Öncüsü: telefon uygulamasına (Android/iPhone) mağaza açılışından önce giriş yapan herkes alır. Açılışta MOBIL_ONCU_KAPALI=1 ile kapatılır.
+// Mobil Öncü: telefon uygulamasına (Android/iPhone) mağaza açılışından önce giriş yapan herkes alır. Açılışta MOBIL_ONCU_KAPALI=1 ile kapatılır.
 const mobilOncuAcik = () => process.env.MOBIL_ONCU_KAPALI !== '1';
 // Elle verilen rozetler (Kanka ekibi verir): u.awards = { avci: { by, time } }
 const AWARDS = ['avci', 'android'];
@@ -7200,7 +7200,7 @@ io.on('connection', socket => {
     me = name;
     socket.join('user:' + name);
     { const u0 = db.users[name]; if (u0 && !u0.bot && !u0.mobilOncu && mobilOncuAcik() && socket.handshake.auth?.app === 'mobil' && /^KankaApp\/\S+ \((Android|iPhone)\)/.test(String(socket.handshake.headers['user-agent'] || ''))) {
-      u0.mobilOncu = Date.now(); save(); setTimeout(() => { io.to('user:' + name).emit('toast', `🎉 Yeni rozet 📱 Cep Öncüsü! Telefon uygulamasını ilk deneyenlerdensin`); pushUsers(); }, 3000); } }
+      u0.mobilOncu = Date.now(); save(); setTimeout(() => { io.to('user:' + name).emit('toast', `🎉 Yeni rozet 📱 Mobil Öncü! Mobil uygulamayı ilk deneyenlerdensin`); pushUsers(); }, 3000); } }
     online.set(socket.id, name); onSetCache.t = 0; socket.join('girisli'); if (isMobileUA(socket.handshake.headers['user-agent'])) mobileSockets.add(socket.id); if (/Electron\//.test(socket.handshake.headers['user-agent'] || '')) desktopSockets.add(socket.id);
     pushPresence();
     { const ua = String(socket.handshake.headers['user-agent'] || ''), pf = /Electron\//.test(ua) ? 'app' : /iPhone|iPad|iPod/.test(ua) ? 'ios' : /Android/.test(ua) ? 'android' : /Mobi/.test(ua) ? 'mob' : 'web';
