@@ -3218,7 +3218,7 @@ const HQ_FAQ = [
   { id: 'sunucu', q: /(sunucu|server)\w*\s*(nas[ıi]l\s*)?(kur|a[çc]|olu[şs]tur|yap)/,
     title: 'Sunucu kurmak 🏠', text: 'Soldaki çubukta + simgesine bas, adını yaz, hazır. Arkadaşlarını davet linkiyle çağırırsın, roller ve odalar sunucu ayarlarında. Herkese açık yapıp Keşfet\'te de çıkabilirsin.' },
   { id: 'discord', q: /(discord(dan|tan|la)?\s*(ne\s*)?fark|neden\s*discord\s*de[ğg]il|discord\s*var\s*(zaten|ya)|discord\s*(dururken|varken))/,
-    title: 'Discord\'dan farkı? ⚔️', text: 'Türkiye\'de erişim sorunu yok, Türkçe ve Türk kullanıcılar için yapılıyor. Ekran yayını, yüksek ses kalitesi gibi şeyler için ücretli abonelik gerekmez, hepsi ücretsiz. Bir de istekleriniz gerçekten ekleniyor: #yorumlarla-yapıyorum.' },
+    title: 'Farkınız ne? ⚔️', text: 'Türkiye\'de erişim sorunu yok, Türkçe ve Türk kullanıcılar için yapılıyor. Ekran yayını, yüksek ses kalitesi gibi şeyler için ücretli abonelik gerekmez, hepsi ücretsiz. Bir de istekleriniz gerçekten ekleniyor: #yorumlarla-yapıyorum.' },
   { id: 'ucret', q: /([üu]cretli|[üu]cretsiz|bedava|para\s*(l[ıi]|m[ıi]|ister)|nitro|premium)/,
     title: 'Ücretli mi? 💸', text: 'Hayır, tamamen ücretsiz. Yayın kalitesi, ses kalitesi, yükleme gibi şeyler için ücretli paket yok.' },
   { id: 'ses', q: /(ses(im)?\s*(gelmiyor|gitmiyor|yok|duyulmuyor)|mikrofon(um)?\s*(çal[ıi][şs]m[ıi]yor|gitmiyor|yok|alm[ıi]yor)|beni\s*duym|duyam[ıi]yor)/, noQ: true,
@@ -5318,7 +5318,7 @@ const PISTI = {
   },
   leave(st, p) { st.over = { rank: [...st.ps.filter(x => x !== p), p], forfeit: p }; },
 };
-// ---------- Kanka Kart (UNO benzeri) ----------
+// ---------- Kanka Kart (renk ya da değer eşleştirme; görünümü özgün: koyu kart, renkli çerçeve, ●▲◆■ işaretleri) ----------
 // kart: renk (r,y,g,b) + değer (0-9, s=atla, r=yön, d=+2) ya da w (renk seç), w4 (+4)
 const KK_COLORS = ['r', 'y', 'g', 'b'];
 const KART = {
@@ -7098,7 +7098,7 @@ io.on('connection', socket => {
       token, user: pubUser(db.users[name]), users: allUsersFast(), online: presenceList(), voiceFlags: seenBy(flagsState(), name), myStatus: db.users[name].presence || 'online', myStatusUntil: db.users[name].presenceUntil || null, customUntil: db.users[name].statusUntil || null,
       servers: serversFor(name).map(s => serverView(s, name, socket.data.uy === true)), dms: dmsFor(name), voice: seenBy(voiceState(), name), voiceAge: seenBy(voiceAges(), name), calls: callsFor(name), live: seenBy(liveState(), name), dinle: seenBy(dinleState(), name), lastMsg: lastMsgTimes(name), ments: pendingMents(name), prefs: db.users[name].prefs || null,
       onb: onbOf(db.users[name]), presets: PRESET_AV,
-      needVeli: needVeli(db.users[name]), inboxUnseen: inboxUnseen(db.users[name]), minor: isMinor(db.users[name]), magaza: { play: playReady(), apple: appleReady() }, rkOn: RENKLI_YAZI, ytAra: !!ytKey(), ytKapali: privCfgOf(db.users[name]).youtube === false, myEmail: db.users[name].email || null, siteAdmin: siteAdmin(name), staff: staffRank(name), warns: (db.users[name].siteWarns || []).filter(w => !w.seen).map(w => ({ id: w.id, at: w.at, reason: w.reason })), reportCounts: reportCounts(name), beta: db.beta.on, tfa: !!db.users[name].tfa?.on, botDmOff: !!db.users[name].botDmOff, wrapOff: !!db.users[name].wrapOff, tagDefs: TAG.defs(), tagCan: TAG.canList(name), npReady: { fcm: !!npCfg.fcm, apns: !!npCfg.apns }, tagCfg: siteAdmin(name) ? TAG.cfg() : null, arenaRooms: arenaRoomsFor(name), entrySound: db.users[name].entrySound || null, matchOff: !!db.users[name].matchOff, ageGate: needAge(db.users[name]) ? (db.users[name].ageLock ? 'locked' : u15Closed(db.users[name]) ? 'u15' : 'need') : null, u15: under15(db.users[name]) && !u15Closed(db.users[name]) ? { son: '31 Mart 2027', acilis: u15OpenDate(db.users[name]) } : u15Closed(db.users[name]) ? { acilis: u15OpenDate(db.users[name]) } : null, gif: gifReady(), gifHosts: [...gifHosts].slice(0, 40), gifFav: db.users[name].gifFav || []
+      needVeli: needVeli(db.users[name]), inboxUnseen: inboxUnseen(db.users[name]), minor: isMinor(db.users[name]), magaza: { play: playReady(), apple: appleReady() }, rkOn: RENKLI_YAZI, ytAra: !!ytKey(), ytKapali: privCfgOf(db.users[name]).youtube === false, myEmail: db.users[name].email || null, siteAdmin: siteAdmin(name), staff: staffRank(name), warns: (db.users[name].siteWarns || []).filter(w => !w.seen).map(w => ({ id: w.id, at: w.at, reason: w.reason })), reportCounts: reportCounts(name), beta: db.beta.on, tfa: !!db.users[name].tfa?.on, botDmOff: !!db.users[name].botDmOff, wrapOff: !!db.users[name].wrapOff, tagDefs: TAG.defs(), tagCan: TAG.canList(name), npReady: { fcm: !!npCfg.fcm, apns: !!npCfg.apns }, tagCfg: siteAdmin(name) ? TAG.cfg() : null, arenaRooms: arenaRoomsFor(name), entrySound: db.users[name].entrySound || null, matchOff: !!db.users[name].matchOff, ageGate: needAge(db.users[name]) ? (db.users[name].ageLock ? 'locked' : u15Closed(db.users[name]) ? 'u15' : 'need') : null, u15: under15(db.users[name]) && !u15Closed(db.users[name]) ? { son: '31 Mart 2027', acilis: u15OpenDate(db.users[name]) } : u15Closed(db.users[name]) ? { acilis: u15OpenDate(db.users[name]) } : null, gif: gifReady(), gifSrc: gifCfg?.provider === 'giphy' ? 'giphy' : 'klipy', gifHosts: [...gifHosts].slice(0, 40), gifFav: db.users[name].gifFav || []
     };
   }
 
@@ -7531,7 +7531,7 @@ io.on('connection', socket => {
     const now = Date.now(); gifHits = gifHits.filter(t => now - t < 60e3);
     if (gifHits.length >= 40) return cb({ error: 'Biraz yavaş, bir dakika sonra tekrar dene' });
     gifHits.push(now);
-    gifFetch(q, page, me).then(cb);
+    gifFetch(q, page, me).then(v => cb(v?.error ? v : { ...v, src: gifCfg?.provider === 'giphy' ? 'giphy' : 'klipy' })); // src: istemci altta "Powered by …" yazar (sağlayıcı şartı)
   });
   // Favori GIF'ler (Discord'daki yıldız): hesaba bağlı, bütün cihazlarda aynı. En yeni başta, en fazla GIF_FAV_MAX.
   socket.on('gifFavs', (_ = {}, cb = () => {}) => { if (typeof _ === 'function') cb = _; if (typeof cb !== 'function') return; const u = db.users[me]; if (!u) return cb({ error: 'Giriş yapmalısın' }); cb({ list: u.gifFav || [] }); });

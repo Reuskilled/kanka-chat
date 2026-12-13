@@ -1,5 +1,8 @@
 # Kanka tanıtım videoları (kaynak)
 
+> **Kural (13 Aralık 2026):** Yeni videolarda rakip uygulamanın adı, logosu, rengi geçmez (Ticari Reklam Yönetmeliği 8/1-a). "Discord kapandı", "Kendi Discord'umuzu yaptık" gibi kancalar yerine "VPN'siz sesli sohbet", "sunucun ölmedi" gibi kendi cümlelerimiz. Aşağıdaki `discord*`, `dk*`, `dc*`, `beta50*`, `yayinci` videoları bu yüzden **tekrar paylaşılmaz**. Bir videonun akışını ya da çizim tarzını başka bir videodan birebir alma (`gece307b/c`); fikirden esinlen, kurguyu kendin yap.
+
+
 Her video tek bir HTML sahnesi: `setT(t)` o saniyenin karesini çizer, `MARKS` ses efektlerinin zamanlarını tutar.
 
 ```bash

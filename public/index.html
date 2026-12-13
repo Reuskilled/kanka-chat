@@ -5439,14 +5439,20 @@ body.has-tb.has-eb #toasts{top:86px}
   .ps-mid { display: flex; gap: 30px; align-items: center; } .ps-deck, .ps-table { display: flex; flex-direction: column; align-items: center; gap: 6px; position: relative; } .ps-deck small, .ps-table small { color: var(--muted); font-size: 12px; }
   .ps-table .pc { --w: 74px; } .ps-table .under { position: absolute; transform: rotate(-9deg) translate(-8px, 2px); opacity: .8; } .ps-table .top { position: relative; }
   .ps-ev, .kk-ev { position: absolute; top: 30%; left: 50%; transform: translateX(-50%); pointer-events: none; z-index: 2; } .ps-ev span, .kk-ev span { display: inline-block; padding: 8px 14px; border-radius: 99px; background: rgba(0,0,0,.75); font-weight: 800; white-space: nowrap; animation: popIn .25s; } .ps-ev .big { background: var(--accent); color: #111; font-size: 20px; }
-  .kk { --w: 58px; position: relative; display: inline-grid; place-items: center; width: var(--w); height: calc(var(--w) * 1.45); border-radius: 10px; border: 3px solid #fff; color: #fff; font-weight: 900; font-size: calc(var(--w) * .42); box-shadow: 0 3px 10px rgba(0,0,0,.35); flex: none; user-select: none; text-shadow: 0 2px 0 rgba(0,0,0,.25); }
-  .kk b { display: grid; place-items: center; width: 78%; height: 62%; border-radius: 50%; background: rgba(255,255,255,.18); transform: rotate(-18deg); }
-  .kk-r { background: #e5484d; } .kk-y { background: #f5b301; } .kk-g { background: #2fa05a; } .kk-b { background: #2f6fe0; } .kk-w { background: conic-gradient(#e5484d 0 25%, #f5b301 0 50%, #2fa05a 0 75%, #2f6fe0 0); } .kk-back { background: #18181d; color: var(--accent); }
-  .kk.can { cursor: pointer; transition: transform .12s; box-shadow: 0 0 0 3px var(--accent), 0 6px 16px rgba(0,0,0,.4); } .kk.can:hover { transform: translateY(-10px); } .kk.no { opacity: .45; }
+  /* Kanka Kart: koyu kart yüzü, renkli iç çerçeve + köşede renk işareti (●▲◆■: renk körleri için de), değer düz ve parlak. Bilerek başka kart oyunlarına benzemez: beyaz kenar, eğik oval ve klasik dört renk yok. */
+  .kk { --w: 58px; --kc: #fff; position: relative; display: inline-grid; place-items: center; width: var(--w); height: calc(var(--w) * 1.45); border-radius: calc(var(--w) * .2); background: radial-gradient(130% 75% at 50% 0%, color-mix(in srgb, var(--kc) 20%, #15151c) 0%, #111116 72%); border: 1px solid rgba(255,255,255,.08); color: var(--kc); font-weight: 900; font-size: calc(var(--w) * .46); line-height: 1; box-shadow: 0 3px 10px rgba(0,0,0,.35); flex: none; user-select: none; }
+  .kk::before { content: ''; position: absolute; inset: calc(var(--w) * .07); border-radius: calc(var(--w) * .13); border: 2px solid var(--kc); opacity: .85; pointer-events: none; }
+  .kk::after { content: var(--ks, ''); position: absolute; top: calc(var(--w) * .13); left: calc(var(--w) * .15); font-size: calc(var(--w) * .17); line-height: 1; color: var(--kc); pointer-events: none; }
+  .kk b { position: relative; letter-spacing: -.02em; text-shadow: 0 0 calc(var(--w) * .2) color-mix(in srgb, var(--kc) 65%, transparent); }
+  .kk-r { --kc: #ff5c7a; --ks: '●'; } .kk-y { --kc: #d4ff00; --ks: '▲'; } .kk-g { --kc: #2ee6d6; --ks: '◆'; } .kk-b { --kc: #a66bff; --ks: '■'; }
+  .kk-w::before { border: 2px solid transparent; background: linear-gradient(135deg, #ff5c7a, #d4ff00 38%, #2ee6d6 66%, #a66bff) border-box; -webkit-mask: linear-gradient(#000 0 0) padding-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask-composite: exclude; opacity: 1; }
+  .kk-w b { background: linear-gradient(135deg, #ff5c7a, #d4ff00 38%, #2ee6d6 66%, #a66bff); -webkit-background-clip: text; background-clip: text; color: transparent; text-shadow: none; }
+  .kk-back { --kc: var(--accent); background: repeating-linear-gradient(45deg, #141419 0 5px, #18181f 5px 10px); } .kk-back::before { opacity: .3; }
+  .kk.can { cursor: pointer; transition: transform .12s; box-shadow: 0 0 0 2px #fff, 0 6px 16px rgba(0,0,0,.4); } .kk.can:hover { transform: translateY(-10px); } .kk.no { opacity: .45; }
   .kk-opps { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; } .kk-o { display: flex; align-items: center; gap: 8px; padding: 6px 12px 6px 6px; border-radius: 99px; background: var(--card); border: 1.5px solid transparent; font-size: 13px; } .kk-o > :first-child { width: 26px !important; height: 26px !important; } .kk-o span { color: var(--muted); } .kk-o.turn { border-color: var(--accent); } .kk-o em { font-style: normal; font-weight: 900; color: #111; background: var(--accent); padding: 2px 7px; border-radius: 99px; font-size: 11px; }
   .kk-mid { display: flex; align-items: center; gap: 26px; } .kk-deck { display: flex; flex-direction: column; align-items: center; gap: 6px; } .kk-deck small { color: var(--muted); font-size: 12px; } .kk-deck:not(:disabled):hover .kk { transform: translateY(-4px); } .kk-deck:disabled { cursor: default; }
   .kk-cur { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 10px; border-radius: 16px; } .kk-cur .kk { --w: 78px; } .kk-cur small { font-weight: 800; font-size: 12px; }
-  .kk-c-r { box-shadow: 0 0 0 3px #e5484d inset; } .kk-c-y { box-shadow: 0 0 0 3px #f5b301 inset; } .kk-c-g { box-shadow: 0 0 0 3px #2fa05a inset; } .kk-c-b { box-shadow: 0 0 0 3px #2f6fe0 inset; }
+  .kk-c-r { box-shadow: 0 0 0 3px #ff5c7a inset; } .kk-c-y { box-shadow: 0 0 0 3px #d4ff00 inset; } .kk-c-g { box-shadow: 0 0 0 3px #2ee6d6 inset; } .kk-c-b { box-shadow: 0 0 0 3px #a66bff inset; }
   .kk-dir { font-size: 28px; color: var(--muted); }
   .kk-acts { min-height: 34px; display: flex; align-items: center; } .kk-acts .mine { color: var(--accent); font-weight: 700; font-size: 13.5px; }
   .kk-hand { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; max-width: 100%; padding: 0 8px; } .kk-hand .kk { --w: clamp(46px, 11vw, 62px); }
@@ -7490,7 +7496,9 @@ html.native input, html.native textarea, html.native [contenteditable], html.nat
   /* Alt şerit */
   #gifpanel .gp-foot { height: 34px; flex: 0 0 34px; padding: 0 14px; background: #0f1015; border-top: 1px solid rgba(255,255,255,.075); display: flex; align-items: center; justify-content: space-between; font-size: 11.5px; font-weight: 700; color: var(--muted); text-align: left; letter-spacing: .01em; }
   body.light #gifpanel .gp-foot { background: var(--panel); border-top-color: var(--line); }
-  #gifpanel .gp-foot-r { font-size: 11px; font-weight: 700; opacity: .7; }
+  #gifpanel .gp-foot-r { font-size: 11px; font-weight: 700; opacity: .7; flex: none; margin-left: 10px; }
+  #gifpanel .gp-foot-l { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  #gifpanel .gp-foot-r.gp-attr { opacity: .9; font-weight: 900; letter-spacing: .02em; color: var(--text); }
 
   @media (max-width: 760px), (pointer: coarse) and (max-height: 520px), (pointer: coarse) and (max-width: 900px) {
     #gifpanel .gp-card { height: 96px; }
@@ -8423,7 +8431,7 @@ function onAuth(res) {
   if (res.reward) (res.onb && !res.onb.seen && !res.onb.done && !res.onb.dismissed ? f => { S.afterWelcome = () => setTimeout(f, 700); } : f => setTimeout(f, 600))(() => { playSound('reward'); toast(`<b class="streak">${ic('fire')} ${res.reward.count}. gün serisi!</b><br>Günlük ödülün: +${res.reward.bonus} XP${res.reward.count > 1 ? '' : '<small>Yarın da gel, seri büyüsün</small>'}`, null, true); });
   $('#auth').style.display = 'none'; $('#app').style.display = 'flex';
   if ($('#a-pass')) $('#a-pass').value = '';
-  S.myEmail = res.myEmail || null; setTimeout(remindEmail, 1500); S.tfa = !!res.tfa; S.siteAdmin = !!res.siteAdmin; S.staff = res.staff || null; if (res.warns?.length) setTimeout(() => showWarns(res.warns), 1200); S.rc = res.reportCounts || { site: 0, servers: {} }; S.beta = !!res.beta; setGifOn(res.gif); S.gifFav = Array.isArray(res.gifFav) ? res.gifFav : [];
+  S.myEmail = res.myEmail || null; setTimeout(remindEmail, 1500); S.tfa = !!res.tfa; S.siteAdmin = !!res.siteAdmin; S.staff = res.staff || null; if (res.warns?.length) setTimeout(() => showWarns(res.warns), 1200); S.rc = res.reportCounts || { site: 0, servers: {} }; S.beta = !!res.beta; setGifOn(res.gif); S.gifSrc = res.gifSrc || 'klipy'; S.gifFav = Array.isArray(res.gifFav) ? res.gifFav : [];
   renderMe(); renderModPill();
   S.onb = res.onb || { done: true }; S.presets = res.presets || []; onbWon = ''; renderOnb();
   if (new URLSearchParams(location.search).has('rehber')) { history.replaceState(null, '', APP_PATH); setTimeout(onbRestart, 400); }
@@ -8769,7 +8777,7 @@ function showSettings(tab) {
       <label class="switch">:) ;) :D gibi ifadeleri emojiye çevir<input type="checkbox" id="p-emo" ${emoOn() ? 'checked' : ''}></label>
 </div></div>`,
     ses: () => `<div class="st-page"><h3>Ses ve görüntü</h3><div class="st-field"><label>Ses cihazları</label><div class="devbox" id="st-dev"></div><button class="btns2" id="st-mic" style="margin-top:10px">${ic('mic')} Mikrofonu test et</button></div><div class="st-field"><label>Gürültü engelleme (mikrofon)</label>
-        ${[['gt', 'Yapay zekâ (önerilen)', 'Alkış, klavye, köpek, fan, kapı gibi sesleri bastırır, sadece konuşman gider. Discord\'daki Krisp gibi.'], ['rnn', 'Hafif', 'Sadece fan ve uğultu gibi sabit gürültüleri azaltır. Eski bilgisayarlar için.'], ['std', 'Standart', 'Tarayıcının kendi hafif gürültü azaltması.'], ['off', 'Kapalı', 'Mikrofon sesi olduğu gibi gider (stüdyo mikrofonu için).']]
+        ${[['gt', 'Yapay zekâ (önerilen)', 'Alkış, klavye, köpek, fan, kapı gibi sesleri bastırır, sadece konuşman gider.'], ['rnn', 'Hafif', 'Sadece fan ve uğultu gibi sabit gürültüleri azaltır. Eski bilgisayarlar için.'], ['std', 'Standart', 'Tarayıcının kendi hafif gürültü azaltması.'], ['off', 'Kapalı', 'Mikrofon sesi olduğu gibi gider (stüdyo mikrofonu için).']]
           .map(([k, t, d]) => `<label class="chk"><input type="radio" name="ns" value="${k}" ${nsMode() === k ? 'checked' : ''}><span>${t}<small>${d}</small></span></label>`).join('')}</div><div class="st-field"><label>Bas-konuş</label><label class="switch">Bas-konuş (sesli odada tuşa basılı tutunca konuşursun)<input type="checkbox" id="p-ptt" ${store.get('kanka-ptt') === 'on' ? 'checked' : ''}></label>
       <div class="st-row" style="display:flex;align-items:center;gap:10px;margin-top:6px"><span>Bas-konuş tuşu</span><button class="btns2" id="p-pttkey">${esc(pttKeyName())}</button><small class="muted">${window.kankaDesktop ? 'Uygulama arka plandayken (oyunda) da çalışır' : 'Tarayıcıda sadece Kanka sekmesi açıkken çalışır'}</small></div></div><div class="st-field"><label>Mesaj bildirim sesi</label><div class="seg" id="st-bil">${Object.entries(BILDIRIM).map(([k, z]) => `<button data-bil="${k}" class="${bildirim() === z ? 'on' : ''}">${z.ad}</button>`).join('')}</div>
       <div class="st-row" style="display:flex;align-items:center;gap:12px;margin-top:10px"><span style="white-space:nowrap">Ses seviyesi</span><input type="range" class="krange" id="st-bses" min="0" max="150" step="5" value="${bSes()}" aria-label="Bildirim ses seviyesi"><b id="st-bsesv" style="min-width:44px;text-align:right">%${bSes()}</b></div>
@@ -10782,7 +10790,7 @@ function showBots() {
   $('#side-head').className = 'shead'; $('#side-head').style.backgroundImage = ''; $('#side-head').onclick = null; $('#side-head').innerHTML = '<h3>Keşfet</h3>';
   $('#side-list').innerHTML = `<div class="room" data-dsv><div class="ico">${ic('compass')}</div>Sunucular</div><div class="room active"><div class="ico">${ic('shield')}</div>Botlar</div>`;
   $('#side-list').querySelector('[data-dsv]').onclick = showDiscover;
-  $('#discover').innerHTML = `<div class="dc-wrap"><div class="bots-hero"><img src="/icon-192.png" alt=""><div><h2>Kanka Bot<span class="botbadge">BOT</span></h2><p>Discord'da her iş için ayrı bot kurman gerekirdi. Kanka Bot tek başına yetiyor: sunucunu korur, kural bozanı uyarır, yeni gelenleri karşılar, maç sonuçlarını sohbete düşürür. Her gün yeni modül geliyor.</p>
+  $('#discover').innerHTML = `<div class="dc-wrap"><div class="bots-hero"><img src="/icon-192.png" alt=""><div><h2>Kanka Bot<span class="botbadge">BOT</span></h2><p>Her iş için ayrı bot kurmana gerek yok. Kanka Bot tek başına yetiyor: sunucunu korur, kural bozanı uyarır, yeni gelenleri karşılar, maç sonuçlarını sohbete düşürür. Her gün yeni modül geliyor.</p>
     <button class="primary" id="bots-add">${ic('plus')} Sunucuna ekle</button></div></div><div class="botgrid">${KB_MODS.map(kbCard(false)).join('')}</div><p class="kbsoon">Yakında: Takım Kur · Seviye · Çekiliş</p></div>`;
   $('#bots-add').onclick = pickBotServer;
   socket.emit('appDirectory', {}, r => { if (!r?.apps?.length || !$('#discover .botgrid')) return;
@@ -12518,7 +12526,7 @@ function homeHTML() {
       <button class="hm-card" data-q="discover"><span class="hm-ic">${ic('compass')}</span><b>Keşfet</b><small>Herkese açık topluluklar</small></button></div>
       ${know.length ? `<h6>Tanıyor olabileceklerin</h6><div class="hm-know">${know.map(k => `<div class="hm-k">${av(k.n, S.online.has(k.n))}<span><b>${esc(dn(k.n))}</b><small>${esc(k.srv.slice(0, 2).join(', '))}</small></span><button class="btns2" data-addf="${esc(k.n)}">${ic('userplus')}Ekle</button></div>`).join('')}</div>` : ''}</section>`;
   }
-  const botSec = !S.servers.some(x => !x.public && x.owner === S.me) ? `<section class="hm-sec"><div class="hm-botcta"><img src="/icon-192.png" alt=""><span><b>Kendi sunucunu kur, Kanka Bot korusun</b><small>Arkadaş grubun için hazır şablon + moderasyonu üstlenen bot. Discord'daki gibi 5 bot kurmana gerek yok.</small></span><button class="primary" data-q="create">${ic('plus')} Sunucu kur</button></div></section>` : '';
+  const botSec = !S.servers.some(x => !x.public && x.owner === S.me) ? `<section class="hm-sec"><div class="hm-botcta"><img src="/icon-192.png" alt=""><span><b>Kendi sunucunu kur, Kanka Bot korusun</b><small>Arkadaş grubun için hazır şablon + moderasyonu üstlenen bot. Ayrı ayrı bot kurmana gerek yok.</small></span><button class="primary" data-q="create">${ic('plus')} Sunucu kur</button></div></section>` : '';
   return yuvaHTML({ rooms, items, startSec, botSec });
 }
 // ================= Yuva: ana sayfanın yeni hali =================
@@ -18355,6 +18363,7 @@ function arTop() {
 const SUIT = { S: ['♠', 0], H: ['♥', 1], D: ['♦', 1], C: ['♣', 0] };
 const cardH = (c, cls = '', attr = '') => { const s = c.slice(-1), r = c.slice(0, -1); return `<span class="pc ${SUIT[s][1] ? 'red' : ''} ${cls}" ${attr}><i>${r}</i><b>${SUIT[s][0]}</b><i class="br">${r}</i></span>`; };
 const KK_LBL = { s: '⊘', r: '⇄', d: '+2' };
+const KK_RENK = { r: 'Mercan', y: 'Asit', g: 'Turkuaz', b: 'Mor' }, KK_ISARET = { r: '●', y: '▲', g: '◆', b: '■' };
 const kkH = (c, cls = '', attr = '') => c[0] === 'w' ? `<span class="kk kk-w ${cls}" ${attr}><b>${c === 'w4' ? '+4' : '★'}</b></span>` : `<span class="kk kk-${c[0]} ${cls}" ${attr}><b>${KK_LBL[c.slice(1)] || c.slice(1)}</b></span>`;
 const AR_R = {};
 AR_R.pisti = {
@@ -18376,9 +18385,9 @@ AR_R.pisti = {
 AR_R.kart = {
   mount(el) { el.innerHTML = `<div class="kk-wrap"><div class="kk-opps" id="kk-opps"></div><div class="kk-mid"><button class="kk-deck" id="kk-deck"><span class="kk kk-back"><b>K</b></span><small id="kk-dn"></small></button><div id="kk-top"></div><div class="kk-dir" id="kk-dir"></div></div><div class="kk-ev" id="kk-ev"></div><div class="kk-acts" id="kk-acts"></div><div class="kk-hand" id="kk-hand"></div></div>`; },
   update(L, st) {
-    const g = L.g, my = g.turn === S.me && L.state === 'play', CN = { r: 'Kırmızı', y: 'Sarı', g: 'Yeşil', b: 'Mavi' };
+    const g = L.g, my = g.turn === S.me && L.state === 'play', CN = KK_RENK;
     $('#kk-opps').innerHTML = L.ps.filter(n => n !== S.me).map(n => `<div class="kk-o ${g.turn === n ? 'turn' : ''}">${av(n)}<b>${esc(dn(n))}</b><span>${g.counts[n]} kart</span>${g.counts[n] === 1 ? '<em>KANKA!</em>' : ''}</div>`).join('');
-    $('#kk-top').innerHTML = `<div class="kk-cur kk-c-${g.color}">${kkH(g.top, st.lastTop !== g.top ? 'drop' : '')}<small>${CN[g.color]}</small></div>`; st.lastTop = g.top;
+    $('#kk-top').innerHTML = `<div class="kk-cur kk-c-${g.color}">${kkH(g.top, st.lastTop !== g.top ? 'drop' : '')}<small>${KK_ISARET[g.color]} ${CN[g.color]}</small></div>`; st.lastTop = g.top;
     $('#kk-dn').textContent = g.deck + ' kart'; $('#kk-dir').textContent = g.dir > 0 ? '↻' : '↺';
     const ev = g.ev; if (ev && st.evSeq !== L.seq) { st.evSeq = L.seq; const t = ev.left ? `${esc(dn(ev.left))} oyundan ayrıldı` : ev.hit ? `${esc(dn(ev.hit.who))} +${ev.hit.n} kart çekti!` : ev.kanka ? `${esc(dn(ev.by))}: KANKA! (1 kart kaldı)` : ev.draw ? `${esc(dn(ev.by))} kart çekti${ev.pass ? ' ve pas geçti' : ''}` : ev.pass ? `${esc(dn(ev.by))} pas geçti` : ''; $('#kk-ev').innerHTML = t ? `<span>${t}</span>` : ''; }
     $('#kk-deck').disabled = !my || g.drew; $('#kk-deck').onclick = () => arMove({ draw: true });
@@ -18388,7 +18397,7 @@ AR_R.kart = {
     $('#kk-hand').innerHTML = arMine() ? hand.map((c, i) => kkH(c, my && g.playable?.[i] ? 'can' : my ? 'no' : '', `data-i="${i}" role="button" tabindex="0"`)).join('') : '';
     $('#kk-hand').querySelectorAll('[data-i]').forEach(b => b.onclick = () => {
       const i = +b.dataset.i; if (!my || !g.playable?.[i]) return;
-      if (hand[i][0] === 'w') { const r = b.getBoundingClientRect(); ctxMenu(r.left, r.top - 170, ['r', 'y', 'g', 'b'].map(c => ({ t: CN[c], icon: 'sparkle', act: () => arMove({ i, color: c }) })), 'Renk seç'); }
+      if (hand[i][0] === 'w') { const r = b.getBoundingClientRect(); ctxMenu(r.left, r.top - 170, ['r', 'y', 'g', 'b'].map(c => ({ t: `${KK_ISARET[c]} ${CN[c]}`, icon: 'sparkle', act: () => arMove({ i, color: c }) })), 'Renk seç'); }
       else arMove({ i });
     });
   },
@@ -21801,9 +21810,11 @@ let gpThumbs = (() => {
   return {};
 })();
 function gpSaveThumbs() { try { store.set('kanka-gthumbs-v1', JSON.stringify({ at: Date.now(), map: gpThumbs })); } catch {} }
-function gpSetFoot(left, right = 'Tıkla gönder') {
-  const f = $('#gp-foot'); if (f) f.innerHTML = `<span>${esc(left)}</span><span class="gp-foot-r">${esc(right)}</span>`;
+function gpSetFoot(left, right = 'Tıkla gönder', attr = false) {
+  const f = $('#gp-foot'); if (f) f.innerHTML = `<span class="gp-foot-l">${esc(left)}</span><span class="gp-foot-r${attr ? ' gp-attr' : ''}">${esc(right)}</span>`;
 }
+// GIF sağlayıcısının kaynak şartı: GIPHY "Powered By GIPHY", KLIPY kendi adı. Sunucu her cevapta src gönderir.
+const gpAttr = () => S.gifSrc === 'giphy' ? 'Powered By GIPHY' : 'Powered by KLIPY';
 function gpSyncBar() {
   const qEl = $('#gp-q'), bk = $('#gp-back'), clr = $('#gp-clr');
   if (bk) bk.hidden = gp.mode === 'home';
@@ -21835,7 +21846,7 @@ function gpFillThumbs() {
       if (!$('#gifpanel')?.classList.contains('on')) { gp.thumbsBusy = false; return; }
       const job = jobs[idx++]; active++;
       socket.emit('gifs', { q: job.q, page: 1 }, r => {
-        active--;
+        active--; if (r?.src) S.gifSrc = r.src;
         if (r?.items?.length) {
           gpResCache.set(job.q, { at: Date.now(), items: r.items, next: !!r.next });
           const pick = r.items.find(x => x.prev || x.url);
@@ -21863,7 +21874,7 @@ function gifRenderHome() {
     ...GP_CATS.map(c => `<button type="button" class="gp-card" data-gcard="${c.id}" style="--gp-bg:${c.bg}" aria-label="${esc(c.label)} GIF'leri">${mkImg(gpThumbs[c.id])}<span class="gp-card-lbl">${esc(c.label)}</span></button>`)
   ];
   grid.innerHTML = cards.join('');
-  gpSetFoot('Kategoriler', `${GP_CATS.length + 2} koleksiyon`);
+  gpSetFoot(`Kategoriler · ${GP_CATS.length + 2} koleksiyon`, gpAttr(), true);
   gpFillThumbs();
 }
 function closeGifPanel() { if ($('#gifpanel')?.classList.contains('on')) ovClosed('gif'); $('#gifpanel')?.classList.remove('on'); $('#gif-btn')?.classList.remove('on'); }
@@ -21903,7 +21914,7 @@ function gpPaintItems(items, reset) {
   const cols = grid.querySelectorAll('.gp-col'), add = [[], []];
   if (cols.length === 2) items.forEach((it, i) => { const k = gp.hs[0] <= gp.hs[1] ? 0 : 1; gp.hs[k] += it.w && it.h ? it.h / it.w : .75; add[k].push(gifCell(it, start + i)); });
   cols.forEach((c, k) => c.insertAdjacentHTML('beforeend', add[k].join('')));
-  gpSetFoot(gp.mode === 'trend' ? 'Popüler GIF\'ler' : (gp.label ? `${gp.label} GIF'leri` : `"${gp.q}" sonuçları`), '★ ile favorile');
+  gpSetFoot((gp.mode === 'trend' ? 'Popüler GIF\'ler' : (gp.label ? `${gp.label} GIF'leri` : `"${gp.q}" sonuçları`)) + ' · ★ ile favorile', gpAttr(), true);
 }
 function gifLoad(q, reset, label = '') {
   if (gp.busy && !reset) return;
@@ -21926,6 +21937,7 @@ function gifLoad(q, reset, label = '') {
   socket.emit('gifs', { q: gp.q, page: gp.page }, r => {
     if (seq !== gp.seq) return; gp.busy = false;
     if (r?.error) { if (reset) grid.innerHTML = `<div class="gp-msg"><span>${esc(r.error)}</span></div>`; return; }
+    if (r.src) S.gifSrc = r.src;
     if (reset && r.items?.length) gpResCache.set(gp.q, { at: Date.now(), items: r.items, next: !!r.next });
     gp.items.push(...r.items); gp.next = r.next && r.items.length > 0;
     gpPaintItems(r.items, reset);
