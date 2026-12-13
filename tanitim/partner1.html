@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="tr"><head><meta charset="utf-8">
+<!-- "Kanka Partner" tanıtımı (20 sn, 1080×1920). kankahq.com/partner sayfasının videosu.
+     Topluluğun var mı? → onları Kanka'ya getir → KANKA PARTNER rozeti + 4 ayrıcalık → partner paneli (sayılar örnek, ekranda yazıyor)
+     + Kanka Kalkan → Başvur: kankahq.com/partner. Rakip adı/logosu yok, uydurma yorum yok. -->
+<style>
+@font-face{font-family:'Luckiest';src:url(fonts/luckiest-guy-latin-400-normal.woff2)}@font-face{font-family:'Luckiest';src:url(fonts/luckiest-guy-latin-ext-400-normal.woff2);unicode-range:U+0100-024F}
+*{margin:0;padding:0}html,body{width:1080px;height:1920px;overflow:hidden;background:#070709}canvas{position:absolute;left:0;top:0}
+</style></head><body>
+<canvas id="c" width="1080" height="1920"></canvas>
+<script>
+document.fonts.load("100px 'Luckiest'"); document.fonts.load("100px 'Luckiest'", 'ĞİŞ'); document.fonts.load("900 40px 'Inter Display'");
+const TOT = 20, cv = document.getElementById('c'), x = cv.getContext('2d');
+const cl = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)), eo = v => 1 - Math.pow(1 - cl(v), 3), eio = v => { v = cl(v); return v < .5 ? 4 * v * v * v : 1 - Math.pow(-2 * v + 2, 3) / 2 };
+const back = v => { v = cl(v); const c = 1.7; return 1 + (c + 1) * Math.pow(v - 1, 3) + c * Math.pow(v - 1, 2) };
+const hash = i => { const s = Math.sin(i * 127.1 + 311.7) * 43758.5453; return s - Math.floor(s) };
+const LOGO = new Image(); LOGO.src = 'k/logo.png';
+const LIME = '#D4FF00', MOR = '#7c5cff', TURK = '#2ee6d6', PEMBE = '#ff5c7a';
+const RENK = [LIME, MOR, TURK, PEMBE, '#ffb347', '#4aa8ff'];
+const V = { s2: 2.8, s3: 5.6, p1: 7.0, s4: 11.2, kalkan: 14.0, s5: 16.2 };
+const F = (w, s) => `${w} ${s}px 'Inter Display', 'Inter', system-ui, sans-serif`;
+const rr = (X, Y, W, H, r) => { x.beginPath(); x.roundRect(X, Y, W, H, r) };
+function yaz(s, X, Y, size, col, o = {}) {
+  const a = o.a ?? 1; if (a <= 0) return; x.save(); x.globalAlpha = a; x.translate(X, Y); if (o.sc) x.scale(o.sc, o.sc);
+  x.font = o.L ? `${size}px 'Luckiest'` : F(o.w || 900, size); x.textAlign = o.al || 'center'; x.textBaseline = 'middle';
+  if (o.st) { x.lineJoin = 'round'; x.lineWidth = o.st; x.strokeStyle = '#000'; x.strokeText(s, 0, 0) } x.fillStyle = col; x.fillText(s, 0, 0); x.restore()
+}
+function arka(t) {
+  x.fillStyle = '#070709'; x.fillRect(0, 0, 1080, 1920);
+  const g = x.createRadialGradient(540, 520, 40, 540, 520, 900); g.addColorStop(0, 'rgba(212,255,0,.14)'); g.addColorStop(1, 'transparent'); x.fillStyle = g; x.fillRect(0, 0, 1080, 1920);
+  const g2 = x.createRadialGradient(900, 1400, 20, 900, 1400, 700); g2.addColorStop(0, 'rgba(124,92,255,.16)'); g2.addColorStop(1, 'transparent'); x.fillStyle = g2; x.fillRect(0, 0, 1080, 1920);
+  x.strokeStyle = 'rgba(255,255,255,.045)'; x.lineWidth = 2; const off = (t * 30) % 72;
+  for (let X = -72 + off; X < 1080; X += 72) { x.beginPath(); x.moveTo(X, 0); x.lineTo(X, 1920); x.stroke() }
+  for (let Y = -72 + off; Y < 1920; Y += 72) { x.beginPath(); x.moveTo(0, Y); x.lineTo(1080, Y); x.stroke() }
+}
+// küçük kanka avatarı (renkli daire + iki göz)
+function av(X, Y, r, col, a = 1) { if (a <= 0) return; x.save(); x.globalAlpha = a; x.fillStyle = col; x.beginPath(); x.arc(X, Y, r, 0, 7); x.fill();
+  x.fillStyle = '#0b0b10'; x.beginPath(); x.arc(X - r * .32, Y - r * .08, r * .13, 0, 7); x.arc(X + r * .32, Y - r * .08, r * .13, 0, 7); x.fill();
+  x.strokeStyle = '#0b0b10'; x.lineWidth = r * .1; x.lineCap = 'round'; x.beginPath(); x.arc(X, Y + r * .12, r * .3, .35, Math.PI - .35); x.stroke(); x.restore() }
+function balon(X, Y, w, col, a) { if (a <= 0) return; x.save(); x.globalAlpha = a; x.fillStyle = '#16161e'; rr(X, Y, w, 70, 22); x.fill(); x.strokeStyle = 'rgba(255,255,255,.08)'; x.lineWidth = 2; x.stroke();
+  x.fillStyle = col; rr(X + 20, Y + 22, w * .55, 10, 5); x.fill(); x.fillStyle = 'rgba(255,255,255,.25)'; rr(X + 20, Y + 40, w * .75, 10, 5); x.fill(); x.restore() }
+const KISI = [...Array(26)].map((_, i) => ({ x: 80 + hash(i) * 920, y: 300 + hash(i + 40) * 1150, r: 26 + hash(i + 9) * 22, c: RENK[i % 6], d: hash(i + 77) * .8 }));
+function sahne1(t) { // Topluluğun var mı?
+  const out = 1 - cl((t - V.s2 + .4) / .4);
+  KISI.forEach((k, i) => { const a = eo((t - k.d) / .4) * out; av(k.x + Math.sin(t * 1.3 + i) * 10, k.y + Math.cos(t * 1.1 + i) * 10, k.r * back((t - k.d) / .5), k.c, a) });
+  [[90, 560, 300, LIME, .5], [640, 720, 340, MOR, .9], [140, 1180, 320, TURK, 1.2], [600, 1320, 360, PEMBE, 1.5]].forEach(([X, Y, w, c, d]) => balon(X, Y - eo((t - d) / .4) * 20, w, c, eo((t - d) / .3) * out));
+  yaz('TOPLULUĞUN', 540, 860, 120, '#fff', { L: 1, st: 16, sc: back((t - .15) / .45), a: cl(t / .15) * out });
+  yaz('VAR MI?', 540, 1000, 150, LIME, { L: 1, st: 18, sc: back((t - .55) / .45), a: cl((t - .5) / .15) * out });
+}
+function sahne2(t) { // Onları Kanka'ya getir
+  const u = t - V.s2, out = 1 - cl((t - V.s3 + .3) / .3); if (u < 0 || out <= 0) return;
+  const lx = 540, ly = 820, ls = Math.max(1, 300 * back(u / .5));
+  for (let i = 0; i < 40; i++) { const d = (i % 20) * .09, p = cl((u - d) / 1.3), sx = i % 2 ? -60 : 1140, sy = 300 + hash(i) * 1100;
+    if (p <= 0 || p >= 1) continue; const e = eio(p); av(sx + (lx - sx) * e, sy + (ly - sy) * e, 30 * (1 - e * .6), RENK[i % 6], (1 - e * e) * out) }
+  x.save(); x.globalAlpha = out; const gl = x.createRadialGradient(lx, ly, 10, lx, ly, ls * 1.2); gl.addColorStop(0, 'rgba(212,255,0,.35)'); gl.addColorStop(1, 'transparent'); x.fillStyle = gl; x.fillRect(lx - ls * 1.3, ly - ls * 1.3, ls * 2.6, ls * 2.6);
+  if (LOGO.complete) x.drawImage(LOGO, lx - ls / 2, ly - ls / 2, ls, ls); x.restore();
+  yaz('ONLARI', 540, 1150, 96, '#fff', { L: 1, st: 14, a: cl((u - .3) / .15) * out });
+  yaz("KANKA'YA GETİR", 540, 1270, 112, LIME, { L: 1, st: 16, sc: back((u - .5) / .45), a: cl((u - .45) / .15) * out });
+}
+const AYR = [['Partner rozeti', 'Sunucunda ve profilinde', LIME], ["Keşfet'te üst sıra", 'Sunucun öne çıkar', TURK], ['Yıldız ayrıcalıkları', 'Özel davet linki, 200 emoji, tema', '#ffb347'], ['Ekiple özel oda', 'Fikrin doğrudan geliştiriciye', PEMBE]];
+function sahne3(t) { // rozet + ayrıcalıklar
+  const u = t - V.s3, out = 1 - cl((t - V.s4 + .3) / .3); if (u < 0 || out <= 0) return;
+  const s = back(u / .55); x.save(); x.globalAlpha = out; x.translate(540, 470); x.scale(s, s);
+  x.fillStyle = 'rgba(124,92,255,.22)'; rr(-400, -95, 800, 190, 95); x.fill(); x.strokeStyle = MOR; x.lineWidth = 6; x.stroke();
+  if (LOGO.complete) x.drawImage(LOGO, -360, -62, 124, 124);
+  x.font = `84px 'Luckiest'`; x.textBaseline = 'middle'; x.textAlign = 'left'; x.fillStyle = '#fff'; x.fillText('KANKA', -210, -28); x.fillStyle = '#cbbcff'; x.fillText('PARTNER', -210, 50); x.restore();
+  // parıltı
+  if (u < 1.2) for (let i = 0; i < 14; i++) { const a = i / 14 * 6.28, d = 200 + eo(u / 1.2) * 360; x.globalAlpha = (1 - cl(u / 1.2)) * out; x.fillStyle = i % 2 ? LIME : MOR; x.beginPath(); x.arc(540 + Math.cos(a) * d * 1.6, 470 + Math.sin(a) * d * .8, 9, 0, 7); x.fill() } x.globalAlpha = 1;
+  AYR.forEach(([b, alt, c], i) => { const d = V.p1 - V.s3 + i * .75, e = eo((u - d) / .45); if (e <= 0) return; const Y = 700 + i * 190 + (1 - e) * 80;
+    x.save(); x.globalAlpha = e * out; x.fillStyle = '#13131a'; rr(110, Y, 860, 160, 30); x.fill(); x.strokeStyle = 'rgba(255,255,255,.1)'; x.lineWidth = 2; x.stroke();
+    x.fillStyle = c; rr(140, Y + 35, 90, 90, 24); x.fill(); x.strokeStyle = '#0b0b10'; x.lineWidth = 10; x.lineCap = 'round'; x.lineJoin = 'round'; x.beginPath(); x.moveTo(163, Y + 82); x.lineTo(180, Y + 99); x.lineTo(208, Y + 62); x.stroke();
+    x.textAlign = 'left'; x.textBaseline = 'middle'; x.fillStyle = '#fff'; x.font = F(900, 50); x.fillText(b, 265, Y + 62); x.fillStyle = '#9898a6'; x.font = F(600, 34); x.fillText(alt, 265, Y + 112); x.restore() });
+}
+const SATIR = [['yeni_kanka', '4 aktif gün', 'Sayıldı', '#3fcf8e'], ['gece_kusu', '2 aktif gün', 'Bekliyor', '#facc15'], ['ikinci_hesap', '5 aktif gün', 'Sayılmaz', PEMBE]];
+function sahne4(t) { // partner paneli + Kanka Kalkan
+  const u = t - V.s4, out = 1 - cl((t - V.s5 + .3) / .3); if (u < 0 || out <= 0) return;
+  const e = eo(u / .5); x.save(); x.globalAlpha = e * out; x.translate(0, (1 - e) * 120);
+  x.fillStyle = '#0e0e13'; rr(80, 330, 920, 1000, 44); x.fill(); x.strokeStyle = 'rgba(255,255,255,.15)'; x.lineWidth = 3; x.stroke();
+  x.textAlign = 'left'; x.textBaseline = 'middle'; x.fillStyle = '#fff'; x.font = F(900, 52); x.fillText('Partner paneli', 130, 410); x.fillStyle = '#6b6b78'; x.font = F(600, 30); x.textAlign = 'right'; x.fillText('örnek görünüm', 950, 412);
+  const say = (n, d) => Math.round(n * eo((u - d) / 1.6));
+  [[64, 'davetle geldi', '#fff'], [38, 'sayıldı', LIME]].forEach(([n, l, c], i) => { const X = 130 + i * 425; x.fillStyle = '#13131a'; rr(X, 470, 395, 200, 28); x.fill();
+    x.textAlign = 'left'; x.fillStyle = c; x.font = F(900, 110); x.fillText(String(say(n, .3)), X + 30, 555); x.fillStyle = '#9898a6'; x.font = F(700, 34); x.fillText(l, X + 32, 632) });
+  SATIR.forEach(([ad, g, d, c], i) => { const a = eo((u - .9 - i * .35) / .35); if (a <= 0) return; const Y = 715 + i * 130; x.globalAlpha = a * e * out;
+    x.fillStyle = '#13131a'; rr(130, Y, 820, 110, 24); x.fill(); av(195, Y + 55, 34, RENK[i + 1]); x.textAlign = 'left'; x.fillStyle = '#fff'; x.font = F(800, 38); x.fillText(ad, 250, Y + 40); x.fillStyle = '#9898a6'; x.font = F(600, 30); x.fillText(g, 250, Y + 80);
+    x.font = F(900, 32); const w = x.measureText(d).width + 44; x.fillStyle = c + '30'; rr(920 - w, Y + 32, w, 48, 24); x.fill(); x.fillStyle = c; x.textAlign = 'center'; x.fillText(d, 920 - w / 2, Y + 57) });
+  x.globalAlpha = e * out;
+  // Kanka Kalkan
+  const k = eo((u - (V.kalkan - V.s4)) / .45); if (k > 0) { const Y = 1130; x.globalAlpha = k * out; x.fillStyle = 'rgba(212,255,0,.1)'; rr(130, Y, 820, 160, 28); x.fill(); x.strokeStyle = 'rgba(212,255,0,.45)'; x.lineWidth = 3; x.stroke();
+    // kalkan simgesi
+    x.save(); x.translate(205, Y + 80); x.scale(back((u - (V.kalkan - V.s4)) / .5), back((u - (V.kalkan - V.s4)) / .5)); x.fillStyle = LIME; x.beginPath(); x.moveTo(0, -52); x.lineTo(44, -36); x.quadraticCurveTo(44, 30, 0, 56); x.quadraticCurveTo(-44, 30, -44, -36); x.closePath(); x.fill();
+    x.strokeStyle = '#0b0b10'; x.lineWidth = 10; x.lineCap = 'round'; x.lineJoin = 'round'; x.beginPath(); x.moveTo(-18, 2); x.lineTo(-4, 18); x.lineTo(22, -14); x.stroke(); x.restore();
+    x.textAlign = 'left'; x.fillStyle = '#fff'; x.font = F(900, 44); x.fillText('Kanka Kalkan', 280, Y + 58); x.fillStyle = '#d4d4de'; x.font = F(600, 32); x.fillText('Yan hesaplar ve sahte kayıtlar sayılmaz', 280, Y + 108) }
+  x.restore();
+}
+function sahne5(t) { // Başvur
+  const u = t - V.s5; if (u < 0) return;
+  const s = Math.max(.01, back(u / .5)); x.save(); x.translate(540, 640); x.scale(s, s); const gl = x.createRadialGradient(0, 0, 10, 0, 0, 300); gl.addColorStop(0, 'rgba(212,255,0,.4)'); gl.addColorStop(1, 'transparent'); x.fillStyle = gl; x.fillRect(-320, -320, 640, 640);
+  if (LOGO.complete) x.drawImage(LOGO, -130, -130, 260, 260); x.restore();
+  yaz('PARTNER OL', 540, 930, 140, LIME, { L: 1, st: 18, sc: back((u - .25) / .45), a: cl((u - .2) / .15) });
+  const b = eo((u - .7) / .4); if (b > 0) { x.save(); x.globalAlpha = b; x.fillStyle = LIME; rr(170, 1060, 740, 140, 70); x.fill(); x.fillStyle = '#09090b'; x.font = F(900, 58); x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText('kankahq.com/partner', 540, 1132); x.restore() }
+  yaz('Ücretsiz · Rozet + Keşfet + Yıldız ayrıcalıkları', 540, 1270, 36, '#cfcde8', { w: 700, a: eo((u - 1.1) / .4) });
+}
+const CAP = [[0, 2.7, ''], [2.8, 5.5, ''], [5.6, 11.1, 'Partner olunca neler alırsın?'], [11.2, 16.1, 'Kimin geldiğini anlık görürsün'], [16.2, 20, 'Başvuru ücretsiz']];
+function alt(t) { const c = CAP.find(([a, b]) => t >= a && t < b); if (!c || !c[2]) return; yaz(c[2], 540, 1640, 70, '#fff', { st: 14, a: cl((t - c[0]) / .2) * (1 - cl((t - c[1] + .2) / .2)) }) }
+function setT(t) { t = cl(t, 0, TOT - 1e-6); arka(t); sahne1(t); sahne2(t); sahne3(t); sahne4(t); sahne5(t); alt(t) }
+const MARKS = [{ t: 0, k: 'acilis' }, ...Object.entries(V).map(([k, t]) => ({ t, k }))];
+setT(0);
+</script></body></html>
