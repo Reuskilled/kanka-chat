@@ -33,13 +33,14 @@ def sweep(dur, up=True):
     n = int(dur * SR); t = np.arange(n) / SR; fr = (200 + 1800 * (t / dur)) if up else (1600 - 1400 * (t / dur)); ph = np.cumsum(fr) / SR
     return np.where(ph % 1 < .5, 1., -1.) * env(n, a=.002) * (t / dur if up else 1 - t / dur) * .5
 BEAT = .5; E = BEAT / 2; S = BEAT / 4
-# --- yağmur (0 → yürüyüş)
-n = int(V['yuru'] * SR); w = rng.standard_normal(n); y = np.zeros(n); a = .18
+T0 = ts[0]  # hook + geri sarmadan sonra hikâyenin başladığı an
+# --- yağmur (T0 → yürüyüş)
+n = int((V['yuru'] - T0) * SR); w = rng.standard_normal(n); y = np.zeros(n); a = .18
 for i in range(1, n): y[i] = y[i - 1] + a * (w[i] - y[i - 1])
-add((w * .3 - y) * np.minimum(1, np.linspace(V['yuru'], 0, n) / 1.2) * .22, 0)
+add((w * .3 - y) * np.minimum(1, np.linspace(V['yuru'] - T0, 0, n) / 1.2) * np.minimum(1, np.arange(n) / (SR * .15)) * .22, T0)
 # --- A: La minör arpej (Am F C E), üçgen, yavaş
 CH_A = [[57, 60, 64], [53, 57, 60], [48, 55, 60], [52, 56, 59]]
-t = 0.0; k = 0
+t = T0; k = 0
 while t < V['yalniz']:
     ch = CH_A[(k // 8) % 4]; add(tri(ch[k % 3] + 12, E * .95, d=.3), t, .32); t += E; k += 1
 # köprüde bas + hafif hat
@@ -69,13 +70,21 @@ add(sweep(dur), V['akin'], .2); add(noise(dur, None, 1) * np.linspace(0, .25, in
 # --- D: Do majör şarkı (C G Am F), kare melodi + bas + davul
 MEL = [[76, 79, 84, 79, 76, 79, 81, 79], [74, 79, 83, 79, 74, 71, 74, 79], [72, 76, 81, 76, 84, 83, 81, 76], [77, 81, 84, 81, 79, 77, 76, 74]]
 BAS = [48, 43, 45, 41]
-t0 = V['tam']; t = t0; k = 0
-while t < V['url']:
-    bar = (k // 8) % 4; add(sq(MEL[bar][k % 8], E * .9, .5 if bar % 2 == 0 else .25, d=.25), t, .2)
-    add(sq(BAS[bar] - (12 if k % 2 else 0), E * .85, .5, d=.2), t, .2)
-    if k % 2 == 0: add(tri(MEL[bar][k % 8] - 12, BEAT * .9, d=.4), t, .2)
-    add([kick, hat, snare, hat][k % 4](), t, [.8, .35, .55, .35][k % 4])
+def song(t, t1, g=1.0):
+  k = 0
+  while t < t1:
+    bar = (k // 8) % 4; add(sq(MEL[bar][k % 8], E * .9, .5 if bar % 2 == 0 else .25, d=.25), t, .2 * g)
+    add(sq(BAS[bar] - (12 if k % 2 else 0), E * .85, .5, d=.2), t, .2 * g)
+    if k % 2 == 0: add(tri(MEL[bar][k % 8] - 12, BEAT * .9, d=.4), t, .2 * g)
+    add([kick, hat, snare, hat][k % 4](), t, [.8, .35, .55, .35][k % 4] * g)
     t += E; k += 1
+song(V['tam'], V['url'])
+# --- hook: 0'da şarkı başlar, geri sarmada teyp durması + aşağı süpürme
+HK = ts[13]
+add(kick(), 0, 1); add(noise(.4, .15, 4), 0, .3); song(0, HK - .05)
+n = int((T0 - HK) * SR); tt = np.arange(n) / SR; fr = 523 * (1 - tt / (T0 - HK)) ** 2 + 40; ph = np.cumsum(fr) / SR
+add(np.where(ph % 1 < .5, 1., -1.) * (1 - tt / (T0 - HK)) * .5 + noise(T0 - HK, None, 3)[:n] * .15, HK, .5)
+fr2 = 1046 * (1 - tt / (T0 - HK)) + 60; add(np.where((np.cumsum(fr2) / SR) % 1 < .25, 1., -1.) * .25 * (1 - tt / (T0 - HK)), HK, .4)
 add(sweep(.3, False), V['hedef'] - .1, .25); add(coin(), V['sen'], .35)
 # vuruşlar: bayrak ve tam sayı
 for at in (V['bayrak'], V['tam']): add(kick(), at, 1); add(noise(.6, .18, 4), at, .45); add(sq(60, .5, .5, d=.2) + sq(67, .5, .5, d=.2), at, .18)

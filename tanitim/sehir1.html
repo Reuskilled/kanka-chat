@@ -14,7 +14,7 @@
 <script>
 const SAYI = 310, TARIH = '13 Aralık 2026';
 const HEDEF = SAYI < 500 ? 500 : SAYI < 1000 ? 1000 : Math.ceil((SAYI + 1) / 1000) * 1000;
-const TOT = 31, P = 9, LW = 120, LH = 214;
+const TOT = 31.8, P = 9, LW = 120, LH = 214;
 document.fonts.load("60px 'Px'");
 const cv = document.getElementById('c'), X = cv.getContext('2d');
 const lo = document.createElement('canvas'); lo.width = LW; lo.height = LH; const x = lo.getContext('2d');
@@ -133,7 +133,7 @@ function hud(t) {
   const e = cl((t - V.url) / .25); if (e > 0) { X.save(); X.globalAlpha = e; X.imageSmoothingEnabled = true; if (LOGO.complete) X.drawImage(LOGO, 440, 1340, 200, 200); X.restore(); ptext(`Sayılar gerçek · ${TARIH}`, 540, 1850, 52, '#cfcde8', e) }
 }
 // alt yazı: {..} sarı
-const CAP = [[0, 2.5, 'Gri adada {kimse} konuşmuyordu.'], [2.6, 5.3, 'Bir kedi karşıdaki {boş adaya} baktı.'], [5.4, 8.3, 'Köprüyü kurdu, {bayrağı} dikti.'],
+const CAP = [[0, 2.5, 'Her şey {tek bir kediyle} başladı.'], [2.6, 5.3, 'Bir kedi karşıdaki {boş adaya} baktı.'], [5.4, 8.3, 'Köprüyü kurdu, {bayrağı} dikti.'],
   [8.4, 10.7, 'Ama tek kediyle {şehir olmaz.}'], [10.8, 14.5, 'Bu şehrin nüfusu {GERÇEK.}'], [14.6, 19.3, 'Kanka\'ya katılan {her kişi} bir kedi.'],
   [19.4, 21.1, `Şu an {${fmt(SAYI)}} kedi var.`], [21.2, 25.3, `${fmt(HEDEF)} olunca ne {inşa} edelim?`], [25.4, 27.5, 'Yorumlara yaz. {En çok beğenilen} yapılır.'], [27.6, 31, '{kankahq.com}']];
 function caption(t) {
@@ -144,13 +144,39 @@ function caption(t) {
   lines.forEach((ln, li) => { const tw = ln.reduce((s, [w]) => s + X.measureText(w).width, 0) + sp * (ln.length - 1); let xx = 540 - tw / 2;
     ln.forEach(([w, y]) => { const ww = X.measureText(w).width; ptext(w, xx + ww / 2, base + li * 120 + jump, size, y ? '#D4FF00' : '#fff'); xx += ww + sp }) });
 }
-function setT(t) {
-  t = cl(t, 0, TOT - 1e-6); x.imageSmoothingEnabled = false; world(t);
+// ---- hook: önce son (dolu şehir, kahraman yakın planda, sayaç dolu), sonra ◀◀ başa sarma
+const HK = 1.4, GR = .4, KAY = .8; // hook süresi, geri sarma, eski zamana kayma (yeni 1.8 = eski 1.0)
+function hookFrame(t) {
+  x.imageSmoothingEnabled = false; world(22 + t); X.imageSmoothingEnabled = false;
+  const u = eo(t / HK), w = 54 + 16 * u, h = w * 16 / 9, cx = 52; X.drawImage(lo, cx - w / 2, 124 - .66 * h, w, h, 0, 0, 1080, 1920);
+  panel(540, 150, 840, 252, '#14112e', '#D4FF00'); ptext('KANKA ŞEHRİ · NÜFUS', 540, 92, 70, '#a5a1d8'); ptext(fmt(SAYI), 540, 178, 170, '#D4FF00');
+  const c = [['Bu', 0], ['şehirdeki', 0], ['her', 0], ['kedi', 0], ['GERÇEK', 1], ['bir', 0], ['insan.', 0]];
+  capWords(c, t < .07 ? -18 : 0, 1500);
+}
+function rewind(t) {
+  const u = cl((t - HK) / GR), ot = 22 - eio(u) * 21; x.imageSmoothingEnabled = false; world(ot); X.imageSmoothingEnabled = false; X.drawImage(lo, 0, 0, LW * P, LH * P);
+  for (let i = 0; i < 14; i++) { const yy = Math.floor(hash(i + Math.floor(t * 30)) * 1920 / P) * P; X.fillStyle = '#ffffff22'; X.fillRect(0, yy, 1080, P * (1 + i % 3)) }
+  X.fillStyle = 'rgba(20,17,46,.35)'; X.fillRect(0, 0, 1080, 1920);
+  // ◀◀
+  for (const ox of [396, 540]) for (let r = 0; r <= 14; r++) { const hw = r <= 7 ? r : 14 - r; X.fillStyle = '#000'; X.fillRect(ox + (7 - hw) * 18 - 9, 486 + r * 18 - 9, hw * 18 + 27, 36); }
+  X.fillStyle = '#fff'; for (const ox of [396, 540]) for (let r = 0; r <= 14; r++) { const hw = r <= 7 ? r : 14 - r; X.fillRect(ox + (7 - hw) * 18, 486 + r * 18, hw * 18 + 9, 18) }
+  ptext('GERİ SAR', 540, 820, 110, '#D4FF00');
+}
+function capWords(words, jump, base) {
+  const size = 118; X.font = `${size}px 'Px'`; const sp = X.measureText(' ').width, lines = [[]]; let lw = 0;
+  words.forEach(wd => { const w = X.measureText(wd[0]).width; if (lw + w > 960 && lines[lines.length - 1].length) { lines.push([]); lw = 0 } lines[lines.length - 1].push(wd); lw += w + sp });
+  lines.forEach((ln, li) => { const tw = ln.reduce((s, [w]) => s + X.measureText(w).width, 0) + sp * (ln.length - 1); let xx = 540 - tw / 2;
+    ln.forEach(([w, y]) => { const ww = X.measureText(w).width; ptext(w, xx + ww / 2, base + li * 120 + jump, size, y ? '#D4FF00' : '#fff'); xx += ww + sp }) });
+}
+function setT(T0) {
+  T0 = cl(T0, 0, TOT - 1e-6); if (T0 < HK) return hookFrame(T0); if (T0 < HK + GR) return rewind(T0);
+  const t = Math.min(30.99, T0 - KAY); x.imageSmoothingEnabled = false; world(t);
   X.imageSmoothingEnabled = false; X.drawImage(lo, 0, 0, LW * P, LH * P);
   // uçuş anında beyaz flaş (bayrak, tam sayı)
   for (const ft of [V.bayrak, V.tam]) { const f = 1 - cl((t - ft) / .15); if (t >= ft && f > 0) { X.fillStyle = `rgba(255,255,255,${.5 * f})`; X.fillRect(0, 0, 1080, 1920) } }
   hud(t); caption(t);
 }
-const MARKS = [{ t: 0, k: 'yagmur' }, { t: V.bak, k: 'whoosh' }, { t: V.yuru, k: 'adim' }, { t: V.bayrak, k: 'hit' }, { t: V.yalniz, k: 'ruzgar' }, { t: V.sayac, k: 'drop' }, { t: V.gercek, k: 'pop' }, { t: V.akin, k: 'riser' }, { t: V.tam, k: 'hit' }, { t: V.hedef, k: 'whoosh' }, { t: V.sen, k: 'pop' }, { t: V.url, k: 'hit' }];
+// eski sahne işaretleri KAY kadar kaydırılmış (sıra müzik betiği için sabit), sonda hook ve geri sarma
+const MARKS = [{ t: HK + GR, k: 'yagmur' }, ...[['bak', 'whoosh'], ['yuru', 'adim'], ['bayrak', 'hit'], ['yalniz', 'ruzgar'], ['sayac', 'drop'], ['gercek', 'pop'], ['akin', 'riser'], ['tam', 'hit'], ['hedef', 'whoosh'], ['sen', 'pop'], ['url', 'hit']].map(([v, k]) => ({ t: +(V[v] + KAY).toFixed(2), k })), { t: 0, k: 'hook' }, { t: HK, k: 'geri' }];
 setT(0);
 </script></body></html>
