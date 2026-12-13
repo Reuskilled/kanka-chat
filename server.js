@@ -350,7 +350,7 @@ async function deskSync() {
 setTimeout(deskSync, 20e3); setInterval(deskSync, 10 * 60e3);
 app.get('/api/indir-bilgi', (req, res) => res.json(exeInfo() || {}));
 app.get('/guvenli', (req, res) => res.sendFile(path.join(__dirname, 'public', 'guvenli.html')));
-for (const [u, f] of [['/gizlilik', 'gizlilik.html'], ['/kosullar', 'kosullar.html'], ['/kvkk', 'gizlilik.html'], ['/sesli-sohbet', 'sesli-sohbet.html'], ['/destek', 'destek.html'], ['/hesap-silme', 'hesap-silme.html'], ['/hesap-sil', 'hesap-silme.html'], ['/yayinci', 'yayinci.html'], ['/yayinci/', 'yayinci.html']]) app.get(u, (req, res) => res.sendFile(path.join(__dirname, 'public', f)));
+for (const [u, f] of [['/gizlilik', 'gizlilik.html'], ['/kosullar', 'kosullar.html'], ['/kvkk', 'gizlilik.html'], ['/sesli-sohbet', 'sesli-sohbet.html'], ['/destek', 'destek.html'], ['/hesap-silme', 'hesap-silme.html'], ['/hesap-sil', 'hesap-silme.html'], ['/yayinci', 'yayinci.html'], ['/yayinci/', 'yayinci.html'], ['/partner', 'partner.html'], ['/partnerlik', 'partner.html']]) app.get(u, (req, res) => res.sendFile(path.join(__dirname, 'public', f)));
 // ---------- Beta kayıt sayfası (/beta) ----------
 // Sayfadan gelen kayıt uygulamanın bekleme listesine (db.waitlist) girer. Kontenjan doluysa yedekte bekler;
 // değilse hemen davet kodu üretilir, ekranda gösterilir ve e-postayla da gönderilir.
@@ -3266,7 +3266,7 @@ const HQ_FAQ = [
   { id: 'yayin', q: /(yay[ıi]n|ekran\s*payla[şs])\w*\s*(nas[ıi]l|a[çc])/,
     title: 'Yayın açmak 📺', text: 'Bir sesli odaya gir, alttaki ses çubuğunda ekran simgesine bas. Kaliteyi (720p\'den 1440p 60 FPS\'e kadar) ve oyun sesini orada seçersin. İzleyenler "Yayını izle"ye basınca görür.' },
   { id: 'partner', q: /(partner|reklam\s*(yap|ver|al))/,
-    title: 'Partnerlik 🤝', text: 'Kanka Partner rozeti alan sunucular Keşfet\'te üst sıralarda çıkar. Kanka\'da aktif bir sunucun varsa @Pisago\'ya yaz, beraber bakalım.' },
+    title: 'Partnerlik 🤝', text: 'Kanka Partner rozeti alan sunucular Keşfet\'te üst sıralarda çıkar, Yıldız ayrıcalıklarını da alır. Ayrıntılar ve başvuru: kankahq.com/partner · Aktif bir sunucun varsa @Pisago\'ya da yazabilirsin.' },
   { id: 'kim', q: /(kim\s*yapt[ıi]|yapan\s*kim|kim\s*(geli[şs]tir|kodla)|sahibi\s*kim|kurucu(su)?\s*kim)/,
     title: 'Kim yapıyor? 🛠️', text: 'Kanka Chat\'i @Pisago geliştiriyor, yapım sürecini Instagram\'da paylaşıyor. Fikrin varsa #yorumlarla-yapıyorum\'a yaz.' },
   { id: 'hata', q: /((hata|bug)\s*(buldum|var|ald[ıi]m|veriyor)|çal[ıi][şs]m[ıi]yor|bozuk)/, noQ: true,
