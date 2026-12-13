@@ -31,6 +31,12 @@
 
   .av { position: relative; width: 22px; height: 22px; border-radius: 50%; flex-shrink: 0; display: grid; place-items: center; font-weight: 800; font-size: 11px; color: #fff; }
   .av img { display: block; width: 100%; height: 100%; border-radius: 50%; object-fit: cover; }
+  /* Hareketli (GIF) profil fotoğrafı: konuşmuyorken ilk karesi (canvas) durur, konuşunca GIF oynar */
+  .av canvas { display: none; width: 100%; height: 100%; border-radius: 50%; }
+  .av.durgun canvas { display: block; }
+  .av.durgun img { display: none; }
+  .u.sp .av.durgun canvas { display: none; }
+  .u.sp .av.durgun img { display: block; }
   .av::after { content: ''; position: absolute; inset: -2px; border-radius: 50%; border: 2px solid #23d18b; visibility: hidden; }
 
   .u.sp { background: rgba(12,30,24,.96); border-color: #23d18b; }
@@ -115,6 +121,17 @@ const rows = new Map();
 const avHTML = u => u.av
   ? `<div class="av"><img src="${esc(u.av)}" alt="" onerror="this.parentNode.style.background='${esc(u.c || '#3a3f54')}';this.outerHTML='<span>${esc((u.n || '?')[0].toUpperCase())}</span>'"></div>`
   : `<div class="av" style="background:${esc(u.c || '#3a3f54')}"><span>${esc((u.n || '?')[0].toUpperCase())}</span></div>`;
+// Konuşmayanın hareketli profil fotoğrafı durur: ilk kare canvas'a çizilir (sadece gösterilir, okunmaz; başka siteden gelen resimde de çalışır)
+function durgunYap(img) {
+  if (!img) return;
+  const ciz = () => { try {
+    const w = img.naturalWidth, h = img.naturalHeight; if (!w || !h) return;
+    const c = document.createElement('canvas'), k = 64 / Math.min(w, h); c.width = 64; c.height = 64;
+    c.getContext('2d').drawImage(img, (64 - w * k) / 2, (64 - h * k) / 2, w * k, h * k); // object-fit: cover gibi ortala
+    img.parentNode?.appendChild(c); img.parentNode?.classList.add('durgun');
+  } catch {} };
+  img.complete && img.naturalWidth ? ciz() : img.addEventListener('load', ciz, { once: true });
+}
 function rowEl(u) {
   const k = u.k || u.n; let r = rows.get(k);
   const look = JSON.stringify([u.n, u.c, u.av]);
@@ -122,6 +139,7 @@ function rowEl(u) {
     const el = r?.el || document.createElement('div');
     el.innerHTML = `${avHTML(u)}<div class="n"><b>${esc(u.n)}</b><span class="eq" aria-hidden="true"><i></i><i></i><i></i></span><span class="wt" title="Yayın izliyor">${EYE}</span><span class="lv">CANLI<em></em></span><span class="mic"></span></div>`;
     r = { el, look, cls: null, ic: null, lv: null }; rows.set(k, r);
+    durgunYap(el.querySelector('.av img'));
   }
   const sp = !!u.sp && !u.d, cls = 'u' + (sp ? ' sp' : '') + (u.d ? ' df' : '') + (u.l ? ' lv-on' : '') + (u.w && !u.l ? ' wt-on' : '');
   const lv = u.l ? (u.v > 0 ? String(u.v) : '') : null;
