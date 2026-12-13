@@ -24,7 +24,11 @@ jobs:
         shell: pwsh
         run: |
           $setup = (Resolve-Path 'dist/squirrel-windows/KankaChat-Kurulum.exe').Path
-          Start-Process $setup -ArgumentList '--silent'
+          Start-Process $setup -ArgumentList '--silent' -Wait
+          # --silent kurulumda Squirrel uygulamayı açmaz: kullanıcının yaptığı gibi kısayolun gösterdiği başlatıcıyla aç
+          $kok = Join-Path $env:LOCALAPPDATA 'kanka-chat'
+          for ($i = 0; $i -lt 60 -and -not (Test-Path (Join-Path $kok 'Kanka Chat.exe')); $i++) { Start-Sleep 1 }
+          Start-Process (Join-Path $kok 'Kanka Chat.exe')
           $run = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run'
           $kayit = $null
           for ($i = 0; $i -lt 90 -and -not $kayit; $i++) {
