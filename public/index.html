@@ -1993,6 +1993,14 @@
   #updbar .later { position: absolute; right: 10px; top: 7px; width: 26px; height: 26px; border-radius: 8px; display: grid; place-items: center; color: var(--muted); }
   #updbar .later:hover { color: var(--ink); background: rgba(255,255,255,.08); } #updbar .later .ic { width: 15px; height: 15px; }
   @media (max-width: 760px) { body.has-ub #updbar { justify-content: flex-start; padding: 0 44px 0 12px; font-size: 12.5px; top: env(safe-area-inset-top); } #updbar small { display: none; } }
+  /* Geniş ekranda şerit sunucu listesinin yanında, paneller sırasında durur (sunucu listesi tam boy kalır, diğer paneller aşağı iner) */
+  body.ub-yan #updbar { top: var(--ub-top, 6px); left: var(--ub-left, 88px); right: var(--ub-pad, 6px); height: 36px; border-radius: 10px; border: 1px solid color-mix(in srgb, var(--accent) 35%, transparent); padding: 0 44px 0 14px; }
+  body.ub-yan #updbar .later { top: 4px; }
+  body.ub-yan #app { margin-top: 0 !important; height: 100vh !important; }
+  body.has-tb.ub-yan #app { margin-top: 34px !important; height: calc(100vh - 34px) !important; }
+  body.ub-yan #app > :not(#rail) { margin-top: calc(36px + var(--ub-gap, 6px)); }
+  body.ub-yan #modal, body.ub-yan #viewer, body.ub-yan #modal .box.settings { top: 0; }
+  body.has-tb.ub-yan #modal, body.has-tb.ub-yan #viewer, body.has-tb.ub-yan #modal .box.settings { top: 34px; }
 
   /* ================= Sesli sahne ================= */
   #voicebar .btns button.on { background: var(--accent); color: var(--on-accent); }
@@ -22334,8 +22342,20 @@ function showUpdate(kind, quiet, big) {
   $('#upd-t').textContent = kind === 'app' ? 'Yeni masaüstü sürümü hazır' : big ? 'Büyük güncelleme geldi 🎉' : 'Kanka Chat güncellendi';
   $('#upd-s').textContent = kind === 'app' ? 'İstersen şimdi yeniden başlat, yoksa Kanka boştayken kendiliğinden kurulur' : `${big ? 'Yeni özellikleri görmek için yenile' : 'Yeni özellikler ve düzeltmeler için yenile'}${myVoice ? ', sesli odaya kendiliğinden geri dönersin' : ''}`;
   $('#upd-go').textContent = kind === 'app' ? 'Yeniden başlat' : 'Yenile'; $('#upd-go').disabled = false;
-  $('#updbar').classList.add('on'); document.body.classList.add('has-ub'); if (!quiet) playSound('join');
+  $('#updbar').classList.add('on'); document.body.classList.add('has-ub'); ubYerlestir(); if (!quiet) playSound('join');
 }
+// Şeridin yeri: sunucu listesi yan sütunsa onun sağında, panellerle aynı sırada; telefonda (liste çekmece) en üstte tam genişlik
+function ubYerlestir() {
+  const b = document.body, r = $('#rail'), app = $('#app');
+  if (!b.classList.contains('has-ub') || !r || !app) return b.classList.remove('ub-yan');
+  const rs = getComputedStyle(r), yan = rs.display !== 'none' && rs.position !== 'fixed' && rs.position !== 'absolute' && r.getBoundingClientRect().width > 40 && innerWidth > 760;
+  b.classList.toggle('ub-yan', yan); if (!yan) return;
+  const as = getComputedStyle(app), gap = parseFloat(as.columnGap) || 6, pad = parseFloat(as.paddingRight) || 6;
+  b.style.setProperty('--ub-gap', gap + 'px'); b.style.setProperty('--ub-pad', pad + 'px');
+  b.style.setProperty('--ub-left', Math.round(r.getBoundingClientRect().right + gap) + 'px');
+  b.style.setProperty('--ub-top', Math.round(app.getBoundingClientRect().top + (parseFloat(as.paddingTop) || 0)) + 'px');
+}
+addEventListener('resize', () => { if (document.body.classList.contains('has-ub')) ubYerlestir(); });
 $('#upd-go').onclick = () => {
   if (updKind === 'app') { $('#upd-go').textContent = 'Kuruluyor…'; window.kankaDesktop.installUpdate(); }
   else safeReload();
@@ -22350,7 +22370,7 @@ async function safeReload() {
   }
   if (btn) { btn.disabled = false; btn.textContent = 'Yenile'; } toast('Sunucuya ulaşılamadı, birazdan tekrar dene');
 }
-$('#upd-later').onclick = () => { $('#updbar').classList.remove('on'); document.body.classList.remove('has-ub'); const k = updKind; updKind = null; if (k === 'web') pendingAt = Date.now(); }; // sessiz yenileme beklemeye devam eder, 45 dk sonra tekrar hatırlatır
+$('#upd-later').onclick = () => { $('#updbar').classList.remove('on'); document.body.classList.remove('has-ub', 'ub-yan'); const k = updKind; updKind = null; if (k === 'web') pendingAt = Date.now(); }; // sessiz yenileme beklemeye devam eder, 45 dk sonra tekrar hatırlatır
 // Sayfa yenilenince kaldığın yere dön (sessiz güncelleme ve "Yenile" düğmesi için)
 function saveView() { try { sessionStorage.setItem('kanka-geri', JSON.stringify({ v: S.view, sid: S.server?.id || null, cid: S.channel?.id || null, w: S.channel?.with || null, ft: typeof friendTab !== 'undefined' ? friendTab : null, at: Date.now() })); } catch {} }
 // ---- Adres çubuğu: Discord gibi her yerin kendi adresi ----
