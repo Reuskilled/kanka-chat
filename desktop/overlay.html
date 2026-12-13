@@ -7,7 +7,7 @@
   * { box-sizing: border-box; margin: 0; }
   html, body { background: transparent; overflow: hidden; font-family: "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif; user-select: none; }
   /* Katman pencere saydam: Windows'ta çizim artığı ve arka plan sızması olmaması için neredeyse opak Obsidian yüzeyler,
-     sıfır backdrop-filter, sıfır bulanık box-shadow; animasyon sadece opak satırın içinde (konuşan fotoğrafı/çubuklar). */
+     sıfır backdrop-filter, sıfır bulanık box-shadow ve sıfır GPU transform animasyonu kullanılır. */
   #box { position: absolute; display: flex; flex-direction: column; gap: 5px; padding: 6px; }
   body.tl #box { top: 0; left: 0; align-items: flex-start; }
   body.tr #box { top: 0; right: 0; align-items: flex-end; }
@@ -50,19 +50,6 @@
   .eq i:nth-child(2) { height: 11px; }
   .eq i:nth-child(3) { height: 7px; }
   .u.sp .eq { display: inline-flex; }
-
-  /* Konuşurken hareket: fotoğraf hafifçe zıplar, halka nefes alır, çubuklar oynar.
-     Hepsi opak satırın İÇİNDE kalır (satır overflow:hidden), dışarı parıltı/gölge yok → saydam pencerede artık bırakmaz. */
-  .u { overflow: hidden; }
-  .u.sp .av { animation: kk-konus .42s ease-in-out infinite alternate; }
-  .u.sp .av::after { animation: kk-halka .42s ease-in-out infinite alternate; }
-  .u.sp .eq i { animation: kk-eq .5s ease-in-out infinite alternate; transform-origin: bottom; }
-  .u.sp .eq i:nth-child(2) { animation-duration: .36s; }
-  .u.sp .eq i:nth-child(3) { animation-duration: .44s; animation-delay: -.2s; }
-  @keyframes kk-konus { 0% { transform: translateY(0) scale(1); } 60% { transform: translateY(-1.5px) scale(1.06); } 100% { transform: translateY(.5px) scale(.98); } }
-  @keyframes kk-halka { from { border-color: #23d18b; } to { border-color: #7dffc8; } }
-  @keyframes kk-eq { from { transform: scaleY(.35); } to { transform: scaleY(1); } }
-  @media (prefers-reduced-motion: reduce) { .u.sp .av, .u.sp .av::after, .u.sp .eq i { animation: none; } }
 
   .mic:empty { display: none; }
   .mic { display: inline-flex; align-items: center; flex-shrink: 0; }
