@@ -1708,12 +1708,12 @@ function srvXp(s, name, n, chId) {
 // Profil: çerçeveler (seviyeyle açılır) ve sosyal bağlantılar
 const isPisago = n => typeof n === 'string' && n.toLowerCase() === 'pisago';
 const FRAMES = { halka: 2, gokkusagi: 5, ates: 10, neon: 15, altin: 25, kurucu: 0 };
-const FRAMES_SOON = ['gecekedi', 'kitsune', 'sakuramoon', 'minikhayalet', 'kankaasit', 'ikizkoi', 'altinas', 'kozmik', 'korcelik', 'yinyang', 'gunesay', 'buzalev', 'isikgolge', 'zamancark']; // şimdilik sadece pisago'da aktif (yakında mağazada)
+const FRAMES_SOON = ['kitsune', 'sakuramoon', 'minikhayalet', 'kankaasit', 'ikizkoi', 'altinas', 'kozmik', 'korcelik', 'yinyang', 'gunesay', 'buzalev', 'isikgolge', 'zamancark']; // şimdilik sadece pisago'da aktif (yakında mağazada)
 const PEFFECTS = ['glitch', 'matrix', 'starry', 'embers', 'lightning', 'snow', 'rain', 'sakura', 'sparkles'];
-const PEFFECTS_OWNER = ['yin_yang', 'sun_moon', 'frost_flame', 'light_shadow', 'chrono_gear', 'acid_volt', 'koi_ripple', 'gold_ace', 'cosmic_orbit', 'ember_blade', 'ghost_wisp', 'sakura_moon', 'kitsune_cyber', 'cat_midnight', 'dragon_crimson', 'dragon_jade', 'dragon_frost', 'vfx_inferno', 'vfx_volt', 'vfx_rift', 'vfx_blackhole', 'vfx_aurora'];
-const PEFFECTS_PISAGO = ['cat_midnight', 'kitsune_cyber', 'sakura_moon', 'ghost_wisp', 'acid_volt', 'koi_ripple', 'gold_ace', 'cosmic_orbit', 'ember_blade', 'yin_yang', 'sun_moon', 'frost_flame', 'light_shadow', 'chrono_gear'];
+const PEFFECTS_OWNER = ['yin_yang', 'sun_moon', 'frost_flame', 'light_shadow', 'chrono_gear', 'acid_volt', 'koi_ripple', 'gold_ace', 'cosmic_orbit', 'ember_blade', 'ghost_wisp', 'sakura_moon', 'kitsune_cyber', 'dragon_crimson', 'dragon_jade', 'dragon_frost', 'vfx_inferno', 'vfx_volt', 'vfx_rift', 'vfx_blackhole', 'vfx_aurora'];
+const PEFFECTS_PISAGO = ['kitsune_cyber', 'sakura_moon', 'ghost_wisp', 'acid_volt', 'koi_ripple', 'gold_ace', 'cosmic_orbit', 'ember_blade', 'yin_yang', 'sun_moon', 'frost_flame', 'light_shadow', 'chrono_gear'];
 const NAME_BANNERS = ['cyberlime', 'embers', 'magma', 'frostbite', 'deepsea', 'thunder', 'nebula', 'eclipse', 'prism', 'sakura', 'goldsilk'];
-const NAME_BANNERS_SOON = ['gecekedi', 'kitsune', 'sakuramoon', 'minikhayalet', 'kankaasit', 'ikizkoi', 'altinas', 'kozmik', 'korcelik', 'yinyang', 'gunesay', 'buzalev', 'isikgolge', 'zamancark']; // şimdilik sadece pisago'da aktif (yakında mağazada)
+const NAME_BANNERS_SOON = ['kitsune', 'sakuramoon', 'minikhayalet', 'kankaasit', 'ikizkoi', 'altinas', 'kozmik', 'korcelik', 'yinyang', 'gunesay', 'buzalev', 'isikgolge', 'zamancark']; // şimdilik sadece pisago'da aktif (yakında mağazada)
 const SOCIALS = ['instagram', 'tiktok', 'youtube', 'x', 'twitch', 'steam', 'spotify'];
 const kurucuOk = u => earlierCount(u.createdAt || 0) < 100;
 const frameOk = (u, f) => f === 'none' || (FRAMES_SOON.includes(f) ? isPisago(u.name) : (f in FRAMES && (f === 'kurucu' ? kurucuOk(u) : level(u.xp) >= FRAMES[f])));
@@ -1763,7 +1763,16 @@ function migrateUids() { // eski hesaplara, açılış sırasına göre kimlik v
   for (const [n, u] of miss) { u.name ||= n; u.id = mkUid(u.createdAt); uidIndex().set(u.id, n); }
   if (miss.length) { save(); console.log(`Kullanıcı kimliği: ${miss.length} hesaba kalıcı kimlik verildi`); }
   const pu = Object.values(db.users).find(u => u && isPisago(u.name));
-  if (pu && !pu.catMidnightV1) { pu.frame = 'gecekedi'; pu.effect = 'cat_midnight'; pu.nameBanner = 'gecekedi'; pu.catMidnightV1 = true; save(); console.log(`Gece Kedisi seti ${pu.name} için aktif edildi`); }
+  // Gece Kedisi seti kaldırıldı (Dreamina ücretsiz planıyla üretilmişti, ticari kullanım izni yok): takanlardan çıkar
+  let kedi = 0;
+  for (const u of Object.values(db.users)) {
+    if (!u) continue;
+    if (u.frame === 'gecekedi') { u.frame = null; kedi++; }
+    if (u.effect === 'cat_midnight') { u.effect = null; kedi++; }
+    if (u.nameBanner === 'gecekedi') { u.nameBanner = null; kedi++; }
+    if (u.catMidnightV1) delete u.catMidnightV1;
+  }
+  if (kedi) { save(); console.log(`Gece Kedisi seti ${kedi} yerden çıkarıldı`); }
 }
 // ---------- Sunucu etiketi (Discord'daki gibi isim yanında küçük etiket) ----------
 // Test aşamasında: sadece TAG.cfg.servers listesindeki sunucular etiket açabilir (başta Kanka HQ),
