@@ -77,6 +77,12 @@ const GAME_PROCS = {
   'bf2042': ['Battlefield 2042', ''], 'bf6': ['Battlefield 6', ''], 'Minecraft Launcher': ['Minecraft', 'Başlatıcıda'],
 };
 app.get('/api/presence/games', (req, res) => res.json(GAME_PROCS));
+// Oyun adını listedeki yazılışa çevir: masaüstü oyunu Steam klasöründen bulunca klasör adını gönderiyor ("ROB RUN", "Rob  Run")
+const oyunAnahtar = s => String(s || '').toLocaleLowerCase('tr').replace(/[^\p{L}\p{N}]/gu, '');
+const GAME_CANON = new Map(Object.values(GAME_PROCS).map(v => [oyunAnahtar(v[0]), v[0]]));
+const oyunAdi = s => (s && GAME_CANON.get(oyunAnahtar(s))) || s;
+// Steam kapağı eski adreste (steam/apps/<id>/header.jpg) olmayan yeni oyunlar: mağazanın verdiği adres. Etkinlik kartında gösterilir (web + telefon).
+const GAME_COVER = { 'Rob Run': 'https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/4262460/db8e0cf43c9475b96fb9446b4908de79fcb9f619/header.jpg' };
 const STARTED = Date.now();
 // Gerçek istemci IP'si: X-Forwarded-For sadece bağlantı kendi sunucumuzdaki ters vekilden (Caddy) geliyorsa ve en son eklenen değer dikkate alınır; aksi halde sahte başlıkla limitler atlatılabilirdi
 // Cloudflare arkasındayken Caddy'nin gördüğü adres Cloudflare'in sunucusudur; gerçek kullanıcı CF-Connecting-IP başlığındadır.
@@ -745,7 +751,7 @@ app.post('/api/presence', express.json({ limit: '64kb' }), async (req, res) => {
   for (const [k, v] of srcs) if (now - v.at > 45e3) srcs.delete(k);
   const sp = srcs.get(srcId) || {};
   const prev = u.auto && now - u.auto.at < 45e3 && !u.auto.gone ? u.auto : {};
-  let g = typeof game === 'string' && game.trim() ? clean(game, 60) : null, gDetail = clean(detail, 40), r = g ? cleanRich(rich) : null;
+  let g = typeof game === 'string' && game.trim() ? oyunAdi(clean(game, 60)) : null, gDetail = clean(detail, 40), r = g ? cleanRich(rich) : null;
   // Tek seferlik algılama boşluğu (görev listesi geç cevap verdi vb.) oyunu düşürmesin: 25 sn tolerans
   if (!g && sp.game && now - sp.gameSeen < 25e3) { g = sp.game.name; gDetail = sp.game.detail; r = sp.game.rich || null; }
   // Oyunun kendi servisi bir turluk cevap vermezse (ajan, mod, skor) ayrıntı düşüp "Oynuyor" yazısıyla gidip gelmesin
@@ -766,7 +772,7 @@ app.post('/api/presence', express.json({ limit: '64kb' }), async (req, res) => {
   }
   const gg = gs?.game;
   const next = { at: now,
-    game: gg ? { name: gg.name, detail: gg.detail, start: prev.game?.name === gg.name ? prev.game.start : now, ...(gg.rich ? { rich: gg.rich } : {}) } : null,
+    game: gg ? { name: gg.name, detail: gg.detail, start: prev.game?.name === gg.name ? prev.game.start : now, ...(gg.rich ? { rich: gg.rich } : {}), ...(GAME_COVER[gg.name] ? { cover: GAME_COVER[gg.name] } : {}) } : null,
     music: mm };
   const sig = x => JSON.stringify([x.game?.name, x.game?.detail, x.game?.rich && { ...x.game.rich }, x.music?.title, x.music?.artist, x.music?.start]);
   const changed = sig(prev) !== sig(next) || !prev.at || !!u.auto?.gone;
@@ -786,7 +792,7 @@ app.use('/emoji', express.static(path.join(__dirname, 'public', 'emoji'), { maxA
 app.use('/fonts', express.static(path.join(__dirname, 'public', 'fonts'), { maxAge: '365d', setHeaders: (res, fp) => { if (fp.endsWith('.css')) res.set('Cache-Control', 'public, max-age=86400'); } }));
 // Oyun görselleri aracısı (Steam / Riot / Valorant): tarayıcı bu servislere hiç bağlanmaz, kullanıcının IP'si yurt dışına gitmez.
 // Açık vekil olmasın diye: sadece listedeki alan adları, sadece https, yönlendirme izlenmez, sadece resim, en fazla 4 MB; diske önbelleklenir.
-const GIMG_HOSTS = /^https:\/\/(ddragon\.leagueoflegends\.com|media\.valorant-api\.com|cdn\.communitydragon\.org|cdn\.cloudflare\.steamstatic\.com)\/[\w\-./%]+$/;
+const GIMG_HOSTS = /^https:\/\/(ddragon\.leagueoflegends\.com|media\.valorant-api\.com|cdn\.communitydragon\.org|cdn\.cloudflare\.steamstatic\.com|shared\.(?:akamai|fastly|cloudflare)\.steamstatic\.com)\/[\w\-./%]+$/;
 const GIMG_DIR = path.join(DATA_DIR, 'gimg'); try { fs.mkdirSync(GIMG_DIR, { recursive: true }); } catch {}
 const gimgInflight = new Map();
 app.get('/gimg', async (req, res) => {

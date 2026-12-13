@@ -15275,7 +15275,7 @@ function cardHTML(n, u, { srv, online, preview } = {}) {
   </div>`;
 }
 const fillBars = () => setTimeout(() => document.querySelectorAll('.xpbar i[data-w]').forEach(i => i.style.width = i.dataset.w + '%'), 30);
-const GAMES = [['Valorant', '#ff4655'], ['League of Legends', '#c89b3c'], ['Counter-Strike 2', '#de9b35'], ['Minecraft', '#5d9c3e'], ['Fortnite', '#9d4dbb'], ['Roblox', '#e2231a'],
+const GAMES = [['Valorant', '#ff4655'], ['League of Legends', '#c89b3c'], ['Rob Run', '#f5c542'], ['Counter-Strike 2', '#de9b35'], ['Minecraft', '#5d9c3e'], ['Fortnite', '#9d4dbb'], ['Roblox', '#e2231a'],
   ['Grand Theft Auto V', '#4b8b3b'], ['PUBG', '#f2a900'], ['Apex Legends', '#da292a'], ['Rainbow Six Siege', '#3a6ea5'], ['EA FC 26', '#1fd16d'], ['Marvel Rivals', '#ec1d24'],
   ['Euro Truck Simulator 2', '#2c6eb5'], ['R.E.P.O.', '#3d7a3a'], ['PEAK', '#d9813b'], ['Lethal Company', '#b8462d'], ['Phasmophobia', '#4a5d7a'], ['Rust', '#cd412b'],
   ['Dota 2', '#a72714'], ['Overwatch 2', '#f99e1a'], ['Among Us', '#c51111'], ['Rocket League', '#0e7bd8'], ['Genshin Impact', '#c8a46e'], ['Elden Ring', '#b59a5a'],
@@ -15287,9 +15287,11 @@ const STEAM = { 'Counter-Strike 2': 730, 'Dota 2': 570, PUBG: 578080, 'Apex Lege
   'Rainbow Six Siege': 359550, 'Overwatch 2': 2357570, 'Forza Horizon 5': 1551360, 'Content Warning': 2881650, 'Sons of the Forest': 1326470, 'Fall Guys': 1097150, Warframe: 230410,
   'Destiny 2': 1085660, 'The Witcher 3': 292030, Brawlhalla: 291550, 'Hollow Knight': 367520 };
 // Oyun görselleri (Steam, Riot, Valorant) kendi sunucumuz üzerinden: kullanıcının IP adresi bu servislere gitmez (KVKK m.9)
-const GIMG_RE = /^https:\/\/(ddragon\.leagueoflegends\.com|media\.valorant-api\.com|cdn\.communitydragon\.org|cdn\.cloudflare\.steamstatic\.com)\/[\w\-./%]+$/;
+const GIMG_RE = /^https:\/\/(ddragon\.leagueoflegends\.com|media\.valorant-api\.com|cdn\.communitydragon\.org|cdn\.cloudflare\.steamstatic\.com|shared\.(?:akamai|fastly|cloudflare)\.steamstatic\.com)\/[\w\-./%]+$/;
 const gimg = u => u && GIMG_RE.test(u) ? '/gimg?u=' + encodeURIComponent(u) : u && /^https?:/.test(u) && /(ddragon|valorant-api|communitydragon|steamstatic)/.test(u) ? null : u;
-const gameCover = n => STEAM[n] ? gimg(`https://cdn.cloudflare.steamstatic.com/steam/apps/${STEAM[n]}/header.jpg`) : null;
+// Yeni Steam oyunlarının kapağı eski adreste yok: mağazanın verdiği tam adres (sunucu da etkinlikte 'cover' olarak gönderir)
+const GAME_IMG = { 'Rob Run': 'https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/4262460/db8e0cf43c9475b96fb9446b4908de79fcb9f619/header.jpg' };
+const gameCover = n => GAME_IMG[n] ? gimg(GAME_IMG[n]) : STEAM[n] ? gimg(`https://cdn.cloudflare.steamstatic.com/steam/apps/${STEAM[n]}/header.jpg`) : null;
 const gameColor = n => (GAMES.find(g => g[0] === n) || [, `hsl(${[...n].reduce((a, c) => a + c.charCodeAt(0), 0) % 360} 55% 45%)`])[1];
 const GAME_SHORT = { 'League of Legends': 'LoL', 'Counter-Strike 2': 'CS2', 'Grand Theft Auto V': 'GTA', 'Rainbow Six Siege': 'R6', 'Euro Truck Simulator 2': 'ETS2', 'Red Dead Redemption 2': 'RDR2', 'EA FC 26': 'FC26', 'Dead by Daylight': 'DbD', 'Mobile Legends': 'MLBB' };
 const gameInit = n => GAME_SHORT[n] || [...n.replace(/[^\p{L}\p{N} ]/gu, '')].filter((ch, i, arr) => (i === 0 || arr[i - 1] === ' ') && /[\p{Lu}\p{N}]/u.test(ch)).slice(0, 2).join('') || n[0].toUpperCase();
