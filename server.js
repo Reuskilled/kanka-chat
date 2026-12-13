@@ -2449,6 +2449,52 @@ function devPerks() {
     if (want && !has) hq.memberRoles[n] = [...l, role.id]; else if (!want && has) { hq.memberRoles[n] = l.filter(x => x !== role.id); if (!hq.memberRoles[n].length) delete hq.memberRoles[n]; } }
   if (perkSig(hq) !== sig0) { save(); pushServers(membersOf(hq)); }
 }
+// ---- Kanka ekibi rütbesi → Kanka HQ'da rütbe rolü + Kanka Geliştiriciler'de yetki ----
+// Rol ilk seferde oluşturulur (HQ'da aynı adlı rol varsa o kullanılır), sonra adını/rengini/yetkisini sunucu sahibi değiştirebilir.
+// Sadece buradan verilen roller geri alınır (db.staffGiven): elle verilmiş rollere dokunulmaz.
+const STAFF_HQ_ROL = {
+  owner: { color: '#ff5c6c', icon: '👑', perms: ['administrator'] },
+  admin: { color: '#ff8a4c', icon: '🛡️', perms: ['administrator'] },
+  isbirligi: { color: '#b07cff', icon: '🤝', perms: ['manageMessages', 'pinMessages', 'mentionEveryone', 'slowBypass'] },
+  mod: { color: '#4cc38a', icon: '🔨', perms: MOD_PERMS },
+  destek: { color: '#38bdf8', icon: '🧭', perms: ['manageMessages', 'pinMessages', 'timeout', 'slowBypass'] },
+};
+const STAFF_DEV = ['owner', 'admin', 'isbirligi']; // Kanka Geliştiriciler'de "Kanka Ekibi" rolü alanlar (botları ve geliştiricileri yönetenler)
+function staffPerks() {
+  const hq = srvById('s1'); if (!hq) return; const sig0 = perkSig(hq);
+  hq.customRoles ||= []; hq.memberRoles ||= {}; db.staffRoleIds ||= {}; db.staffGiven ||= {};
+  const ids = {};
+  for (const k of ALL_STAFF) {
+    let r = hq.customRoles.find(x => x.id === db.staffRoleIds[k]) || hq.customRoles.find(x => x.name === STAFF_RANKS[k]);
+    if (!r) { r = { id: id(), name: STAFF_RANKS[k], color: STAFF_HQ_ROL[k].color, perms: [...STAFF_HQ_ROL[k].perms], hoist: true, icon: STAFF_HQ_ROL[k].icon, mentionable: false };
+      const at = ALL_STAFF.slice(0, ALL_STAFF.indexOf(k)).map(x => hq.customRoles.findIndex(y => y.id === ids[x])).filter(i => i >= 0);
+      hq.customRoles.splice(at.length ? Math.max(...at) + 1 : 0, 0, r); } // rütbe sırasıyla en üste
+    db.staffRoleIds[k] = ids[k] = r.id;
+  }
+  // İş Birliği Sorumlusu partner/yıldız salonunu ve bot geliştirici odasını görür
+  for (const cid of [db.partnerChId, db.devChId]) { const c = hq.channels.find(x => x.id === cid); if (c && !c.perms?.[ids.isbirligi]?.view) c.perms = { ...c.perms, [ids.isbirligi]: { view: true } }; }
+  const dev = db.devServer && srvById(db.devServer), devR = dev?.customRoles?.find(x => x.name === DEV_ROLES.ekip);
+  if (devR) { const need = ['manageRoles', ...MOD_PERMS].filter(x => !devR.perms?.includes(x)); if (need.length) devR.perms = [...(devR.perms || []), ...need]; }
+  let devCh = false;
+  const names = new Set([...staffList(), ...Object.keys(db.staffGiven)]);
+  for (const n of names) {
+    if (!db.users[n]) { delete db.staffGiven[n]; continue; }
+    const rank = staffRank(n), g = db.staffGiven[n] || {}, want = rank ? ids[rank] : null;
+    // HQ rütbe rolü
+    if (g.hq && g.hq !== want) { const l = (hq.memberRoles[n] || []).filter(x => x !== g.hq); if (l.length) hq.memberRoles[n] = l; else delete hq.memberRoles[n]; delete g.hq; }
+    if (want && (hq.public || hq.members.includes(n))) { const l = hq.memberRoles[n] || []; if (!l.includes(want)) { hq.memberRoles[n] = [...l, want]; g.hq = want; } }
+    // Kanka Geliştiriciler
+    if (dev && devR) {
+      const wantDev = STAFF_DEV.includes(rank), l = dev.memberRoles[n] || [];
+      if (wantDev && !l.includes(devR.id)) { if (!dev.members.includes(n)) { dev.members.push(n); (dev.joinedAt ||= {})[n] = Date.now(); } dev.memberRoles[n] = [...l, devR.id]; g.dev = true; devCh = true; }
+      else if (!wantDev && g.dev) { const k = l.filter(x => x !== devR.id); if (k.length) dev.memberRoles[n] = k; else delete dev.memberRoles[n]; delete g.dev; devCh = true; }
+    }
+    if (g.hq || g.dev) db.staffGiven[n] = g; else delete db.staffGiven[n];
+  }
+  if (devCh) pushServers(dev.members);
+  if (perkSig(hq) !== sig0) { save(); pushServers(membersOf(hq)); } else if (devCh) save();
+}
+setTimeout(() => { try { staffPerks(); } catch (e) { console.error('[ekip rolleri]', e.message); } }, 6000);
 // Bot API sayaçları (u.devStats) güncellenince çağrılır: şart tamamsa rozet + tebrik mesajı
 function devCheck(name) {
   const u = db.users[name]; if (!u || !u.devBeta || u.devEarned) return;
@@ -7845,6 +7891,7 @@ io.on('connection', socket => {
     if (rank) db.staff[u.name] = { rank, at: db.staff[u.name]?.at || Date.now(), by: me }; else delete db.staff[u.name];
     staffLog(me, rank ? (cur ? 'Rütbesini değiştirdi' : 'Ekibe aldı') : 'Ekipten çıkardı', u.name, rank ? STAFF_RANKS[rank] : STAFF_RANKS[cur] || '');
     save();
+    try { staffPerks(); } catch (e) { console.error('[ekip rolleri]', e.message); }
     io.to('user:' + u.name).emit('staffChanged', { rank: rank || null, by: me });
     if (rank) notifyUser(u.name, { from: me, text: `Seni Kanka ekibine ${STAFF_RANKS[rank]} olarak aldı 🛡️ Ayarlar › Yönetim panelinden başlayabilirsin.`, where: 'Kanka ekibi' });
     pushUsers();
