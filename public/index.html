@@ -5425,8 +5425,90 @@ body.has-tb.has-eb #toasts{top:86px}
   .wr-nudge-bot { position: relative; z-index: 1; }
   .wr-nudge-art b { display: block; font-size: 46px; font-weight: 900; line-height: .95; letter-spacing: -.04em; }
   .wr-nudge-art span { display: block; margin-top: 4px; font-weight: 800; font-size: 14px; color: #d4ff00; }
+
+  /* ===== Masaüstü Sinema Görünümü (16:9 Split-Stage, >= 900px) ===== */
+  .wr-l, .wr-r { display: contents; }
+  .wr-desk-only { display: none; }
+  .wr-bar-l, .wr-dots { display: none; }
+  .wr-panel { position: relative; padding: 20px 22px; border-radius: 22px; background: rgba(10,12,20,.58); border: 1px solid rgba(255,255,255,.11); backdrop-filter: blur(14px); box-shadow: 0 20px 50px rgba(0,0,0,.42); overflow: hidden; }
+  .wr-panel::before { content: ''; position: absolute; top: 0; left: 48px; right: 48px; height: 2px; border-radius: 2px; background: linear-gradient(90deg, transparent, var(--c2), transparent); opacity: .85; }
+  .wr-panel-h { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 14px; font-size: 11px; font-weight: 900; letter-spacing: .1em; text-transform: uppercase; color: rgba(255,255,255,.65); }
+  .wr-panel-h span:last-child { padding: 4px 10px; border-radius: 99px; background: color-mix(in srgb, var(--c2) 16%, transparent); border: 1px solid color-mix(in srgb, var(--c2) 42%, transparent); color: var(--c2); font-size: 10.5px; }
+  .wr-mini-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 14px; }
+  .wr-mini { padding: 13px 14px; border-radius: 15px; background: rgba(255,255,255,.055); border: 1px solid rgba(255,255,255,.09); min-width: 0; }
+  .wr-mini small { display: block; font-size: 10.5px; font-weight: 800; letter-spacing: .07em; text-transform: uppercase; color: rgba(255,255,255,.55); }
+  .wr-mini b { display: block; margin-top: 4px; font-size: 18px; font-weight: 900; color: #fff; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .wr-mini em { display: block; margin-top: 2px; font-style: normal; font-size: 12px; font-weight: 700; color: var(--c2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .wr-intro-stage { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 16px; }
+  .wr-intro-badge { display: inline-flex; align-items: center; gap: 8px; padding: 7px 14px; border-radius: 99px; background: rgba(255,255,255,.08); border: 1px solid rgba(255,255,255,.15); font-size: 12px; font-weight: 800; letter-spacing: .08em; color: var(--c2); }
+  .wr-streak-stage { display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; gap: 12px; padding: 28px 24px; }
+  .wr-streak-orb { width: 112px; height: 112px; border-radius: 50%; background: radial-gradient(circle, color-mix(in srgb, var(--c2) 38%, rgba(20,10,6,.9)), rgba(14,10,12,.92)); border: 2px solid color-mix(in srgb, var(--c2) 65%, transparent); display: grid; place-items: center; font-size: 56px; box-shadow: 0 0 46px color-mix(in srgb, var(--c2) 38%, transparent); animation: wrFloat 3s ease-in-out infinite; }
+  .wr-streak-stage b { font-size: 28px; font-weight: 900; color: #fff; letter-spacing: -.02em; }
+  .wr-streak-stage span { font-size: 13.5px; color: rgba(255,255,255,.74); font-weight: 600; }
+  .wr-persona { transition: transform .18s ease-out; transform-style: preserve-3d; }
+
+  @media (min-width: 900px) {
+    .wr-nav { display: none; }
+    .wr-frame { width: min(1140px, 92vw); height: min(670px, 86dvh); aspect-ratio: auto; border-radius: 28px; }
+    .wr-prog { top: 14px; left: 24px; right: 24px; gap: 6px; }
+    .wr-hud { top: 28px; left: 24px; right: 24px; }
+    .wr-in { display: grid; grid-template-columns: minmax(0, 1.02fr) minmax(0, 1fr); align-items: center; gap: 46px; padding: 88px 54px 96px; }
+    .wr-l, .wr-r { display: flex; flex-direction: column; justify-content: center; gap: 13px; min-width: 0; }
+    .wr-l > *, .wr-r > * { animation: wrUp .62s cubic-bezier(.16,1,.3,1) both; }
+    .wr-l > :nth-child(1), .wr-r > :nth-child(1) { animation-delay: .05s; }
+    .wr-l > :nth-child(2), .wr-r > :nth-child(2) { animation-delay: .13s; }
+    .wr-l > :nth-child(3), .wr-r > :nth-child(3) { animation-delay: .21s; }
+    .wr-l > :nth-child(4), .wr-r > :nth-child(4) { animation-delay: .29s; }
+    .wr-desk-only { display: block; }
+    .wr-big { font-size: clamp(54px, 6.2vw, 94px); }
+    .wr-big small { font-size: 26px; margin-top: 6px; }
+    .wr-sub { font-size: 16.5px; max-width: 460px; }
+    .wr-hero-av { width: 176px; height: 176px; margin: 0 auto; }
+    .wr-hero-av > * { width: 160px !important; height: 160px !important; font-size: 62px; }
+    .wr-hero-ic { width: 148px; height: 148px; border-radius: 36px; font-size: 76px; margin: 0 auto; }
+    .wr-wave { height: 146px; gap: 6px; margin: 0; }
+    .wr-vinyl { width: 84px; height: 84px; }
+    .wr-vinyl::after { inset: 27px; }
+    .wr-bars { height: 196px; gap: 5px; }
+    .wr-emj-stage { width: 158px; height: 158px; margin: 0 auto; }
+    .wr-emoji { font-size: 98px; }
+    .wr-emoji img.emj { width: 98px; height: 98px; }
+    .wr-row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin-top: 0; }
+    .wr-row span { width: 100%; height: 94px; font-size: 46px; border-radius: 20px; }
+    .wr-row span img.emj { width: 46px; height: 46px; }
+    .wr-sum-head .wr-av > * { width: 76px !important; height: 76px !important; }
+    .wr-sum-head .wr-big { font-size: clamp(34px, 3.6vw, 48px); }
+    .wr-sum { gap: 12px; margin-top: 0; }
+    .wr-sum div { padding: 20px 18px; border-radius: 20px; }
+    .wr-sum b { font-size: 26px; }
+    .wr-persona { padding: 34px 30px 30px; }
+    .wr-persona .wr-big { font-size: clamp(34px, 3.4vw, 46px); }
+    .wr-brand, .wr-hint { display: none !important; }
+
+    /* Masaüstü alt sinema kontrol çubuğu */
+    .wr-acts { bottom: 0; left: 0; right: 0; height: 72px; padding: 0 24px; justify-content: space-between; background: linear-gradient(180deg, transparent, rgba(6,7,12,.72)); border-top: 1px solid rgba(255,255,255,.09); }
+    .wr-bar-l { display: flex; align-items: center; gap: 8px; }
+    .wr-bnav { height: 38px; padding: 0 15px; border-radius: 11px; background: rgba(255,255,255,.08); border: 1px solid rgba(255,255,255,.14); color: #eef0fa; font-size: 13px; font-weight: 800; display: inline-flex; align-items: center; gap: 6px; cursor: pointer; transition: background .14s, border-color .14s, opacity .14s, transform .14s; }
+    .wr-bnav:hover:not(:disabled) { background: rgba(255,255,255,.16); border-color: rgba(255,255,255,.28); transform: translateY(-1px); }
+    .wr-bnav:disabled { opacity: .28; cursor: default; }
+    .wr-dots { display: flex; align-items: center; gap: 7px; }
+    .wr-dots button { width: 9px; height: 9px; padding: 0; border-radius: 99px; background: rgba(255,255,255,.25); border: 0; cursor: pointer; transition: width .24s var(--ease-out), background .2s, box-shadow .2s; }
+    .wr-dots button:hover { background: rgba(255,255,255,.55); }
+    .wr-dots button.done { background: rgba(255,255,255,.52); }
+    .wr-dots button.on { width: 28px; background: var(--wrc2, #d4ff00); box-shadow: 0 0 12px color-mix(in srgb, var(--wrc2, #d4ff00) 75%, transparent); }
+    .wr-share { padding: 10px 20px; font-size: 13px; }
+  }
+  @media (max-width: 899px) {
+    .wr-panel { padding: 0; background: none; border: 0; backdrop-filter: none; box-shadow: none; overflow: visible; }
+    .wr-panel::before, .wr-panel-h, .wr-mini-grid, .wr-intro-badge, .wr-streak-stage { display: none !important; }
+    .wr-card[data-kind="intro"] .wr-hero-av, .wr-card[data-kind="intro"] .wr-hero-ic { order: -1; }
+    .wr-card[data-kind="emoji"] .wr-emj-stage { order: -1; }
+    .wr-card[data-kind="persona"] .wr-l { display: none; }
+    .wr-card[data-kind="persona"] .wr-k-mob { display: inline-flex; }
+  }
+  .wr-k-mob { display: none; }
   @media (prefers-reduced-motion: reduce) {
-    .wr-card, .wr-in > *, .wr-orb, .wr-beams, .wr-ticker span, .wr-hero-av::before, .wr-hero-av::after, .wr-vinyl, .wr-wave i, .wr-chip::after, .wr-spot::after, .wr-persona::after, .wr-nudge-art { animation: none !important; }
+    .wr-card, .wr-in > *, .wr-l > *, .wr-r > *, .wr-orb, .wr-beams, .wr-ticker span, .wr-hero-av::before, .wr-hero-av::after, .wr-vinyl, .wr-wave i, .wr-chip::after, .wr-spot::after, .wr-persona::after, .wr-nudge-art, .wr-streak-orb { animation: none !important; }
   }
   /* ===== Kanka Arena (Studio v2) ===== */
   #arena { position: fixed; inset: 0; z-index: 90; background: rgba(4,5,8,.76); backdrop-filter: blur(6px); display: grid; place-items: center; animation: fadeIn .15s; }
@@ -20052,7 +20134,7 @@ const wrCanSee = y => wrOpen(y) || S.siteAdmin;
 const fmtN = n => Number(n || 0).toLocaleString('tr-TR');
 const hrs = dk => dk >= 60 ? `${fmtN(Math.round(dk / 60))} saat` : `${fmtN(dk)} dakika`;
 const WR_KLOGO = '<svg viewBox="0 0 200 200" aria-hidden="true"><path fill="#f4f4f6" d="M 48 58 C 48 48 56 42 65 42 C 74 42 80 48 80 58 L 80 86 L 122 47 C 130 40 143 41 150 49 C 156 57 155 69 147 76 L 91 126 C 85 131 80 137 80 144 C 80 151 74 156 64 156 C 55 156 48 150 48 141 Z"/><path fill="#d4ff00" d="M 119 116 C 125 110 135 110 141 116 L 152 128 C 159 136 155 156 140 156 L 135 156 C 127 156 121 152 117 146 L 113 138 C 109 130 112 122 119 116 Z"/></svg>';
-const WR_EQ_H = [38, 72, 54, 96, 62, 84, 44, 100, 68, 88, 52, 92, 58, 78, 42, 66];
+const WR_EQ_H = [30, 58, 44, 84, 62, 96, 52, 78, 42, 100, 72, 90, 56, 94, 68, 48, 82, 46, 70, 38, 60, 34];
 
 function wrSlides(d) {
   const y = d.year, sl = [], pre = d.preview ? `${y} şimdiye kadar` : `Kanka Yılı ${y}`;
@@ -20062,52 +20144,54 @@ function wrSlides(d) {
   };
   if (d.server) {
     const s = d.server;
-    sl.push({ kind: 'intro', fx: 'stars', bg: ['#190f34', '#d4ff00', '#7c5cff'], ticker: `${y} · ${s.ad} · `, kicker: pre, big: s.ad, sub: `${fmtN(s.uye)} kankanın birlikte yazdığı bir yıl`, icon: s.simge || '🏠' });
-    sl.push({ kind: 'voice', fx: 'waves', bg: ['#072620', '#2fd3c3', '#d4ff00'], ticker: 'SOHBET · SES · ', kicker: 'Bu sunucuda bu yıl', big: fmtN(d.msg), countTo: d.msg, unit: 'mesaj', sub: `ve ${fmtN(d.ses)} saat seste canlı sohbet`, chip: d.ses ? `🎙️ ${fmtN(d.ses)} saat sesli oda` : '' });
+    sl.push({ kind: 'intro', nav: 'Açılış', fx: 'stars', bg: ['#190f34', '#d4ff00', '#7c5cff'], ticker: `${y} · ${s.ad} · `, kicker: pre, big: s.ad, sub: `${fmtN(s.uye)} kankanın birlikte yazdığı bir yıl`, icon: s.simge || '🏠', year: y });
+    sl.push({ kind: 'voice', nav: 'Sohbet', fx: 'waves', bg: ['#072620', '#2fd3c3', '#d4ff00'], ticker: 'SOHBET · SES · ', kicker: 'Bu sunucuda bu yıl', big: fmtN(d.msg), countTo: d.msg, unit: 'mesaj', sub: `ve ${fmtN(d.ses)} saat seste canlı sohbet`, chip: d.ses ? `🎙️ ${fmtN(d.ses)} saat sesli oda` : '', panelTag: `${fmtN(s.uye)} ÜYE`, minis: [['SESLİ SOHBET', `${fmtN(d.ses)} saat`, 'Toplam süre'], ['EN CANLI SAAT', `${String(d.peak).padStart(2, '0')}:00`, 'Zirve zaman']] });
     if (d.uyeler.length) {
       const roles = ['Sunucunun kalbi', 'Hep oradaydı', 'Sohbetin tuzu biberi', 'Vazgeçilmez', 'Efsane'];
       const items = d.uyeler.map((n, i) => ({ av: n, t: dn(n), s: roles[i] || 'Yıldız', pct: Math.max(36, 100 - i * 16) }));
-      sl.push({ kind: 'squad', fx: 'bokeh', bg: ['#2c0924', '#ff4d94', '#ff9e64'], ticker: 'YILDIZLAR · EKİP · ', kicker: 'Sunucunun yıldızları', spot: items[0], list: items.slice(1) });
+      sl.push({ kind: 'squad', nav: 'Yıldızlar', fx: 'bokeh', bg: ['#2c0924', '#ff4d94', '#ff9e64'], ticker: 'YILDIZLAR · EKİP · ', kicker: 'Sunucunun yıldızları', deskTitle: 'Yılın Yıldızları', deskSub: 'Bu yıl sunucunun temposunu belirleyen ekip', spot: items[0], list: items.slice(1) });
     }
     if (d.odalar.length || d.sesOdalari.length) {
       const raw = [...d.odalar.map(c => ({ e: '#', t: c.ad, s: `${fmtN(c.v)} mesaj`, v: c.v })), ...d.sesOdalari.map(c => ({ e: '🔊', t: c.ad, s: `${fmtN(c.v)} saat ses`, v: c.v * 60 }))].slice(0, 5);
-      sl.push({ kind: 'places', fx: 'orbs', bg: ['#091b33', '#38bdf8', '#818cf8'], ticker: 'ODALAR · SOHBET · ', kicker: 'En canlı odalar', list: pctList(raw, x => x.v) });
+      sl.push({ kind: 'places', nav: 'Odalar', fx: 'orbs', bg: ['#091b33', '#38bdf8', '#818cf8'], ticker: 'ODALAR · SOHBET · ', kicker: 'En canlı odalar', deskTitle: 'Sohbetin Kalbi', deskSub: 'Yıl boyunca en çok hareket gören yazı ve ses kanalları', list: pctList(raw, x => x.v) });
     }
-    sl.push({ kind: 'peak', fx: 'night', bg: ['#170c2e', '#b07cff', '#38bdf8'], ticker: 'ZİRVE SAAT · RİTİM · ', kicker: 'En kalabalık saat', big: `${String(d.peak).padStart(2, '0')}:00`, sub: 'Bu saatte sunucu hiç susmadı', bars: d.hours });
-    if (d.emoji.length) sl.push({ kind: 'emoji', fx: 'emoji', bg: ['#291b04', '#ffd166', '#ff7a59'], ticker: 'EMOJİ · TEPKİ · ', kicker: 'Sunucunun emojisi', emoji: d.emoji[0].k, chip: `${fmtN(d.emoji[0].v)} kez kullanıldı`, row: d.emoji.slice(1).map(e => e.k) });
-    sl.push({ kind: 'summary', fx: 'celebrate', bg: ['#0c0d14', '#d4ff00', '#7c5cff'], ticker: `${y} · KANKA YILI · `, kicker: pre, big: s.ad, icon: s.simge || '🏠', summary: [[fmtN(d.msg), 'mesaj'], [fmtN(d.ses), 'saat ses'], [`${String(d.peak).padStart(2, '0')}:00`, 'en canlı saat'], [d.emoji[0]?.k || '—', 'favori emoji']], who: d.uyeler.slice(0, 3) });
+    sl.push({ kind: 'peak', nav: 'Zirve Saat', fx: 'night', bg: ['#170c2e', '#b07cff', '#38bdf8'], ticker: 'ZİRVE SAAT · RİTİM · ', kicker: 'En kalabalık saat', big: `${String(d.peak).padStart(2, '0')}:00`, sub: 'Bu saatte sunucu hiç susmadı', bars: d.hours });
+    if (d.emoji.length) sl.push({ kind: 'emoji', nav: 'Emoji', fx: 'emoji', bg: ['#291b04', '#ffd166', '#ff7a59'], ticker: 'EMOJİ · TEPKİ · ', kicker: 'Sunucunun emojisi', emoji: d.emoji[0].k, chip: `${fmtN(d.emoji[0].v)} kez kullanıldı`, sub: 'Sunucunun ortak dili bu emoji oldu', row: d.emoji.slice(1).map(e => e.k) });
+    sl.push({ kind: 'summary', nav: 'Özet', fx: 'celebrate', bg: ['#0c0d14', '#d4ff00', '#7c5cff'], ticker: `${y} · KANKA YILI · `, kicker: pre, big: s.ad, icon: s.simge || '🏠', summary: [[fmtN(d.msg), 'mesaj'], [fmtN(d.ses), 'saat ses'], [`${String(d.peak).padStart(2, '0')}:00`, 'en canlı saat'], [d.emoji[0]?.k || '—', 'favori emoji']], who: d.uyeler.slice(0, 3) });
     return sl;
   }
-  sl.push({ kind: 'intro', fx: 'stars', bg: ['#190f34', '#d4ff00', '#7c5cff'], ticker: `${y} · KANKA YILI · `, kicker: pre, big: d.me.gorunen, sub: 'Bu yıl Kanka\'da neler yaptığına birlikte bakalım', av: d.me.ad });
+  sl.push({ kind: 'intro', nav: 'Açılış', fx: 'stars', bg: ['#190f34', '#d4ff00', '#7c5cff'], ticker: `${y} · KANKA YILI · `, kicker: pre, big: d.me.gorunen, sub: 'Bu yıl Kanka\'da bıraktığın izlere birlikte bakalım', av: d.me.ad, year: y });
   if (d.sesDk) {
     const val = d.ses >= 1 ? Math.round(d.ses) : d.sesDk;
-    sl.push({ kind: 'voice', fx: 'waves', bg: ['#071932', '#38bdf8', '#6366f1'], ticker: 'SESTE · MİKROFON · ', kicker: 'Bu yıl seste', big: fmtN(val), countTo: val, unit: d.ses >= 1 ? 'saat' : 'dakika', sub: d.sesYuzde && d.sesYuzde <= 50 ? 'Kanka\'da mikrofonu elinden bırakmayanlardansın' : 'Kankalarınla bol bol sohbet ettin', chip: d.sesYuzde && d.sesYuzde <= 50 ? `🏆 En aktif ilk %${d.sesYuzde}'desin` : '' });
+    const avgDk = d.gun ? Math.max(1, Math.round(d.sesDk / Math.max(1, d.gun))) : 0;
+    const topRoom = d.odalar[0];
+    sl.push({ kind: 'voice', nav: 'Ses', fx: 'waves', bg: ['#071932', '#38bdf8', '#6366f1'], ticker: 'SESTE · MİKROFON · ', kicker: 'Bu yıl seste', big: fmtN(val), countTo: val, unit: d.ses >= 1 ? 'saat' : 'dakika', sub: d.sesYuzde && d.sesYuzde <= 50 ? 'Kanka\'da mikrofonu elinden bırakmayanlardansın' : 'Kankalarınla bol bol sohbet ettin', chip: d.sesYuzde && d.sesYuzde <= 50 ? `🏆 En aktif ilk %${d.sesYuzde}'desin` : '', panelTag: avgDk ? `ORT. ${fmtN(avgDk)} DK/GÜN` : `${fmtN(d.sesDk)} DK`, minis: [topRoom ? ['EN SEVDİĞİN ODA', topRoom.ad, `${hrs(topRoom.dk)} · #1 oda`] : ['TOPLAM DAKİKA', `${fmtN(d.sesDk)} dk`, 'Sesli odalarda'], ['AKTİF SOHBET', `${fmtN(d.msg)} mesaj`, `${fmtN(d.gun || 1)} gün aktif`]] });
   }
   if (d.kankalar.length) {
     const items = pctList(d.kankalar.map(k => ({ av: k.ad, t: dn(k.ad), s: [k.dk ? `${hrs(k.dk)} seste` : '', k.msg ? `${fmtN(k.msg)} mesaj` : ''].filter(Boolean).join(' · '), score: k.dk + k.msg * 2 })), x => x.score);
-    sl.push({ kind: 'squad', fx: 'bokeh', bg: ['#2c0822', '#ff4d94', '#ff9e64'], ticker: 'KANKALAR · EKİP · ', kicker: 'En çok takıldığın kankalar', spot: items[0], list: items.slice(1) });
+    sl.push({ kind: 'squad', nav: 'Kankalar', fx: 'bokeh', bg: ['#2c0822', '#ff4d94', '#ff9e64'], ticker: 'KANKALAR · EKİP · ', kicker: 'En çok takıldığın kankalar', deskTitle: 'Yakın Ekibin', deskSub: 'Bu yıl en çok zaman paylaştığın isimler', spot: items[0], list: items.slice(1) });
   }
   if (d.sunucular.length || d.odalar.length) {
     const raw = [...d.sunucular.map((s, i) => ({ e: s.simge || '🏠', t: s.ad, s: 'Favori sunucun', v: 100 - i * 15 })), ...d.odalar.map((c, i) => ({ e: '🔊', t: c.ad, s: `${c.sv} · ${hrs(c.dk)}`, v: Math.max(20, c.dk) }))].slice(0, 5);
-    sl.push({ kind: 'places', fx: 'orbs', bg: ['#06241d', '#2fd3c3', '#d4ff00'], ticker: 'SUNUCULAR · ODALAR · ', kicker: 'En sevdiğin yerler', list: pctList(raw, x => x.v) });
+    sl.push({ kind: 'places', nav: 'Yerler', fx: 'orbs', bg: ['#06241d', '#2fd3c3', '#d4ff00'], ticker: 'SUNUCULAR · ODALAR · ', kicker: 'En sevdiğin yerler', deskTitle: 'Uğrak Noktaların', deskSub: 'Yıl boyunca kapısını en çok çaldığın sunucu ve odalar', list: pctList(raw, x => x.v) });
   }
   if (d.muzikDk) {
     const mv = d.muzikDk >= 60 ? Math.round(d.muzikDk / 60) : d.muzikDk;
-    sl.push({ kind: 'music', fx: 'orbs', bg: ['#072613', '#1ed760', '#a3ff12'], ticker: 'MÜZİK · RİTİM · ', kicker: 'Bu yılın müziği', big: fmtN(mv), countTo: mv, unit: d.muzikDk >= 60 ? 'saat müzik' : 'dakika müzik', chip: d.sarkilar[0] ? `🎵 ${d.sarkilar[0].ad} · ${d.sarkilar[0].sanatci}` : '', list: pctList(d.sanatcilar.map((a, i) => ({ e: `${i + 1}`, t: a.k, s: hrs(a.v), v: a.v })), x => x.v).slice(0, 4) });
+    sl.push({ kind: 'music', nav: 'Müzik', fx: 'orbs', bg: ['#072613', '#1ed760', '#a3ff12'], ticker: 'MÜZİK · RİTİM · ', kicker: 'Bu yılın müziği', big: fmtN(mv), countTo: mv, unit: d.muzikDk >= 60 ? 'saat müzik' : 'dakika müzik', chip: d.sarkilar[0] ? `🎵 ${d.sarkilar[0].ad} · ${d.sarkilar[0].sanatci}` : '', list: pctList(d.sanatcilar.map((a, i) => ({ e: `${i + 1}`, t: a.k, s: hrs(a.v), v: a.v })), x => x.v).slice(0, 4) });
   }
   if (d.oyunDk) {
     const gv = Math.max(1, Math.round(d.oyunDk / 60));
-    sl.push({ kind: 'games', fx: 'embers', bg: ['#250a0c', '#ff6b4a', '#ffb703'], ticker: 'OYUN · GG · ', kicker: 'En çok oynadıkların', big: fmtN(gv), countTo: gv, unit: 'saat oyun', list: pctList(d.oyunlar.map((g, i) => ({ e: ['🥇', '🥈', '🥉', '4', '5'][i], t: g.k, s: hrs(g.v), v: g.v })), x => x.v) });
+    sl.push({ kind: 'games', nav: 'Oyunlar', fx: 'embers', bg: ['#250a0c', '#ff6b4a', '#ffb703'], ticker: 'OYUN · GG · ', kicker: 'En çok oynadıkların', big: fmtN(gv), countTo: gv, unit: 'saat oyun', sub: 'Kanka açıkken en çok mesai yaptığın oyunlar', list: pctList(d.oyunlar.map((g, i) => ({ e: ['🥇', '🥈', '🥉', '4', '5'][i], t: g.k, s: hrs(g.v), v: g.v })), x => x.v) });
   }
   if (d.arena.length) {
     const fav = [...d.arena].sort((a, b) => b.oynadi - a.oynadi)[0];
-    sl.push({ kind: 'arena', fx: 'confetti', bg: ['#241704', '#f6c445', '#ff9f1c'], ticker: 'ARENA · ZAFER · ', kicker: 'Kanka Arena', big: fmtN(d.arenaGalibiyet), countTo: d.arenaGalibiyet, unit: 'galibiyet', chip: `🏆 Favori: ${fav.oyun} (${fav.oynadi} maç)`, list: pctList(d.arena.slice(0, 4).map(a => ({ e: '🎮', t: a.oyun, s: `${a.oynadi} maç · ${a.kazandi} galibiyet`, v: Math.max(1, a.oynadi) })), x => x.v) });
+    sl.push({ kind: 'arena', nav: 'Arena', fx: 'confetti', bg: ['#241704', '#f6c445', '#ff9f1c'], ticker: 'ARENA · ZAFER · ', kicker: 'Kanka Arena', big: fmtN(d.arenaGalibiyet), countTo: d.arenaGalibiyet, unit: 'galibiyet', chip: `🏆 Favori: ${fav.oyun} (${fav.oynadi} maç)`, list: pctList(d.arena.slice(0, 4).map(a => ({ e: '🎮', t: a.oyun, s: `${a.oynadi} maç · ${a.kazandi} galibiyet`, v: Math.max(1, a.oynadi) })), x => x.v) });
   }
-  if (d.msg) sl.push({ kind: 'peak', fx: d.night >= 15 ? 'night' : 'stars', bg: ['#160b2e', '#b07cff', '#38bdf8'], ticker: 'AKTİF SAAT · RİTİM · ', kicker: 'En aktif saatin', big: `${String(d.peak).padStart(2, '0')}:00`, sub: d.night >= 15 ? `Mesajlarının %${d.night}'ini gece yarısından sonra attın 🦉` : `Bu yıl toplam ${fmtN(d.msg)} mesaj attın`, bars: d.hours });
-  if (d.emoji.length) sl.push({ kind: 'emoji', fx: 'emoji', bg: ['#291a04', '#ffd166', '#ff7a59'], ticker: 'EMOJİ · İFADE · ', kicker: 'Yılın emojisi', emoji: d.emoji[0].k, chip: `${fmtN(d.emoji[0].v)} kez kullandın`, sub: 'Bu yıl tepkilerin bununla konuştu', row: d.emoji.slice(1).map(e => e.k) });
-  if (d.gun) sl.push({ kind: 'streak', fx: 'flames', bg: ['#290b04', '#ff4d2e', '#ffb703'], ticker: 'SERİ · ATEŞ · ', kicker: 'Hiç bırakmadın', big: fmtN(d.gun), countTo: d.gun, unit: 'gün aktiftin', chip: d.seri > 1 ? `🔥 En uzun seri: ${d.seri} gün` : '⚡ Yıl boyu sahnedeydin', sub: 'Kanka topluluğunun vazgeçilmezlerinden biri oldun' });
-  sl.push({ kind: 'persona', fx: 'celebrate', bg: ['#0c0d16', '#d4ff00', '#8b5cf6'], ticker: 'KİŞİLİK · UNVAN · ', kicker: 'Bu yılki kişiliğin', emoji: d.kisilik[0], big: d.kisilik[1], sub: d.kisilik[2], persona: true });
-  sl.push({ kind: 'summary', fx: 'celebrate', bg: ['#0b0c12', '#d4ff00', '#7c5cff'], ticker: `${y} · KANKA YILI · `, kicker: pre, big: d.me.gorunen, av: d.me.ad, summary: [[d.ses >= 1 ? fmtN(Math.round(d.ses)) : fmtN(d.sesDk), d.ses >= 1 ? 'saat seste' : 'dakika seste'], [fmtN(d.msg), 'mesaj'], [d.sanatcilar[0]?.k || d.oyunlar[0]?.k || '—', d.sanatcilar[0] ? 'yılın sanatçısı' : 'yılın oyunu'], [`${d.kisilik[0]} ${d.kisilik[1]}`, 'kişiliğin']], who: d.kankalar.slice(0, 3).map(k => k.ad) });
+  if (d.msg) sl.push({ kind: 'peak', nav: 'Aktif Saat', fx: d.night >= 15 ? 'night' : 'stars', bg: ['#160b2e', '#b07cff', '#38bdf8'], ticker: 'AKTİF SAAT · RİTİM · ', kicker: 'En aktif saatin', big: `${String(d.peak).padStart(2, '0')}:00`, sub: d.night >= 15 ? `Mesajlarının %${d.night}'ini gece yarısından sonra attın 🦉` : `Bu yıl toplam ${fmtN(d.msg)} mesaj attın`, chip: d.night >= 15 ? `🌙 %${d.night} gece aktifliği` : `💬 ${fmtN(d.msg)} toplam mesaj`, bars: d.hours });
+  if (d.emoji.length) sl.push({ kind: 'emoji', nav: 'Emoji', fx: 'emoji', bg: ['#291a04', '#ffd166', '#ff7a59'], ticker: 'EMOJİ · İFADE · ', kicker: 'Yılın emojisi', emoji: d.emoji[0].k, chip: `${fmtN(d.emoji[0].v)} kez kullandın`, sub: 'Bu yıl tepkilerin bununla konuştu', row: d.emoji.slice(1).map(e => e.k) });
+  if (d.gun) sl.push({ kind: 'streak', nav: 'Seri', fx: 'flames', bg: ['#290b04', '#ff4d2e', '#ffb703'], ticker: 'SERİ · ATEŞ · ', kicker: 'Hiç bırakmadın', big: fmtN(d.gun), countTo: d.gun, unit: 'gün aktiftin', seri: d.seri, chip: d.seri > 1 ? `🔥 En uzun seri: ${d.seri} gün` : '⚡ Yıl boyu sahnedeydin', sub: 'Kanka topluluğunun vazgeçilmezlerinden biri oldun' });
+  sl.push({ kind: 'persona', nav: 'Kişilik', fx: 'celebrate', bg: ['#0c0d16', '#d4ff00', '#8b5cf6'], ticker: 'KİŞİLİK · UNVAN · ', kicker: 'Bu yılki kişiliğin', emoji: d.kisilik[0], big: d.kisilik[1], sub: d.kisilik[2], persona: true });
+  sl.push({ kind: 'summary', nav: 'Özet', fx: 'celebrate', bg: ['#0b0c12', '#d4ff00', '#7c5cff'], ticker: `${y} · KANKA YILI · `, kicker: pre, big: d.me.gorunen, av: d.me.ad, summary: [[d.ses >= 1 ? fmtN(Math.round(d.ses)) : fmtN(d.sesDk), d.ses >= 1 ? 'saat seste' : 'dakika seste'], [fmtN(d.msg), 'mesaj'], [d.sanatcilar[0]?.k || d.oyunlar[0]?.k || '—', d.sanatcilar[0] ? 'yılın sanatçısı' : 'yılın oyunu'], [`${d.kisilik[0]} ${d.kisilik[1]}`, 'kişiliğin']], who: d.kankalar.slice(0, 3).map(k => k.ad) });
   return sl;
 }
 
@@ -20116,42 +20200,56 @@ function wrSlideHTML(s, dir = 'next') {
   const c1 = s.bg[0], c2 = s.bg[1], c3 = s.bg[2] || s.bg[1];
   const tickStr = (s.ticker || 'KANKA YILI · ').repeat(6);
   const bigHtml = s.big ? `<div class="wr-big">${s.countTo != null ? `<span data-count="${s.countTo}">0</span>` : esc(s.big)}${s.unit ? `<small>${esc(s.unit)}</small>` : ''}</div>` : '';
-  const waveHtml = s.kind === 'voice' ? `<div class="wr-wave" aria-hidden="true">${WR_EQ_H.map((h, k) => `<i style="--h:${h}%;--d:${(.7 + (k % 5) * .18).toFixed(2)}s;--dl:${(k * .06).toFixed(2)}s"></i>`).join('')}</div>` : '';
-  let body = '';
+  const listHtml = items => items?.length ? `<ol class="wr-list">${items.map((x, k) => `<li style="--ri:${k}">${x.av ? avH(x.av) : `<span class="wr-e">${esc(x.e)}</span>`}<div class="wr-li-m"><b>${esc(x.t)}</b>${x.s ? `<small>${esc(x.s)}</small>` : ''}${x.pct ? `<div class="wr-lbar"><i style="--w:${x.pct}%"></i></div>` : ''}</div></li>`).join('')}</ol>` : '';
+  const spotHtml = s.spot ? `<div class="wr-spot">${avH(s.spot.av)}<div class="wr-spot-b"><span class="wr-spot-tag">👑 #1 Favori</span><b>${esc(s.spot.t)}</b>${s.spot.s ? `<small>${esc(s.spot.s)}</small>` : ''}</div></div>` : '';
 
-  if (s.persona) {
-    body = `<div class="wr-k">${esc(s.kicker)}</div>
-      <div class="wr-persona">
-        <div class="wr-emj-stage"><div class="wr-emoji">${esc(s.emoji)}</div></div>
-        ${bigHtml}
-        ${s.sub ? `<div class="wr-sub">${esc(s.sub)}</div>` : ''}
-      </div>`;
+  let left = '', right = '';
+  if (s.kind === 'intro') {
+    left = `<div class="wr-k">${esc(s.kicker)}</div>${bigHtml}${s.sub ? `<div class="wr-sub">${esc(s.sub)}</div>` : ''}`;
+    right = `<div class="wr-intro-stage">${s.av ? `<div class="wr-hero-av">${av(s.av)}</div>` : `<div class="wr-hero-ic">${esc(s.icon || '🏠')}</div>`}<div class="wr-intro-badge">✦ KANKA YILI ${s.year || ''}</div></div>`;
+  } else if (s.kind === 'voice') {
+    const wave = `<div class="wr-wave" aria-hidden="true">${WR_EQ_H.map((h, k) => `<i style="--h:${h}%;--d:${(.68 + (k % 5) * .16).toFixed(2)}s;--dl:${(k * .05).toFixed(2)}s"></i>`).join('')}</div>`;
+    const minis = s.minis?.length ? `<div class="wr-mini-grid">${s.minis.map(([a, b, c]) => `<div class="wr-mini"><small>${esc(a)}</small><b>${esc(b)}</b><em>${esc(c)}</em></div>`).join('')}</div>` : '';
+    left = `<div class="wr-k">${esc(s.kicker)}</div>${bigHtml}${s.sub ? `<div class="wr-sub">${esc(s.sub)}</div>` : ''}${s.chip ? `<div class="wr-chip">${esc(s.chip)}</div>` : ''}`;
+    right = `<div class="wr-panel"><div class="wr-panel-h"><span>CANLI SES RİTMİ</span><span>${esc(s.panelTag || '2026')}</span></div>${wave}${minis}</div>`;
+  } else if (s.kind === 'squad') {
+    const hasRest = s.list?.length > 0;
+    left = `<div class="wr-k">${esc(s.kicker)}</div><div class="wr-big wr-desk-only">${esc(s.deskTitle || 'Ekibin')}</div><div class="wr-sub wr-desk-only">${esc(s.deskSub || '')}</div>${hasRest ? spotHtml : ''}`;
+    right = hasRest ? `<div class="wr-panel"><div class="wr-panel-h"><span>DİĞER FAVORİLER</span><span>TOP ${s.list.length + 1}</span></div>${listHtml(s.list)}</div>` : spotHtml;
+  } else if (s.kind === 'places') {
+    left = `<div class="wr-k">${esc(s.kicker)}</div><div class="wr-big wr-desk-only">${esc(s.deskTitle || 'Yerler')}</div><div class="wr-sub wr-desk-only">${esc(s.deskSub || '')}</div>`;
+    right = `<div class="wr-panel"><div class="wr-panel-h"><span>EN ÇOK ZİYARET EDİLENLER</span><span>TOP ${s.list.length}</span></div>${listHtml(s.list)}</div>`;
+  } else if (s.kind === 'music') {
+    left = `<div class="wr-k">${esc(s.kicker)}</div><div class="wr-vinyl-row"><div class="wr-vinyl" aria-hidden="true"></div><div>${bigHtml}</div></div>${s.chip ? `<div class="wr-chip">${esc(s.chip)}</div>` : ''}`;
+    right = s.list?.length ? `<div class="wr-panel"><div class="wr-panel-h"><span>EN ÇOK DİNLEDİĞİN SANATÇILAR</span><span>TOP ${s.list.length}</span></div>${listHtml(s.list)}</div>` : '';
+  } else if (s.kind === 'games' || s.kind === 'arena') {
+    left = `<div class="wr-k">${esc(s.kicker)}</div>${bigHtml}${s.chip ? `<div class="wr-chip">${esc(s.chip)}</div>` : ''}${s.sub ? `<div class="wr-sub">${esc(s.sub)}</div>` : ''}`;
+    right = s.list?.length ? `<div class="wr-panel"><div class="wr-panel-h"><span>${s.kind === 'arena' ? 'ARENA MAÇLARI' : 'EN ÇOK OYNADIKLARIN'}</span><span>TOP ${s.list.length}</span></div>${listHtml(s.list)}</div>` : '';
+  } else if (s.kind === 'peak') {
+    const mx = Math.max(...s.bars, 1), pk = s.bars.indexOf(mx);
+    left = `<div class="wr-k">${esc(s.kicker)}</div>${bigHtml}${s.sub ? `<div class="wr-sub">${esc(s.sub)}</div>` : ''}${s.chip ? `<div class="wr-chip">${esc(s.chip)}</div>` : ''}`;
+    right = `<div class="wr-panel"><div class="wr-panel-h"><span>24 SAATLİK AKTİVİTE RİTMİ</span><span>ZİRVE ${String(pk).padStart(2, '0')}:00</span></div><div class="wr-bars">${s.bars.map((v, h) => `<i style="--bi:${h};height:${Math.max(6, Math.round(v / mx * 100))}%" class="${h === pk ? 'on' : ''}"></i>`).join('')}</div><div class="wr-bl"><span>00:00</span><span>06:00</span><span>12:00</span><span>18:00</span><span>23:00</span></div></div>`;
+  } else if (s.kind === 'emoji') {
+    left = `<div class="wr-k">${esc(s.kicker)}</div><div class="wr-emj-stage"><div class="wr-emoji">${esc(s.emoji)}</div></div>${s.chip ? `<div class="wr-chip">${esc(s.chip)}</div>` : ''}${s.sub ? `<div class="wr-sub">${esc(s.sub)}</div>` : ''}`;
+    right = s.row?.length ? `<div class="wr-panel"><div class="wr-panel-h"><span>DİĞER FAVORİ EMOJİLER</span><span>TOP ${s.row.length + 1}</span></div><div class="wr-row">${s.row.map((e, k) => `<span style="--ei:${k}">${esc(e)}</span>`).join('')}</div></div>` : '';
+  } else if (s.kind === 'streak') {
+    left = `<div class="wr-k">${esc(s.kicker)}</div>${bigHtml}${s.chip ? `<div class="wr-chip">${esc(s.chip)}</div>` : ''}${s.sub ? `<div class="wr-sub">${esc(s.sub)}</div>` : ''}`;
+    right = `<div class="wr-panel wr-streak-stage"><div class="wr-streak-orb" aria-hidden="true">🔥</div><b>${s.seri > 1 ? `${fmtN(s.seri)} Gün Seri` : `${fmtN(s.countTo)} Gün`}</b><span>Yıl boyunca alevi hiç söndürmedin</span></div>`;
+  } else if (s.persona) {
+    left = `<div class="wr-k">${esc(s.kicker)}</div><div class="wr-big">Senin 2026<small>Kanka Arketipin</small></div><div class="wr-sub">Yıl boyunca seste, sohbette ve oyunlarda bıraktığın izler bu kartı ortaya çıkardı.</div>`;
+    right = `<div class="wr-k wr-k-mob">${esc(s.kicker)}</div><div class="wr-persona" data-tilt><div class="wr-emj-stage"><div class="wr-emoji">${esc(s.emoji)}</div></div>${bigHtml}${s.sub ? `<div class="wr-sub">${esc(s.sub)}</div>` : ''}</div>`;
   } else if (s.summary) {
-    body = `<div class="wr-k">${esc(s.kicker)}</div>
-      <div class="wr-sum-head">${s.av ? avH(s.av) : `<span class="wr-e" style="width:52px;height:52px;font-size:28px">${esc(s.icon || '🏠')}</span>`}${bigHtml}</div>
-      <div class="wr-sum">${s.summary.map(([a, b], k) => `<div style="--si:${k}"><b>${esc(a)}</b><small>${esc(b)}</small></div>`).join('')}</div>
-      ${s.who?.length ? `<div class="wr-who">${s.who.map(n => avH(n)).join('')}<span>ve kankaları</span></div>` : ''}`;
-  } else {
-    body = `<div class="wr-k">${esc(s.kicker)}</div>` +
-      (s.av ? `<div class="wr-hero-av">${av(s.av)}</div>` : s.icon ? `<div class="wr-hero-ic">${esc(s.icon)}</div>` : '') +
-      (s.emoji ? `<div class="wr-emj-stage"><div class="wr-emoji">${esc(s.emoji)}</div></div>` : '') +
-      (s.kind === 'music' ? `<div class="wr-vinyl-row"><div class="wr-vinyl" aria-hidden="true"></div><div>${bigHtml}</div></div>` : bigHtml) +
-      waveHtml +
-      (s.chip ? `<div class="wr-chip">${esc(s.chip)}</div>` : '') +
-      (s.sub ? `<div class="wr-sub">${esc(s.sub)}</div>` : '') +
-      (s.spot ? `<div class="wr-spot">${avH(s.spot.av)}<div class="wr-spot-b"><span class="wr-spot-tag">👑 #1 Favori</span><b>${esc(s.spot.t)}</b>${s.spot.s ? `<small>${esc(s.spot.s)}</small>` : ''}</div></div>` : '') +
-      (s.row?.length ? `<div class="wr-row">${s.row.map((e, k) => `<span style="--ei:${k}">${esc(e)}</span>`).join('')}</div>` : '') +
-      (s.bars ? (() => { const mx = Math.max(...s.bars, 1), pk = s.bars.indexOf(mx); return `<div class="wr-bars-wrap"><div class="wr-bars">${s.bars.map((v, h) => `<i style="--bi:${h};height:${Math.max(6, Math.round(v / mx * 100))}%" class="${h === pk ? 'on' : ''}"></i>`).join('')}</div><div class="wr-bl"><span>00:00</span><span>06:00</span><span>12:00</span><span>18:00</span><span>23:00</span></div></div>`; })() : '') +
-      (s.list?.length ? `<ol class="wr-list">${s.list.map((x, k) => `<li style="--ri:${k}">${x.av ? avH(x.av) : `<span class="wr-e">${esc(x.e)}</span>`}<div class="wr-li-m"><b>${esc(x.t)}</b>${x.s ? `<small>${esc(x.s)}</small>` : ''}${x.pct ? `<div class="wr-lbar"><i style="--w:${x.pct}%"></i></div>` : ''}</div></li>`).join('')}</ol>` : '');
+    left = `<div class="wr-k">${esc(s.kicker)}</div><div class="wr-sum-head">${s.av ? avH(s.av) : `<span class="wr-e" style="width:56px;height:56px;font-size:30px">${esc(s.icon || '🏠')}</span>`}${bigHtml}</div>${s.who?.length ? `<div class="wr-who">${s.who.map(n => avH(n)).join('')}<span>ve kankaları</span></div>` : ''}`;
+    right = `<div class="wr-sum">${s.summary.map(([a, b], k) => `<div style="--si:${k}"><b>${esc(a)}</b><small>${esc(b)}</small></div>`).join('')}</div>`;
   }
 
-  return `<div class="wr-card dir-${dir}" style="--c1:${c1};--c2:${c2};--c3:${c3}">
+  return `<div class="wr-card dir-${dir}" data-kind="${s.kind}" style="--c1:${c1};--c2:${c2};--c3:${c3}">
     <div class="wr-mesh"><div class="wr-orb a"></div><div class="wr-orb b"></div></div>
     <div class="wr-gridbg"></div>
     <div class="wr-beams"></div>
     <div class="wr-ticker" aria-hidden="true"><span>${esc(tickStr)}${esc(tickStr)}</span></div>
     <canvas class="wr-fx" aria-hidden="true"></canvas>
-    <div class="wr-in">${body}</div>
+    <div class="wr-in"><div class="wr-l">${left}</div><div class="wr-r">${right}</div></div>
     <div class="wr-brand"><b>kanka</b>hq.com</div>
   </div>`;
 }
@@ -20297,7 +20395,14 @@ function openWrapped(opts = {}) {
         </div>
         <div class="wr-slot"></div>
         <div class="wr-hint" id="wr-hint">Duraklatmak için basılı tut · Geçmek için dokun</div>
-        <div class="wr-acts"><button type="button" class="wr-share">${SVG_SHARE}<span>Hikâye Olarak Paylaş</span></button></div>
+        <div class="wr-acts">
+          <div class="wr-bar-l">
+            <button type="button" class="wr-bnav prev" aria-label="Önceki kart">← Önceki</button>
+            <button type="button" class="wr-bnav next" aria-label="Sonraki kart">Sonraki →</button>
+          </div>
+          <div class="wr-dots" role="tablist" aria-label="Bölümler">${slides.map((s, k) => `<button type="button" data-go="${k}" title="${esc(s.nav || `${k + 1}. kart`)}" aria-label="${esc(s.nav || `${k + 1}. kart`)}"></button>`).join('')}</div>
+          <button type="button" class="wr-share">${SVG_SHARE}<span>Hikâye Olarak Paylaş</span></button>
+        </div>
       </div>
       <button type="button" class="wr-nav next" aria-label="Sonraki kart">${SVG_NEXT}</button>
     </div>`;
@@ -20320,11 +20425,11 @@ function openWrapped(opts = {}) {
       slot.innerHTML = wrSlideHTML(s, dir);
       t0 = performance.now();
       el.querySelectorAll('.wr-prog i').forEach((p, k) => p.querySelector('b').style.width = k < i ? '100%' : '0%');
+      el.querySelectorAll('.wr-dots button').forEach((b, k) => { b.classList.toggle('on', k === i); b.classList.toggle('done', k < i); });
       const cnt = el.querySelector('#wr-cnt'); if (cnt) cnt.textContent = `${i + 1}/${slides.length}`;
       const hint = el.querySelector('#wr-hint'); if (hint) hint.hidden = i > 0;
-      const pv = el.querySelector('.wr-nav.prev'), nx = el.querySelector('.wr-nav.next');
-      if (pv) pv.disabled = i <= 0;
-      if (nx) nx.disabled = i >= slides.length - 1;
+      el.querySelectorAll('.wr-nav.prev, .wr-bnav.prev').forEach(b => b.disabled = i <= 0);
+      el.querySelectorAll('.wr-nav.next, .wr-bnav.next').forEach(b => b.disabled = i >= slides.length - 1);
       stopCnt = wrAnimateCounts(slot);
       stopFx = wrStartFx(slot.querySelector('.wr-fx'), s, () => paused || userPaused);
       if (!silent) wrPlaySfx(s.persona || s.summary ? 'reveal' : 'step', muted);
@@ -20348,8 +20453,25 @@ function openWrapped(opts = {}) {
       e.currentTarget.classList.toggle('off', muted);
       if (!muted) wrPlaySfx('step', false);
     };
-    el.querySelector('.wr-nav.prev').onclick = e => { e.stopPropagation(); show(i - 1); };
-    el.querySelector('.wr-nav.next').onclick = e => { e.stopPropagation(); show(i + 1); };
+    el.querySelectorAll('.wr-nav.prev, .wr-bnav.prev').forEach(b => b.onclick = e => { e.stopPropagation(); show(i - 1); });
+    el.querySelectorAll('.wr-nav.next, .wr-bnav.next').forEach(b => b.onclick = e => { e.stopPropagation(); show(i + 1); });
+    el.querySelector('.wr-dots')?.addEventListener('click', e => {
+      const b = e.target.closest('button[data-go]'); if (!b) return;
+      e.stopPropagation(); show(+b.dataset.go);
+    });
+    // Masaüstünde 3D kişilik kartı fare eğimi (mouse tilt)
+    const frame = el.querySelector('.wr-frame');
+    frame?.addEventListener('pointermove', e => {
+      if (e.pointerType !== 'mouse' || innerWidth < 900) return;
+      const card = el.querySelector('[data-tilt]'); if (!card) return;
+      const r = card.getBoundingClientRect();
+      const nx = Math.max(-1, Math.min(1, ((e.clientX - r.left) / r.width - 0.5) * 2));
+      const ny = Math.max(-1, Math.min(1, ((e.clientY - r.top) / r.height - 0.5) * 2));
+      card.style.transform = `perspective(900px) rotateY(${(nx * 7).toFixed(2)}deg) rotateX(${(-ny * 6).toFixed(2)}deg)`;
+    });
+    frame?.addEventListener('pointerleave', () => {
+      const card = el.querySelector('[data-tilt]'); if (card) card.style.transform = '';
+    });
     const slot = el.querySelector('.wr-slot');
     slot.onpointerdown = e => { paused = true; downAt = performance.now(); downX = e.clientX; downY = e.clientY; syncPauseUI(); };
     slot.onpointercancel = () => { paused = false; syncPauseUI(); };
