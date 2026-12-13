@@ -1960,11 +1960,17 @@
   .srvinfo div { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 12px 6px; }
   .srvinfo b { display: block; font-size: 22px; } .srvinfo span { font-size: 11px; color: var(--muted); font-weight: 800; }
 
-  /* ================= Güncelleme kartı ================= */
-  #updbar { position: fixed; top: 18px; left: 50%; z-index: 70; display: none; align-items: center; gap: 14px; padding: 10px 10px 10px 14px; border-radius: 16px;
-    background: var(--card); border: 1px solid var(--accent); box-shadow: 0 14px 40px rgba(0,0,0,.5); transform: translateX(-50%); max-width: calc(100vw - 32px); }
-  #updbar.on { display: flex; animation: updIn .45s var(--ease-out); }
-  body.has-tb #updbar { top: 46px; }
+  /* ================= Güncelleme şeridi (üstte ince, kapatılabilir; ortada kocaman kart yerine) ================= */
+  #updbar { display: none; }
+  body.has-ub #updbar { display: flex; position: fixed; top: 0; left: 0; right: 0; height: 40px; z-index: 42; align-items: center; justify-content: center; gap: 10px; padding: 0 48px;
+    background: linear-gradient(90deg, var(--card), color-mix(in srgb, var(--accent) 14%, var(--card)) 50%, var(--card)); border-bottom: 1px solid color-mix(in srgb, var(--accent) 40%, transparent);
+    font-size: 13.5px; animation: ubIn .35s var(--ease-out); }
+  @keyframes ubIn { from { transform: translateY(-100%); } }
+  body.has-tb #updbar { top: 34px; }
+  body.has-ub :is(#appbar, #embar) { display: none !important; } /* aynı yerdeki diğer şeritler güncelleme şeridi kapanınca geri gelir */
+  body.has-ub #app { height: calc(100vh - 40px); height: calc(100dvh - 40px); margin-top: 40px; }
+  body.has-tb.has-ub #app { height: calc(100vh - 74px); margin-top: 74px; }
+  body.has-ub #toasts { top: 52px; } body.has-tb.has-ub #toasts { top: 86px; }
   /* Web'den girenlere üstte sabit "Windows uygulaması" şeridi */
   #appbar { display: none; }
   body.has-ab #appbar { display: flex; position: fixed; top: 0; left: 0; right: 0; height: 40px; z-index: 40; align-items: center; justify-content: center; gap: 12px; padding: 0 48px;
@@ -1976,14 +1982,17 @@
   #appbar .ab-x { position: absolute; right: 10px; top: 7px; width: 26px; height: 26px; border-radius: 8px; display: grid; place-items: center; color: #1a0f0a; opacity: .7; }
   #appbar .ab-x:hover { opacity: 1; background: rgba(26,15,10,.12); } #appbar .ab-x .ic { width: 15px; height: 15px; }
   body.has-ab #app { height: calc(100vh - 40px); margin-top: 40px; }
-  body.has-ab #toasts, body.has-ab #updbar { top: 52px; }
+  body.has-ab #toasts { top: 52px; }
   @media (max-width: 760px) { body.has-ab #appbar .ab-more { display: none; } }
-  @keyframes updIn { from { opacity: 0; transform: translate(-50%, -16px) scale(.96); } }
-  #updbar .ui { width: 36px; height: 36px; border-radius: 11px; background: var(--mine); display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
-  #updbar .ui .ic { width: 20px; height: 20px; color: var(--on-accent); }
-  #updbar b { display: block; font-size: 14px; } #updbar small { color: var(--muted); font-size: 12.5px; font-weight: 600; }
-  #updbar button { padding: 9px 14px; border-radius: 11px; font-weight: 800; font-size: 13px; white-space: nowrap; }
-  #updbar .go { background: var(--mine); color: var(--on-accent); } #updbar .later { color: var(--muted); }
+  #updbar .ui { width: 24px; height: 24px; border-radius: 7px; background: var(--mine); display: grid; place-items: center; flex: none; }
+  #updbar .ui .ic { width: 14px; height: 14px; color: var(--on-accent); }
+  #updbar .ub-t { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--muted); }
+  #updbar b { color: var(--ink); font-weight: 800; } #updbar small { font-size: 13px; font-weight: 600; } #updbar small:not(:empty)::before { content: ' · '; }
+  #updbar .go { flex: none; height: 28px; padding: 0 14px; border-radius: 999px; background: var(--mine); color: var(--on-accent); font-weight: 900; font-size: 12.5px; white-space: nowrap; transition: filter .12s, transform .12s; }
+  #updbar .go:hover { filter: brightness(1.08); transform: translateY(-1px); } #updbar .go:disabled { opacity: .7; transform: none; }
+  #updbar .later { position: absolute; right: 10px; top: 7px; width: 26px; height: 26px; border-radius: 8px; display: grid; place-items: center; color: var(--muted); }
+  #updbar .later:hover { color: var(--ink); background: rgba(255,255,255,.08); } #updbar .later .ic { width: 15px; height: 15px; }
+  @media (max-width: 760px) { body.has-ub #updbar { justify-content: flex-start; padding: 0 44px 0 12px; font-size: 12.5px; top: env(safe-area-inset-top); } #updbar small { display: none; } }
 
   /* ================= Sesli sahne ================= */
   #voicebar .btns button.on { background: var(--accent); color: var(--on-accent); }
@@ -2119,8 +2128,8 @@
   #modal.open .box.settings { transform: none; opacity: 1; }
   body.has-tb #modal .box.settings { top: 34px; }
   /* e-posta / uygulama şeridi açıkken pencereler şeridin altında başlasın (dar ekranda sekmeler ve kapat düğmesi örtülüyordu) */
-  body:is(.has-eb, .has-ab) #modal, body:is(.has-eb, .has-ab) #viewer, body:is(.has-eb, .has-ab) #modal .box.settings { top: 40px; }
-  body.has-tb:is(.has-eb, .has-ab) #modal, body.has-tb:is(.has-eb, .has-ab) #viewer, body.has-tb:is(.has-eb, .has-ab) #modal .box.settings { top: 74px; }
+  body:is(.has-eb, .has-ab, .has-ub) #modal, body:is(.has-eb, .has-ab, .has-ub) #viewer, body:is(.has-eb, .has-ab, .has-ub) #modal .box.settings { top: 40px; }
+  body.has-tb:is(.has-eb, .has-ab, .has-ub) #modal, body.has-tb:is(.has-eb, .has-ab, .has-ub) #viewer, body.has-tb:is(.has-eb, .has-ab, .has-ub) #modal .box.settings { top: 74px; }
   .box.settings .st-nav { justify-content: flex-start; align-items: flex-end; padding: 60px 14px 24px; overflow-y: auto; }
   .box.settings .st-nav > * { width: min(220px, 100%); } .box.settings .st-nav > .st-sub { width: min(198px, calc(100% - 22px)); }
   .box.settings .st-nav h4 { padding-left: 12px; }
@@ -4712,9 +4721,9 @@
   @media (max-width: 760px), (pointer: coarse) and (max-height: 520px), (pointer: coarse) and (max-width: 900px) {
     #app { height: 100vh; height: 100dvh; padding: env(safe-area-inset-top) env(safe-area-inset-right) 0 env(safe-area-inset-left); }
     body.vv, body.vv #app { height: var(--vvh, 100dvh) !important; }
-    body.vv.has-eb #app, body.vv.has-ab #app { height: calc(var(--vvh, 100dvh) - 40px) !important; }
+    body.vv.has-eb #app, body.vv.has-ab #app, body.vv.has-ub #app { height: calc(var(--vvh, 100dvh) - 40px) !important; }
     body.vv.has-tb #app { height: calc(var(--vvh, 100dvh) - 34px) !important; }
-    body.vv.has-tb.has-eb #app { height: calc(var(--vvh, 100dvh) - 74px) !important; }
+    body.vv.has-tb:is(.has-eb, .has-ub) #app { height: calc(var(--vvh, 100dvh) - 74px) !important; }
     body.kb-open #compose { margin-bottom: 8px; }
     #input, .field, select, textarea, input[type=text], input[type=search], input[type=password], input[type=email] { font-size: 16px !important; }
     #compose { margin-bottom: calc(10px + env(safe-area-inset-bottom)); }
@@ -4956,11 +4965,11 @@
 #embar .eb-go{flex:none;height:28px;padding:0 12px;border-radius:9px;border:0;background:#f6c445;color:#2a1d00;font-weight:900;font-size:12.5px;cursor:pointer}#embar .eb-go:hover{filter:brightness(1.08)}
 #embar .eb-x{position:absolute;right:10px;top:7px;width:26px;height:26px;border-radius:8px;display:grid;place-items:center;color:#ffe2a0;opacity:.75;background:none;border:0;cursor:pointer}#embar .eb-x:hover{opacity:1;background:rgba(255,255,255,.08)}#embar .eb-x .ic{width:15px;height:15px}
 body.has-eb #app{height:calc(100vh - 40px);height:calc(100dvh - 40px);margin-top:40px}
-body.has-eb #toasts,body.has-eb #updbar{top:52px}
+body.has-eb #toasts{top:52px}
 /* masaüstü uygulamasında başlık çubuğunun altına */
 body.has-tb #embar{top:34px}
 body.has-tb.has-eb #app{height:calc(100vh - 74px);margin-top:74px}
-body.has-tb.has-eb #toasts,body.has-tb.has-eb #updbar{top:86px}
+body.has-tb.has-eb #toasts{top:86px}
 @media (max-width:760px){#embar{justify-content:flex-start;padding:0 44px 0 12px;font-size:12.5px;top:env(safe-area-inset-top)}#embar .eb-more{display:none}}
 
 /* Webhook'lar */
@@ -7566,7 +7575,7 @@ html.native input, html.native textarea, html.native [contenteditable], html.nat
 
 <div id="modal"><div class="box" id="modal-box"></div></div>
 <div id="toasts"></div>
-<div id="updbar" role="status"><span class="ui"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg></span><span><b id="upd-t"></b><small id="upd-s"></small></span><button class="go" id="upd-go"></button><button class="later" id="upd-later">Sonra</button></div>
+<div id="updbar" role="status"><span class="ui"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 4v7h-7"/></svg></span><span class="ub-t"><b id="upd-t"></b><small id="upd-s"></small></span><button class="go" id="upd-go"></button><button class="later" id="upd-later" title="Sonra" aria-label="Sonra"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
 <div id="viewer"><button type="button" class="vw-b vw-x" aria-label="Kapat" title="Kapat (Esc)"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button><button type="button" class="vw-b vw-nav vw-prev" aria-label="Önceki görsel" title="Önceki (←)"><svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg></button><img alt=""><button type="button" class="vw-b vw-nav vw-next" aria-label="Sonraki görsel" title="Sonraki (→)"><svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5l7 7-7 7"/></svg></button><div class="vw-cnt"></div><div class="vw-tools"><a class="vw-b vw-t" id="vw-open" target="_blank" rel="noopener" aria-label="Orijinal boyutta aç" title="Orijinal boyutta aç"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 4h6v6M20 4l-8 8M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/></svg></a><a class="vw-b vw-t" id="vw-dl" role="button" tabindex="0" aria-label="İndir" title="İndir"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg></a></div></div>
 
 <script src="/emoji/v17/kanka-emoji.js"></script>
@@ -22322,10 +22331,10 @@ let myBuild = null, updKind = null;
 function showUpdate(kind, quiet, big) {
   if (updKind === 'app') return; // masaüstü güncellemesi öncelikli
   updKind = kind;
-  $('#upd-t').textContent = kind === 'app' ? 'Yeni Kanka Chat sürümü hazır' : big ? 'Büyük güncelleme geldi 🎉' : 'Kanka Chat güncellendi';
-  $('#upd-s').textContent = kind === 'app' ? 'İstersen şimdi yeniden başlat; yoksa Kanka boştayken kendiliğinden kurulur' : `${big ? 'Yeni özellikleri görmek için yenile' : 'Yeni özellikler ve düzeltmeler için yenile'}${myVoice ? '. Sesli odaya kendiliğinden geri dönersin' : ''}`;
-  $('#upd-go').textContent = kind === 'app' ? 'Şimdi yeniden başlat' : 'Yenile';
-  $('#updbar').classList.add('on'); if (!quiet) playSound('join');
+  $('#upd-t').textContent = kind === 'app' ? 'Yeni masaüstü sürümü hazır' : big ? 'Büyük güncelleme geldi 🎉' : 'Kanka Chat güncellendi';
+  $('#upd-s').textContent = kind === 'app' ? 'İstersen şimdi yeniden başlat, yoksa Kanka boştayken kendiliğinden kurulur' : `${big ? 'Yeni özellikleri görmek için yenile' : 'Yeni özellikler ve düzeltmeler için yenile'}${myVoice ? ', sesli odaya kendiliğinden geri dönersin' : ''}`;
+  $('#upd-go').textContent = kind === 'app' ? 'Yeniden başlat' : 'Yenile'; $('#upd-go').disabled = false;
+  $('#updbar').classList.add('on'); document.body.classList.add('has-ub'); if (!quiet) playSound('join');
 }
 $('#upd-go').onclick = () => {
   if (updKind === 'app') { $('#upd-go').textContent = 'Kuruluyor…'; window.kankaDesktop.installUpdate(); }
@@ -22341,7 +22350,7 @@ async function safeReload() {
   }
   if (btn) { btn.disabled = false; btn.textContent = 'Yenile'; } toast('Sunucuya ulaşılamadı, birazdan tekrar dene');
 }
-$('#upd-later').onclick = () => { $('#updbar').classList.remove('on'); const k = updKind; updKind = null; if (k === 'web') pendingAt = Date.now(); }; // sessiz yenileme beklemeye devam eder, 45 dk sonra tekrar hatırlatır
+$('#upd-later').onclick = () => { $('#updbar').classList.remove('on'); document.body.classList.remove('has-ub'); const k = updKind; updKind = null; if (k === 'web') pendingAt = Date.now(); }; // sessiz yenileme beklemeye devam eder, 45 dk sonra tekrar hatırlatır
 // Sayfa yenilenince kaldığın yere dön (sessiz güncelleme ve "Yenile" düğmesi için)
 function saveView() { try { sessionStorage.setItem('kanka-geri', JSON.stringify({ v: S.view, sid: S.server?.id || null, cid: S.channel?.id || null, w: S.channel?.with || null, ft: typeof friendTab !== 'undefined' ? friendTab : null, at: Date.now() })); } catch {} }
 // ---- Adres çubuğu: Discord gibi her yerin kendi adresi ----
