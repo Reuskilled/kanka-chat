@@ -2449,6 +2449,30 @@ function devPerks() {
     if (want && !has) hq.memberRoles[n] = [...l, role.id]; else if (!want && has) { hq.memberRoles[n] = l.filter(x => x !== role.id); if (!hq.memberRoles[n].length) delete hq.memberRoles[n]; } }
   if (perkSig(hq) !== sig0) { save(); pushServers(membersOf(hq)); }
 }
+// ---------- Android kapalı testi (Google Play: en az 12 testçi × 14 gün) ----------
+// Kanka HQ kanal listesinin üstünde bar → katılım penceresi (Gmail + 14 gün onayı). Ekip (İş Birliği ve üstü) Yönetim › Android test'te
+// adresleri kopyalayıp Play Console'daki e-posta listesine yapıştırır, "Listeye ekledim" deyince herkese Kanka Bot'tan katılım bağlantısı gider.
+// 3. ve 10. günde hatırlatma, 14. günde Android Öncüsü rozeti (u.awards.android) kendiliğinden.
+const AT_GUN = 14;
+const atDb = () => (db.androidTest ||= { on: false, cap: 25, link: '', list: {} });
+const atMailOk = m => typeof m === 'string' && m.length <= 120 && /^[^\s@<>]+@[^\s@<>]+\.[a-z]{2,}$/i.test(m);
+function atMine(n) { const t = atDb(), e = t.list[n]; if (!e) return null;
+  return { mail: e.mail, at: e.at, added: e.added || 0, gun: e.added ? Math.min(AT_GUN, Math.floor((Date.now() - e.added) / 864e5)) : 0, link: e.added ? t.link : '', bitti: !!e.bitti }; }
+const atPub = n => { const t = atDb(); return { on: !!t.on, cap: t.cap, count: Object.keys(t.list).length, mine: n ? atMine(n) : null }; };
+const atYay = () => { const t = atDb(); io.emit('atSayi', { on: !!t.on, cap: t.cap, count: Object.keys(t.list).length }); };
+function atTick() {
+  const t = atDb(); let ch = false;
+  for (const [n, e] of Object.entries(t.list)) {
+    const u = db.users[n]; if (!u || !e.added) continue;
+    const gun = Math.floor((Date.now() - e.added) / 864e5);
+    if (gun >= 3 && !e.h3) { e.h3 = 1; ch = true; botDm(n, { title: '📱 Android testi: 3. gün', tone: 'info', text: `selam kanka! android testinin 3. günündesin 🙌 testten çıkmadan devam et, arada uygulamayı açıp bir iki mesaj atman yeter. ${AT_GUN - gun} gün kaldı.` }); }
+    if (gun >= 10 && !e.h10) { e.h10 = 1; ch = true; botDm(n, { title: '📱 Android testi: son 4 gün', tone: 'info', text: `az kaldı kanka! 4 gün sonra android testi tamamlanıyor ve **Android Öncüsü** rozetin geliyor 🤖 bu arada testten çıkma, uygulamayı silsen bile kaydın kalsın.` }); }
+    if (gun >= AT_GUN && !e.bitti) { e.bitti = Date.now(); ch = true; (u.awards ||= {}).android = { by: BOT_NAME, time: Date.now() };
+      botDm(n, { title: '🤖 Android Öncüsü', tone: 'ok', text: `14 günü tamamladın kanka, teşekkürler! 🧡 **Android Öncüsü** rozetin profiline eklendi. kanka chat'in play store'a çıkmasında senin de payın var.` }); pushUsers(); }
+  }
+  if (ch) save();
+}
+setInterval(() => { try { atTick(); } catch (e) { console.error('[android test]', e.message); } }, 3600e3); setTimeout(() => { try { atTick(); } catch {} }, 30e3);
 // ---- Kanka ekibi rütbesi → Kanka HQ'da rütbe rolü + Kanka Geliştiriciler'de yetki ----
 // Rol ilk seferde oluşturulur (HQ'da aynı adlı rol varsa o kullanılır), sonra adını/rengini/yetkisini sunucu sahibi değiştirebilir.
 // Sadece buradan verilen roller geri alınır (db.staffGiven): elle verilmiş rollere dokunulmaz.
@@ -3658,11 +3682,12 @@ const BADGES = {
   yildiz: ['⭐', 'Yıldız Sunucu', 'Yıldız kademesine ulaşmış bir sunucunun sahibi'],
   arena: ['🏆', 'Arena Şampiyonu', 'Kanka Arena genel sıralamasında ilk 10'],
   mobil: ['📱', 'Cep Öncüsü', 'Telefon uygulamasını mağazaya çıkmadan önce deneyen ilk kankalardan'],
+  android: ['🤖', 'Android Öncüsü', 'Android uygulamasının Play Store testini 14 gün boyunca tamamladı'],
 };
 // Cep Öncüsü: telefon uygulamasına (Android/iPhone) mağaza açılışından önce giriş yapan herkes alır. Açılışta MOBIL_ONCU_KAPALI=1 ile kapatılır.
 const mobilOncuAcik = () => process.env.MOBIL_ONCU_KAPALI !== '1';
 // Elle verilen rozetler (Kanka ekibi verir): u.awards = { avci: { by, time } }
-const AWARDS = ['avci'];
+const AWARDS = ['avci', 'android'];
 // Katılım sırası: Claude ve bot hesapları sayılmaz; kayıt tarihi olmayan eski hesaplar en başta, kendi kayıt sıralarıyla
 const joinOrder = () => Object.values(db.users).filter(x => x.name !== 'Claude' && x.name !== BOT_NAME && !x.bot).map((x, i) => [x, i]).sort((a, b) => (a[0].createdAt || 0) - (b[0].createdAt || 0) || a[1] - b[1]).map(([x]) => x.name);
 // Beta Tester sıra numarası (1-300): kayıt sırası, gizlenmişse gönderilmez
@@ -7191,7 +7216,7 @@ io.on('connection', socket => {
       token, user: pubUser(db.users[name]), users: allUsersFast(), online: presenceList(), voiceFlags: seenBy(flagsState(), name), myStatus: db.users[name].presence || 'online', myStatusUntil: db.users[name].presenceUntil || null, customUntil: db.users[name].statusUntil || null,
       servers: serversFor(name).map(s => serverView(s, name, socket.data.uy === true)), dms: dmsFor(name), voice: seenBy(voiceState(), name), voiceAge: seenBy(voiceAges(), name), calls: callsFor(name), live: seenBy(liveState(), name), dinle: seenBy(dinleState(), name), lastMsg: lastMsgTimes(name), ments: pendingMents(name), prefs: db.users[name].prefs || null,
       onb: onbOf(db.users[name]), presets: PRESET_AV,
-      needVeli: needVeli(db.users[name]), inboxUnseen: inboxUnseen(db.users[name]), minor: isMinor(db.users[name]), magaza: { play: playReady(), apple: appleReady() }, rkOn: RENKLI_YAZI, ytAra: !!ytKey(), ytKapali: privCfgOf(db.users[name]).youtube === false, myEmail: db.users[name].email || null, siteAdmin: siteAdmin(name), staff: staffRank(name), warns: (db.users[name].siteWarns || []).filter(w => !w.seen).map(w => ({ id: w.id, at: w.at, reason: w.reason })), reportCounts: reportCounts(name), beta: db.beta.on, tfa: !!db.users[name].tfa?.on, botDmOff: !!db.users[name].botDmOff, wrapOff: !!db.users[name].wrapOff, tagDefs: TAG.defs(), tagCan: TAG.canList(name), npReady: { fcm: !!npCfg.fcm, apns: !!npCfg.apns }, tagCfg: siteAdmin(name) ? TAG.cfg() : null, arenaRooms: arenaRoomsFor(name), entrySound: db.users[name].entrySound || null, matchOff: !!db.users[name].matchOff, ageGate: needAge(db.users[name]) ? (db.users[name].ageLock ? 'locked' : u15Closed(db.users[name]) ? 'u15' : 'need') : null, u15: under15(db.users[name]) && !u15Closed(db.users[name]) ? { son: '31 Mart 2027', acilis: u15OpenDate(db.users[name]) } : u15Closed(db.users[name]) ? { acilis: u15OpenDate(db.users[name]) } : null, gif: gifReady(), gifSrc: gifCfg?.provider === 'giphy' ? 'giphy' : 'klipy', gifHosts: [...gifHosts].slice(0, 40), gifFav: db.users[name].gifFav || []
+      needVeli: needVeli(db.users[name]), inboxUnseen: inboxUnseen(db.users[name]), minor: isMinor(db.users[name]), magaza: { play: playReady(), apple: appleReady() }, rkOn: RENKLI_YAZI, at: atPub(name), ytAra: !!ytKey(), ytKapali: privCfgOf(db.users[name]).youtube === false, myEmail: db.users[name].email || null, siteAdmin: siteAdmin(name), staff: staffRank(name), warns: (db.users[name].siteWarns || []).filter(w => !w.seen).map(w => ({ id: w.id, at: w.at, reason: w.reason })), reportCounts: reportCounts(name), beta: db.beta.on, tfa: !!db.users[name].tfa?.on, botDmOff: !!db.users[name].botDmOff, wrapOff: !!db.users[name].wrapOff, tagDefs: TAG.defs(), tagCan: TAG.canList(name), npReady: { fcm: !!npCfg.fcm, apns: !!npCfg.apns }, tagCfg: siteAdmin(name) ? TAG.cfg() : null, arenaRooms: arenaRoomsFor(name), entrySound: db.users[name].entrySound || null, matchOff: !!db.users[name].matchOff, ageGate: needAge(db.users[name]) ? (db.users[name].ageLock ? 'locked' : u15Closed(db.users[name]) ? 'u15' : 'need') : null, u15: under15(db.users[name]) && !u15Closed(db.users[name]) ? { son: '31 Mart 2027', acilis: u15OpenDate(db.users[name]) } : u15Closed(db.users[name]) ? { acilis: u15OpenDate(db.users[name]) } : null, gif: gifReady(), gifSrc: gifCfg?.provider === 'giphy' ? 'giphy' : 'klipy', gifHosts: [...gifHosts].slice(0, 40), gifFav: db.users[name].gifFav || []
     };
   }
 
@@ -7878,6 +7903,38 @@ io.on('connection', socket => {
     cb({ ok: true, me: staffRank(me), ranks: STAFF_RANKS, list: staffList().map(n => ({ name: n, rank: staffRank(n), since: db.staff?.[n]?.at || null, by: db.staff?.[n]?.by || null, online: onlineNames().includes(n),
       acts: (db.staffLog || []).filter(l => l.by === n && l.at > Date.now() - 30 * 864e5).length })).sort((a, b) => Object.keys(STAFF_RANKS).indexOf(a.rank) - Object.keys(STAFF_RANKS).indexOf(b.rank)) });
   });
+  socket.on('atDurum', (cb = () => {}) => cb({ ok: true, ...atPub(me) }));
+  socket.on('atKatil', ({ mail, onay } = {}, cb = () => {}) => {
+    const u = db.users[me]; if (!u || u.bot) return cb({ error: 'Giriş yap' }); const t = atDb();
+    if (!t.on) return cb({ error: 'Android testi şu an kapalı' });
+    if (limited('atK|' + me, 8, 3600e3)) return cb({ error: 'Biraz bekle' });
+    mail = String(mail || '').trim().toLowerCase(); if (!atMailOk(mail)) return cb({ error: 'Geçerli bir e-posta adresi yaz' });
+    if (!onay) return cb({ error: '14 gün kutusunu işaretle' });
+    const e = t.list[me]; if (e?.added) return cb({ error: 'Adresin test listesine eklendi, artık değiştirilemez' });
+    if (!e && Object.keys(t.list).length >= t.cap) return cb({ error: 'Kontenjan doldu' });
+    if (Object.entries(t.list).some(([n, x]) => n !== me && x.mail === mail)) return cb({ error: 'Bu adres zaten kayıtlı' });
+    t.list[me] = { mail, at: e?.at || Date.now() }; save(); atYay(); cb({ ok: true, ...atPub(me) });
+  });
+  socket.on('atAyril', (cb = () => {}) => { const t = atDb(); if (!t.list[me]) return cb({ ok: true, ...atPub(me) }); delete t.list[me]; save(); atYay(); cb({ ok: true, ...atPub(me) }); });
+  socket.on('atAdmin', (cb = () => {}) => { if (!canStaff(me, 'isbirligi')) return cb({ error: 'Yetkin yok' }); const t = atDb();
+    cb({ ok: true, on: !!t.on, cap: t.cap, link: t.link, list: Object.entries(t.list).map(([n, e]) => ({ n, mail: e.mail, at: e.at, added: e.added || 0, bitti: e.bitti || 0, gun: e.added ? Math.min(AT_GUN, Math.floor((Date.now() - e.added) / 864e5)) : 0 })).sort((a, b) => a.at - b.at) }); });
+  socket.on('atAyar', ({ on, cap, link } = {}, cb = () => {}) => {
+    if (!canStaff(me, 'isbirligi')) return cb({ error: 'Yetkin yok' }); const t = atDb();
+    if (link !== undefined) { link = String(link || '').trim(); if (link && !/^https:\/\/play\.google\.com\/apps\/(internaltest|testing)\/[\w.\-\/]+$/i.test(link)) return cb({ error: 'Play Console\'daki "Web\'de katıl" bağlantısını yapıştır (https://play.google.com/apps/testing/…)' }); t.link = link; }
+    if (cap !== undefined) t.cap = Math.max(1, Math.min(2000, Math.round(+cap) || 25));
+    if (on !== undefined) t.on = !!on;
+    staffLog(me, 'Android testi ayarı', '', `${t.on ? 'açık' : 'kapalı'} · kontenjan ${t.cap}`); save(); atYay(); cb({ ok: true });
+  });
+  socket.on('atEklendi', ({ names } = {}, cb = () => {}) => {
+    if (!canStaff(me, 'isbirligi')) return cb({ error: 'Yetkin yok' }); const t = atDb();
+    if (!t.link) return cb({ error: 'Önce Play Console\'daki katılım bağlantısını kaydet' });
+    const hedef = Object.keys(t.list).filter(n => !t.list[n].added && (!Array.isArray(names) || names.includes(n))); let k = 0;
+    for (const n of hedef) { t.list[n].added = Date.now(); k++;
+      botDm(n, { title: '📱 Android test bağlantın hazır', tone: 'ok', text: `test listesine eklendin kanka! 🎉\n\n1) şu bağlantıya gir ve **"Test kullanıcısı ol"** de: ${t.link}\n2) sonra uygulamayı play store'dan kur (play'de ${t.list[n].mail} hesabın açık olsun)\n\n14 gün testten çıkma, arada uygulamayı aç. 14. gün **Android Öncüsü** rozetin gelecek 🤖` });
+      io.to('user:' + n).emit('atBen', atMine(n)); }
+    staffLog(me, 'Android testine ekledi', '', `${k} kişi`); save(); cb({ ok: true, n: k });
+  });
+  socket.on('atSil', (name, cb = () => {}) => { if (!canStaff(me, 'isbirligi')) return cb({ error: 'Yetkin yok' }); const t = atDb(); if (!t.list[name]) return cb({ error: 'Kayıt yok' }); delete t.list[name]; save(); atYay(); io.to('user:' + name).emit('atBen', null); cb({ ok: true }); });
   socket.on('staffSet', ({ name, rank } = {}, cb = () => {}) => {
     const my = staffRank(me); if (!['owner', 'admin'].includes(my)) return cb({ error: 'Ekibi sadece kurucu ve yöneticiler düzenleyebilir' });
     const u = findUserBy(name); if (!u) return cb({ error: 'Kullanıcı bulunamadı' });
