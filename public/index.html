@@ -4297,6 +4297,7 @@
   .pf-matches .pm-dots { display: flex; gap: 4px; } .pf-matches .pm-dots i { width: 10px; height: 22px; border-radius: 4px; background: #a99a8f; }
   .pf-matches .pm-dots i.r-win { background: #3fcf8e; } .pf-matches .pm-dots i.r-loss { background: #ff5a5f; }
   .pf-matches b.w { color: #3fcf8e; } .pf-matches b.l { color: #ff6b6f; }
+  .riot-not { display: block; margin-top: 8px; font-size: 11px; line-height: 1.45; color: var(--muted); opacity: .8; } .riot-not a { color: inherit; text-decoration: underline; }
   .push-card { display: flex; align-items: center; gap: 14px; padding: 16px; margin-top: 14px; border-radius: 16px; background: var(--card); border: 1px solid var(--line); }
   .push-card.on { border-color: rgba(63,207,142,.45); background: linear-gradient(135deg, rgba(63,207,142,.08), transparent 60%), var(--card); }
   .push-card .pk-ic { width: 42px; height: 42px; border-radius: 12px; display: grid; place-items: center; background: rgba(255,138,76,.15); color: var(--accent); flex-shrink: 0; }
@@ -15333,13 +15334,16 @@ function matchCardHTML(m) {
     <div class="mc-ps">${players}</div>
     <div class="mc-quick">${quick}<span class="mc-gg">${g.result === 'win' ? 'Tebrik et' : g.result === 'loss' ? 'Moral ver' : 'Tepki ver'}</span></div></div>`;
 }
+// Riot'un hayran projesi kuralı: Riot görseli/verisi gösterilen yerde "desteklenmez" notu (kosullar#oyunlar). Maç kartları hiçbir ücretli özelliğe bağlanmaz.
+const RIOT_OYUN = new Set(['League of Legends', 'Valorant']);
+const RIOT_NOT = `<small class="riot-not">Kanka Chat, Riot Games tarafından desteklenmez. League of Legends ve VALORANT, Riot Games, Inc.'in ticari markalarıdır. <a href="/kosullar#oyunlar" target="_blank">Ayrıntı</a></small>`;
 function matchAboutHTML(list) {
   if (!list?.length) return '';
   const w = list.filter(x => x.result === 'win').length, l = list.filter(x => x.result === 'loss').length;
   return `<section class="pf-matches"><h5>Son maçlar</h5>
     <div class="pm-sum"><div class="pm-dots">${list.slice(0, 10).map(x => `<i class="r-${x.result}" title="${esc((x.champ || x.map || x.game) + ' · ' + RES_TXT[x.result])}"></i>`).join('')}</div>
       <span><b class="w">${w}G</b> · <b class="l">${l}M</b>${w + l ? ` · %${Math.round(w / (w + l) * 100)} kazanma` : ''}</span></div>
-    ${matchListHTML(list.slice(0, 3), true)}</section>`;
+    ${matchListHTML(list.slice(0, 3), true)}${list.some(x => RIOT_OYUN.has(x.game)) ? RIOT_NOT : ''}</section>`;
 }
 function matchListHTML(list, bare) {
   if (!list?.length) return '';
@@ -25875,7 +25879,7 @@ function wireActPage() {
     const opt = (v, t) => `<option value="${esc(v)}" ${r.to === v ? 'selected' : ''}>${esc(t)}</option>`;
     el.innerHTML = `<div class="mc-set"><div class="mc-ic">${ic('trophy')}</div><div class="mc-st"><b>Maç sonu kartı</b><span>LoL, Valorant ya da CS2 maçın bitince sonucun, KDA'n ve derece değişimin kendiliğinden profiline eklenir. İstersen bir odaya da kart olarak düşsün; aynı maçtaki kankalar tek kartta toplanır.</span>
       <select id="mc-to" ${r.on ? '' : 'disabled'}>${opt('profile', 'Profilimde göster (önerilen)')}${opt('voice', 'Profilimde + seste olduğum sunucunun oyun odasında')}${r.chans.map(c => opt(c.id, `Profilimde + ${c.server} › #${c.name}`)).join('')}</select></div>
-      <label class="tgl"><input type="checkbox" id="mc-on" ${r.on ? 'checked' : ''}><i></i></label></div>`;
+      <label class="tgl"><input type="checkbox" id="mc-on" ${r.on ? 'checked' : ''}><i></i></label></div>${RIOT_NOT}`;
     $('#mc-on').onchange = e => mc({ on: e.target.checked, to: $('#mc-to').value });
     $('#mc-to').onchange = e => { mc({ on: true, to: e.target.value }); toast('Maç kartları artık ' + (e.target.value === 'profile' ? 'sadece profilinde' : 'profilinde ve seçtiğin odada') + ' görünecek'); };
   });
