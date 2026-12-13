@@ -32,7 +32,12 @@ jobs:
             $p = Get-ItemProperty $run -ErrorAction SilentlyContinue
             if ($p) { $kayit = $p.PSObject.Properties | Where-Object { "$($_.Value)" -like '*--autostart*' } | Select-Object -First 1 }
           }
-          if (-not $kayit) { Write-Host 'HATA: başlangıç kaydı yazılmadı'; Get-ItemProperty $run | Format-List; exit 1 }
+          if (-not $kayit) {
+            Write-Host 'HATA: başlangıç kaydı yazılmadı'; Get-ItemProperty $run | Format-List | Out-String | Write-Host
+            Get-ChildItem $env:LOCALAPPDATA -Directory | Where-Object { Test-Path (Join-Path $_.FullName 'Update.exe') } | ForEach-Object { Write-Host "Squirrel klasörü: $($_.FullName)"; Get-ChildItem $_.FullName -Recurse -Depth 1 | Select-Object FullName | Out-String | Write-Host; Get-ChildItem $_.FullName -Filter *.log | ForEach-Object { Get-Content $_.FullName -Tail 40 | Write-Host } }
+            Get-ChildItem (Join-Path $env:LOCALAPPDATA 'SquirrelTemp') -Filter *.log -ErrorAction SilentlyContinue | ForEach-Object { Get-Content $_.FullName -Tail 40 | Write-Host }
+            Get-CimInstance Win32_Process | Where-Object { $_.Name -like '*Kanka*' -or $_.Name -like '*Update*' -or $_.Name -like '*Setup*' } | Select-Object Name, ExecutablePath, CommandLine | Format-List | Out-String | Write-Host
+            exit 1 }
           Write-Host "Kayıt adı: $($kayit.Name)"
           Write-Host "Komut: $($kayit.Value)"
           $exe = if ("$($kayit.Value)" -match '^"([^"]+)"') { $Matches[1] } else { ("$($kayit.Value)" -split ' ')[0] }
