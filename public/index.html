@@ -10621,8 +10621,11 @@ function askBan(srv, n, after) {
 // ================= Telefon deneyimi: geri tuşu, çekmeceler, kaydırma, uzun basma =================
 const isTouch = matchMedia('(pointer: coarse)').matches || 'ontouchstart' in window;
 const narrow = () => innerWidth <= 760 || (matchMedia('(pointer: coarse)').matches && (innerHeight <= 520 || innerWidth <= 900));
+// Yer tutucu yazı kutuya sığmıyorsa (dar pencere/ekran) kısa hâli: eskiden sadece telefonda kısalıyordu, 800-1000 px masaüstü penceresinde iki satıra kırılıyordu
+const phSigar = p => { const i = $('#input'); if (!i || !i.clientWidth) return true; const cs = getComputedStyle(i), c = phSigar.c ||= document.createElement('canvas').getContext('2d'); c.font = `${cs.fontWeight} ${cs.fontSize} ${cs.fontFamily}`; return c.measureText(p).width <= i.clientWidth - (parseFloat(cs.paddingLeft) || 0) - (parseFloat(cs.paddingRight) || 0) - 6; };
 const shortPh = p => {
-  if (!narrow()) return p;
+  if (!narrow() && phSigar(p)) return p;
+  if (!narrow()) { const k = p.replace(/\s*\(@ ile etiketle\)/, ''); if (phSigar(k)) return k; }
   let m = /^(.+?) odasına bir şeyler yaz/.exec(p); if (m) return `Mesaj · #${m[1]}`;
   m = /^(.+?) kişisine mesaj yaz/.exec(p); if (m) return `Mesaj · @${m[1]}`;
   if (/^Bu oda salt okunur/.test(p)) return 'Salt okunur · sadece yetkililer yazar';
@@ -13958,7 +13961,7 @@ function enterRoom(id, placeholder, hello, isRetry) {
   $('#jumpnew')?.remove();
   helloHTML = hello; if (!soft) cancelReply();
   $('#compose').style.display = 'flex';
-  $('#input').dataset.ph = placeholder; $('#input').placeholder = shortPh(placeholder);
+  $('#input').dataset.ph = placeholder; $('#input').placeholder = shortPh(placeholder); requestAnimationFrame(() => { const i = $('#input'); if (i?.dataset.ph === placeholder) i.placeholder = shortPh(placeholder); });
   $('#input').disabled = /^(Susturuldun|Bu oda salt okunur|Güvenlik:|Başvurun onay)/.test(placeholder);
   $('#compose').classList.toggle('locked', $('#input').disabled); // yazılamayan oda: düğmeler gizlenir, tek satır kilit notu
   typers.clear(); renderTyping();
