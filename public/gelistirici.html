@@ -698,7 +698,7 @@ bot.komut('temizle', { aciklama: 'Son mesajları sil', secenekler: [{ ad: 'adet'
       <tr><td><code>PATCH</code> / <code>DELETE /sunucular/:id/kategoriler/:kid</code></td><td>Adını değiştir <code>{ ad }</code> / sil (içindeki odalar kategorisiz kalır)</td></tr>
       <tr><td><code>PUT</code> / <code>DELETE /sunucular/:id/kategoriler/:kid/izinler/:hedef</code></td><td>Kategori izni (oda izniyle aynı gövde). Kategoriyle eşitlenmiş odalar da uyar</td></tr>
       <tr><td><code>GET /sunucular/:id/yasaklar</code>, <code>PUT</code> / <code>DELETE /sunucular/:id/yasaklar/:ad</code></td><td>Yasaklılar / yasakla / yasağı kaldır</td></tr>
-      <tr><td><code>GET</code> / <code>PUT /komutlar</code>, <code>/sunucular/:id/komutlar</code></td><td>Komut listesini oku / tamamen değiştir</td></tr>
+      <tr><td><code>GET</code> / <code>PUT /komutlar</code>, <code>/sunucular/:id/komutlar</code></td><td>Komut listesini oku / tamamen değiştir (aynı liste gelirse hiçbir şey değişmez, cevapta <code>degismedi: true</code>; her açılışta göndermen sorun değil)</td></tr>
       <tr><td><code>POST /etkilesim/:id/:token/cevap</code></td><td><code>{ tur: 'mesaj' | 'bekle' | 'guncelle' | 'form', ... }</code> (bot token'ı gerekmez)</td></tr>
       <tr><td><code>PATCH /etkilesim/:id/:token/mesaj</code>, <code>POST .../takip</code></td><td>"bekle"den sonra düzenle / ek mesaj</td></tr></table>
 
@@ -731,7 +731,7 @@ await bot.durum('cevrimici', 'Oynuyor: /yardim');</pre>
     <p><b>Node 22 uyarısı:</b> Node 22'nin yerleşik <code>WebSocket</code>'i bağlantı kurulamayınca sadece <code>error</code> verir, <code>close</code> vermez. Yeniden bağlanmayı sadece <code>close</code>'da yapan kod (kanka.js 1.11 öncesi dahil) güncellemede bir daha bağlanmaz. kanka.js 1.11 bunu düzeltti; kendi kodunda <code>error</code>'da da yeniden dene ve 15 sn'de <code>op 10</code> gelmezse bağlantıyı kapatıp tekrar dene.</p>
     <p><b>Güncellemeden sonra:</b> Güncellemeden önce sesli odadaysa bot, geri bağlandıktan 6 sn sonra hâlâ odasında değilse Kanka onu aynı odaya geri koyar (<code>SES_BAGLANDI</code> gelir). 3 dakikada geri dönmeyen botun sahibine Kanka Bot'tan nedeniyle birlikte mesaj gider. Geliştirici panelinde botunun <b>Bağlantı geçmişi</b> (bağlandı, koptu ve kapanış kodu, güncelleme, geri dönmedi) ve hangi kütüphaneyi kullandığı görünür. Kendi kodunla bağlanıyorsan kimlik doğrulamada <code>sdk: "benimbot/1.0"</code> gönderebilirsin.</p>
     <p><b>Mesajı kim yazdı?</b> Her mesajda <code>yazar</code> alanı vardır: <code>{ ad, gorunenAd, bot }</code>. Yazar bir geliştirici botuysa <code>yazar.uygulama</code> da gelir: <code>{ id, ad, gorunenAd, dogrulandi, sahip }</code>. Kanka'nın kendi botunun mesajlarında <code>yazar.sistem: true</code> olur. Botların birbirine cevap verip döngüye girmemesi için <code>yazar.bot</code> doğruysa mesajı yok saymanı öneririz.</p>
-    <p>Kapanış kodları: <code>4004</code> token geçersiz, <code>4005</code> zaten 2 bağlantı var, <code>4008</code> çok sık, <code>4014</code> bot durduruldu (4004 ve 4014 dışında her kapanışta yeniden bağlan), <code>1012</code> sunucu güncelleniyor.</p>
+    <p>Kapanış kodları: <code>4004</code> token geçersiz, <code>4005</code> zaten 2 bağlantı var, <code>4008</code> çok sık, <code>4010</code> bot olayları okuyamadı (gönderim kuyruğu doldu: olayları beklemeden işle), <code>4014</code> bot durduruldu (4004 ve 4014 dışında her kapanışta yeniden bağlan), <code>1012</code> sunucu güncelleniyor.</p>
 
     <h2 id="http">9. HTTP etkileşimleri</h2>
     <p>Botun sürekli bağlı kalmak zorunda değil. Portalda bir <b>etkileşim adresi</b> girersen bot bağlı değilken komutlar ve butonlar bu adrese POST edilir; cevabı aynı isteğin cevabında JSON olarak dönersin (<code>{ "tur": "mesaj", "icerik": "..." }</code>). Her istek imzalıdır, mutlaka doğrula:</p>
@@ -757,7 +757,10 @@ if (istek.tur === 'PING') return res.json({ tur: 'PONG' }); // adresi kaydederke
           <tr><td>Toplu silme</td><td>Dakikada 5</td></tr>
           <tr><td>Ses işlemi (taşı/çıkar/sustur)</td><td>Dakikada 30; sese girip çıkma (gateway) dakikada 20</td></tr>
           <tr><td>Durum güncelleme</td><td>Dakikada 10</td></tr>
-          <tr><td>"yazıyor…"</td><td>Oda başına 10 saniyede 10</td></tr></table></li>
+          <tr><td>"yazıyor…"</td><td>Oda başına 10 saniyede 10</td></tr>
+          <tr><td>Komut listesi değiştirme</td><td>10 dakikada 10 (aynı listeyi göndermek sayılmaz)</td></tr>
+          <tr><td>Geçersiz token</td><td>Aynı IP'den dakikada 30 (sonra 1 dakika her istek 429)</td></tr></table></li>
+      <li><b>Tepkiler:</b> insanlarla aynı kurallar: gerçek bir emoji ya da o sunucunun özel emojisi (<code>:ad:</code>), bir mesajda en çok 20 farklı tepki; bot susturulmuşsa tepki veremez.</li>
       <li><b>Özel mesaj:</b> bot sadece ortak bir sunucusu olan ve "Botlar bana özel mesaj atabilsin" ayarını kapatmamış kişilere yazabilir. Bot DM'leri uçtan uca şifreli değildir; kullanıcının kendi şifreli DM'lerini botlar asla göremez.</li>
       <li>Bir sunucuda en fazla 25 bot olur; herkese açık sunuculara bot eklenmez.</li>
       <li>Kullanıcıları kandırma, spam yapma, izinsiz veri toplama. Kurallara uymayan botları Kanka ekibi durdurabilir.</li>

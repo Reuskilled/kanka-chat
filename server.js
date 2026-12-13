@@ -622,7 +622,7 @@ setInterval(async () => { // çevrimiçi, bağlı kişileri 20 sn'de bir yoklar;
   if (lfmBusy || !lfmKey()) return; lfmBusy = true;
   try {
     const now = Date.now();
-    const due = Object.values(db.users).filter(u => u.conn?.lastfm && u.conn.lastfm.show !== false && u.presence !== 'invisible' && now - (lfmTry.get(u.name) || 0) > 20e3 && isOnlineName(u.name)).slice(0, 16);
+    const due = usersWhere(u => u.conn?.lastfm && u.conn.lastfm.show !== false && u.presence !== 'invisible' && now - (lfmTry.get(u.name) || 0) > 20e3 && isOnlineName(u.name)).slice(0, 16);
     for (let i = 0; i < due.length; i += 4) { await Promise.all(due.slice(i, i + 4).map(u => lfmPoll(u).catch(() => {}))); if (i + 4 < due.length) await new Promise(r => setTimeout(r, 1000)); }
   } finally { lfmBusy = false; }
 }, 4000);
@@ -701,7 +701,7 @@ app.post('/api/webhooks/:id/:token', (req, res) => {
   const now = Date.now(), h = (whHits.get(w.id) || []).filter(t => now - t < 60e3);
   if (h.length >= 30 || h.filter(t => now - t < 2000).length >= 5) { res.set('Retry-After', '2'); return res.status(429).json({ error: 'Çok hızlı. Dakikada en fazla 30, 2 saniyede 5 mesaj.' }); }
   h.push(now); whHits.set(w.id, h);
-  const s = db.servers.find(x => x.id === w.serverId), c = s?.channels.find(x => x.id === w.channelId);
+  const s = srvById(w.serverId), c = s?.channels.find(x => x.id === w.channelId);
   if (!s || !c || voiceLike(c.type)) return res.status(404).json({ error: 'Oda bulunamadı' });
   const b = req.body || {}, e = Array.isArray(b.embeds) ? b.embeds[0] || {} : {};
   const noPing = t => String(t || '').replace(/@(everyone|here|herkes)/gi, '@\u200b$1');
@@ -779,7 +779,7 @@ app.post('/api/presence', express.json({ limit: '64kb' }), async (req, res) => {
   res.json({ ok: true });
 });
 setInterval(() => { // durumu bildirmeyi bırakanları temizle
-  for (const u of Object.values(db.users)) if (u.auto && !u.auto.gone && Date.now() - u.auto.at > 45e3) { u.auto.gone = true; pushActivity(u); }
+  for (const u of usersWhere(u => u.auto && !u.auto.gone && Date.now() - u.auto.at > 45e3)) { u.auto.gone = true; pushActivity(u); }
 }, 15e3);
 // Yazı tipleri: değişmeyen dosyalar, uzun önbellek
 app.use('/emoji', express.static(path.join(__dirname, 'public', 'emoji'), { maxAge: '365d', immutable: true, fallthrough: false, setHeaders: res => res.set({ 'X-Content-Type-Options': 'nosniff', 'Content-Security-Policy': "default-src 'none'; style-src 'unsafe-inline'; sandbox" }) })); // Twemoji (sürüm klasörlü, değişmez)
@@ -1023,7 +1023,7 @@ const uaLabel = ua => { ua = String(ua || '');
 const maskIp = ip => { ip = String(ip || ''); if (/^\d+\.\d+\.\d+\.\d+$/.test(ip)) return ip.split('.').slice(0, 2).join('.') + '.x.x'; if (ip.includes(':')) return ip.split(':').slice(0, 2).join(':') + ':…'; return ''; };
 setInterval(() => { const now = Date.now(); let n = 0; for (const h of Object.keys(db.sessions)) { const at = db.sessAt[h] ||= now; if (now - at > SESS_TTL) { delete db.sessions[h]; delete db.sessAt[h]; delete db.sessMeta[h]; n++; } } for (const h of Object.keys(db.sessAt)) if (!db.sessions[h]) delete db.sessAt[h]; for (const h of Object.keys(db.sessMeta)) if (!db.sessions[h]) delete db.sessMeta[h]; if (n) save(); }, 3600e3);
 db.servers ||= [];
-if (!db.servers.find(s => s.id === 's1')) {
+if (!db.servers.find(x => x.id === 's1')) {
   db.servers.unshift({ id: 's1', name: 'Kanka HQ', icon: 'K', channels: [{ id: 'c1', name: 'genel' }, { id: 'c2', name: 'duyurular' }, { id: 'c3', name: 'oyun' }] });
 }
 for (const s of db.servers) {
@@ -1067,7 +1067,9 @@ const unwrap = v => (v !== null && typeof v === 'object' && RAW.get(v)) || v;
 const sameObj = (a, b) => unwrap(a) === unwrap(b);
 const idxOf = (arr, o) => arr.findIndex(x => sameObj(x, o));
 const rowCache = t => { let c = rows.cache.get(t); if (!c) rows.cache.set(t, c = new Map()); return c; };
+let srvMut = 0; // sunucu satırlarında (Proxy üzerinden) her değişiklikte artar: üyelik önbelleği bununla tazelenir
 function rowMark(t, k) {
+  if (t === 'servers') srvMut++;
   if (t === '_rest') { rows.restDirty = true; return; }
   if (t === 'users') pubDirty.add(k);
   let st = rows.dirty.get(t); if (!st) rows.dirty.set(t, st = new Set()); st.add(k);
@@ -1075,11 +1077,17 @@ function rowMark(t, k) {
 }
 function rowGone(t, k) { if (t === 'users') pubDirty.add(k); let st = rows.del.get(t); if (!st) rows.del.set(t, st = new Set()); st.add(k); rows.dirty.get(t)?.delete(k); }
 // İç içe nesneler: içlerinde bir şey değişince ait oldukları satır "değişti" olarak işaretlenir
+// Dizide includes/indexOf: aranan şey metin/sayıysa ham dizide yerel hızda (ör. 5 bin üyeli sunucuda members.includes(ad)
+// her elemanda Proxy tuzağına düşüyordu). Nesne aranıyorsa eski yol: elemanlar Proxy olarak karşılaştırılır (kimlik tutsun).
+const isObjV = v => v !== null && (typeof v === 'object' || typeof v === 'function');
+const arrIncludes = function (v, from) { return Array.prototype.includes.call(isObjV(v) ? this : RAW.get(this) || this, v, from); };
+const arrIndexOf = function (v, from) { return Array.prototype.indexOf.call(isObjV(v) ? this : RAW.get(this) || this, v, from); };
 function deep(obj, t, k) {
   if (RAW.has(obj)) return obj;
   let p = PRX.get(obj); if (p) return p;
+  const arr = Array.isArray(obj);
   p = new Proxy(obj, {
-    get(o, key, r) { const v = Reflect.get(o, key, r); return isPlain(v) ? deep(v, t, k) : v; },
+    get(o, key, r) { if (arr && (key === 'includes' || key === 'indexOf')) return key === 'includes' ? arrIncludes : arrIndexOf; const v = Reflect.get(o, key, r); return isPlain(v) ? deep(v, t, k) : v; },
     set(o, key, v) { o[key] = unwrap(v); rowMark(t, k); return true; },
     deleteProperty(o, key) { delete o[key]; rowMark(t, k); return true; },
     defineProperty(o, key, d) { const ok = Reflect.defineProperty(o, key, 'value' in d ? { ...d, value: unwrap(d.value) } : d); rowMark(t, k); return ok; },
@@ -1103,6 +1111,44 @@ function serversProxy(arr) {
   });
   RAW.set(p, arr); return p;
 }
+// Sunucu ve oda arama: ham diziler üzerinde dizinli (satır deposu açıkken db.servers üzerinden her okuma bir Proxy tuzağından geçer;
+// 1.500 sunucu / 15 bin odada tek bir findChannel ~10 ms sürüyordu, ses durumu her yayında bunu kişi başına çağırıyordu).
+// Dizin kendini doğrular (kayıt yerinde mi, kimlik aynı mı); tutmazsa ham diziyi baştan tarar. Dönen nesneler yine takipli Proxy'dir.
+const rawServers = () => unwrap(dbRaw.servers) || [];
+// Bütün hesaplarda koşula uyanlar: koşul ham kayıtta denenir (10 bin hesapta Proxy üzerinden taramak her seferinde ~15 ms),
+// eşleşenler takipli (Proxy) döner: üzerlerinde yapılan değişiklik kaydedilir. Koşul içinde değişiklik yapma.
+const usersWhere = pred => { const R = unwrap(dbRaw.users) || {}, out = []; for (const k in R) { const u = R[k]; if (u && pred(u)) out.push(db.users[k]); } return out; };
+const srvWrap = (s, x) => rows.on && x && typeof x === 'object' ? deep(x, 'servers', s.id) : x;
+const srvIx = { arr: null, map: new Map() }, chIx = { arr: null, map: new Map() };
+function srvById(id) {
+  if (typeof id !== 'string') return undefined;
+  const arr = rawServers(); if (srvIx.arr !== arr) { srvIx.arr = arr; srvIx.map.clear(); }
+  let h = srvIx.map.get(id);
+  if (!h || arr[h.i] !== h.s || h.s?.id !== id) {
+    h = null; for (let i = 0; i < arr.length; i++) if (arr[i]?.id === id) { h = { i, s: arr[i] }; break; }
+    if (!h) { srvIx.map.delete(id); return undefined; }
+    if (srvIx.map.size > 50000) srvIx.map.clear(); srvIx.map.set(id, h);
+  }
+  return srvWrap(h.s, h.s);
+}
+const findChannel = chId => {
+  if (typeof chId !== 'string' || !chId || chId.length > 200) return null;
+  const arr = rawServers(); if (chIx.arr !== arr) { chIx.arr = arr; chIx.map.clear(); }
+  let h = chIx.map.get(chId);
+  if (!h || arr[h.i] !== h.s || h.c?.id !== chId || !unwrap(h.s.channels)?.includes(h.c)) {
+    h = null;
+    for (let i = 0; i < arr.length && !h; i++) { const s = arr[i], cs = unwrap(s?.channels); if (!Array.isArray(cs)) continue; for (const c of cs) if (c?.id === chId) { h = { i, s, c }; break; } }
+    if (!h) { chIx.map.delete(chId); return null; }
+    if (chIx.map.size > 200000) chIx.map.clear(); chIx.map.set(chId, h);
+  }
+  return { s: srvWrap(h.s, h.s), c: srvWrap(h.s, h.c) };
+};
+// Üyelik: büyük sunucuda (binlerce üye) Proxy'li dizide includes her elemanda tuzağa düşer; ham dizide yerel hızda
+// Büyük sunucuda Set ile (her mesajda üyeler tek tek kontrol ediliyordu: 5 bin üye × 5 bin = mesaj başına 25 milyon karşılaştırma).
+// Set, sunucularda bir şey değişince (srvMut) ya da dizi boyu değişince yeniden kurulur; satır deposu kapalıyken düz arama.
+const memSets = new WeakMap();
+const isMember = (s, n) => { if (!s) return false; const a = unwrap(s.members); if (!Array.isArray(a)) return false; if (!rows.on || a.length < 64) return a.includes(n);
+  let c = memSets.get(a); if (!c || c.m !== srvMut || c.len !== a.length) memSets.set(a, c = { m: srvMut, len: a.length, set: new Set(a) }); return c.set.has(n); };
 const restKeys = () => Object.keys(dbRaw).filter(k => !ROW_SKIP.has(k));
 const restObj = () => { const o = {}; for (const k of restKeys()) o[k] = dbRaw[k]; return o; };
 function installRows() {
@@ -1294,7 +1340,7 @@ function backup(force) {
 const MAIL_PART = 18 * 1024 * 1024, MAIL_MAX_PARTS = 10;
 async function mailBackup(f, name) {
   if (db.backupCfg?.mail === false || !mailCfg?.ok) return false;
-  const size = fs.statSync(f).size, owner = db.servers.find(x => x.id === 's1')?.owner, to = db.users[owner]?.email || mailCfg.user;
+  const size = fs.statSync(f).size, owner = srvById('s1')?.owner, to = db.users[owner]?.email || mailCfg.user;
   const day = name.slice(5, 15), parts = Math.max(1, Math.ceil(size / MAIL_PART)), log = r => { db.backupLog = { ...(db.backupLog || {}), mail: { at: Date.now(), to, ...r } }; save(); return r.ok; };
   if (parts > MAIL_MAX_PARTS) return log({ ok: false, note: `yedek çok büyük (${Math.round(size / 1048576)} MB): e-postayla gönderilmedi, Yönetim paneli › Yedekler'den indir` });
   if (parts === 1) {
@@ -1331,6 +1377,7 @@ function msgFlood(me, chId) {
   const now = Date.now(), sc = chId ? floodScope(chId) : 'genel', key = me + '|' + sc, sv = chId ? serverOf(chId) : null;
   const p = floodPen.get(key) || { until: 0, lvl: 0, at: 0, strikes: [] };
   if (p.until > now) return `Burada çok fazla mesaj attığın için ${Math.ceil((p.until - now) / 60e3)} dakika yazamazsın. Diğer sunucular ve DM'ler etkilenmez`;
+  if (sv && timedOut(sv, me)) return `Bu sunucuda susturuldun (${Math.ceil(((sv.timeouts?.[me] || now) - now) / 60e3)} dk). Diğer sunucular ve DM'ler etkilenmez`; // susturulmuşken yeni ceza/yayın üretmesin (her 3 mesajda bütün üyelere liste gidiyordu)
   const over = limited('msg|' + key, 8, 5000), all = limited('msgall|' + me, 20, 5000); // tüm yerler toplamı: bot gibi her yere birden basmayı keser
   if (!over && !all) return null;
   if (sv && isStaff(sv, me)) return 'Çok hızlı yazıyorsun, biraz yavaşla 🙂';
@@ -1341,7 +1388,7 @@ function msgFlood(me, chId) {
     secLog('mesaj-seli', me, `hız sınırını zorladı (${sv ? sv.name : 'DM'}), ${dk} dk yazma cezası`);
     if (sv) { // sunucuda normal susturma olarak: yetkililer üye listesinde görür, "susturmayı kaldır" ile açar
       sv.timeouts ||= {}; sv.timeouts[me] = Math.max(sv.timeouts[me] || 0, p.until); p.until = 0; floodPen.set(key, p);
-      audit(sv, BOT_NAME, 'Mesaj seli: susturdu', `${me} · ${dk} dk`); save(); pushServers(membersOf(sv));
+      audit(sv, BOT_NAME, 'Mesaj seli: susturdu', `${me} · ${dk} dk`); save(); pushServersSoon(membersOf(sv));
       return `Çok hızlı ve çok fazla mesaj attın, bu sunucuda ${dk} dakika susturuldun. Diğer sunucular ve DM'ler etkilenmez`;
     }
     floodPen.set(key, p);
@@ -1738,7 +1785,7 @@ const TAG = {
   defs() { const o = {}; for (const s of db.servers) { const d = TAG.defOf(s); if (d) o[s.id] = d; } return o; },
   canUse(n, s) { const u = db.users[n]; if (!u || u.bot || !s || !TAG.defOf(s)) return false; if (!(s.public || s.members.includes(n)) || s.bans?.[n]) return false; return TAG.cfg().who === 'uye' || !!staffRank(n); },
   canList: n => db.servers.filter(s => TAG.canUse(n, s)).map(s => s.id),
-  of(u) { if (!u?.tag) return null; const s = db.servers.find(x => x.id === u.tag); return TAG.canUse(u.name, s) ? s.id : null; },
+  of(u) { if (!u?.tag) return null; const s = srvById(u.tag); return TAG.canUse(u.name, s) ? s.id : null; },
   push() { const d = TAG.defs(); io.emit('tagDefs', d); for (const [sid, n] of online) io.to(sid).emit('tagCan', TAG.canList(n)); pushUsers(); },
 };
 const MSG_FONTS = ['klasik', 'italik', 'kraliyet', 'yuvarlak', 'elyazisi', 'imza', 'kalem', 'retro', 'poster', 'cizgi', 'piksel', 'siber', 'daktilo', 'kucuk']; // kalıcı mesaj yazı tipi (Spark)
@@ -1753,7 +1800,7 @@ const pushSocial = (...names) => names.forEach(n => io.to('user:' + n).emit('soc
 const pubUser = u => pubUserMinorSafe(u);
 const allUsers = () => Object.values(db.users).map(pubUser);
 
-const serversFor = name => db.servers.filter(s => (s.public || s.members.includes(name)) && !s.bans?.[name]);
+const serversFor = name => { const out = []; for (const s of rawServers()) { if (!s) continue; const m = s.members; if ((s.public || (Array.isArray(m) && m.includes(name))) && !(s.bans && s.bans[name])) out.push(srvWrap(s, s)); } return out; }; // ham sunucuda members/bans düz dizi/nesne (Proxy yalnız dışarıdan erişimde)
 // ---------- Roller ve izinler ----------
 const PERMS = ['administrator', 'manageServer', 'manageRoles', 'manageChannels', 'manageEmojis', 'manageWebhooks', 'viewAudit', 'manageMessages', 'pinMessages', 'slowBypass', 'mentionEveryone', 'kick', 'ban', 'timeout', 'voiceMute', 'voiceMove', 'manageSounds', 'manageMusic'];
 const MOD_PERMS = ['manageChannels', 'manageEmojis', 'manageSounds', 'viewAudit', 'manageMessages', 'pinMessages', 'slowBypass', 'kick', 'timeout', 'mentionEveryone', 'voiceMute', 'voiceMove', 'manageMusic'];
@@ -1799,6 +1846,21 @@ const chPerm = (s, c, n, key) => {
   return chPermWith(s, ovOf(s, c), n, key) || (key === 'view' && (c.allowUsers || []).includes(n));
 };
 const seesChannel = (s, c, n) => chPerm(s, c, n, 'view');
+// Bir kişinin bir odadaki bütün izinleri: chPerm ile aynı sonuç, ama yetki kümesi ve rol listesi bir kez hesaplanır
+// (oda görünümünde 16 izin × her biri için yetki kümesi baştan kuruluyordu; büyük sunucuda her 'servers' yayınının çoğu buydu).
+function chPermFn(s, c, n, perms) {
+  const ov = ovOf(s, c), P = perms || permsOf(s, n), canP = k => P.has(k);
+  const big = s.owner === n || canP('manageChannels'), rs = s.memberRoles?.[n] || [];
+  const def = k => k === 'manage' ? canP('manageMessages') : k === 'mention' ? canP('mentionEveryone') : k === 'muzikYonet' ? canP('manageMusic') || canP('voiceMove') : true;
+  const val = k => { let v = def(k); const e = ovGet(ov['@everyone'], k); if (e !== undefined) v = e;
+    if (rs.some(r => ovGet(ov[r], k) === false)) v = false;
+    if (rs.some(r => ovGet(ov[r], k) === true)) v = true;
+    const u = ovGet(ov['u:' + n], k); if (u !== undefined) v = u;
+    return v; };
+  let gor; const withK = key => { if (big) return true; if (key === 'send' && canP('manageMessages')) return true; if (gor === undefined) gor = !!val('view'); if (!gor) return false; return key === 'view' ? true : val(key); };
+  return key => key === 'speak' && c.type === 'stage' ? s.owner === n || canP('manageChannels') || withK('manage') || !!stage.get(c.id)?.speakers.has(n)
+    : withK(key) || (key === 'view' && (c.allowUsers || []).includes(n));
+}
 function cleanPerms(s, p) {
   const out = {};
   if (!p || typeof p !== 'object') return out;
@@ -1868,16 +1930,16 @@ const CHICON = {
     return { e: c.icon };
   },
 };
-function chView(s, c, viewer, manager) {
-  const ov = ovOf(s, c);
-  const P = k => viewer ? chPerm(s, c, viewer, k) : true;
+function chView(s, c, viewer, manager, perms) {
+  const ov = ovOf(s, c), pf = viewer ? chPermFn(s, c, viewer, perms) : null;
+  const P = k => pf ? pf(k) : true;
   const v = { id: c.id, name: c.name, type: c.type || 'text', cat: c.cat || null, sync: !!c.sync, icon: CHICON.view(s, c), color: c.color || null, color2: c.color2 || null, font: c.font || null, iconRaw: manager && CHICON.allowed(s) ? c.icon || null : undefined,
     topic: c.topic || '', slow: c.slow || 0, limit: c.limit || 0, bitrate: c.bitrate === 'studio' && !energyPerk(s, 'studio') ? 'high' : c.bitrate || 'std', news: !!c.news, followers: (c.followers || []).length,
     stage: c.type === 'stage' && stage.has(c.id) ? stageView(c.id) : undefined,
     canAttach: P('attach'), canReact: P('react'), canMention: P('mention'), canManage: P('manage'), canStream: P('stream'), canSpeak: P('speak'), canSound: P('soundboard'), canMuzik: P('muzik'), canMuzikYonet: P('muzikYonet'),
     canVideo: P('video'), canEmbed: P('embed'), canApps: P('apps'), canThread: P('thread'), canHistory: P('history'),
     private: everyoneDenied(ov, 'view'), ann: everyoneDenied(ov, 'send'), locked: voiceLike(c.type) && everyoneDenied(ov, 'connect'),
-    readonly: viewer ? !chPerm(s, c, viewer, 'send') : false, canConnect: viewer ? chPerm(s, c, viewer, 'connect') : true,
+    readonly: viewer ? !P('send') : false, canConnect: viewer ? P('connect') : true,
     ticket: c.ticket ? { no: c.ticket.no, by: c.ticket.by, claimedBy: c.ticket.claimedBy || null, closed: !!c.ticket.closedAt } : undefined };
   if (manager) v.perms = c.perms || {};
   // Görme izni kısıtlı odada üye listesi sadece odayı görebilenleri göstersin
@@ -1887,7 +1949,7 @@ function chView(s, c, viewer, manager) {
 for (const s of db.servers) migrateCats(s);
 // Resmi sunucu düzeni (bir kez uygulanır). Var olan odalar silinmez: adı eşleşen oda yerinde kullanılır, eksikler eklenir.
 (function hqLayout() {
-  const s = db.servers.find(x => x.id === 's1'); if (!s || s.hqLayoutV1) return;
+  const s = srvById('s1'); if (!s || s.hqLayoutV1) return;
   const RO = { '@everyone': { send: false } };
   const PLAN = [
     ['📌 BAŞLARKEN', [
@@ -1961,7 +2023,7 @@ for (const s of db.servers) migrateCats(s);
 })();
 // App Store incelemesi (6 Aralık 2026): Kanka HQ'da incelemecinin gördüğü "beta" ifadeleri (kategori adı, oda konusu, nasıl-kullanılır notu) bir kez sadeleşir
 (function hqIos() {
-  const s = db.servers.find(x => x.id === 's1'); if (!s || s.hqIosV1) return; s.hqIosV1 = true;
+  const s = srvById('s1'); if (!s || s.hqIosV1) return; s.hqIosV1 = true;
   for (const k of s.categories || []) if (/^\s*(?:🧪)?\s*BETA\s*$/iu.test(k.name)) k.name = '🧪 GELİŞTİRME';
   for (const c of s.channels) if (c.topic === 'Kanka\'daki yenilikler ve beta haberleri') c.topic = 'Kanka\'daki yenilikler ve duyurular';
   const n = s.channels.find(c => c.name === 'nasıl-kullanılır');
@@ -2237,13 +2299,13 @@ const RK_ADLAR = new Set(['kirmizi', 'kırmızı', 'red', 'turuncu', 'orange', '
   'klasik', 'italik', 'kraliyet', 'yuvarlak', 'elyazısı', 'elyazisi', 'imza', 'kalem', 'retro', 'poster', 'çizgi', 'cizgi', 'piksel', 'siber', 'daktilo', 'geniş', 'genis', 'küçük', 'kucuk',
   'serif', 'italic', 'royal', 'rounded', 'script', 'signature', 'hand', 'comic', 'pixel', 'cyber', 'mono', 'typewriter', 'wide', 'smallcaps']);
 const rkSil = t => String(t ?? '').replace(/\[\/?(#[0-9A-Fa-f]{6}|#[0-9A-Fa-f]{3}|[A-Za-zÇĞİÖŞÜçğıöşü]*)\]/g, (m, w) => !w || w.startsWith('#') || RK_ADLAR.has(w.toLocaleLowerCase('tr')) ? '' : m);
-const staffRank = n => !n || !db.users?.[n] ? null : (db.servers.find(x => x.id === 's1')?.owner === n || isCoOwner(n)) ? 'owner' : db.staff?.[n]?.rank || ((db.siteAdmins || []).includes(n) ? 'admin' : null);
+const staffRank = n => !n || !db.users?.[n] ? null : (srvById('s1')?.owner === n || isCoOwner(n)) ? 'owner' : db.staff?.[n]?.rank || ((db.siteAdmins || []).includes(n) ? 'admin' : null);
 const siteAdmin = n => ['owner', 'admin'].includes(staffRank(n));
 const siteMod = n => !!staffRank(n);
 const ALL_STAFF = ['owner', 'admin', 'mod', 'destek'];
 const STAFF_CAN = { warn: ALL_STAFF, reports: ALL_STAFF, lookup: ALL_STAFF, suspend: ['owner', 'admin', 'mod'], ban: ['owner', 'admin'], del: ['owner', 'admin'], email: ['owner', 'admin'], reset: ['owner', 'admin'] };
 const canStaff = (n, act) => (STAFF_CAN[act] || []).includes(staffRank(n));
-const staffList = () => [...new Set([db.servers.find(x => x.id === 's1')?.owner, ...coOwnerNames(), ...Object.keys(db.staff || {}), ...(db.siteAdmins || [])])].filter(n => n && db.users[n] && staffRank(n));
+const staffList = () => [...new Set([srvById('s1')?.owner, ...coOwnerNames(), ...Object.keys(db.staff || {}), ...(db.siteAdmins || [])])].filter(n => n && db.users[n] && staffRank(n));
 function staffLog(by, action, target, detail) { (db.staffLog ||= []).unshift({ at: Date.now(), by, action, target: target || null, detail: String(detail || '').slice(0, 200) }); if (db.staffLog.length > 1500) db.staffLog.length = 1500; }
 const isBanned = u => { if (!u?.siteBan) return false; if (u.siteBan.until && u.siteBan.until < Date.now()) { delete u.siteBan; save(); return false; } return true; };
 // Yıldız: kademelerin sonu (şartlı başvuru). Partner: ekibin elle seçtiği iş birlikleri (şartsız). Partner, Yıldız'ın tüm ayrıcalıklarını da alır.
@@ -2253,8 +2315,10 @@ setTimeout(() => { try { // eski partnerler Yıldız da olsun, bekleyen partner 
   for (const A of Object.values(db.srvApps || {})) if (A.partner && !A.yildiz) { A.yildiz = A.partner; delete A.partner; ch = true; }
   if (ch) save(); partnerPerks(); } catch (e) { console.error('[yildiz]', e.message); } }, 4000);
 // Yıldız ve Partner sahiplerine Kanka HQ'da rol ve sadece onların gördüğü yildiz-salonu odası
+// HQ rol/oda düzeni değişmediyse herkese sunucu listesi gönderilmez (açılışta her güncellemeden sonra bütün bağlananlara iki kez gidiyordu)
+const perkSig = hq => JSON.stringify([unwrap(hq.customRoles), unwrap(hq.memberRoles), (unwrap(hq.channels) || []).map(c => [c.id, c.name, c.topic, c.perms])]);
 function partnerPerks() {
-  const hq = db.servers.find(x => x.id === 's1'); if (!hq) return;
+  const hq = srvById('s1'); if (!hq) return; const sig0 = perkSig(hq);
   hq.customRoles ||= []; hq.memberRoles ||= {};
   let role = hq.customRoles.find(r => r.id === db.partnerRoleId);
   if (!role) { role = { id: id(), name: 'Kanka Partner', color: '#7c5cff', perms: [], hoist: true, icon: '🤝', mentionable: false }; hq.customRoles.push(role); db.partnerRoleId = role.id; }
@@ -2271,7 +2335,7 @@ function partnerPerks() {
     for (const n of Object.keys(db.users)) { const l = hq.memberRoles[n] || [], has = l.includes(r.id), want = owners.has(n);
       if (want && !has) hq.memberRoles[n] = [...l, r.id];
       else if (!want && has) { hq.memberRoles[n] = l.filter(x => x !== r.id); if (!hq.memberRoles[n].length) delete hq.memberRoles[n]; } } }
-  save(); pushServers(membersOf(hq)); pushUsers(); // sahibin profil rozeti güncellensin
+  if (perkSig(hq) !== sig0) { save(); pushServers(membersOf(hq)); } pushUsers(); // sahibin profil rozeti güncellensin
 }
 // ================= Uçtan uca şifreleme (DM ve grup DM) =================
 // Sunucu anahtarları hiç görmez: her hesabın ECDH (P-256) anahtar çifti cihazda üretilir; gizli anahtar kullanıcının
@@ -2323,7 +2387,7 @@ setTimeout(u15Notice, 20e3); setInterval(u15Notice, 6 * 3600e3);
 // ---- Bot geliştiriciler: kabul edilen → aday (HQ'da rol + oda); rozet → botu gerçekten kullanılınca ----
 const DEV_GOAL = { servers: 3, cmds: 50 };
 function devPerks() {
-  const hq = db.servers.find(x => x.id === 's1'); if (!hq) return;
+  const hq = srvById('s1'); if (!hq) return; const sig0 = perkSig(hq);
   hq.customRoles ||= []; hq.memberRoles ||= {};
   let role = hq.customRoles.find(r => r.id === db.devRoleId);
   if (!role) { role = { id: id(), name: 'Bot Geliştirici', color: '#5b8cff', perms: [], hoist: true, icon: '🛠️', mentionable: true }; hq.customRoles.push(role); db.devRoleId = role.id; }
@@ -2335,7 +2399,7 @@ function devPerks() {
   for (const n of Object.keys(db.users)) { const u = db.users[n], want = !!(u.devBeta || u.devEarned), l = hq.memberRoles[n] || [], has = l.includes(role.id);
     if (want && !hq.members.includes(n) && !hq.public) continue;
     if (want && !has) hq.memberRoles[n] = [...l, role.id]; else if (!want && has) { hq.memberRoles[n] = l.filter(x => x !== role.id); if (!hq.memberRoles[n].length) delete hq.memberRoles[n]; } }
-  save(); pushServers(membersOf(hq));
+  if (perkSig(hq) !== sig0) { save(); pushServers(membersOf(hq)); }
 }
 // Bot API sayaçları (u.devStats) güncellenince çağrılır: şart tamamsa rozet + tebrik mesajı
 function devCheck(name) {
@@ -2386,13 +2450,14 @@ function dedupeSrv(s) {
     console.log(`Onarım: "${s.name}" sunucusunda tekrarlanan ${key} temizlendi (${l.length} → ${s[key].length})`); save();
   }
 }
-const serverView = (s, viewer) => (dedupeSrv(s), s.customRoles ||= [], s.memberRoles ||= {}, s.bans ||= {}, s.timeouts ||= {}, {
+const serverView = (s, viewer, lite) => (dedupeSrv(s), s.customRoles ||= [], s.memberRoles ||= {}, s.bans ||= {}, s.timeouts ||= {}, {
   id: s.id, name: s.name, icon: s.icon, iconImg: s.iconImg || null, banner: s.banner || null, bannerColor: s.bannerColor || null, owner: s.owner || null, invite: s.invite, vanity: vanityOk(s) ? s.vanity || null : null, energy: { total: energyTotal(s), level: energyLevel(s) }, public: s.public, roles: s.roles,
   go4k: !!s.go4k, emojis: s.emojis || {}, emojiMeta: s.emojiMeta || {}, sounds: s.sounds || [], tag: s.tag || null, tagAllowed: TAG.allowedServer(s), chIconAllowed: CHICON.allowed(s), perks: perksOf(s), perkLv: PERK_LV,
   theme: s.theme || null, chatBg: s.chatBg || null, chatBgDim: s.chatBgDim ?? 0.6, sbAll: s.sbAll !== false, filter: !!s.filter, slow: s.slow || 0,
-  channels: (viewer ? s.channels.filter(c => seesChannel(s, c, viewer)) : s.channels).map(c => chView(s, c, viewer, viewer && can(s, viewer, 'manageChannels'))),
+  ...(() => { const P = viewer ? permsOf(s, viewer) : null, man = !!P && P.has('manageChannels'), gor = viewer ? s.channels.filter(c => chPermFn(s, c, viewer, P)('view')) : s.channels; // yetki kümesi bir kez
+    return { channels: gor.map(c => chView(s, c, viewer, man, P)) }; })(),
   categories: (s.categories || []).filter(k => !viewer || can(s, viewer, 'manageChannels') || s.channels.some(c => c.cat === k.id && seesChannel(s, c, viewer)))
-    .map(k => ({ id: k.id, name: k.name, ...(viewer && can(s, viewer, 'manageChannels') ? { perms: k.perms || {} } : {}) })), members: s.public ? Object.keys(db.users) : s.members,
+    .map(k => ({ id: k.id, name: k.name, ...(viewer && can(s, viewer, 'manageChannels') ? { perms: k.perms || {} } : {}) })), members: s.public ? (lite ? [] : Object.keys(db.users)) : s.members, ...(s.public && lite ? { uyeTum: true } : {}),
   customRoles: s.customRoles, memberRoles: s.memberRoles, timeouts: Object.fromEntries(Object.entries(s.timeouts || {}).filter(([, t]) => t > Date.now())),
   bans: viewer && (s.owner === viewer || can(s, viewer, 'ban')) ? s.bans : {}, myPerms: viewer ? [...permsOf(s, viewer)] : [],
   badges: srvBadges(s), createdAt: s.createdAt || null, siteAdmin: siteAdmin(viewer), partnerCamp: !!s.partnerCamp && (s.owner === viewer || siteAdmin(viewer)), lockChannels: !!s.lockChannels,
@@ -2407,10 +2472,6 @@ const serverView = (s, viewer) => (dedupeSrv(s), s.customRoles ||= [], s.memberR
   secLevel: s.secLevel || 0, sec: viewer ? secMissing(s, viewer) : [], gate: s.gate || null, apply: viewer ? s.applications?.[viewer]?.st || null : null,
   appsWaiting: viewer && isMod(s, viewer) ? Object.values(s.applications || {}).filter(a => a.st === 'bekliyor').length : 0, temp: !!s.temp?.[viewer]
 });
-const findChannel = chId => {
-  for (const s of db.servers) { const c = s.channels.find(c => c.id === chId); if (c) return { s, c }; }
-  return null;
-};
 const dmId = (a, b) => 'dm:' + [a, b].sort().join('|');
 const dmPeers = chId => chId.slice(3).split('|');
 const groupOf = chId => chId?.startsWith('g:') ? db.groups?.[chId.slice(2)] : null;
@@ -2422,7 +2483,7 @@ function canAccess(name, chId) {
   if (chId.startsWith('dm:')) { const p = dmPeers(chId); return p.length === 2 && chId === dmId(p[0], p[1]) && p.includes(name) && p.every(n => Object.hasOwn(db.users, n) || n === BOT_NAME); }
   if (chId.startsWith('g:')) return !!groupOf(chId)?.members.includes(name);
   const f = findChannel(chId);
-  return !!f && (f.c.type === 'text' || f.c.type === 'forum' || voiceLike(f.c.type)) && (f.s.public || f.s.members.includes(name)) && !f.s.bans?.[name] && seesChannel(f.s, f.c, name);
+  return !!f && (f.c.type === 'text' || f.c.type === 'forum' || voiceLike(f.c.type)) && (f.s.public || isMember(f.s, name)) && !f.s.bans?.[name] && seesChannel(f.s, f.c, name);
 }
 // Mesaj silinince/temizlenince okunmamış sayaçlarını geri al: silinenlerin zamanları + kanalda kalan son mesajın zamanı
 function unActivity(chId, gone) {
@@ -2498,9 +2559,9 @@ function sparkView(u) {
   const done = sp.credited || 0;
   return { active: sparkOn(u), since: sp.since, until: sp.until, months: done, play: !!sp.play, apple: !!sp.apple, nextBonusIn: SPARK_BONUS_EVERY - (done % SPARK_BONUS_EVERY),
     nextCredit: sp.since + done * SPARK_MONTH < sp.until ? sp.since + done * SPARK_MONTH : null, energy: e.length, free: e.filter(x => !x.srv).length,
-    placed: Object.entries(placed).map(([sid, n]) => { const sv = db.servers.find(x => x.id === sid); return { sid, n, name: sv?.name || 'Silinmiş sunucu', icon: sv?.icon || '', iconImg: sv?.iconImg || null, level: sv ? energyLevel(sv) : 0, total: sv ? energyTotal(sv) : 0 }; }) };
+    placed: Object.entries(placed).map(([sid, n]) => { const sv = srvById(sid); return { sid, n, name: sv?.name || 'Silinmiş sunucu', icon: sv?.icon || '', iconImg: sv?.iconImg || null, level: sv ? energyLevel(sv) : 0, total: sv ? energyTotal(sv) : 0 }; }) };
 }
-function energyTouch(sids) { for (const sid of new Set(sids)) { const s = db.servers.find(x => x.id === sid); if (s) pushServers(membersOf(s)); } }
+function energyTouch(sids) { for (const sid of new Set(sids)) { const s = srvById(sid); if (s) pushServers(membersOf(s)); } }
 function energyMove(u, s, d) { // d>0: sunucuya gönder, d<0: geri çek
   const e = u.spark?.energy || []; let moved = 0;
   if (d > 0) for (const x of e) { if (moved >= d) break; if (!x.srv) { x.srv = s.id; x.sentAt = Date.now(); moved++; } }
@@ -2511,7 +2572,7 @@ function energyMove(u, s, d) { // d>0: sunucuya gönder, d<0: geri çek
   return moved;
 }
 function energyRelease(name, sid) { // üye sunucudan çıkınca / sunucu silinince Energy sahibine geri döner (boşta kalır)
-  const u = db.users[name], s = db.servers.find(x => x.id === sid) || { id: sid };
+  const u = db.users[name], s = srvById(sid) || { id: sid };
   for (const x of u?.spark?.energy || []) if (x.srv === sid) { delete x.srv; delete x.sentAt; }
   const had = s.energy?.[name] || 0; if (s.energy) delete s.energy[name]; if (had && s.members) botEnergy(s, name, -had);
 }
@@ -2527,7 +2588,7 @@ function sparkCredit(u) { // vadesi gelen ayların Energy'sini ekle (her ay 2, h
 }
 function sparkExpire(u, why = 'Kanka Spark aboneliğin sona erdi') {
   const sids = (u.spark?.energy || []).map(x => x.srv).filter(Boolean);
-  for (const sid of new Set(sids)) { const s = db.servers.find(x => x.id === sid); if (s?.energy) delete s.energy[u.name]; }
+  for (const sid of new Set(sids)) { const s = srvById(sid); if (s?.energy) delete s.energy[u.name]; }
   delete u.spark; save(); energyTouch(sids); io.to('user:' + u.name).emit('spark', sparkView(u)); pushUsers();
   botDm(u.name, { title: '⚡ Kanka Spark sona erdi', tone: 'info', text: `${why}. Spark avantajların kaldırıldı; sunuculara gönderdiğin Energy'ler de silindi. Yeniden abone olduğunda her şey sıfırdan başlar.` });
 }
@@ -2541,7 +2602,7 @@ function sparkGrant(u, months, by) { // ödeme/yenileme ya da ekip tarafından v
 }
 setInterval(() => { try { // abonelik sayacı: ay dolunca Energy ver, süresi bitince sonlandır
   let ch = false;
-  for (const u of Object.values(db.users)) { if (!u.spark) continue; if (!sparkOn(u)) sparkExpire(u); else if (sparkCredit(u)) { ch = true; io.to('user:' + u.name).emit('spark', sparkView(u)); } }
+  for (const u of usersWhere(u => u.spark)) { if (!u.spark) continue; if (!sparkOn(u)) sparkExpire(u); else if (sparkCredit(u)) { ch = true; io.to('user:' + u.name).emit('spark', sparkView(u)); } }
   if (ch) save();
 } catch (e) { console.error('spark', e); } }, 5 * 60e3);
 // ================= Google Play Faturalandırma (Kanka Spark aboneliği, Android uygulaması) =================
@@ -2719,18 +2780,53 @@ const ONB_SINCE = Date.parse('2026-11-11T15:00:00Z');
 const onbPush = (name, ob) => io.to('user:' + name).emit('onb', ob);
 // Rehber adımı: rehber gizlenmiş olsa bile kaydedilir; beş adım bitince Çaylak rozeti ve +100 XP kendiliğinden verilir
 const onbFlag = (name, k) => { const u = db.users[name]; if (!u) return; const ob = onbOf(u); if (!ob[k]) { ob[k] = true; save(); if (!ob.done) onbPush(name, ob); } onbAward(name); };
-function onbSteps(u) {
+// Rehber adımları. Ucuz olanlar önce; pahalı taramalar (bütün sunucular / bütün üyeler) ham dizilerde ve sadece gerekince.
+// Eskiden açılıştaki tarama her hesap için bütün hesapları Proxy üzerinden geziyordu: 10 bin hesapta ~2 dakika donma (her güncellemeden sonra).
+let onbInviters = null; // davet koduyla birini getirenler (ilk gerekince bir kez kurulur, yeni kayıtta eklenir)
+const onbInvited = n => { if (!onbInviters) { onbInviters = new Set(); for (const x of Object.values(unwrap(dbRaw.users) || {})) if (x?.invitedBy) onbInviters.add(x.invitedBy); } return onbInviters.has(n); };
+const onbJoined = n => rawServers().some(x => x && x.id !== 's1' && (x.owner === n || (unwrap(x.members) || []).includes(n)));
+function onbSteps(u, all) {
   const ob = u.onb || {}, n = u.name;
-  return { join: db.servers.some(x => x.id !== 's1' && (x.owner === n || (x.members || []).includes(n))), msg: !!(ob.msg || u.msgs > 0), voice: !!(ob.voice || Object.keys(u.vmin || {}).length),
-    invite: !!(ob.invite || Object.values(db.users).some(x => x.invitedBy === n)), profile: !!(ob.profile || u.bio || u.status) };
+  const st = { msg: !!(ob.msg || u.msgs > 0), voice: !!(ob.voice || Object.keys(u.vmin || {}).length), profile: !!(ob.profile || u.bio || u.status) };
+  if (all && !(st.msg && st.voice && st.profile)) return null; // ödül için hepsi gerekli: biri eksikse pahalılara bakma
+  st.invite = !!ob.invite || onbInvited(n); if (all && !st.invite) return null;
+  st.join = onbJoined(n);
+  return st;
 }
+// Sıralama önbellekleri (herkese açık listeler; her istekte bütün üyeleri sıralamak yerine kısa süre saklanır)
+const kacBuyuk = (desc, v) => { let lo = 0, hi = desc.length; while (lo < hi) { const m = (lo + hi) >> 1; if (desc[m] > v) lo = m + 1; else hi = m; } return lo; }; // azalan dizide v'den büyük kaç tane
+const hqRow = u => ({ name: u.name, level: level(u.xp), xp: u.xp || 0, streak: u.streak?.count || 0 });
+let hqTopsC = null;
+function hqTopsData() {
+  if (hqTopsC && Date.now() - hqTopsC.at < 30e3) return hqTopsC;
+  const hq = srvById('s1'); if (!hq) return null;
+  const U = unwrap(dbRaw.users) || {}, us = (hq.public ? Object.keys(U) : unwrap(hq.members) || []).map(n => U[n]).filter(u => u && !u.siteBan);
+  const lvl = [...us].sort((a, b) => (b.xp || 0) - (a.xp || 0)).slice(0, 10).map(hqRow);
+  const stk = us.filter(u => (u.streak?.count || 0) > 0).sort((a, b) => (b.streak?.count || 0) - (a.streak?.count || 0) || (b.xp || 0) - (a.xp || 0)).slice(0, 10).map(hqRow);
+  return hqTopsC = { at: Date.now(), lvl, stk, xps: us.map(u => u.xp || 0).sort((a, b) => b - a), sts: us.map(u => u.streak?.count || 0).sort((a, b) => b - a) };
+}
+const lbC = new Map();
+function lbData(s) {
+  const c = lbC.get(s.id); if (c && Date.now() - c.at < 20e3) return c;
+  if (lbC.size > 500) lbC.clear();
+  const U = unwrap(dbRaw.users) || {}, mem = s.public ? Object.keys(U) : unwrap(s.members) || [];
+  let out;
+  if (!s.public && s.levels?.on !== false) { const X = unwrap(s.xp) || {}, all = mem.filter(n => U[n]).sort((a, b) => (X[b] || 0) - (X[a] || 0));
+    out = { srv: true, top: all.slice(0, 25).map(n => ({ name: n, xp: X[n] || 0, level: level(X[n]), streak: U[n].streak?.count || 0, srv: true })), pos: new Map(all.map((n, i) => [n, i])) }; }
+  else out = { top: mem.map(n => U[n]).filter(Boolean).sort((a, b) => (b.xp || 0) - (a.xp || 0)).slice(0, 25).map(u => ({ name: u.name, xp: u.xp || 0, level: level(u.xp), streak: u.streak?.count || 0 })) };
+  out.at = Date.now(); lbC.set(s.id, out); return out;
+}
+let tagTakanC = null;
+const tagTakan = sid => { if (!tagTakanC || Date.now() - tagTakanC.at > 30e3) { const m = new Map(); for (const u of Object.values(unwrap(dbRaw.users) || {})) { if (!u?.tag) continue; const k = TAG.of(u); if (k) m.set(k, (m.get(k) || 0) + 1); } tagTakanC = { at: Date.now(), m }; } return tagTakanC.m.get(sid) || 0; };
+const onbAllDone = u => { const st = onbSteps(u, true); return !!st && Object.values(st).every(Boolean); };
 function onbAward(name) {
   const u = db.users[name]; if (!u) return; const ob = onbOf(u); if (ob.rewarded) return;
-  const st = onbSteps(u); if (!Object.values(st).every(Boolean)) return;
+  if (!onbAllDone(u)) return;
   ob.rewarded = true; addXp(u.name, 100, 'rehber'); save();
   io.to('user:' + name).emit('onbReward', {}); pushUsers();
 }
-setTimeout(() => { for (const n of Object.keys(db.users)) onbAward(n); }, 5000); // eski hesaplar da hak ettiyse alsın
+// Eski hesaplar da hak ettiyse alsın: parça parça (olay döngüsü 20 ms'den uzun kilitlenmesin)
+setTimeout(() => { const names = Object.keys(db.users); let i = 0; const adim = () => { const t0 = performance.now(); while (i < names.length && performance.now() - t0 < 20) onbAward(names[i++]); if (i < names.length) setImmediate(adim); }; adim(); }, 5000);
 const setupOf = s => { if (!s.setup) s.setup = (s.createdAt || 0) < ONB_SINCE || s.public ? { done: true } : {}; return s.setup; };
 const onbOf = u => { if (!u.onb) u.onb = (u.createdAt || 0) < ONB_SINCE ? { done: true } : {}; return u.onb; };
 
@@ -3173,7 +3269,7 @@ function botAddTo(s, by, withMod = true) {
 for (const s0 of db.servers) if (s0.bot?.mod?.on && s0.bot.added === undefined) s0.bot.added = true; // eski kurulum
 // Resmi sunucuda Kanka Bot karşılama modülüyle gelir (bir kez)
 (function hqBot() {
-  const hq = db.servers.find(x => x.id === 's1'); if (!hq || hq.hqBotV1) return;
+  const hq = srvById('s1'); if (!hq || hq.hqBotV1) return;
   const b = botCfg(hq); b.added = true; b.addedBy ||= hq.owner || BOT_NAME; b.addedAt ||= Date.now();
   b.welcome.on = true;
   b.welcome.ch = (hq.channels.find(c => c.name === 'genel' && (c.type || 'text') === 'text') || {}).id || null;
@@ -3184,7 +3280,7 @@ for (const s0 of db.servers) if (s0.bot?.mod?.on && s0.bot.added === undefined) 
   if (b.welcome.ch) setTimeout(() => botPost(b.welcome.ch, { title: '🤖 Kanka Bot burada!', text: 'Bundan sonra Kanka HQ\'ya gelen her yeni kankayı ben karşılayacağım. Sunucuna eklemek için: Keşfet → Botlar.', tone: 'ok' }), 3000);
 })();
 // Kanka HQ karşılamada sade sistem satırına geçti (6 Aralık 2026): Kanka Bot kartı kapanır, aynı odaya tek satır düşer (bir kez)
-(() => { const hq = db.servers.find(x => x.id === 's1'); if (!hq || hq.sysV1) return; hq.sysV1 = true;
+(() => { const hq = srvById('s1'); if (!hq || hq.sysV1) return; hq.sysV1 = true;
   const b = botCfg(hq), ch = b.welcome.on ? welcomeChannel(hq, b.welcome)?.id : null;
   hq.sys = { join: true, ch: ch || null, apps: true, wave: true }; b.welcome.on = false; save(); })();
 function botPost(chId, { title, text, tone = 'info', fields } = {}) {
@@ -3860,7 +3956,7 @@ function statMsg(me, chId, text) {
 // Dakikada bir: dinlenen müzik ve oynanan oyun (masaüstü uygulamasının bildirdiği)
 setInterval(() => {
   if (!STAT.on()) return; const now = Date.now();
-  for (const u of Object.values(db.users)) {
+  for (const u of usersWhere(u => u.auto && !u.auto.gone)) {
     const a = u.auto; if (!a || a.gone || now - a.at > 45e3 || STAT.off(u.name)) continue;
     if (a.music?.title) { const ar = (a.music.artist || '').split(/\s*(?:,|&| feat\.? | ft\.? | x )\s*/i)[0].trim(); STAT.add(u.name, 'mz'); if (ar) { STAT.add(u.name, 'ma:' + ar); STAT.add(u.name, 'ms:' + ar + ' — ' + a.music.title); } }
     if (a.game?.name) { STAT.add(u.name, 'oy'); STAT.add(u.name, 'og:' + a.game.name); }
@@ -3941,7 +4037,7 @@ let presMap = new Map();
 const pushPresence = () => { if (presT) return; presT = setTimeout(() => { presT = null; const l = presenceList(), j = JSON.stringify(l); if (j === lastPres) return; lastPres = j;
   const m = new Map(l.map(e => [e[0], JSON.stringify(e)])), set = l.filter(e => presMap.get(e[0]) !== m.get(e[0])), del = [...presMap.keys()].filter(n => !m.has(n)); presMap = m;
   if (set.length || del.length) io.to('up2').emit('presenceDiff', { set, del });
-  if (io.sockets.sockets.size > (io.sockets.adapter.rooms.get('up2')?.size || 0)) io.except('up2').emit('presence', l); }, 400); };
+  if (eskiIstemciVar()) io.to('girisli').except('up2').emit('presence', l); }, 400); };
 // Kullanıcı bilgileri: herkese tüm liste yerine sadece değişen kişiler gider (1,5 sn'de bir toplanır). Eski istemciler tüm listeyi almaya devam eder.
 const usersCache = new Map(), usersPub = new Map(); let usersT = null; // isim → JSON (karşılaştırma) · isim → nesne (girişte hazır liste)
 // Herkese açık profil listesi değişiklikleri istemcilere fark olarak gider.
@@ -3956,8 +4052,11 @@ function pushUsers(selfOnly = false) {
 function emitUsersPatch(upd, del) {
   if (!upd.length && !del.length) return;
   io.to('up2').emit('usersPatch', { upd, del });
-  if (io.sockets.sockets.size > (io.sockets.adapter.rooms.get('up2')?.size || 0)) io.except('up2').emit('users', allUsersFast());
+  if (eskiIstemciVar()) io.to('girisli').except('up2').emit('users', allUsersFast());
 }
+// Tam liste (10 bin kişide ~6 MB) sadece giriş yapmış ve fark güncellemesini bilmeyen eski istemcilere: eskiden giriş yapmamış her bağlantı da
+// her değişiklikte bütün listeyi alıyordu (birkaç açık bağlantıyla saniyede yüzlerce MB gönderim yaptırılabiliyordu).
+function eskiIstemciVar() { const R = io.sockets.adapter.rooms, g = R.get('girisli'); if (!g?.size) return false; const u2 = R.get('up2'); if (!u2) return true; for (const sid of g) if (!u2.has(sid)) return true; return false; }
 function pubCheck(n, upd, del) {
   const u = db.users[n];
   if (!u) { usersPub.delete(n); if (usersCache.delete(n)) del.push(n); return; }
@@ -4051,15 +4150,20 @@ function pushCalls() {
   for (const n of new Set(online.values())) io.to('user:' + n).emit('calls', callsFor(n));
 }
 // Ses odası bilgisi sadece o odayı görebilene: özel sunucunun / gizli odanın kimlerle dolu olduğu dışarı sızmasın
-const seenBy = (o, n) => { const r = {}; for (const k in o) if (canAccess(n, k)) r[k] = o[k]; return r; };
+const seenBy = (o, n, vis) => { const r = {}; for (const k in o) if (vis ? vis.has(k) : canAccess(n, k)) r[k] = o[k]; return r; };
 const eachOnline = fn => { for (const n of new Set(online.values())) fn(n); };
-const pushFlags = () => { const F = flagsState(); eachOnline(n => io.to('user:' + n).emit('voiceFlags', seenBy(F, n))); botVoiceTap(); };
+// Mikrofon/kulaklık bayrakları: aynı anda gelen değişiklikler tek yayında (biri art arda vflags gönderse bile en çok her 150 ms'de bir yayın)
+let flagsT = null, flagsAt = 0;
+const pushFlagsNow = () => { flagsT = null; flagsAt = Date.now(); const F = flagsState(); eachOnline(n => io.to('user:' + n).emit('voiceFlags', seenBy(F, n))); botVoiceTap(); };
+const pushFlags = () => { if (flagsT) return; flagsT = setTimeout(pushFlagsNow, Math.max(0, 150 - (Date.now() - flagsAt))); };
 const pushDinleState = () => { const D = dinleState(); eachOnline(n => io.to('user:' + n).emit('voiceDinle', seenBy(D, n))); };
 function voiceTo(names) {
   const V = voiceState(), A = voiceAges(), L = liveState(), F = flagsState(), D = dinleState();
-  for (const n of names) { const t = io.to('user:' + n); t.emit('voiceState', seenBy(V, n)); t.emit('voiceAge', seenBy(A, n)); t.emit('voiceLive', seenBy(L, n)); t.emit('voiceFlags', seenBy(F, n)); t.emit('voiceDinle', seenBy(D, n)); }
+  const keys = new Set([V, A, L, F, D].flatMap(o => Object.keys(o))); // her kişi için oda erişimi bir kez hesaplanır (5 kez değil)
+  for (const n of names) { const vis = new Set(); for (const k of keys) if (canAccess(n, k)) vis.add(k);
+    const t = io.to('user:' + n); t.emit('voiceState', seenBy(V, n, vis)); t.emit('voiceAge', seenBy(A, n, vis)); t.emit('voiceLive', seenBy(L, n, vis)); t.emit('voiceFlags', seenBy(F, n, vis)); t.emit('voiceDinle', seenBy(D, n, vis)); }
 }
-const pushVoice = () => { voiceTo(new Set(online.values())); pushCalls(); botVoiceTap(); };
+const pushVoice = () => { if (flagsT) { clearTimeout(flagsT); flagsT = null; flagsAt = Date.now(); } voiceTo(new Set(online.values())); pushCalls(); botVoiceTap(); }; // bekleyen bayrak yayını bu yayına dahil
 // Özel arama günlüğü: sohbete "arama başladı / bitti / cevapsız" yazar, 3 dakika yalnız kalana Kanka seslenir
 const callSess = new Map();
 const CALL_ALONE_MS = +process.env.CALL_ALONE_MS || 300e3;
@@ -4101,11 +4205,25 @@ function callEnded(chId) {
   callMsg(chId, { state: 'missed', by: s.by, ms: Math.max(1000, Date.now() - s.rangAt) });
   for (const n of chatMembers(chId)) if (n !== s.by && !db.users[n]?.blocked?.includes(s.by)) sendPush(n, { title: 'Cevapsız arama', body: `${s.by} seni aradı`, tag: 'call-' + chId, ch: chId, from: s.by, dm: true });
 }
-function pushServers(names) {
+// Bot API'sinden gelen değişiklikler (rol, komut, oda...): aynı anda gelenler tek yayında (bir bot 50 rol değiştirince 50 kez bütün üyelere liste gitmesin)
+const pssQ = new Set(); let pssT = null;
+let pseT = null;
+const pushServersEski = () => { if (!pseT) pseT = setTimeout(() => { pseT = null; pushServers(onlineNames(), { eskiler: true }); }, 3000); };
+const pushServersSoon = names => { for (const n of names || []) pssQ.add(n); if (!pssT) pssT = setTimeout(() => { pssT = null; const l = [...pssQ]; pssQ.clear(); pushServers(l); }, 300); };
+// Herkese açık sunucunun üye listesi (bütün hesaplar, 10 binlerce ad) her 'servers' yayınında her kişiye ayrı ayrı gidiyordu.
+// Yeni istemciler (auth.uy = 1) listeyi kendi kullanıcı listesinden kurar: onlara boş liste + uyeTum gider. Eski istemcilere eskisi gibi tam liste.
+const uyLite = sk => sk?.data?.uy === true;
+function pushServers(names, o = {}) {
   viewersCache.clear(); // izin değişmiş olabilir: listeyi baştan hesapla, aynı gönderimde tekrar kullan
   roomCheck();
-  const rooms = io.sockets.adapter.rooms;
-  for (const n of new Set(names)) if (rooms.has('user:' + n)) io.to('user:' + n).emit('servers', serversFor(n).map(s => serverView(s, n))); // çevrimdışı kişi için hesaplama (açık sunucuda herkes üye sayılır); tekrarlı isimler tek sefer
+  const rooms = io.sockets.adapter.rooms, socks = io.sockets.sockets;
+  for (const n of new Set(names)) { const room = rooms.get('user:' + n); if (!room) continue; // çevrimdışı kişi için hesaplama yok; tekrarlı isimler tek sefer
+    let lite = 0, full = 0; for (const sid of room) uyLite(socks.get(sid)) ? lite++ : full++;
+    if (o.eskiler && !full) continue; // sadece açık sunucu üye listesi değişti: yeni istemciler bunu kullanıcı listesinden zaten biliyor
+    const list = serversFor(n);
+    if (!lite || !full) { io.to('user:' + n).emit('servers', list.map(s => serverView(s, n, !full))); continue; }
+    const L = list.map(s => serverView(s, n, true)), F = L.map((v, i) => list[i].public ? { ...v, members: Object.keys(db.users), uyeTum: undefined } : v);
+    for (const sid of room) io.to(sid).emit('servers', uyLite(socks.get(sid)) ? L : F); }
   if (voice.size) { const on = new Set(online.values()); voiceTo([...new Set(names)].filter(n => on.has(n))); } // erişim değişti: ses odaları da yeniden süzülsün
 }
 const membersOf = s => s.public ? Object.keys(db.users) : s.members;
@@ -4221,10 +4339,18 @@ function postMessage(me, chId, p = {}) {
     }
   } else {
     const f = findChannel(chId);
-    for (const n of membersOf(f.s)) if (n !== me && canAccess(n, chId)) {
-      io.to('user:' + n).emit('chanActivity', { channelId: chId, serverId: f.s.id, ...actExtra(f, me, msg) });
-      const pr = prefsOf(db.users[n]);
-      if ((pr.ch?.[chId] === 'all' || (pr.ch?.[chId] == null && pr.srv?.[f.s.id]?.lvl === 'all')) && !(pr.muted || []).includes(f.s.id) && seesChannel(f.s, f.c, n) && !(msg.text || '').includes('@' + n) && msg.replyTo?.author !== n)
+    // Okunmamış işareti sadece bağlı olanlara; bildirim tercihi "her mesaj" olanlara telefon bildirimi. Diğer (çevrimdışı) üyeler için hiçbir şey hesaplanmaz.
+    // (Eskiden her mesajda bütün üyeler için tam erişim kontrolü + tercih okuması yapılıyordu: Kanka HQ'da mesaj başına bütün hesaplar.)
+    const U = unwrap(dbRaw.users) || {}, rooms = io.sockets.adapter.rooms, bans = unwrap(f.s.bans) || {}, act = { channelId: chId, serverId: f.s.id, ...actExtra(f, me, msg) };
+    const tipOk = f.c.type === 'text' || f.c.type === 'forum' || voiceLike(f.c.type);
+    if (tipOk) for (const n of f.s.public ? Object.keys(U) : unwrap(f.s.members) || []) {
+      if (n === me || bans[n] || !U[n]) continue;
+      const on = rooms.has('user:' + n), pr = U[n].prefs || {};
+      const hep = (pr.ch?.[chId] === 'all' || (pr.ch?.[chId] == null && pr.srv?.[f.s.id]?.lvl === 'all')) && !(pr.muted || []).includes(f.s.id);
+      if (!on && !hep) continue;
+      if (!seesChannel(f.s, f.c, n)) continue;
+      if (on) io.to('user:' + n).emit('chanActivity', act);
+      if (hep && !(msg.text || '').includes('@' + n) && msg.replyTo?.author !== n)
         sendPush(n, { title: `${me} · #${f.c.name}`, body: (rkSil(msg.text) || (msg.files?.length ? 'dosya gönderdi' : 'görsel gönderdi')).slice(0, 160), tag: chId, ch: chId, from: me });
     }
     const noUrl = (msg.text || '').replace(/https?:\/\/\S+/g, ' '); // link içindeki @ad etiket sayılmaz
@@ -4609,8 +4735,8 @@ async function sendInviteMail(email, code) {
 
 // ---------- Şikayetler ----------
 const REPORT_REASONS = { spam: 'Spam ya da reklam', taciz: 'Taciz veya zorbalık', nefret: 'Nefret söylemi', cinsel: 'Cinsel içerik', siddet: 'Şiddet ya da tehdit', dolandir: 'Dolandırıcılık', cocuk: 'Çocuk güvenliği', taklit: 'Başkasını taklit', diger: 'Diğer' };
-const siteAdmins = () => { const s1 = db.servers.find(x => x.id === 's1')?.owner; return [...new Set([s1, ...coOwnerNames(), ...Object.keys(db.staff || {}).filter(n => db.staff[n]?.rank === 'owner'), ...(db.siteAdmins || [])].filter(Boolean))]; };
-const srvOf = id => id && db.servers.find(x => x.id === id);
+const siteAdmins = () => { const s1 = srvById('s1')?.owner; return [...new Set([s1, ...coOwnerNames(), ...Object.keys(db.staff || {}).filter(n => db.staff[n]?.rank === 'owner'), ...(db.siteAdmins || [])].filter(Boolean))]; };
+const srvOf = id => id && srvById(id);
 const reportVisible = (r, n) => siteMod(n) || (!!r.serverId && !!srvOf(r.serverId) && isMod(srvOf(r.serverId), n));
 function reportCounts(n) {
   const open = db.reports.filter(r => r.status === 'open');
@@ -4657,8 +4783,8 @@ function seenAdd(u, dH, iH, ek = {}) { // ek: f tarayıcı izi, n telefon donan�
 // Bu cihaz/bağlantı askıdaki başka bir hesaba ait mi? (dev: cihaz eşleşmesi girişi de engeller, ip: sadece yeni kayıt)
 function evasionOf(dH, iH, self, nH = null) { // nH: telefonun donanım kimliği (uygulamayı silip kurmak yasağı aşmaz)
   const now = Date.now();
-  for (const u of Object.values(db.users)) {
-    if (u.name === self || !u.siteBan || !isBanned(u)) continue;
+  for (const u of usersWhere(x => x.siteBan && x.name !== self)) { // her girişte çalışıyor: sadece askıdakiler (ham koşulla) gezilir
+    if (!isBanned(u)) continue;
     const b = u.siteBan, devs = [...(b.devs || (u.idSeen?.d || []).map(x => x.h)), ...(u.idSeen?.n || []).map(x => x.h)], ips = b.ips || (u.idSeen?.i || []).map(x => x.h);
     if ((dH && devs.includes(dH)) || (nH && devs.includes(nH))) return { u, by: 'dev' };
     if (iH && ips.includes(iH) && now - (b.at || 0) < IP_BAN_MS) return { u, by: 'ip' };
@@ -4824,17 +4950,33 @@ function secretLeak(text, me) {
   }
   for (const m of text.match(/[A-Za-z0-9_-]{40}/g) || []) {
     const th = appTokH(m), a = Object.values(db.apps || {}).find(x => x.tokenH && x.tokenH === th); if (!a) continue;
-    a.tokenH = null; for (const c of botConnsOf(a.id)) c.ws.close(4004, 'Token iptal edildi');
+    a.tokenH = null; appTokIx.at = 0; for (const c of botConnsOf(a.id)) c.ws.close(4004, 'Token iptal edildi');
     secLog('anahtar-paylasimi', me, 'bot tokenı: ' + a.name); save();
     if (a.owner) botDm(a.owner, { title: '🔑 Bot token\'ın iptal edildi', tone: 'warn', text: `**${a.name}** botunun token'ı bir sohbete yapıştırıldığı için iptal edildi. Geliştirici panelinden yeni token oluşturup botunu yeniden başlat.` });
     return 'Bu mesajda bir bot token\'ı vardı, gönderilmedi ve token iptal edildi. Token\'ı kimseyle paylaşma.';
   }
   return null;
 }
-const appByToken = t => { if (typeof t !== 'string' || t.length < 30 || t.length > 120) return null; const h = appTokH(t); return Object.values(db.apps || {}).find(a => a.tokenH && a.tokenH.length === h.length && crypto.timingSafeEqual(Buffer.from(a.tokenH), Buffer.from(h))) || null; };
+// Token → uygulama: özet üzerinden dizinli (eskiden her istekte, yanlış token'da bile bütün uygulamalar taranıyordu).
+// Dizin bulamazsa en çok 5 sn'de bir baştan kurulur (yeni token anında çalışsın, yanlış token seli taramaya dönüşmesin).
+const appTokIx = { m: new Map(), at: 0 };
+const appTokRebuild = () => { appTokIx.m.clear(); appTokIx.at = Date.now(); for (const [id, a] of Object.entries(unwrap(dbRaw.apps) || {})) if (a?.tokenH) appTokIx.m.set(a.tokenH, id); };
+const appByToken = t => {
+  if (typeof t !== 'string' || t.length < 30 || t.length > 120) return null; const h = appTokH(t);
+  let id = appTokIx.m.get(h); if (id === undefined && Date.now() - appTokIx.at > 5000) { appTokRebuild(); id = appTokIx.m.get(h); }
+  const a = id !== undefined ? db.apps?.[id] : null;
+  return a?.tokenH && a.tokenH.length === h.length && crypto.timingSafeEqual(Buffer.from(a.tokenH), Buffer.from(h)) ? a : null;
+};
 const devOk = n => !!db.users[n] && (db.devApps?.[n]?.status === 'accepted' || !!db.users[n].devBeta || siteAdmin(n));
 const botServers = a => db.servers.filter(s => !s.public && s.members.includes(a.bot));
-const humans = list => list.filter(n => db.users[n] && !db.users[n].bot && n !== 'Claude' && n !== BOT_NAME);
+const humans = list => { const U = unwrap(dbRaw.users) || {}; return (unwrap(list) || []).filter(n => U[n] && !U[n].bot && n !== 'Claude' && n !== BOT_NAME); };
+// Sunucudaki botlar: ham dizide (her mesajda çağrılıyor; 5 bin üyeli sunucuda Proxy üzerinden süzmek pahalıydı)
+// Önbellekli: sunucularda bir şey değişene (srvMut) ya da üye sayısı değişene kadar aynı liste döner (sadece okunur, değiştirme)
+const botsC = new WeakMap();
+const botsOfSrv = s => { const a = unwrap(s?.members); if (!Array.isArray(a)) return [];
+  const c = rows.on && botsC.get(a); if (c && c.m === srvMut && c.len === a.length) return c.l;
+  const U = unwrap(dbRaw.users) || {}, out = []; for (const n of a) if (U[n]?.bot) out.push(n);
+  if (rows.on) botsC.set(a, { m: srvMut, len: a.length, l: out }); return out; };
 function reachOf(a, extra) { const set = new Set(); for (const s of botServers(a)) humans(s.members).forEach(n => set.add(n)); if (extra) humans(extra.members).forEach(n => set.add(n)); return set.size; }
 const contentOk = a => !a.verified || !!a.contentOk; // küçük (doğrulanmamış) botlar içeriği görebilir; büyüyenler için onay gerekir
 function appView(a, full) {
@@ -4977,7 +5119,11 @@ const botConns = new Map(); // appId -> Set(bağlantı)
 const botSessions = new Map(); // oturum id -> { app, seq, buf, closedAt }
 const botConnsOf = appId => [...(botConns.get(appId) || [])];
 let WSS = null; try { const { WebSocketServer } = require('ws'); WSS = new WebSocketServer({ noServer: true, maxPayload: 64 * 1024 }); } catch (e) { console.error('ws paketi yok, bot gateway kapalı', e.message); }
-function gwSend(conn, o) { try { if (conn.ws.readyState === 1) conn.ws.send(JSON.stringify(o)); } catch {} }
+// Bot olayları: bot okuyamıyorsa (gönderim kuyruğu 8 MB'ı geçtiyse) sunucu belleği şişmesin; bağlantı 4010 ile kapanır, bot yeniden bağlanıp devam eder (op 6)
+const GW_BUF_MAX = 8 * 1024 * 1024;
+function gwSend(conn, o) { try { const ws = conn.ws; if (ws.readyState !== 1) return;
+  if (ws.bufferedAmount > GW_BUF_MAX) { if (!conn.yavas) { conn.yavas = true; ws.close(4010, 'Bot olayları yetiştiremiyor (kuyruk doldu)'); setTimeout(() => { try { ws.terminate(); } catch {} }, 5000).unref(); } return; }
+  ws.send(JSON.stringify(o)); } catch {} }
 function gwDispatch(appId, t, d, filter) {
   d = withSrvName(d);
   for (const conn of botConnsOf(appId)) {
@@ -5952,7 +6098,7 @@ function chBotView(s, c, bot) {
 }
 function chEvent(s, t, c) { // botlara oda olayları: ODA_OLUSTU / ODA_GUNCELLENDI / ODA_SILINDI
   if (!s || s.public) return;
-  for (const n of s.members.filter(isBotUser)) { const a = appOf(n); if (!a || a.killed) continue;
+  for (const n of botsOfSrv(s)) { const a = appOf(n); if (!a || a.killed) continue;
     if (t === 'ODA_SILINDI') gwDispatch(a.id, t, { id: c.id, sunucu: s.id }); else if (seesChannel(s, c, a.bot)) gwDispatch(a.id, t, chBotView(s, c, a.bot)); }
 }
 function placeInCat(s, c, k) { // odayı kategorinin (ya da kategorisizlerin) sonuna taşı
@@ -6122,7 +6268,7 @@ const lastBotText = new Map();
 function botsIn(chId) {
   if (chId.startsWith('dm:')) return dmPeers(chId).filter(isBotUser).map(n => ({ a: appOf(n), s: null, c: null })).filter(x => x.a && !x.a.killed);
   const f = findChannel(chId); if (!f || f.s.public) return [];
-  return f.s.members.filter(isBotUser).map(n => ({ a: appOf(n), s: f.s, c: f.c })).filter(x => x.a && !x.a.killed && seesChannel(x.s, x.c, x.a.bot));
+  return botsOfSrv(f.s).map(n => ({ a: appOf(n), s: f.s, c: f.c })).filter(x => x.a && !x.a.killed && seesChannel(x.s, x.c, x.a.bot));
 }
 function botTap(ev, d) {
   const targets = botsIn(d.channelId); if (!targets.length) return;
@@ -6147,7 +6293,7 @@ function botMember(s, name, kind, meta) { // üye katıldı / ayrıldı / günce
     if (a) { s.customRoles = (s.customRoles || []).filter(r => r.managed !== a.id); gwDispatch(a.id, 'SUNUCUDAN_CIKARILDI', { id: s.id, ad: s.name, ekleyen: ek, ...why }); devStatsSync(a.owner);
       if (a.owner !== meta?.by) botDm(a.owner, { title: `🤖 ${a.bot} bir sunucudan çıkarıldı`, tone: 'warn', text: `${s.name} sunucusundan ${who ? who.ad + ' tarafından ' : ''}${why.islem === 'yasaklandi' ? 'yasaklandı' : 'çıkarıldı'}${why.sebep ? ` (sebep: ${why.sebep})` : ''}. botun artık ${botServers(a).length} sunucuda.` }); }
     return; }
-  for (const n of s.members.filter(isBotUser)) { const a = appOf(n); if (!a || a.killed || n === name) continue;
+  for (const n of botsOfSrv(s)) { const a = appOf(n); if (!a || a.killed || n === name) continue;
     const t = kind === 'join' ? 'UYE_KATILDI' : kind === 'leave' ? 'UYE_AYRILDI' : 'UYE_GUNCELLENDI';
     gwDispatch(a.id, t, { sunucu: s.id, uye: kind === 'leave' ? { id: db.users[name] ? uidOf(db.users[name]) : null, ad: name } : memberView(s, name), ...(kind === 'leave' ? why : {}) }, c => c.intents.has('uyeler'));
     if (kind === 'join' && !a.verified) { const r = reachOf(a); if (r > REACH_MAX && !a.reachWarned) { a.reachWarned = Date.now(); botDm(a.owner, { title: `🤖 ${a.bot} ${REACH_MAX} kişiyi geçti`, tone: 'warn', text: `botun artık ${r} kişiye ulaşıyor. doğrulanmamış botlar yeni sunuculara eklenemez. Geliştirici Portalı'ndan doğrulama isteyebilirsin.` }); } }
@@ -6292,7 +6438,7 @@ function cleanCmds(list) {
 function cmdsFor(s, viewer) { // istemcinin / listesine: bu sunucudaki botların komutları
   if (!s || s.public) return [];
   const out = [];
-  for (const n of s.members.filter(isBotUser)) { const a = appOf(n); if (!a || a.killed) continue;
+  for (const n of botsOfSrv(s)) { const a = appOf(n); if (!a || a.killed) continue;
     for (const c of [...(a.cmds || []), ...(a.srvCmds?.[s.id] || [])]) out.push({ app: a.id, bot: a.bot, ...c }); }
   return out;
 }
@@ -6315,10 +6461,15 @@ function parseOpts(cmd, raw, s) {
   return { out };
 }
 // ---- REST API ----
-const apiHits = new Map();
+const apiHits = new Map(), apiBad = new Map(); // apiBad: IP -> { t, n } geçersiz token sayacı (dakikada 30)
+setInterval(() => { const now = Date.now(); for (const [k, v] of apiBad) if (now - v.t > 60e3) apiBad.delete(k); for (const [k, v] of apiHits) if (!v.length || now - v[v.length - 1] > 5000) apiHits.delete(k); for (const [k, v] of chanHits) if (!v.length || now - v[v.length - 1] > 10e3) chanHits.delete(k); }, 60e3).unref();
 function apiAuth(req, res) {
+  if (req.kApp) return req.kApp; // gövde okunmadan önce doğrulandı (dosya yükleme)
+  const ip = reqIp(req);
+  { const w = apiBad.get(ip); if (w && w.n >= 30 && Date.now() - w.t < 60e3) { res.set('Retry-After', '60'); res.status(429).json({ hata: 'Çok fazla geçersiz token denemesi, 1 dakika bekle', tekrarDene: 60, retry_after: 60 }); return null; } }
   const a = appByToken(String(req.headers.authorization || '').replace(/^Bot\s+/i, ''));
-  if (!a) { res.status(401).json({ hata: 'Token geçersiz', error: 'Unauthorized' }); return null; }
+  if (!a) { const now = Date.now(), w = apiBad.get(ip); if (!w || now - w.t > 60e3) apiBad.set(ip, { t: now, n: 1 }); else w.n++; if (apiBad.size > 20000) apiBad.clear();
+    res.status(401).json({ hata: 'Token geçersiz', error: 'Unauthorized' }); return null; }
   if (a.killed) { res.status(403).json({ hata: 'Bu bot Kanka ekibi tarafından durduruldu' + (a.killed.reason ? ': ' + a.killed.reason : '') }); return null; }
   const now = Date.now(), h = (apiHits.get(a.id) || []).filter(t => now - t < 1000);
   if (h.length >= 10) { if (a.over && now - a.over.t < 60e3) { a.over.n++; if (a.over.n > 300) { a.pausedUntil = now + 3600e3; secLog('bot-durdu', a.bot, 'sürekli hız sınırını aştı, 1 saat durduruldu'); } } else a.over = { t: now, n: 1 };
@@ -6331,7 +6482,7 @@ const api = express.Router();
 api.use(express.json({ limit: '128kb' }));
 api.use((err, req, res, next) => res.status(400).json({ hata: 'Geçersiz JSON' }));
 const R = (fn) => (req, res) => { const a = apiAuth(req, res); if (!a) return; try { const r = fn(a, req, res); if (r && !res.headersSent) res.status(r.code || (r.error ? 400 : 200)).json(r.error ? { hata: r.error } : r); } catch (e) { logCrash('api ' + req.path, e); if (!res.headersSent) res.status(500).json({ hata: 'Sunucu hatası' }); } };
-const botSrv = (a, sid) => { const s = db.servers.find(x => x.id === sid); return s && !s.public && s.members.includes(a.bot) ? s : null; };
+const botSrv = (a, sid) => { const s = srvById(sid); return s && !s.public && s.members.includes(a.bot) ? s : null; };
 function botChan(a, cid, need = 'view') {
   if (typeof cid !== 'string') return { error: 'Oda yok', code: 404 };
   if (cid.startsWith('dm:')) { if (!dmPeers(cid).includes(a.bot)) return { error: 'Oda bulunamadı', code: 404 }; return { dm: true }; }
@@ -6349,7 +6500,14 @@ api.get('/kullanicilar/:ad', R((a, req) => {
   return { id: uidOf(u), ad: n, gorunenAd: u.displayName || n, avatar: u.avatar || null, bot: !!u.bot, olusturuldu: u.createdAt || null };
 }));
 // ---- Dosya yükleme: gövde ham dosya, adı X-Dosya-Adi başlığında. Dönen id mesajda ekler: [id] ile kullanılır ----
-const rawBody = express.raw({ type: () => true, limit: FILE_MAX + 1024 });
+// Ham gövde (dosya/emoji): önce token doğrulanır ve bildirilen boyut denetlenir; 25 MB'lık gövde ancak ondan sonra okunur
+// (eskiden token'sız biri de sunucuya 25 MB okutup belleğe alabiliyordu).
+const rawBody0 = express.raw({ type: () => true, limit: FILE_MAX + 1024 });
+const rawBody = (req, res, next) => {
+  const a = apiAuth(req, res); if (!a) return req.resume?.(); req.kApp = a;
+  const len = +req.headers['content-length']; if (len > FILE_MAX + 1024) { res.status(413).json({ hata: 'Dosya en fazla 25 MB olabilir' }); return req.resume?.(); }
+  rawBody0(req, res, err => err ? res.status(err.status === 413 ? 413 : 400).json({ hata: err.status === 413 ? 'Dosya en fazla 25 MB olabilir' : 'Gövde okunamadı' }) : next());
+};
 api.post('/dosyalar', rawBody, R((a, req) => {
   if (limited('botdosya|' + a.id, 30, 60e3)) return { error: 'Çok fazla dosya: dakikada en fazla 30', code: 429 };
   const buf = req.body; if (!Buffer.isBuffer(buf) || !buf.length) return { error: 'Boş dosya. Gövdeye dosyanın kendisini koy (Content-Type: application/octet-stream)', code: 400 };
@@ -6471,12 +6629,19 @@ api.delete('/odalar/:cid/mesajlar/:mid', R((a, req) => {
 api.put('/odalar/:cid/mesajlar/:mid/tepkiler/:emoji', R((a, req) => {
   const cid = req.params.cid, f = botChan(a, cid, cid.startsWith('dm:') ? 'view' : 'react'); if (f.error) return f;
   const m = findMsg(cid, req.params.mid); if (!m) return { error: 'Mesaj yok', code: 404 };
-  const e = clean(decodeURIComponent(req.params.emoji), 16); if (!e) return { error: 'Emoji gerekli' };
-  const arr = ((m.reactions ||= {})[e] ||= []); if (!arr.includes(a.bot)) arr.push(a.bot); save(); io.to(cid).emit('update', { channelId: cid, msg: m }); return { ok: true };
+  let e; try { e = decodeURIComponent(req.params.emoji); } catch { return { error: 'Geçersiz emoji' }; }
+  const cm = /^:([a-z0-9_]{2,24}):$/.exec(e); // özel emoji: sadece o sunucunun emojisi (insanlarla aynı kural)
+  if (cm) { if (!f.s?.emojis?.[cm[1]]) return { error: 'Bu emoji bu sunucuda yok', code: 404 }; }
+  else { e = clean(e, 32); if (!e || !/^(?:\p{Extended_Pictographic}|\p{Regional_Indicator}|[0-9#*]\uFE0F?\u20E3)/u.test(e) || /[\p{L}\p{N}]{2}/u.test(e.replace(/[0-9#*]\uFE0F?\u20E3/g, ''))) return { error: 'Bu bir emoji değil' }; }
+  if (!m.reactions?.[e] && Object.keys(m.reactions || {}).length >= 20) return { error: 'Bir mesajda en fazla 20 farklı tepki olabilir' };
+  if (f.s && timedOut(f.s, a.bot)) return { error: 'Bot bu sunucuda susturulmuş', code: 403 };
+  const arr = ((m.reactions ||= {})[e] ||= []); if (arr.includes(a.bot)) return { ok: true }; arr.push(a.bot); save(); io.to(cid).emit('update', { channelId: cid, msg: m }); return { ok: true };
 }));
 api.delete('/odalar/:cid/mesajlar/:mid/tepkiler/:emoji', R((a, req) => {
   const cid = req.params.cid, f = botChan(a, cid); if (f.error) return f; const m = findMsg(cid, req.params.mid); if (!m) return { error: 'Mesaj yok', code: 404 };
-  const e = clean(decodeURIComponent(req.params.emoji), 16), arr = m.reactions?.[e]; if (arr) { const i = arr.indexOf(a.bot); if (i >= 0) arr.splice(i, 1); if (!arr.length) delete m.reactions[e]; } save(); io.to(cid).emit('update', { channelId: cid, msg: m }); return { ok: true };
+  let e; try { e = decodeURIComponent(req.params.emoji); } catch { return { error: 'Geçersiz emoji' }; } if (!/^:[a-z0-9_]{2,24}:$/.test(e)) e = clean(e, 32);
+  const arr = m.reactions?.[e], i = arr ? arr.indexOf(a.bot) : -1; if (i < 0) return { ok: true }; // değişiklik yoksa yayın da yok
+  arr.splice(i, 1); if (!arr.length) delete m.reactions[e]; save(); io.to(cid).emit('update', { channelId: cid, msg: m }); return { ok: true };
 }));
 api.put('/odalar/:cid/sabitler/:mid', R((a, req) => { const f = botChan(a, req.params.cid); if (f.error) return f; if (!f.dm && !can(f.s, a.bot, 'pinMessages') && !can(f.s, a.bot, 'manageMessages')) return { error: 'Sabitleme izni yok', code: 403 }; const m = findMsg(req.params.cid, req.params.mid); if (!m) return { error: 'Mesaj yok', code: 404 }; m.pinned = true; save(); io.to(req.params.cid).emit('update', { channelId: req.params.cid, msg: m }); return { ok: true }; }));
 api.delete('/odalar/:cid/sabitler/:mid', R((a, req) => { const f = botChan(a, req.params.cid); if (f.error) return f; if (!f.dm && !can(f.s, a.bot, 'pinMessages') && !can(f.s, a.bot, 'manageMessages')) return { error: 'Sabitleme izni yok', code: 403 }; const m = findMsg(req.params.cid, req.params.mid); if (!m) return { error: 'Mesaj yok', code: 404 }; delete m.pinned; save(); io.to(req.params.cid).emit('update', { channelId: req.params.cid, msg: m }); return { ok: true }; }));
@@ -6506,12 +6671,12 @@ api.put('/sunucular/:sid/uyeler/:ad/roller/:rid', R((a, req) => {
   { const mine = permsOf(s, a.bot), adm = s.owner === a.bot || mine.has('administrator');
     const no = (s.customRoles[i].perms || []).filter(p => !adm && (!mine.has(p) || p === 'administrator'));
     if (no.length) return { error: `Bu rolde botun sahip olmadığı yetkiler var (${no.join(', ')}), bot bu rolü veremez`, code: 403 }; }
-  const l = (s.memberRoles[n] ||= []); if (!l.includes(rid)) l.push(rid); audit(s, a.bot, 'Rol verdi (bot)', `${n} · ${s.customRoles[i].name}`); save(); pushServers(membersOf(s)); botMember(s, n, 'update'); return { ok: true };
+  const l = (s.memberRoles[n] ||= []); if (!l.includes(rid)) l.push(rid); audit(s, a.bot, 'Rol verdi (bot)', `${n} · ${s.customRoles[i].name}`); save(); pushServersSoon(membersOf(s)); botMember(s, n, 'update'); return { ok: true };
 }));
 api.delete('/sunucular/:sid/uyeler/:ad/roller/:rid', R((a, req) => {
   const x = botRoleMember(a, req); if (x.error) return x; const { s, n } = x, rid = req.params.rid, i = s.customRoles.findIndex(r => r.id === rid); if (i < 0) return { error: 'Rol yok', code: 404 };
   const mine = (s.memberRoles[a.bot] || []).map(id => s.customRoles.findIndex(r => r.id === id)).filter(k => k >= 0); if (!mine.length || Math.min(...mine) >= i) return { error: 'Bot sadece kendi rolünden aşağıdaki rolleri alabilir', code: 403 };
-  s.memberRoles[n] = (s.memberRoles[n] || []).filter(r => r !== rid); if (!s.memberRoles[n].length) delete s.memberRoles[n]; audit(s, a.bot, 'Rol aldı (bot)', `${n} · ${s.customRoles[i].name}`); save(); pushServers(membersOf(s)); botMember(s, n, 'update'); return { ok: true };
+  s.memberRoles[n] = (s.memberRoles[n] || []).filter(r => r !== rid); if (!s.memberRoles[n].length) delete s.memberRoles[n]; audit(s, a.bot, 'Rol aldı (bot)', `${n} · ${s.customRoles[i].name}`); save(); pushServersSoon(membersOf(s)); botMember(s, n, 'update'); return { ok: true };
 }));
 // ---- Rol aç / düzenle / sil (kurulum sihirbazları için). Bot sadece kendi en üst rolünün altındaki rollerle uğraşır ve sadece kendinde olan izinleri verebilir.
 const botTopIdx = (s, bot) => { const l = (s.memberRoles[bot] || []).map(x => s.customRoles.findIndex(r => r.id === x)).filter(k => k >= 0); return l.length ? Math.min(...l) : -1; };
@@ -6529,7 +6694,7 @@ function botRoleFields(a, s, b, r) {
   const sm = b.simge ?? b.icon; if (sm !== undefined) out.icon = sm ? [...clean(String(sm), 16)].slice(0, 2).join('') || null : null;
   return out;
 }
-function roleEvent(s, t, r) { for (const n of s.members.filter(isBotUser)) { const a = appOf(n); if (a && !a.killed) gwDispatch(a.id, t, t === 'ROL_SILINDI' ? { id: r.id, sunucu: s.id } : { ...roleView(r, idxOf(s.customRoles, r)), sunucu: s.id }); } }
+function roleEvent(s, t, r) { for (const n of botsOfSrv(s)) { const a = appOf(n); if (a && !a.killed) gwDispatch(a.id, t, t === 'ROL_SILINDI' ? { id: r.id, sunucu: s.id } : { ...roleView(r, idxOf(s.customRoles, r)), sunucu: s.id }); } }
 api.post('/sunucular/:sid/roller', R((a, req) => {
   const s = botSrv(a, req.params.sid); if (!s) return { error: 'Sunucu bulunamadı', code: 404 };
   if (!can(s, a.bot, 'manageRoles')) return { error: 'Botun bu sunucuda "manageRoles" (rolleri yönet) izni yok', code: 403 };
@@ -6539,7 +6704,7 @@ api.post('/sunucular/:sid/roller', R((a, req) => {
   const f = botRoleFields(a, s, req.body || {}); if (f.error) return f;
   const r = { id: id(), name: f.name, color: f.color || '#99aab5', perms: f.perms || [], hoist: !!f.hoist, icon: f.icon || null, mentionable: f.mentionable ?? true };
   s.customRoles.splice(top + 1, 0, r); // botun rolünün hemen altına
-  audit(s, a.bot, 'Rol oluşturdu (bot)', r.name); save(); pushServers(membersOf(s)); roleEvent(s, 'ROL_OLUSTU', r);
+  audit(s, a.bot, 'Rol oluşturdu (bot)', r.name); save(); pushServersSoon(membersOf(s)); roleEvent(s, 'ROL_OLUSTU', r);
   return roleView(r, idxOf(s.customRoles, r));
 }));
 const botRoleTarget = (a, s, rid) => { const i = s.customRoles.findIndex(r => r.id === rid); if (i < 0) return { error: 'Rol yok', code: 404 };
@@ -6551,7 +6716,7 @@ api.patch('/sunucular/:sid/roller/:rid', R((a, req) => {
   if (limited('botrol|' + a.id, 20, 60e3)) return { error: 'Çok hızlı: dakikada en fazla 20 rol işlemi', code: 429 };
   const x = botRoleTarget(a, s, req.params.rid); if (x.error) return x;
   const f = botRoleFields(a, s, req.body || {}, x.r); if (f.error) return f; if (!Object.keys(f).length) return { error: 'Değiştirilecek alan yok (ad, renk, izinler, ayriGoster, etiketlenebilir, simge)' };
-  Object.assign(x.r, f); audit(s, a.bot, 'Rolü düzenledi (bot)', x.r.name); save(); pushServers(membersOf(s)); roleEvent(s, 'ROL_GUNCELLENDI', x.r);
+  Object.assign(x.r, f); audit(s, a.bot, 'Rolü düzenledi (bot)', x.r.name); save(); pushServersSoon(membersOf(s)); roleEvent(s, 'ROL_GUNCELLENDI', x.r);
   return roleView(x.r, s.customRoles.indexOf(x.r));
 }));
 api.delete('/sunucular/:sid/roller/:rid', R((a, req) => {
@@ -6562,11 +6727,11 @@ api.delete('/sunucular/:sid/roller/:rid', R((a, req) => {
   s.customRoles = s.customRoles.filter(y => !sameObj(y, r));
   for (const n in s.memberRoles) { s.memberRoles[n] = s.memberRoles[n].filter(y => y !== r.id); if (!s.memberRoles[n].length) delete s.memberRoles[n]; }
   for (const c of [...s.channels, ...(s.categories || [])]) if (c.perms?.[r.id]) delete c.perms[r.id];
-  audit(s, a.bot, 'Rolü sildi (bot)', r.name); save(); pushServers(membersOf(s)); roleEvent(s, 'ROL_SILINDI', r); return { ok: true };
+  audit(s, a.bot, 'Rolü sildi (bot)', r.name); save(); pushServersSoon(membersOf(s)); roleEvent(s, 'ROL_SILINDI', r); return { ok: true };
 }));
 api.post('/sunucular/:sid/uyeler/:ad/sustur', R((a, req) => {
   const x = botMod(a, req, 'timeout'); if (x.error) return x; const { s, n } = x, dk0 = parseInt(req.body?.dakika), dk = Math.min(Math.max(Number.isFinite(dk0) ? dk0 : 10, 0), 40320);
-  if (!dk) delete s.timeouts[n]; else s.timeouts[n] = Date.now() + dk * 60e3; audit(s, a.bot, dk ? 'Susturdu (bot)' : 'Susturmayı kaldırdı (bot)', n + (req.body?.sebep ? ' · ' + clean(req.body.sebep, 120) : '')); save(); pushServers(membersOf(s)); if (dk) io.to('user:' + n).emit('toast', `${s.name} sunucusunda ${dk} dakika susturuldun`); return { ok: true };
+  if (!dk) delete s.timeouts[n]; else s.timeouts[n] = Date.now() + dk * 60e3; audit(s, a.bot, dk ? 'Susturdu (bot)' : 'Susturmayı kaldırdı (bot)', n + (req.body?.sebep ? ' · ' + clean(req.body.sebep, 120) : '')); save(); pushServersSoon(membersOf(s)); if (dk) io.to('user:' + n).emit('toast', `${s.name} sunucusunda ${dk} dakika susturuldun`); return { ok: true };
 }));
 api.delete('/sunucular/:sid/uyeler/:ad', R((a, req) => {
   const x = botMod(a, req, 'kick'); if (x.error) return x; const { s, n } = x;
@@ -6582,7 +6747,7 @@ api.put('/sunucular/:sid/yasaklar/:ad', R((a, req) => {
 }));
 api.delete('/sunucular/:sid/uyeler/:ad/sustur', R((a, req) => {
   const x = botMod(a, req, 'timeout'); if (x.error) return x; const { s, n } = x;
-  delete s.timeouts[n]; audit(s, a.bot, 'Susturmayı kaldırdı (bot)', n); save(); pushServers(membersOf(s)); botMember(s, n, 'update'); return { ok: true };
+  delete s.timeouts[n]; audit(s, a.bot, 'Susturmayı kaldırdı (bot)', n); save(); pushServersSoon(membersOf(s)); botMember(s, n, 'update'); return { ok: true };
 }));
 api.get('/sunucular/:sid/yasaklar', R((a, req) => {
   const s = botSrv(a, req.params.sid); if (!s) return { error: 'Sunucu bulunamadı', code: 404 }; if (!can(s, a.bot, 'ban')) return { error: 'Botun "ban" izni yok', code: 403 };
@@ -6591,7 +6756,7 @@ api.get('/sunucular/:sid/yasaklar', R((a, req) => {
 api.delete('/sunucular/:sid/yasaklar/:ad', R((a, req) => {
   const s = botSrv(a, req.params.sid); if (!s) return { error: 'Sunucu bulunamadı', code: 404 }; if (!can(s, a.bot, 'ban')) return { error: 'Botun "ban" izni yok', code: 403 };
   const n = req.params.ad; if (!s.bans?.[n]) return { error: 'Bu kişi yasaklı değil', code: 404 };
-  delete s.bans[n]; audit(s, a.bot, 'Yasağı kaldırdı (bot)', n); save(); pushServers(membersOf(s)); return { ok: true };
+  delete s.bans[n]; audit(s, a.bot, 'Yasağı kaldırdı (bot)', n); save(); pushServersSoon(membersOf(s)); return { ok: true };
 }));
 api.get('/odalar/:cid/sabitler', R((a, req) => {
   const cid = req.params.cid, f = botChan(a, cid, cid.startsWith('dm:') ? 'view' : 'history'); if (f.error) return f;
@@ -6618,7 +6783,10 @@ api.post('/odalar/:cid/mesajlar/toplu-sil', R((a, req) => {
 }));
 // Komutlar: tamamını tek seferde yaz (PUT) ya da oku (GET); her yerde geçerli ya da tek sunucuya özel
 api.get('/komutlar', R(a => ({ komutlar: a.cmds || [] })));
-api.put('/komutlar', R((a, req) => { const r = cleanCmds(Array.isArray(req.body) ? req.body : req.body?.komutlar); if (r.error) return r; a.cmds = r.list; save(); for (const s of botServers(a)) pushServers(membersOf(s)); return { komutlar: a.cmds }; }));
+api.put('/komutlar', R((a, req) => { const r = cleanCmds(Array.isArray(req.body) ? req.body : req.body?.komutlar); if (r.error) return r;
+  if (JSON.stringify(unwrap(a.cmds) || []) === JSON.stringify(r.list)) return { komutlar: a.cmds || [], degismedi: true }; // her açılışta aynı listeyi yazan botlar bütün üyelere yayın yaptırmasın
+  if (limited('botcmd|' + a.id, 10, 600e3)) return { error: 'Komut listesi çok sık değişiyor: 10 dakikada en fazla 10 kez', code: 429 };
+  a.cmds = r.list; save(); for (const s of botServers(a)) pushServersSoon(membersOf(s)); return { komutlar: a.cmds }; }));
 // ---- Oda ve kategori yönetimi (manageChannels izni gerekir) ----
 const botChMgr = (a, s) => s && can(s, a.bot, 'manageChannels');
 api.get('/sunucular/:sid/odalar', R((a, req) => { const s = botSrv(a, req.params.sid); if (!s) return { error: 'Sunucu bulunamadı', code: 404 };
@@ -6637,7 +6805,7 @@ api.post('/sunucular/:sid/odalar', R((a, req) => {
   { const g = botOvGuard(a, s, {}, ov); if (g) return g; } // izinler oda açılmadan denetlenir
   const r = addChannel(s, a.bot, { name: b.ad ?? b.name, type: b.tur ?? b.type, cat: b.kategori ?? b.parent ?? null, priv: !!((b.ozel ?? b.private) || b.kisiler), topic: b.konu ?? b.topic });
   if (r.error) return r;
-  if (Object.keys(ov).length) { const c = r.c; if (c.sync) { c.perms = JSON.parse(JSON.stringify(catOf(s, c)?.perms || {})); c.sync = false; } c.perms = { ...(c.perms || {}), ...ov }; c.perms['u:' + a.bot] = { ...(c.perms['u:' + a.bot] || {}), view: true, send: true }; save(); pushServers(membersOf(s)); chEvent(s, 'ODA_GUNCELLENDI', c); }
+  if (Object.keys(ov).length) { const c = r.c; if (c.sync) { c.perms = JSON.parse(JSON.stringify(catOf(s, c)?.perms || {})); c.sync = false; } c.perms = { ...(c.perms || {}), ...ov }; c.perms['u:' + a.bot] = { ...(c.perms['u:' + a.bot] || {}), view: true, send: true }; save(); pushServersSoon(membersOf(s)); chEvent(s, 'ODA_GUNCELLENDI', c); }
   return chBotView(s, r.c, a.bot);
 }));
 // Oda izinleri (gizli oda, ticket odası): hedef = herkes | rol id'si | kişi adı/kimliği. Gövde: { view: true, send: false, ... } (null = devral)
@@ -6689,7 +6857,7 @@ function catOvSet(a, req, del) {
     if (Object.keys(cur).length) k.perms[t] = cur; else delete k.perms[t];
     if (t === '@everyone' && cur.view === false && !k.perms['u:' + a.bot]?.view) k.perms['u:' + a.bot] = { ...(k.perms['u:' + a.bot] || {}), view: true, send: true, history: true }; }
   audit(s, a.bot, 'Kategori izinlerini düzenledi', `${k.name} (${t === '@everyone' ? 'herkes' : t.startsWith('u:') ? t.slice(2) : s.customRoles.find(r => r.id === t)?.name || t})`);
-  save(); pushServers(membersOf(s)); for (const c of s.channels) if (c.cat === k.id && c.sync) chEvent(s, 'ODA_GUNCELLENDI', c);
+  save(); pushServersSoon(membersOf(s)); for (const c of s.channels) if (c.cat === k.id && c.sync) chEvent(s, 'ODA_GUNCELLENDI', c);
   return catBotView(s, k);
 }
 function ovSet(a, req, del) {
@@ -6710,7 +6878,7 @@ function ovSet(a, req, del) {
   else {
     if (Object.keys(cur).length) c.perms[t] = cur; else delete c.perms[t]; }
   audit(s, a.bot, 'Oda izinlerini düzenledi', `${c.name} (${t === '@everyone' ? 'herkes' : t.startsWith('u:') ? t.slice(2) : s.customRoles.find(r => r.id === t)?.name || t})`);
-  save(); pushServers(membersOf(s)); chEvent(s, 'ODA_GUNCELLENDI', c);
+  save(); pushServersSoon(membersOf(s)); chEvent(s, 'ODA_GUNCELLENDI', c);
   return chBotView(s, c, a.bot);
 }
 api.put('/odalar/:cid/izinler/:hedef', R((a, req) => ovSet(a, req, false)));
@@ -6741,7 +6909,7 @@ api.patch('/odalar/:cid', R((a, req) => {
   if (!ch.length) return { error: 'Değiştirilecek alan yok (ad, konu, kategori, yavasMod, limit, ozel)' };
   { const g = botOvGuard(a, s, ov0, ovOf(s, c)); // kategori değişince devralınan izinler de değişir: bot yetkisinin üstündeki izinleri bu yoldan da açamaz
     if (g) { for (const k of Object.keys(c)) delete c[k]; Object.assign(c, yedek); const j = s.channels.indexOf(c); if (j !== sira && j >= 0) { s.channels.splice(j, 1); s.channels.splice(sira, 0, c); } return g; } }
-  audit(s, a.bot, 'Odayı düzenledi', `${c.name} (${ch.join(', ')})`); save(); pushServers(membersOf(s)); chEvent(s, 'ODA_GUNCELLENDI', c);
+  audit(s, a.bot, 'Odayı düzenledi', `${c.name} (${ch.join(', ')})`); save(); pushServersSoon(membersOf(s)); chEvent(s, 'ODA_GUNCELLENDI', c);
   return chBotView(s, c, a.bot);
 }));
 api.delete('/odalar/:cid', R((a, req) => {
@@ -6761,7 +6929,7 @@ api.post('/sunucular/:sid/kategoriler', R((a, req) => {
   const gizli = !!(b.gizli ?? b.ozel ?? b.private);
   if (gizli) ov['@everyone'] = { ...(ov['@everyone'] || {}), view: false };
   if (Object.keys(ov).length) ov['u:' + a.bot] = { ...(ov['u:' + a.bot] || {}), view: true, send: true, history: true, connect: true };
-  const k = { id: id(), name, perms: ov }; s.categories.push(k); audit(s, a.bot, gizli ? 'Gizli kategori oluşturdu' : 'Kategori oluşturdu', k.name); save(); pushServers(membersOf(s));
+  const k = { id: id(), name, perms: ov }; s.categories.push(k); audit(s, a.bot, gizli ? 'Gizli kategori oluşturdu' : 'Kategori oluşturdu', k.name); save(); pushServersSoon(membersOf(s));
   return catBotView(s, k);
 }));
 api.patch('/sunucular/:sid/kategoriler/:kid', R((a, req) => {
@@ -6769,7 +6937,7 @@ api.patch('/sunucular/:sid/kategoriler/:kid', R((a, req) => {
   if (!botChMgr(a, s)) return { error: 'Botun bu sunucuda "manageChannels" (odaları yönet) izni yok', code: 403 };
   const k = s.categories.find(x => x.id === req.params.kid); if (!k) return { error: 'Kategori bulunamadı', code: 404 };
   const name = clean(req.body?.ad ?? req.body?.name, 30); if (!name) return { error: 'Kategori adı gerekli' };
-  audit(s, a.bot, 'Kategoriyi yeniden adlandırdı', `${k.name} → ${name}`); k.name = name; save(); pushServers(membersOf(s)); return catBotView(s, k);
+  audit(s, a.bot, 'Kategoriyi yeniden adlandırdı', `${k.name} → ${name}`); k.name = name; save(); pushServersSoon(membersOf(s)); return catBotView(s, k);
 }));
 api.put('/sunucular/:sid/kategoriler/:kid/izinler/:hedef', R((a, req) => catOvSet(a, req, false)));
 api.patch('/sunucular/:sid/kategoriler/:kid/izinler/:hedef', R((a, req) => catOvSet(a, req, false)));
@@ -6780,10 +6948,13 @@ api.delete('/sunucular/:sid/kategoriler/:kid', R((a, req) => {
   const k = s.categories.find(x => x.id === req.params.kid); if (!k) return { error: 'Kategori bulunamadı', code: 404 };
   for (const c of s.channels) if (c.cat === k.id) { if (c.sync) { c.perms = { ...(k.perms || {}) }; c.sync = false; } delete c.cat; }
   s.categories = s.categories.filter(x => !sameObj(x, k)); s.channels = [...s.channels.filter(c => !c.cat), ...s.channels.filter(c => c.cat)];
-  audit(s, a.bot, 'Kategoriyi sildi', k.name); save(); pushServers(membersOf(s)); return { ok: true };
+  audit(s, a.bot, 'Kategoriyi sildi', k.name); save(); pushServersSoon(membersOf(s)); return { ok: true };
 }));
 api.get('/sunucular/:sid/komutlar', R((a, req) => { const s = botSrv(a, req.params.sid); if (!s) return { error: 'Sunucu bulunamadı', code: 404 }; return { komutlar: a.srvCmds?.[s.id] || [] }; }));
-api.put('/sunucular/:sid/komutlar', R((a, req) => { const s = botSrv(a, req.params.sid); if (!s) return { error: 'Sunucu bulunamadı', code: 404 }; const r = cleanCmds(Array.isArray(req.body) ? req.body : req.body?.komutlar); if (r.error) return r; (a.srvCmds ||= {})[s.id] = r.list; save(); pushServers(membersOf(s)); return { komutlar: r.list }; }));
+api.put('/sunucular/:sid/komutlar', R((a, req) => { const s = botSrv(a, req.params.sid); if (!s) return { error: 'Sunucu bulunamadı', code: 404 }; const r = cleanCmds(Array.isArray(req.body) ? req.body : req.body?.komutlar); if (r.error) return r;
+  if (JSON.stringify(unwrap(a.srvCmds?.[s.id]) || []) === JSON.stringify(r.list)) return { komutlar: r.list, degismedi: true };
+  if (limited('botcmd|' + a.id + '|' + s.id, 10, 600e3)) return { error: 'Komut listesi çok sık değişiyor: 10 dakikada en fazla 10 kez', code: 429 };
+  (a.srvCmds ||= {})[s.id] = r.list; save(); pushServersSoon(membersOf(s)); return { komutlar: r.list }; }));
 // Etkileşim cevabı (token'sız da çalışır: etkileşim token'ı yeterli, böylece HTTP botları da kullanabilir)
 const interRoute = fn => (req, res) => {
   const it = inters.get(req.params.iid);
@@ -6828,8 +6999,10 @@ const EV_HEAVY = { updateProfile: 30, setStatus: 30, setCustomStatus: 30, prefs:
   updateServer: 30, channelSave: 60, renameChannel: 30, createChannel: 30, chDuplicate: 20, channelMove: 60, chLayout: 30, catSave: 30, catDelete: 30,
   roleSave: 60, roleDelete: 30, roleMove: 60, roleOrder: 60, roleHoist: 30, setRole: 120, roleMembers: 60,
   addEmoji: 30, editEmoji: 30, removeEmoji: 30, serverBadge: 30, welcomeSave: 20, partnerCampSet: 20, partnerStats: 40, partnerList: 20, partnerFind: 30, picksSave: 20, picksSet: 30, callAlive: 60, pins: 30, discoverySave: 20, secSave: 20, levelsSave: 20,
+  hqTops: 30, leaderboard: 60, mutuals: 120, tagInfo: 60, discover: 120, arenaTop: 60, inbox: 60, savedList: 60, badgeStats: 60,
   groupUpdate: 30, createGroup: 10, createServer: 5, schedule: 20, sbEdit: 30, sbSettings: 20, tagCfgSet: 20, noteSet: 60, hideBadges: 20, matchShare: 20, appUpdate: 30 };
 io.on('connection', socket => {
+  socket.data.uy = socket.handshake.auth?.uy === 1; // açık sunucu üye listesini kendisi kurabilen istemci (bkz. pushServers)
   socket.on('usersPatchOk', () => socket.join('up2'));
   { // aynı IP'den aşırı bağlantı açılmasın (bir evde birkaç cihaz rahatça sığar)
     const ipc = clientIp(socket.handshake.address, socket.handshake.headers['x-forwarded-for'], socket.handshake.headers['cf-connecting-ip']), n = (ipConns.get(ipc) || 0) + 1;
@@ -6904,7 +7077,7 @@ io.on('connection', socket => {
     socket.join('user:' + name);
     { const u0 = db.users[name]; if (u0 && !u0.bot && !u0.mobilOncu && mobilOncuAcik() && socket.handshake.auth?.app === 'mobil' && /^KankaApp\/\S+ \((Android|iPhone)\)/.test(String(socket.handshake.headers['user-agent'] || ''))) {
       u0.mobilOncu = Date.now(); save(); setTimeout(() => { io.to('user:' + name).emit('toast', `🎉 Yeni rozet 📱 Cep Öncüsü! Telefon uygulamasını ilk deneyenlerdensin`); pushUsers(); }, 3000); } }
-    online.set(socket.id, name); onSetCache.t = 0; if (isMobileUA(socket.handshake.headers['user-agent'])) mobileSockets.add(socket.id); if (/Electron\//.test(socket.handshake.headers['user-agent'] || '')) desktopSockets.add(socket.id);
+    online.set(socket.id, name); onSetCache.t = 0; socket.join('girisli'); if (isMobileUA(socket.handshake.headers['user-agent'])) mobileSockets.add(socket.id); if (/Electron\//.test(socket.handshake.headers['user-agent'] || '')) desktopSockets.add(socket.id);
     pushPresence();
     { const ua = String(socket.handshake.headers['user-agent'] || ''), pf = /Electron\//.test(ua) ? 'app' : /iPhone|iPad|iPod/.test(ua) ? 'ios' : /Android/.test(ua) ? 'android' : /Mobi/.test(ua) ? 'mob' : 'web';
       const u0 = db.users[name]; if (u0) { (u0.plat ||= {})[pf] = (u0.plat[pf] || 0) + 1; u0.plat1 ||= pf; } }
@@ -6917,7 +7090,7 @@ io.on('connection', socket => {
     save();
     return { reward, social: social(name), badgeInfo: BADGES, ice: iceServers(),
       token, user: pubUser(db.users[name]), users: allUsersFast(), online: presenceList(), voiceFlags: seenBy(flagsState(), name), myStatus: db.users[name].presence || 'online', myStatusUntil: db.users[name].presenceUntil || null, customUntil: db.users[name].statusUntil || null,
-      servers: serversFor(name).map(s => serverView(s, name)), dms: dmsFor(name), voice: seenBy(voiceState(), name), voiceAge: seenBy(voiceAges(), name), calls: callsFor(name), live: seenBy(liveState(), name), dinle: seenBy(dinleState(), name), lastMsg: lastMsgTimes(name), ments: pendingMents(name), prefs: db.users[name].prefs || null,
+      servers: serversFor(name).map(s => serverView(s, name, socket.data.uy === true)), dms: dmsFor(name), voice: seenBy(voiceState(), name), voiceAge: seenBy(voiceAges(), name), calls: callsFor(name), live: seenBy(liveState(), name), dinle: seenBy(dinleState(), name), lastMsg: lastMsgTimes(name), ments: pendingMents(name), prefs: db.users[name].prefs || null,
       onb: onbOf(db.users[name]), presets: PRESET_AV,
       needVeli: needVeli(db.users[name]), inboxUnseen: inboxUnseen(db.users[name]), minor: isMinor(db.users[name]), magaza: { play: playReady(), apple: appleReady() }, rkOn: RENKLI_YAZI, ytAra: !!ytKey(), ytKapali: privCfgOf(db.users[name]).youtube === false, myEmail: db.users[name].email || null, siteAdmin: siteAdmin(name), staff: staffRank(name), warns: (db.users[name].siteWarns || []).filter(w => !w.seen).map(w => ({ id: w.id, at: w.at, reason: w.reason })), reportCounts: reportCounts(name), beta: db.beta.on, tfa: !!db.users[name].tfa?.on, botDmOff: !!db.users[name].botDmOff, wrapOff: !!db.users[name].wrapOff, tagDefs: TAG.defs(), tagCan: TAG.canList(name), npReady: { fcm: !!npCfg.fcm, apns: !!npCfg.apns }, tagCfg: siteAdmin(name) ? TAG.cfg() : null, arenaRooms: arenaRoomsFor(name), entrySound: db.users[name].entrySound || null, matchOff: !!db.users[name].matchOff, ageGate: needAge(db.users[name]) ? (db.users[name].ageLock ? 'locked' : u15Closed(db.users[name]) ? 'u15' : 'need') : null, u15: under15(db.users[name]) && !u15Closed(db.users[name]) ? { son: '31 Mart 2027', acilis: u15OpenDate(db.users[name]) } : u15Closed(db.users[name]) ? { acilis: u15OpenDate(db.users[name]) } : null, gif: gifReady(), gifHosts: [...gifHosts].slice(0, 40), gifFav: db.users[name].gifFav || []
     };
@@ -6946,14 +7119,14 @@ io.on('connection', socket => {
     db.users[name].dob = String(dob); db.users[name].birthday = String(dob).slice(5); if (age < 18) db.users[name].guardian = { at: Date.now(), v: 1, where: 'kayit' }; // tam tarih gizli tutulur; profilde sadece gün-ay (istersen kaldırabilirsin)
     { const iv = clean(invite, 40).split(/[=/]/).pop(), sv = iv && findInvite(iv)?.s; if (sv) db.users[name].via = { srv: sv.id, name: clean(sv.name, 40) }; else if (gate.code) db.users[name].via = { code: 1 }; } // hangi reklamdan / kelimeden geldi (ilk ziyaret)
     if (gate.code) {
-      const c = db.codes[gate.code]; c.usedBy = name; c.usedAt = Date.now(); db.users[name].invitedBy = c.by;
+      const c = db.codes[gate.code]; c.usedBy = name; c.usedAt = Date.now(); db.users[name].invitedBy = c.by; onbInviters?.add(c.by);
       const inv = db.users[c.by];
       if (inv) { addXp(c.by, 50, 'davet'); io.to('user:' + c.by).emit('toast', `🎉 ${name} senin davet kodunla Kanka'ya katıldı! +50 XP`); }
     }
     db.waitlist.forEach(x => { if (x.email === email) x.joined = name; });
     ensureOwners(); save();
     pushUsers();
-    pushServers(onlineNames()); // herkese açık sunucunun üye listesi değişti
+    pushServersEski(); // herkese açık sunucunun üye listesi değişti: sadece eski istemcilere, toplu (kayıt yağmurunda her kayıtta herkese liste gitmesin)
     cb(start(name));
     for (const sv of db.servers) if (sv.public) setTimeout(() => { botWelcome(sv, name); sysJoin(sv, name); }, 1500);
   });
@@ -7058,7 +7231,7 @@ io.on('connection', socket => {
   socket.on('onbMark', ({ k, serverId } = {}, cb = () => {}) => {
     if (!me || k !== 'invite') return cb({ error: 'Geçersiz' });
     onbFlag(me, 'invite');
-    const sv = serverId && db.servers.find(x => x.id === serverId);
+    const sv = serverId && srvById(serverId);
     if (sv && sv.owner === me && !setupOf(sv).invite) { setupOf(sv).invite = true; save(); pushServers([me]); }
     cb({ ok: true });
   });
@@ -7066,12 +7239,12 @@ io.on('connection', socket => {
     const u = db.users[me]; if (!u) return cb({ error: 'Giriş yap' });
     const ob = onbOf(u);
     if (ob.rewarded) return cb({ ok: true, already: true, onb: ob });
-    if (!Object.values(onbSteps(u)).every(Boolean)) return cb({ error: 'Adımlar henüz bitmedi' });
+    if (!onbAllDone(u)) return cb({ error: 'Adımlar henüz bitmedi' });
     ob.rewarded = true; addXp(u.name, 100, 'rehber'); save();
     pushUsers(); cb({ ok: true, xp: 100, onb: ob });
   });
   socket.on('setupSet', ({ serverId, k } = {}, cb = () => {}) => {
-    const sv = db.servers.find(x => x.id === serverId);
+    const sv = srvById(serverId);
     if (!sv || sv.owner !== me || !['done', 'dismissed'].includes(k)) return cb({ error: 'Geçersiz' });
     setupOf(sv)[k] = true; save(); pushServers([me]); cb({ ok: true });
   });
@@ -7179,7 +7352,7 @@ io.on('connection', socket => {
     return true;
   };
   socket.on('serverDelete', ({ serverId, name, password, code } = {}, cb = () => {}) => {
-    const s = db.servers.find(x => x.id === serverId);
+    const s = srvById(serverId);
     if (s && String(name || '').trim() !== s.name) return cb({ error: 'Onay için sunucunun adını aynen yaz' });
     if (!ownerCheck(s, password, code, cb)) return;
     voiceKick(s.channels.map(c => c.id), null, `${s.name} sunucusu kapatıldı`);
@@ -7205,7 +7378,7 @@ io.on('connection', socket => {
     cb({ ok: true });
   });
   socket.on('serverTransfer', ({ serverId, to, password, code } = {}, cb = () => {}) => {
-    const s = db.servers.find(x => x.id === serverId);
+    const s = srvById(serverId);
     if (!ownerCheck(s, password, code, cb)) return;
     if (!to || to === me || !s.members.includes(to) || !db.users[to]) return cb({ error: 'Sahipliği bu sunucunun bir üyesine devredebilirsin' });
     if (to === BOT_NAME || isBotUser(to)) return cb({ error: 'Sahiplik bir bota devredilemez' });
@@ -7220,7 +7393,7 @@ io.on('connection', socket => {
     if (hashPw(String(password ?? ''), u.salt) !== u.hash) return cb({ error: 'Şifre yanlış' });
     if (String(confirm || '') !== me) return cb({ error: 'Onay için kullanıcı adını aynen yaz' });
     if (!tfaPass(u, code)) return cb({ error: 'İki adımlı doğrulama kodu yanlış', needTfa: true });
-    if (db.servers.find(x => x.id === 's1')?.owner === me) return cb({ error: 'Kanka HQ sahibi hesabını silemez' });
+    if (srvById('s1')?.owner === me) return cb({ error: 'Kanka HQ sahibi hesabını silemez' });
     const name = me, touched = onlineNames();
     deleteUserData(name);
     cb({ ok: true });
@@ -7508,7 +7681,7 @@ io.on('connection', socket => {
       return cb({ ok: true, energy: e.length });
     }
     if (act === 'server') {
-      const sv = db.servers.find(x => x.id === server); if (!sv || sv.public) return cb({ error: 'Sunucu bulunamadı' });
+      const sv = srvById(server); if (!sv || sv.public) return cb({ error: 'Sunucu bulunamadı' });
       const k = Math.max(-500, Math.min(500, parseInt(n) || 0)); if (!k) return cb({ error: 'Energy miktarı gir (geri almak için eksi)' });
       sv.energy ||= {}; const before = energyLevel(sv), cur = sv.energy['@kanka'] || 0, nv = Math.max(0, cur + k);
       if (nv) sv.energy['@kanka'] = nv; else delete sv.energy['@kanka'];
@@ -7610,7 +7783,7 @@ io.on('connection', socket => {
     const my = staffRank(me); if (!['owner', 'admin'].includes(my)) return cb({ error: 'Ekibi sadece kurucu ve yöneticiler düzenleyebilir' });
     const u = findUserBy(name); if (!u) return cb({ error: 'Kullanıcı bulunamadı' });
     if (u.name === me) return cb({ error: 'Kendi rütbeni değiştiremezsin' });
-    const cur = staffRank(u.name), isMainOwner = db.servers.find(x => x.id === 's1')?.owner === u.name;
+    const cur = staffRank(u.name), isMainOwner = srvById('s1')?.owner === u.name;
     if (isMainOwner || (cur === 'owner' && my !== 'owner')) return cb({ error: 'Kurucunun rütbesi değişmez' });
     if (rank && !['owner', 'admin', 'mod', 'destek'].includes(rank)) return cb({ error: 'Geçersiz rütbe' });
     if (my !== 'owner' && ['owner', 'admin'].includes(rank || cur)) return cb({ error: 'Bu rütbeyi sadece kurucu verebilir ya da alabilir' });
@@ -7801,13 +7974,15 @@ io.on('connection', socket => {
     if (u.saved.length !== before) { save(); io.to('user:' + me).emit('savedChanged'); }
     cb({ ok: true });
   });
+  const readSon = new Map(); // bu bağlantıda son okundu zamanları: aynı sohbet için 1 sn içinde tekrar gelirse yok say
   socket.on('read', id => { // okundu bilgisi her cihazda aynı olsun
     const u = db.users[me]; if (!u || typeof id !== 'string' || id.length > 80) return;
+    { const now = Date.now(), l = readSon.get(id); if (l && now - l < 1000) return; readSon.set(id, now); if (readSon.size > 200) readSon.clear(); if (limited('read|' + me, 120, 10e3)) return; }
     const t = Date.now(); u.prefs ||= {}; u.prefs.read ||= {}; u.prefs.read[id] = t;
     { let ch = false; for (const e of u.inbox || []) if (e.ch === id && !e.r) { e.r = 1; ch = true; } if (ch) io.to('user:' + me).emit('inboxRead', { ch: id, unseen: inboxUnseen(u) }); }
     const keys = Object.keys(u.prefs.read); if (keys.length > 600) for (const k of keys.sort((a, b) => u.prefs.read[a] - u.prefs.read[b]).slice(0, 100)) delete u.prefs.read[k];
     save();
-    for (const [sid, n] of online) if (n === me && sid !== socket.id) io.to(sid).emit('readSync', { id, t });
+    socket.to('user:' + me).emit('readSync', { id, t }); // diğer cihazlarım (eskiden her okundu bütün çevrimiçi listesini geziyordu)
   });
   socket.on('vis', on => { on ? visibleSockets.add(socket.id) : visibleSockets.delete(socket.id); });
   // Bildirimler sekmesi
@@ -8208,7 +8383,7 @@ io.on('connection', socket => {
   });
   socket.on('ticketOpen', ({ serverId, reason } = {}, cb = () => {}) => {
     if (!me) return cb({ error: 'Giriş yapmalısın' });
-    const s = db.servers.find(x => x.id === serverId); if (!s) return cb({ error: 'Sunucu bulunamadı' });
+    const s = srvById(serverId); if (!s) return cb({ error: 'Sunucu bulunamadı' });
     const wait = limited('ticket|' + me, 3, 60e3); if (wait) return cb({ error: `Çok hızlı talep açıyorsun, ${wait} saniye bekle` });
     cb(openTicket(s, me, reason));
   });
@@ -8655,11 +8830,11 @@ io.on('connection', socket => {
     cb(out);
   });
   socket.on('mutuals', (n, cb = () => {}) => {
-    const o = db.users[n]; if (!me || !o) return cb({ servers: [], friends: [] });
-    const servers = db.servers.filter(s => { const m = membersOf(s); return m.includes(me) && m.includes(n); }).sort((a, b) => (b.id === 's1') - (a.id === 's1')).map(s => ({ id: s.id, name: s.name, icon: s.icon, iconImg: s.iconImg || null, joined: s.joinedAt?.[n] || null }));
+    if (typeof cb !== 'function' || typeof n !== 'string') return; const o = db.users[n]; if (!me || !o) return cb({ servers: [], friends: [] });
+    const servers = rawServers().filter(s => s && (s.public || (isMember(s, me) && isMember(s, n)))).map(s => srvWrap(s, s)).sort((a, b) => (b.id === 's1') - (a.id === 's1')).map(s => ({ id: s.id, name: s.name, icon: s.icon, iconImg: s.iconImg || null, joined: s.joinedAt?.[n] || null }));
     const hide = isMinor(o) && n !== me && !areFriends(me, n); // 18 altı: arkadaş listesi ve eşleşmeler sadece arkadaşlara
     const mine = new Set(db.users[me].friends || []), friends = n === me || hide ? [] : (o.friends || []).filter(x => mine.has(x));
-    cb({ matches: hide ? [] : (o.matches || []).slice(0, 8), servers: n === me ? [] : servers, friends, joined: Object.fromEntries(db.servers.filter(s => s.members.includes(n) && s.joinedAt?.[n]).map(s => [s.id, s.joinedAt[n]])) });
+    cb({ matches: hide ? [] : (o.matches || []).slice(0, 8), servers: n === me ? [] : servers, friends, joined: Object.fromEntries(rawServers().filter(s => s && unwrap(s.joinedAt)?.[n] && isMember(s, n)).map(s => [s.id, s.joinedAt[n]])) });
   });
   // Eski hesaplar için bir kereye mahsus doğum tarihi
   socket.on('veliOnay', (_ = {}, cb = () => {}) => { const u = db.users[me]; if (!u) return cb({ error: 'Giriş yap' }); if (isMinor(u) && !u.guardian) { u.guardian = { at: Date.now(), v: 1, where: 'sonradan' }; save(); } cb({ ok: true }); });
@@ -8702,7 +8877,7 @@ io.on('connection', socket => {
 
   // ----- Sunucu yönetimi -----
   const adminServer = (serverId, needAdmin) => {
-    const s = db.servers.find(x => x.id === serverId);
+    const s = srvById(serverId);
     if (!me || !s) return null;
     return (needAdmin ? isAdmin(s, me) : isMod(s, me)) ? s : null;
   };
@@ -8822,7 +8997,7 @@ io.on('connection', socket => {
   const myApp = (aid, cb) => { const a = db.apps?.[aid]; if (!a || (a.owner !== me && !siteAdmin(me))) { cb({ error: 'Uygulama bulunamadı' }); return null; } return a; };
   socket.on('appMine', (_ = {}, cb = () => {}) => {
     if (!me) return cb({ error: 'Giriş yap' });
-    const devS = db.devServer && db.servers.find(x => x.id === db.devServer);
+    const devS = db.devServer && srvById(db.devServer);
     cb({ ok: true, topluluk: devS ? { davet: devS.invite, id: devS.id, uye: devS.members.includes(me) } : null, izin: devOk(me), basvuru: db.devApps?.[me]?.status || null, max: APP_MAX, esik: REACH_MAX, apps: Object.values(db.apps || {}).filter(a => a.owner === me).map(a => appView(a, true)), devStats: db.users[me].devStats || { servers: 0, cmds: 0 }, hedef: DEV_GOAL, rozet: !!db.users[me].devEarned });
   });
   socket.on('appCreate', ({ name, desc } = {}, cb = () => {}) => {
@@ -8886,7 +9061,7 @@ io.on('connection', socket => {
       if (!u || hashPw(String(password ?? ''), u.salt) !== u.hash) return cb({ error: 'Şifre yanlış', needPw: true });
       if (u.tfa?.on) { if (!code) return cb({ needTfa: true }); if (!tfaPass(u, code)) return cb({ needTfa: true, error: 'Doğrulama kodu yanlış' }); } }
     if (secret) { a.secret = crypto.randomBytes(24).toString('hex'); save(); return cb({ ok: true, sir: a.secret }); }
-    const token = crypto.randomBytes(30).toString('base64url'); a.tokenH = appTokH(token); a.tokenAt = Date.now(); save();
+    const token = crypto.randomBytes(30).toString('base64url'); a.tokenH = appTokH(token); a.tokenAt = Date.now(); appTokIx.at = 0; save();
     for (const c of botConnsOf(a.id)) c.ws.close(4004, 'Token yenilendi');
     cb({ ok: true, token });
   });
@@ -8919,13 +9094,13 @@ io.on('connection', socket => {
       sunucular: me ? db.servers.filter(s => !s.public && s.members.includes(me) && can(s, me, 'manageServer')).map(s => ({ id: s.id, ad: s.name, simge: s.icon, simgeImg: s.iconImg || null, var: s.members.includes(a.bot), uye: humans(s.members).length, sigmaz: !a.verified && reachOf(a, s) > REACH_MAX })) : [] });
   });
   socket.on('appAuthorize', ({ id: aid, serverId, perms } = {}, cb = () => {}) => {
-    const a = db.apps?.[aid], s = db.servers.find(x => x.id === serverId);
+    const a = db.apps?.[aid], s = srvById(serverId);
     if (!me || !a || !s) return cb({ error: 'Bulunamadı' }); if (a.killed) return cb({ error: 'Bu bot şu an kullanılamıyor' });
     if (s.public) return cb({ error: 'Herkese açık sunuculara bot eklenemez' });
     if (!s.members.includes(me) || !can(s, me, 'manageServer')) return cb({ error: 'Bu sunucuya bot eklemek için "Sunucuyu yönet" yetkin olmalı' });
     if (s.members.includes(a.bot)) return cb({ error: 'Bot zaten bu sunucuda' });
     if (s.bans?.[a.bot]) return cb({ error: 'Bu bot bu sunucudan yasaklanmış' });
-    if (s.members.filter(isBotUser).length >= 25) return cb({ error: 'Bir sunucuda en fazla 25 bot olabilir' });
+    if (botsOfSrv(s).length >= 25) return cb({ error: 'Bir sunucuda en fazla 25 bot olabilir' });
     if (!a.verified && reachOf(a, s) > REACH_MAX) return cb({ error: `Bu bot henüz doğrulanmadı: doğrulanmamış botlar en fazla ${REACH_MAX} kişiye ulaşabilir (bu sunucuyla ${reachOf(a, s)} olur). Geliştiricisi Kanka'dan doğrulama isteyebilir.`, esik: true });
     if (limited('appauth|' + me, 10, 600e3)) return cb({ error: 'Biraz bekle' });
     // Bota sadece ekleyenin kendisinde olan yetkiler verilebilir (yoksa "Sunucuyu yönet" yetkisi olan biri kendi botuyla yasaklama/rol verme yetkisi kazanırdı)
@@ -9043,7 +9218,7 @@ io.on('connection', socket => {
   const SB_REQ = { yildiz: PT.yildiz, dogrulanmis: { members: 0, days: 0 } };
   const sbInfo = s => srvStats(s);
   socket.on('srvBadgeApp', ({ serverId } = {}, cb = () => {}) => {
-    const s = db.servers.find(x => x.id === serverId); if (!s || s.owner !== me) return cb({ error: 'Rozete sadece sunucu sahibi başvurabilir' });
+    const s = srvById(serverId); if (!s || s.owner !== me) return cb({ error: 'Rozete sadece sunucu sahibi başvurabilir' });
     const A = (db.srvApps ||= {})[serverId] ||= {};
     A.code ||= 'kanka-' + crypto.randomBytes(3).toString('hex'); save();
     const view = t => A[t] ? { status: A[t].status, at: A[t].at, link: A[t].link, about: A[t].about, note: A[t].status === 'rejected' ? A[t].note || '' : '' } : null;
@@ -9051,7 +9226,7 @@ io.on('connection', socket => {
     cb({ code: A.code, info: sbInfo(s), req: SB_REQ, tiers: PT, tier, vanity: s.vanity || null, emoji: { used: Object.keys(s.emojis || {}).length, max: emojiLimit(s) }, partner: !!s.badges?.partner, has: { dogrulanmis: !!s.badges?.dogrulanmis, yildiz: isStar(s) }, apps: { dogrulanmis: view('dogrulanmis'), yildiz: view('yildiz') } });
   });
   socket.on('srvBadgeApply', ({ serverId, type, link, about } = {}, cb = () => {}) => {
-    const s = db.servers.find(x => x.id === serverId); if (!s || s.owner !== me) return cb({ error: 'Rozete sadece sunucu sahibi başvurabilir' });
+    const s = srvById(serverId); if (!s || s.owner !== me) return cb({ error: 'Rozete sadece sunucu sahibi başvurabilir' });
     if (!SB_REQ[type]) return cb({ error: 'Geçersiz' });
     if (s.badges?.[type] || (type === 'yildiz' && isStar(s))) return cb({ error: 'Sunucunda bu rozet zaten var' });
     if (limited('sb|' + me, 4, 3600e3)) return cb({ error: 'Biraz bekleyip tekrar dene' });
@@ -9069,7 +9244,7 @@ io.on('connection', socket => {
     cb({ ok: true });
   });
   socket.on('srvVanity', ({ serverId, slug } = {}, cb = () => {}) => {
-    const s = db.servers.find(x => x.id === serverId); if (!s || s.owner !== me) return cb({ error: 'Sadece sunucu sahibi değiştirebilir' });
+    const s = srvById(serverId); if (!s || s.owner !== me) return cb({ error: 'Sadece sunucu sahibi değiştirebilir' });
     if (!vanityOk(s)) return cb({ error: 'Özel link Yıldız/Partner sunuculara ve Energy Level 3 sunuculara özel' });
     slug = String(slug || '').toLowerCase().trim();
     if (!slug) { delete s.vanity; save(); return cb({ ok: true, vanity: null }); }
@@ -9081,7 +9256,7 @@ io.on('connection', socket => {
   });
   // Webhook yönetimi: sunucu ya da oda yönetme yetkisi gerekir
   const whView = w => ({ id: w.id, name: w.name, avatar: w.avatar || null, channelId: w.channelId, by: w.by, createdAt: w.createdAt, uses: w.uses || 0, lastAt: w.lastAt || null, url: `${baseUrl()}/api/webhooks/${w.id}/${w.token}` });
-  const whSrv = serverId => { const s = db.servers.find(x => x.id === serverId); return s && !s.public && (s.owner === me || can(s, me, 'manageWebhooks') || can(s, me, 'manageServer')) ? s : null; };
+  const whSrv = serverId => { const s = srvById(serverId); return s && !s.public && (s.owner === me || can(s, me, 'manageWebhooks') || can(s, me, 'manageServer')) ? s : null; };
   socket.on('levelsGet', ({ serverId } = {}, cb = () => {}) => { const s = permServer(serverId, 'manageServer'); if (!s) return cb({ error: 'Sunucuyu yönetme yetkin yok' }); cb({ cfg: { on: s.levels?.on !== false, announce: s.levels?.announce || 'same', channel: s.levels?.channel || null, rewards: s.levels?.rewards || [], stack: s.levels?.stack !== false } }); });
   socket.on('levelsSave', ({ serverId, cfg } = {}, cb = () => {}) => {
     const s = permServer(serverId, 'manageServer'); if (!s || s.public) return cb({ error: 'Sunucuyu yönetme yetkin yok' });
@@ -9116,14 +9291,14 @@ io.on('connection', socket => {
   socket.on('adminSrvApps', (_ = {}, cb = () => {}) => {
     if (!siteMod(me)) return cb({ error: 'Yetkin yok' });
     const list = [];
-    for (const [sid, A] of Object.entries(db.srvApps || {})) { const s = db.servers.find(x => x.id === sid); if (!s) continue;
+    for (const [sid, A] of Object.entries(db.srvApps || {})) { const s = srvById(sid); if (!s) continue;
       for (const type of ['dogrulanmis', 'partner', 'yildiz']) if (A[type]) list.push({ serverId: sid, name: s.name, owner: s.owner, iconImg: s.iconImg || null, icon: s.icon || null, code: A.code, type, ...A[type], now: sbInfo(s) }); }
     list.sort((a, b) => (a.status === 'pending' ? 0 : 1) - (b.status === 'pending' ? 0 : 1) || b.at - a.at);
     cb({ list, canDecide: siteAdmin(me) });
   });
   socket.on('adminSrvDecide', ({ serverId, type, status, note } = {}, cb = () => {}) => {
     if (!siteAdmin(me)) return cb({ error: 'Rozet kararını sadece Kanka yönetimi verebilir' });
-    const s = db.servers.find(x => x.id === serverId), a = db.srvApps?.[serverId]?.[type];
+    const s = srvById(serverId), a = db.srvApps?.[serverId]?.[type];
     if (!s || !a || !['accepted', 'rejected'].includes(status)) return cb({ error: 'Geçersiz' });
     a.status = status; a.decidedBy = me; a.decidedAt = Date.now(); a.note = String(note || '').slice(0, 300);
     const label = SB_LABEL[type] || type;
@@ -9133,7 +9308,7 @@ io.on('connection', socket => {
   });
   socket.on('partnerCampSet', ({ serverId, camp } = {}, cb = () => {}) => {
     if (!siteAdmin(me)) return cb({ error: 'Kampanyayı sadece Kanka Chat yönetimi ayarlar' });
-    const s = db.servers.find(x => x.id === serverId); if (!s || s.public) return cb({ error: 'Geçersiz' });
+    const s = srvById(serverId); if (!s || s.public) return cb({ error: 'Geçersiz' });
     if (camp === null) { delete s.partnerCamp; delete s.actDays; delete s.actReal; delete s.actVm; delete s.partnerReview; delete s.partnerJoins; audit(s, me, 'Partner kampanyasını sildi', ''); save(); pushServers(membersOf(s)); return cb({ ok: true }); }
     if (camp?.endNow) { // sonlandır: sayılar o an donar, kayıtlar kalır
       if (!s.partnerCamp) return cb({ error: 'Kampanya yok' });
@@ -9149,14 +9324,14 @@ io.on('connection', socket => {
     save(); pushServers(membersOf(s)); cb({ ok: true });
   });
   socket.on('partnerStats', ({ serverId } = {}, cb = () => {}) => {
-    const s = db.servers.find(x => x.id === serverId); if (!me || !s || s.public) return cb({ error: 'Geçersiz' });
+    const s = srvById(serverId); if (!me || !s || s.public) return cb({ error: 'Geçersiz' });
     if (s.owner !== me && !siteAdmin(me)) return cb({ error: 'Partner panelini sadece sunucu sahibi görür' });
     if (limited('pstat|' + me, 30, 60e3)) return cb({ error: 'Biraz yavaş' });
     cb({ ok: true, stats: partnerStats(s, siteAdmin(me)), partner: !!s.badges?.partner });
   });
   socket.on('partnerReview', ({ serverId, names, v } = {}, cb = () => {}) => { // Kanka Kalkan: incelemedeki ya da sayılmayan hesabı ekip onaylar / reddeder / otomatiğe bırakır
     if (!siteAdmin(me)) return cb({ error: 'Bunu sadece Kanka yönetimi yapabilir' });
-    const s = db.servers.find(x => x.id === serverId); if (!s?.partnerCamp) return cb({ error: 'Kampanya yok' });
+    const s = srvById(serverId); if (!s?.partnerCamp) return cb({ error: 'Kampanya yok' });
     if (!['ok', 'red', null].includes(v ?? null)) return cb({ error: 'Geçersiz' });
     const list = (Array.isArray(names) ? names : [names]).map(String).filter(n => db.users[n]).slice(0, 500); if (!list.length) return cb({ error: 'Kişi yok' });
     const R = (s.partnerReview ||= {}); for (const n of list) { if (v) R[n] = { v, by: me, at: Date.now() }; else delete R[n]; }
@@ -9177,7 +9352,7 @@ io.on('connection', socket => {
   // 4K ekran yayını: sunucu bazında, sadece Kanka Chat yönetimi açar (yayıncının yüklemesi ~25 Mbps'e kadar çıkabildiği için herkese açık değil)
   socket.on('serverGo4k', ({ serverId, on } = {}, cb = () => {}) => {
     if (!siteAdmin(me)) return cb({ error: 'Bunu sadece Kanka Chat yönetimi açabilir' });
-    const s = db.servers.find(x => x.id === serverId); if (!s) return cb({ error: 'Sunucu bulunamadı' });
+    const s = srvById(serverId); if (!s) return cb({ error: 'Sunucu bulunamadı' });
     if (on) s.go4k = { by: me, time: Date.now() }; else delete s.go4k;
     audit(s, me, on ? '4K yayını açtı' : '4K yayını kapattı', s.name);
     save(); pushServers(membersOf(s));
@@ -9186,7 +9361,7 @@ io.on('connection', socket => {
   });
   socket.on('serverBadge', ({ serverId, badge, on } = {}, cb = () => {}) => {
     if (!siteAdmin(me)) return cb({ error: 'Rozetleri sadece Kanka Chat yönetimi verebilir' });
-    const s = db.servers.find(x => x.id === serverId);
+    const s = srvById(serverId);
     if (!s || !SB_LABEL[badge]) return cb({ error: 'Geçersiz' });
     s.badges ||= {};
     if (on) s.badges[badge] = { by: me, time: Date.now() }; else delete s.badges[badge];
@@ -9221,7 +9396,7 @@ io.on('connection', socket => {
     audit(s, me, role === 'mod' ? 'Moderatör yaptı' : 'Moderatörlüğü aldı', name);
     save(); pushServers(membersOf(s)); cb({ ok: true });
   });
-  const permServer = (serverId, perm) => { const s = db.servers.find(x => x.id === serverId); if (s) { s.customRoles ||= []; s.memberRoles ||= {}; s.bans ||= {}; s.timeouts ||= {}; s.roles ||= {}; } return me && s && can(s, me, perm) ? s : null; };
+  const permServer = (serverId, perm) => { const s = srvById(serverId); if (s) { s.customRoles ||= []; s.memberRoles ||= {}; s.bans ||= {}; s.timeouts ||= {}; s.roles ||= {}; } return me && s && can(s, me, perm) ? s : null; };
   const pushSrv = s => { save(); pushServers(membersOf(s)); };
   // Yetki güvenliği: kimse sahip olmadığı yetkiyi bir rol, oda izni ya da otomatik ödül üzerinden kendine veya başkasına veremez
   const isTop = s => s.owner === me || can(s, me, 'administrator');
@@ -9310,7 +9485,7 @@ io.on('connection', socket => {
   });
   // Sesli oda moderasyonu: sunucuda sustur, bağlantıyı kes, başka odaya taşı
   socket.on('voiceMod', ({ serverId, name, action, to } = {}, cb = () => {}) => {
-    const s = db.servers.find(x => x.id === serverId); if (!me || !s) return cb({ error: 'Yetkin yok' });
+    const s = srvById(serverId); if (!me || !s) return cb({ error: 'Yetkin yok' });
     cb(voiceModDo(s, me, name, action, to));
   });
   socket.on('memberRoles', ({ serverId, name, roles } = {}, cb = () => {}) => {
@@ -9584,7 +9759,7 @@ io.on('connection', socket => {
     const day = i => u.vmin?.[dayKeyTR(Date.now() - (dow - i) * 864e5)] || 0;
     const week = [0, 1, 2, 3, 4, 5, 6].map(i => i <= dow ? day(i) : null);
     const last = [0, 1, 2, 3, 4, 5, 6].reduce((a, i) => a + (u.vmin?.[dayKeyTR(Date.now() - (dow + 7 - i) * 864e5)] || 0), 0);
-    const hq = db.servers.find(x => x.id === 's1');
+    const hq = srvById('s1');
     let rank = null; if (hq) { const xp = u.xp || 0; rank = 1 + membersOf(hq).reduce((a, n) => a + ((db.users[n]?.xp || 0) > xp ? 1 : 0), 0); }
     const ps = db.servers.filter(x => isStar(x) && !x.bans?.[me]).sort((a, b) => a.id < b.id ? -1 : 1);
     let potw = null; if (ps.length) { const x = ps[Math.floor(Date.now() / (7 * 864e5)) % ps.length], mem = membersOf(x), on = new Set(onlineNames());
@@ -9593,20 +9768,17 @@ io.on('connection', socket => {
   });
   // Yuva sağ panel: Kanka HQ'da en yüksek seviye ve en uzun seri
   socket.on('hqTops', (cb = () => {}) => {
-    const hq = db.servers.find(x => x.id === 's1'); if (!hq || !me) return cb(null);
-    const us = membersOf(hq).map(n => db.users[n]).filter(u => u && !u.siteBan), row = u => ({ name: u.name, level: level(u.xp), xp: u.xp || 0, streak: u.streak?.count || 0 });
-    const lvl = [...us].sort((a, b) => (b.xp || 0) - (a.xp || 0)).slice(0, 10).map(row);
-    const stk = us.filter(u => (u.streak?.count || 0) > 0).sort((a, b) => (b.streak?.count || 0) - (a.streak?.count || 0) || (b.xp || 0) - (a.xp || 0)).slice(0, 10).map(row);
-    const meU = db.users[me], myL = 1 + us.filter(u => (u.xp || 0) > (meU.xp || 0)).length, myS = 1 + us.filter(u => (u.streak?.count || 0) > (meU.streak?.count || 0)).length;
-    cb({ lvl, stk, me: { ...row(meU), lvlRank: myL, stkRank: myS } });
+    if (typeof cb !== 'function') return; const T = me && hqTopsData(); if (!T) return cb(null);
+    const meU = db.users[me]; if (!meU) return cb(null);
+    cb({ lvl: T.lvl, stk: T.stk, me: { ...hqRow(meU), lvlRank: 1 + kacBuyuk(T.xps, meU.xp || 0), stkRank: 1 + kacBuyuk(T.sts, meU.streak?.count || 0) } });
   });
   socket.on('leaderboard', (serverId, cb) => {
-    const s = db.servers.find(x => x.id === serverId);
-    if (!s || !(s.public || s.members.includes(me))) return cb([]);
-    if (!s.public && s.levels?.on !== false) { const X = s.xp || {}, all = membersOf(s).filter(n => db.users[n]).sort((a, b) => (X[b] || 0) - (X[a] || 0));
-      return cb(all.slice(0, 25).map(n => ({ name: n, xp: X[n] || 0, level: level(X[n]), streak: db.users[n].streak?.count || 0, srv: true })).concat(all.indexOf(me) >= 25 ? [{ name: me, xp: X[me] || 0, level: level(X[me]), rank: all.indexOf(me) + 1, srv: true, me: true }] : [])); }
-    cb(membersOf(s).map(n => db.users[n]).filter(Boolean).sort((a, b) => (b.xp || 0) - (a.xp || 0)).slice(0, 25)
-      .map(u => ({ name: u.name, xp: u.xp || 0, level: level(u.xp), streak: u.streak?.count || 0 })));
+    if (typeof cb !== 'function') return; const s = srvById(serverId);
+    if (!s || !(s.public || isMember(s, me))) return cb([]);
+    const L = lbData(s); // 20 sn önbellek: büyük sunucuda her açılışta binlerce üyeyi sıralamasın
+    if (L.srv) { const X = unwrap(s.xp) || {}, i = L.pos.get(me) ?? -1;
+      return cb(L.top.concat(i >= 25 ? [{ name: me, xp: X[me] || 0, level: level(X[me]), rank: i + 1, srv: true, me: true }] : [])); }
+    cb(L.top);
   });
 
   // ----- Özel emojiler -----
@@ -9775,7 +9947,7 @@ io.on('connection', socket => {
   });
   // ----- Mevcut sunucuya şablon uygulama (sadece sahip) -----
   // Şablon uygulama / geri alma: sahip ya da "Yönetici" yetkisi olanlar
-  const ownedServer = serverId => { const s = me && db.servers.find(x => x.id === serverId); return s && (s.owner === me || can(s, me, 'administrator')) ? s : null; };
+  const ownedServer = serverId => { const s = me && srvById(serverId); return s && (s.owner === me || can(s, me, 'administrator')) ? s : null; };
   const tplLoad = async (serverId, link, builtin) => {
     if (!ownedServer(serverId)) return { error: 'Şablonu sadece sunucu sahibi ve yöneticiler uygulayabilir' };
     if (builtin) {
@@ -9845,7 +10017,7 @@ io.on('connection', socket => {
   });
 
   socket.on('createChannel', ({ serverId, name, type, cat, private: priv } = {}, cb = () => {}) => {
-    const s = db.servers.find(x => x.id === serverId);
+    const s = srvById(serverId);
     if (!me || !s || !(s.public || s.members.includes(me))) return cb({ error: 'Yetkin yok' });
     if ((s.customRoles?.length || s.lockChannels) && !can(s, me, 'manageChannels')) return cb({ error: 'Oda açma yetkin yok' });
     if (!can(s, me, 'manageChannels')) { if (priv) return cb({ error: 'Gizli oda açmak için oda yönetme yetkin olmalı' }); if (limited('mkch|' + s.id + '|' + me, 5, 600e3)) return cb({ error: 'Çok hızlı oda açıyorsun, biraz bekle' }); }
@@ -9894,7 +10066,7 @@ io.on('connection', socket => {
   });
   socket.on('acceptRules', (serverId, cb = () => {}, answers) => {
     if (typeof serverId === 'object' && serverId) { answers = serverId.answers; serverId = serverId.serverId; }
-    const s = db.servers.find(x => x.id === serverId);
+    const s = srvById(serverId);
     if (!me || !s || !membersOf(s).includes(me)) return cb({ error: 'Geçersiz' });
     if (s.accepted?.[me]) return cb({ ok: true });
     const g = s.gate || {}, qs = (g.questions || []).filter(Boolean);
@@ -9946,12 +10118,12 @@ io.on('connection', socket => {
     save(); pushServers(membersOf(s)); cb({ ok: true });
   });
   socket.on('joinApps', (serverId, cb = () => {}) => {
-    const s = db.servers.find(x => x.id === serverId); if (!s || !me || !isMod(s, me)) return cb({ error: 'Yetkin yok' });
+    const s = srvById(serverId); if (!s || !me || !isMod(s, me)) return cb({ error: 'Yetkin yok' });
     cb({ list: Object.entries(s.applications || {}).filter(([n, a]) => a.st === 'bekliyor' && s.members.includes(n)).map(([n, a]) => ({ name: n, at: a.at, q: a.q, a: a.a, via: a.via,
       createdAt: db.users[n]?.createdAt || null, email: !!db.users[n]?.email, tfa: !!db.users[n]?.tfa?.on })).sort((x, y) => x.at - y.at) });
   });
   socket.on('joinDecide', ({ serverId, name, ok, note } = {}, cb = () => {}) => {
-    const s = db.servers.find(x => x.id === serverId); if (!s || !me || !isMod(s, me)) return cb({ error: 'Yetkin yok' });
+    const s = srvById(serverId); if (!s || !me || !isMod(s, me)) return cb({ error: 'Yetkin yok' });
     const a = s.applications?.[name]; if (!a || a.st !== 'bekliyor') return cb({ error: 'Başvuru bulunamadı' });
     note = clean(note, 200); Object.assign(a, { st: ok ? 'onay' : 'ret', by: me, decidedAt: Date.now(), note });
     if (ok) {
@@ -9989,7 +10161,7 @@ io.on('connection', socket => {
     audit(s, me, 'İlgi alanı seçimini düzenledi', `${opts.length} seçenek${enabled ? '' : ' (kapalı)'}`); save(); pushServers(membersOf(s)); cb({ ok: true });
   });
   socket.on('picksSet', ({ serverId, ids } = {}, cb = () => {}) => {
-    const s = db.servers.find(x => x.id === serverId); if (!me || !s || s.public || !s.members.includes(me)) return cb({ error: 'Geçersiz' });
+    const s = srvById(serverId); if (!me || !s || s.public || !s.members.includes(me)) return cb({ error: 'Geçersiz' });
     if (limited('picks|' + me, 20, 60e3)) return cb({ error: 'Biraz yavaş, birazdan tekrar dene' });
     if (!picksApply(s, me, ids)) return cb({ error: 'Bu sunucuda ilgi alanı seçimi kapalı' });
     save(); pushServers(membersOf(s)); cb({ ok: true, picks: s.pickDone[me] });
@@ -10024,7 +10196,7 @@ io.on('connection', socket => {
     cb(out);
   });
   socket.on('resetInvite', (serverId, cb = () => {}) => {
-    const sv = db.servers.find(x => x.id === serverId);
+    const sv = srvById(serverId);
     if (!me || !sv || sv.public || !can(sv, me, 'manageServer')) return cb({ error: 'Yetkin yok' });
     if (limited('reinv|' + me, 10, 3600e3)) return cb({ error: 'Çok sık yeniledin, biraz bekle' });
     sv.invite = newInviteCode(); audit(sv, me, 'Davet linkini yeniledi', 'eski link artık çalışmıyor'); save(); pushServers(sv.members);
@@ -10040,11 +10212,11 @@ io.on('connection', socket => {
     if (!s) return cb({ error: fi?.expired ? 'Bu davetin süresi dolmuş ya da kullanım sınırına ulaşmış' : 'Davet kodu geçersiz. Linki ya da kodu tam kopyaladığından emin ol.' });
     if (s.bans?.[me]) return cb({ error: 'Bu sunucudan yasaklandın' });
     if (!s.public && !s.members.includes(me)) { wipeMember(s, me); s.members.push(me); (s.joinedAt ||= {})[me] = Date.now(); if (s.partnerCamp && Date.now() >= s.partnerCamp.start && Date.now() <= s.partnerCamp.end) (s.partnerJoins ||= {})[me] ||= Date.now(); if (inv) { inv.uses = (inv.uses || 0) + 1; if (inv.temp) (s.temp ||= {})[me] = Date.now(); } (s.joinVia ||= {})[me] = inv ? inv.code : 'ana'; const ar = autoRoleOnJoin(s, me); if (s.id === db.devServer) devRoleSync(me); save(); pushServers(s.members); botWelcome(s, me, ar); sysJoin(s, me); botMember(s, me, 'join'); }
-    cb(serverView(s, me));
+    cb(serverView(s, me, socket.data.uy === true));
   });
 
   socket.on('leaveServer', (serverId, cb = () => {}) => {
-    const s = db.servers.find(x => x.id === serverId);
+    const s = srvById(serverId);
     if (!me || !s || s.public) return cb({ error: 'Bu sunucudan ayrılamazsın' });
     if (s.owner === me && s.members.some(n => n !== me)) return cb({ error: 'Sunucunun sahibisin. Ayrılmadan önce Sunucu ayarları → Genel → Sahipliği devret, ya da sunucuyu sil.', owner: true });
     s.members = s.members.filter(n => n !== me); wipeMember(s, me); botMember(s, me, 'leave', { islem: 'ayrildi' });
@@ -10175,11 +10347,11 @@ io.on('connection', socket => {
     if (y > cy || y < 2026 || (!open && !preview)) return cb({ error: `${y} özetin 31 Aralık'ta açılacak`, opensAt: `${y}-12-31` });
     const A = STAT.all(server ? '#' + server : me, y), top = (pre, n = 5, f = x => x) => Object.entries(A).filter(([k]) => k.startsWith(pre)).map(([k, v]) => ({ k: k.slice(pre.length), v: Math.round(v) })).sort((a, b) => b.v - a.v).map(f).filter(Boolean).slice(0, n);
     const chName = id => { const f = findChannel(id); return f ? { id, ad: f.c.name, sv: f.s.name } : null; };
-    const svName = id => { const s = db.servers.find(x => x.id === id); return s && s.members.includes(me) ? { id, ad: s.name, simge: s.icon || null, simgeImg: s.iconImg || null } : null; };
+    const svName = id => { const s = srvById(id); return s && s.members.includes(me) ? { id, ad: s.name, simge: s.icon || null, simgeImg: s.iconImg || null } : null; };
     const hours = Array.from({ length: 24 }, (_, h) => Math.round(A[(server ? 'h:' : 'msgh:') + h] || 0));
     const peak = hours.indexOf(Math.max(...hours)), totalH = hours.reduce((a, b) => a + b, 0), night = totalH ? Math.round(hours.slice(0, 5).reduce((a, b) => a + b, 0) / totalH * 100) : 0;
     if (server) {
-      const s = db.servers.find(x => x.id === server); if (!s || !s.members.includes(me) || s.public) return cb({ error: 'Bu sunucunun özetini göremezsin' });
+      const s = srvById(server); if (!s || !s.members.includes(me) || s.public) return cb({ error: 'Bu sunucunun özetini göremezsin' });
       const mem = {}; for (const [k, v] of Object.entries(A)) { const m = /^(m|v):(.+)$/.exec(k); if (m && s.members.includes(m[2])) mem[m[2]] = (mem[m[2]] || 0) + (m[1] === 'm' ? v * 2 : v); }
       return cb({ ok: true, year: y, preview, server: { id: s.id, ad: s.name, simge: s.icon || null, simgeImg: s.iconImg || null, uye: humans(s.members).length },
         msg: Math.round(A.msg || 0), ses: Math.round((A.vs || 0) / 60), peak, hours,
@@ -10300,11 +10472,11 @@ io.on('connection', socket => {
     if (typeof cb !== 'function') return; const u = db.users[me]; if (!u) return cb({ error: 'Giriş yap' });
     if (limited('tagset|' + me, 15, 3600e3)) return cb({ error: 'Etiketini çok sık değiştirdin, biraz bekle' });
     if (sid == null) { delete u.tag; save(); pushUsers(); return cb({ ok: true, tag: null }); }
-    const s = db.servers.find(x => x.id === sid); if (!TAG.canUse(me, s)) return cb({ error: 'Bu sunucunun etiketini takamazsın' });
+    const s = srvById(sid); if (!TAG.canUse(me, s)) return cb({ error: 'Bu sunucunun etiketini takamazsın' });
     u.tag = s.id; (db.tagStats ||= {})[s.id] = (db.tagStats[s.id] || 0) + 1; save(); pushUsers(); cb({ ok: true, tag: s.id });
   });
   socket.on('srvTagSave', ({ serverId, t, i, c, st, fx, on } = {}, cb = () => {}) => {
-    if (typeof cb !== 'function') return; const s = db.servers.find(x => x.id === serverId);
+    if (typeof cb !== 'function') return; const s = srvById(serverId);
     if (!me || !s || !(s.owner === me || can(s, me, 'manageServer') || (s.public && siteAdmin(me)))) return cb({ error: 'Yetkin yok' });
     if (!TAG.allowedServer(s)) return cb({ error: 'Sunucu etiketi şimdilik test aşamasında, sadece Kanka HQ\'da açık' });
     const txt = String(t ?? s.tag?.t ?? '').trim().toLocaleUpperCase('tr').replace(/\s+/g, '');
@@ -10332,9 +10504,9 @@ io.on('connection', socket => {
     cb({ ...sparkView(u), perMonth: SPARK_PER_MONTH, bonusEvery: SPARK_BONUS_EVERY, levels: ENERGY_LV, perks: ENERGY_PERKS.map(p => p?.items || []),
       playHazir: playReady(), playUrun: PLAY_SPARK[0], playHesap: playAcct(me), play: !!u.spark?.play, playYenile: u.spark?.play ? db.playSubs?.[u.spark.play]?.yenile !== false : null,
       appleHazir: appleReady(), appleUrun: APPLE_SPARK[0], appleHesap: appleAcct(me), apple: !!u.spark?.apple, appleYenile: u.spark?.apple ? db.appleSubs?.[u.spark.apple]?.yenile !== false : null }); });
-  socket.on('energyInfo', ({ serverId } = {}, cb = () => {}) => { const s = db.servers.find(x => x.id === serverId); if (!me || !s || !s.members.includes(me)) return cb({ error: 'Sunucu bulunamadı' }); cb(energyView(s, me)); });
+  socket.on('energyInfo', ({ serverId } = {}, cb = () => {}) => { const s = srvById(serverId); if (!me || !s || !s.members.includes(me)) return cb({ error: 'Sunucu bulunamadı' }); cb(energyView(s, me)); });
   socket.on('energyMove', ({ serverId, n = 1, pull } = {}, cb = () => {}) => {
-    const s = db.servers.find(x => x.id === serverId), u = db.users[me];
+    const s = srvById(serverId), u = db.users[me];
     if (!me || !s || !s.members.includes(me)) return cb({ error: 'Bu sunucunun üyesi değilsin' });
     if (s.public) return cb({ error: 'Herkese açık topluluk sunucularına Energy gönderilmez' });
     if (!sparkOn(u)) return cb({ error: 'Energy göndermek için Kanka Spark gerekli' });
@@ -10381,9 +10553,8 @@ io.on('connection', socket => {
     cb({ bekliyor: !!db.sparkWait[me], sayi: Object.keys(db.sparkWait).length });
   });
   socket.on('tagInfo', (sid, cb = () => {}) => {
-    if (typeof cb !== 'function') return; const s = db.servers.find(x => x.id === sid), d = TAG.defOf(s); if (!d) return cb(null);
-    const users = Object.values(db.users).filter(u => TAG.of(u) === s.id);
-    cb({ ...d, id: s.id, uye: humans(s.members).length || Object.keys(db.users).length, takan: users.length, member: s.public || s.members.includes(me), canUse: TAG.canUse(me, s), mine: db.users[me]?.tag === s.id, public: !!s.public,
+    if (typeof cb !== 'function') return; const s = srvById(sid), d = TAG.defOf(s); if (!d) return cb(null);
+    cb({ ...d, id: s.id, uye: humans(s.members).length || Object.keys(db.users).length, takan: tagTakan(s.id), member: s.public || s.members.includes(me), canUse: TAG.canUse(me, s), mine: db.users[me]?.tag === s.id, public: !!s.public,
       ...(siteAdmin(me) ? { tiklama: db.tagStats?.[s.id] || 0 } : {}) });
   });
   // Test ayarı (site yöneticisi): kimler takabilir
@@ -10393,7 +10564,7 @@ io.on('connection', socket => {
     TAG.cfg().who = who; save(); TAG.push(); cb({ ok: true, cfg: TAG.cfg() });
   });
   // ----- Ses paneli -----
-  const sbServer = (serverId, cb) => { const s = db.servers.find(x => x.id === serverId); if (!me || !s || !s.members.includes(me)) { cb({ error: 'Sunucu bulunamadı' }); return null; } return s; };
+  const sbServer = (serverId, cb) => { const s = srvById(serverId); if (!me || !s || !s.members.includes(me)) { cb({ error: 'Sunucu bulunamadı' }); return null; } return s; };
   socket.on('sbAdd', ({ serverId, data, name, emoji, vol } = {}, cb = () => {}) => {
     if (typeof cb !== 'function') return; const s = sbServer(serverId, cb); if (!s) return;
     if (!sbCanAdd(s, me)) return cb({ error: 'Bu sunucuya ses ekleme iznin yok' });
@@ -10527,7 +10698,7 @@ io.on('connection', socket => {
 setInterval(() => {
   const now = Date.now();
   let pres = false, prof = false;
-  for (const u of Object.values(db.users)) {
+  for (const u of usersWhere(u => (u.presenceUntil && u.presenceUntil <= now) || (u.statusUntil && u.statusUntil <= now))) {
     if (u.presenceUntil && u.presenceUntil <= now) { u.presence = 'online'; u.presenceUntil = null; pres = true; pushActivity(u); io.to('user:' + u.name).emit('myStatus', { st: 'online', until: null, expired: true }); }
     if (u.statusUntil && u.statusUntil <= now) { u.status = ''; u.statusUntil = null; prof = true; io.to('user:' + u.name).emit('customStatus', { text: '', until: null, expired: true }); }
   }
@@ -10549,7 +10720,7 @@ setInterval(() => {
 const DEV_ROLES = { ekip: 'Kanka Ekibi', dogru: 'Doğrulanmış Geliştirici', gel: 'Geliştirici' };
 function ensureDevServer() {
   if (db.devServer) return;
-  const owner = db.servers.find(x => x.id === 's1')?.owner; if (!owner || !db.users[owner]) return;
+  const owner = srvById('s1')?.owner; if (!owner || !db.users[owner]) return;
   const team = [...new Set([owner, ...coOwnerNames()])].filter(n => db.users[n]);
   const s = {
     id: id(), name: 'Kanka Geliştiriciler', icon: 'K', iconImg: '/marka/gelistirici-sunucu.svg', bannerColor: '#f2652f', owner, members: team,
@@ -10586,14 +10757,14 @@ function ensureDevServer() {
 }
 // Botu doğrulanmış geliştiricilere sunucuda "Doğrulanmış Geliştirici" rolü (doğrulama kalkarsa rol de kalkar)
 function devRoleSync(name) {
-  const s = db.devServer && db.servers.find(x => x.id === db.devServer); if (!s || !name || !s.members.includes(name)) return;
+  const s = db.devServer && srvById(db.devServer); if (!s || !name || !s.members.includes(name)) return;
   const r = s.customRoles.find(x => x.name === DEV_ROLES.dogru && !x.perms?.length); if (!r) return; // yetki eklenmiş rol otomatik verilmez
   const has = Object.values(db.apps || {}).some(a => a.owner === name && a.verified && !a.killed);
   const cur = s.memberRoles[name] || [], on = cur.includes(r.id);
   if (has && !on) s.memberRoles[name] = [...cur, r.id]; else if (!has && on) s.memberRoles[name] = cur.filter(x => x !== r.id); else return;
   try { pushServers([name]); } catch {}
 }
-app.get('/gelistirici-topluluk', (req, res) => { const s = db.devServer && db.servers.find(x => x.id === db.devServer); res.redirect(s ? '/app?davet=' + encodeURIComponent(s.invite) : '/gelistirici'); });
+app.get('/gelistirici-topluluk', (req, res) => { const s = db.devServer && srvById(db.devServer); res.redirect(s ? '/app?davet=' + encodeURIComponent(s.invite) : '/gelistirici'); });
 ensureDevServer();
 // Geçici üyelik: geçici davetle gelen kişi bağlantısı kopunca (ve kendisine rol verilmemişse) sunucudan çıkarılır
 setInterval(() => {

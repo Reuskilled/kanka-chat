@@ -7614,7 +7614,11 @@ const kFp = (() => { try {
     x.fillStyle = '#069'; x.fillText('Kanka ğüşiöç 😃 ₺', 2, 15); x.fillStyle = 'rgba(102,204,0,0.7)'; x.font = "18px 'Times New Roman'"; x.fillText('Kanka ğüşiöç 😃 ₺', 4, 30); x.beginPath(); x.arc(200, 30, 18, 0, 5); x.stroke(); p.push(c.toDataURL()); } catch {}
   const t = p.join('|'); return h(t, 1) + h(t, 7);
 } catch { return null; } })();
-const socket = io({ auth: { d: kDev, ...(kFp ? { f: kFp } : {}) } });
+const socket = io({ auth: { d: kDev, ...(kFp ? { f: kFp } : {}), uy: 1 } }); // uy: açık sunucunun üye listesini kendim kurarım (sunucu 10 binlerce adı her seferinde göndermesin)
+// Herkese açık sunucu bütün hesapları kapsar: üye listesi sunucudan boş gelir (uyeTum), kullanıcı listesinden kurulur ve onunla güncel kalır
+let uyeTumC = null, uyeTumV = 0;
+const uyeTumListe = () => uyeTumC && uyeTumC.v === uyeTumV && uyeTumC.u === S.users ? uyeTumC.l : (uyeTumC = { v: uyeTumV, u: S.users, l: Object.keys(S.users || {}) }).l;
+function uyeTumBagla(x) { for (const s of Array.isArray(x) ? x : [x]) if (s?.uyeTum) Object.defineProperty(s, 'members', { get: uyeTumListe, set() {}, enumerable: true, configurable: true }); return x; }
 // ---- Mobil uygulama (Capacitor: Android / iOS). Tarayıcıda ve Windows uygulamasında NATIVE=false, hiçbir şey değişmez ----
 const NATIVE = !!window.Capacitor?.isNativePlatform?.(), NPLAT = NATIVE ? window.Capacitor.getPlatform() : null;
 // Uygulama görünümü (Discord mobil gibi: tam ekran liste + üstüne kayan sohbet + alt sekmeler): mobil uygulama, ana ekrana eklenmiş sürüm,
@@ -8408,7 +8412,7 @@ function onAuth(res) {
       <div class="rowb"><button class="primary" id="mx">Anladım</button></div>`); $('#mx').onclick = closeModal;
   }, 2500);
   setTimeout(() => { privMerge(); privFetch(Object.keys(S.users)); }, 0); // 18 altı gizli profiller: kendin ve arkadaşların
-  setPresence(res.online); S.vflags = res.voiceFlags || {}; S.rkOn = !!res.rkOn; setTimeout(rkBtnSync, 0); S.myStatus = res.myStatus || 'online'; S.myStatusUntil = res.myStatusUntil || null; S.customUntil = res.customUntil || null; S.servers = res.servers; S.dms = (res.dms || []).filter(d => !d.req); S.dmReqs = (res.dms || []).filter(d => d.req); socket.emit('privCfgGet', {}, r => { if (r?.cfg) S.privCfg = r.cfg; }); savedLoad(); S.voice = res.voice; S.live = res.live || {}; S.dinle = res.dinle || {}; setVoiceAge(res.voiceAge);
+  setPresence(res.online); S.vflags = res.voiceFlags || {}; S.rkOn = !!res.rkOn; setTimeout(rkBtnSync, 0); S.myStatus = res.myStatus || 'online'; S.myStatusUntil = res.myStatusUntil || null; S.customUntil = res.customUntil || null; S.servers = uyeTumBagla(res.servers || []); S.dms = (res.dms || []).filter(d => !d.req); S.dmReqs = (res.dms || []).filter(d => d.req); socket.emit('privCfgGet', {}, r => { if (r?.cfg) S.privCfg = r.cfg; }); savedLoad(); S.voice = res.voice; S.live = res.live || {}; S.dinle = res.dinle || {}; setVoiceAge(res.voiceAge);
   S.social = res.social || S.social; S.badgeInfo = res.badgeInfo || S.badgeInfo;
   if (res.ageGate) return showAgeGate(res.ageGate === 'u15' ? { u15: res.u15 } : res.ageGate === 'locked'); // doğum tarihi girilene kadar uygulama açılmaz
   if (res.ice?.length) ICE.iceServers = res.ice;
@@ -9246,7 +9250,7 @@ async function joinInvite(code) {
 function joinInviteNow(code) {
   socket.emit('joinInvite', code, s => {
     if (s.error) return toast(s.error);
-    if (!S.servers.find(x => x.id === s.id)) S.servers.push(s);
+    if (!S.servers.find(x => x.id === s.id)) S.servers.push(uyeTumBagla(s));
     selectServer(s.id);
     if (!(s.welcome?.enabled && !s.accepted)) toast(`${s.name} sunucusuna katıldın`);
   });
@@ -13641,7 +13645,7 @@ function invGo(code) {
   if (v?.joined && S.servers.some(s => s.id === v.id)) return selectServer(v.id);
   socket.emit('joinInvite', v?.invite || code, sv => {
     if (sv.error) return toast(sv.error, null, false, { type: 'err' });
-    if (!S.servers.find(x => x.id === sv.id)) S.servers.push(sv);
+    if (!S.servers.find(x => x.id === sv.id)) S.servers.push(uyeTumBagla(sv));
     if (invCache[code]) { invCache[code].joined = true; invCache[code].members++; }
     selectServer(sv.id); toast(`${sv.name} sunucusuna katıldın 🎉`, null, false, { type: 'party' });
   });
@@ -16903,9 +16907,9 @@ function privFetch(names) {
   names = [...new Set(names)].filter(n => privEligible(S.users[n])); if (!names.length || !S.me) return;
   socket.emit('privProfiles', names, r => { if (!r || typeof r !== 'object') return; for (const n of names) if (r[n]) privCache[n] = r[n]; else delete privCache[n]; privMerge(); usersChanged(); });
 }
-socket.on('users', list => { S.users = Object.fromEntries(list.map(u => [u.name, u])); privMerge(); usersChanged(); privFetch(Object.keys(S.users)); });
+socket.on('users', list => { S.users = Object.fromEntries(list.map(u => [u.name, u])); uyeTumV++; privMerge(); usersChanged(); privFetch(Object.keys(S.users)); });
 // Sunucu artık sadece değişen kişileri gönderiyor (tüm liste yerine)
-socket.on('usersPatch', ({ upd = [], del = [] } = {}) => { for (const u of upd) S.users[u.name] = u; for (const n of del) delete S.users[n]; privMerge(); usersChanged(); privFetch(upd.filter(u => u.gizli || (u.aktArk && !privCache[u.name])).map(u => u.name)); });
+socket.on('usersPatch', ({ upd = [], del = [] } = {}) => { for (const u of upd) { if (!S.users[u.name]) uyeTumV++; S.users[u.name] = u; } for (const n of del) delete S.users[n]; if (del.length) uyeTumV++; privMerge(); usersChanged(); privFetch(upd.filter(u => u.gizli || (u.aktArk && !privCache[u.name])).map(u => u.name)); });
 function usersChanged() {
   if (!S.me || !S.users[S.me]) return;
   renderMe(); renderMembers(); if (S.view === 'dm') renderDMSide();
@@ -16942,7 +16946,7 @@ socket.on('ticketClosed', ({ channelId, goCh }) => {
 });
 socket.on('servers', list => { setTimeout(sbRefresh, 0); setTimeout(() => { if ($('#dinle') && !$('#dinle').hidden) dnRender(); }, 0);
   const gateSig = x => x ? JSON.stringify([x.accepted, x.apply, (x.sec || []).map(y => y.k)]) : '', prevGate = S.view === 'server' ? gateSig(S.server) : '';
-  S.servers = list;
+  S.servers = uyeTumBagla(list);
   // Bulunduğun ses odası artık yoksa (silindi / erişim kalktı) bağlantıyı kapat
   if (myVoice && !String(myVoice).startsWith('call:') && !list.some(s => s.channels.some(c => c.id === myVoice))) { leaveVoice(false); toast('Bulunduğun ses odası artık yok'); }
   if (ssOpen && !list.some(x => x.id === ssOpen.id)) { ssOpen = null; closeModal(); }
@@ -24859,7 +24863,7 @@ function wireAccount() {
 // ================= Geliştirici Portalı =================
 const BOT_ADD_URL = (id, perms) => `${location.origin}/bot-ekle/${id}${perms?.length ? '?izin=' + perms.join(',') : ''}`;
 // Botun bağlantı geçmişi: "botum neden düşüyor" sorusunun cevabı (bağlandı / koptu + kod / Kanka güncellendi / geri dönmedi)
-const DP_KOD = { 1000: 'bot bağlantıyı kendisi kapattı', 1001: 'bot kapandı ya da yeniden başladı', 1005: 'sebep belirtilmeden kapandı', 1006: 'bağlantı aniden kesildi (botun interneti ya da çalıştığı süreç)', 1011: 'sunucu hatası', 1012: 'Kanka güncelleniyor', 4002: 'geçersiz JSON gönderdi', 4003: 'kimlik doğrulama (op 2) gelmedi', 4004: 'token geçersiz', 4005: 'aynı anda 2 bağlantı sınırı', 4008: 'çok sık bağlanıyor/mesaj atıyor', 4009: 'nabız (op 1) gelmedi', 4014: 'bot durduruldu' };
+const DP_KOD = { 1000: 'bot bağlantıyı kendisi kapattı', 1001: 'bot kapandı ya da yeniden başladı', 1005: 'sebep belirtilmeden kapandı', 1006: 'bağlantı aniden kesildi (botun interneti ya da çalıştığı süreç)', 1011: 'sunucu hatası', 1012: 'Kanka güncelleniyor', 4002: 'geçersiz JSON gönderdi', 4003: 'kimlik doğrulama (op 2) gelmedi', 4004: 'token geçersiz', 4005: 'aynı anda 2 bağlantı sınırı', 4008: 'çok sık bağlanıyor/mesaj atıyor', 4009: 'nabız (op 1) gelmedi', 4010: 'bot olayları yetiştiremedi (kuyruk doldu)', 4014: 'bot durduruldu' };
 function dpConnLog(a) {
   const l = a.baglantiGecmisi || [], t = x => new Date(x).toLocaleString('tr-TR', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', second: '2-digit' });
   const satir = x => {
