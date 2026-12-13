@@ -566,7 +566,7 @@ ipcMain.handle('kanka:autostart', (e, p) => {
 });
 // ---------------- Oyun içi katman: sesli odadakiler ve kim konuşuyor ----------------
 // Her zaman üstte, şeffaf, tıklamaları oyuna geçiren küçük bir pencere. Kenarlıksız/pencereli tam ekran oyunlarda görünür.
-config.overlay = { on: true, pos: 'tl', onlyGame: true, onlySpeaking: false, opacity: 1, size: 1, notifs: true, ...(config.overlay || {}) };
+config.overlay = { on: true, pos: 'tl', onlyGame: true, onlySpeaking: false, opacity: 1, size: 1, notifs: true, style: 'minimal', hideHeader: false, ...(config.overlay || {}) };
 let overlay = null, ovState = null, ovHidden = false, ovPreview = 0, currentGame = null, ovNotes = [];
 const NOTE_MS = 6500;
 const OV_W = 300, OV_H = 560;
@@ -585,7 +585,7 @@ function ensureOverlay() {
   placeOverlay();
   return overlay;
 }
-const SAMPLE = { room: 'Sohbet', server: 'Önizleme', users: [{ n: 'Sen', c: '#ff8a4c', sp: true }, { n: 'Kanka', c: '#4aa8ff' }, { n: 'Ayşe', c: '#b07cff', m: true }] };
+const SAMPLE = { room: 'Kanka HQ!', server: 'Önizleme', users: [{ n: 'Sen', c: '#23d18b', sp: true }, { n: 'Kanka', c: '#38bdf8' }, { n: 'Ayşe', c: '#b07cff', m: true }] };
 const alive = w => !!w && !w.isDestroyed();
 function updateOverlay(force) {
   try { updateOverlay_(force); } catch (e) { console.warn('overlay', e?.message); }
@@ -595,12 +595,12 @@ function updateOverlay_(force) {
   const c = config.overlay, preview = Date.now() < ovPreview, st0 = preview ? (ovState || SAMPLE) : ovState;
   const away = !(alive(win) && win.isFocused() && win.isVisible());
   ovNotes = ovNotes.filter(n => Date.now() - n.at < NOTE_MS);
-  const notes = preview && !ovNotes.length && c.notifs ? [{ t: 'Kanka seni etiketledi', x: 'akşam valo var mı?', w: 'Önizleme · #genel', c: '#4aa8ff', i: 'K' }] : (c.notifs && !ovHidden && away && (!c.onlyGame || currentGame) ? ovNotes : []);
+  const notes = preview && !ovNotes.length && c.notifs ? [{ t: 'Kanka seni etiketledi', x: 'akşam valo var mı?', w: 'Önizleme · #genel', c: '#38bdf8', i: 'K' }] : (c.notifs && !ovHidden && away && (!c.onlyGame || currentGame) ? ovNotes : []);
   const voiceOk = !!st0 && (preview || (c.on && !ovHidden && st0.users?.length && (!c.onlyGame || currentGame) && away));
   const want = voiceOk || notes.length > 0;
   if (!want) { if (alive(overlay) && overlay.isVisible()) overlay.hide(); return; }
   const o = ensureOverlay();
-  const cfg = { pos: c.pos, onlySpeaking: preview ? false : c.onlySpeaking, opacity: c.opacity, scale: c.size };
+  const cfg = { pos: c.pos, onlySpeaking: preview ? false : c.onlySpeaking, opacity: c.opacity, scale: c.size, style: c.style === 'card' ? 'card' : 'minimal', hideHeader: !!c.hideHeader };
   o.webContents.executeJavaScript(`window.render && window.render(${JSON.stringify(voiceOk ? st0 : null)}, ${JSON.stringify(cfg)}, ${JSON.stringify(notes)})`).catch(() => {});
   if (!o.isVisible() || force) { o.showInactive(); o.setAlwaysOnTop(true, 'screen-saver'); }
 }
@@ -608,7 +608,7 @@ ipcMain.on('kanka:overlay', (e, st) => {
   if (e.sender !== win?.webContents) return;
   if (st && typeof st === 'object' && Array.isArray(st.users)) {
     const s = v => String(v ?? '').slice(0, 60);
-    ovState = { room: s(st.room), server: s(st.server), users: st.users.slice(0, 40).map(u => ({ k: s(u.k), n: s(u.n), c: /^#[0-9a-f]{3,8}$/i.test(u.c) ? u.c : null, av: /^https:\/\//.test(u.av || '') ? String(u.av).slice(0, 400) : null, sp: !!u.sp, m: !!u.m })) };
+    ovState = { room: s(st.room), server: s(st.server), users: st.users.slice(0, 40).map(u => ({ k: s(u.k), n: s(u.n), c: /^#[0-9a-f]{3,8}$/i.test(u.c) ? u.c : null, av: /^https:\/\//.test(u.av || '') ? String(u.av).slice(0, 400) : null, sp: !!u.sp, m: !!u.m, d: !!u.d, s: !!u.s })) };
   } else ovState = null;
   updateOverlay();
 });
@@ -616,7 +616,7 @@ ipcMain.on('kanka:overlay', (e, st) => {
 ipcMain.on('kanka:overlayNotify', (e, n) => {
   if (e.sender !== win?.webContents || !n || typeof n !== 'object' || !config.overlay.notifs) return;
   const s = (v, m) => String(v ?? '').slice(0, m);
-  ovNotes.push({ at: Date.now(), t: s(n.t, 80), x: s(n.x, 140), w: s(n.w, 60), c: /^#[0-9a-f]{3,8}$/i.test(n.c) ? n.c : '#5b4a40', av: /^https:\/\//.test(n.av || '') ? s(n.av, 400) : null, i: s(n.i, 2) });
+  ovNotes.push({ at: Date.now(), t: s(n.t, 80), x: s(n.x, 140), w: s(n.w, 60), c: /^#[0-9a-f]{3,8}$/i.test(n.c) ? n.c : '#3a3f54', av: /^https:\/\//.test(n.av || '') ? s(n.av, 400) : null, i: s(n.i, 2) });
   ovNotes = ovNotes.slice(-3);
   updateOverlay();
   setTimeout(() => updateOverlay(), NOTE_MS + 100);
@@ -626,6 +626,8 @@ ipcMain.handle('kanka:overlayConfig', (e, p) => {
     const o = config.overlay;
     if (typeof p.on === 'boolean') o.on = p.on;
     if (['tl', 'tr', 'bl', 'br'].includes(p.pos)) o.pos = p.pos;
+    if (['minimal', 'card'].includes(p.style)) o.style = p.style;
+    if (typeof p.hideHeader === 'boolean') o.hideHeader = p.hideHeader;
     if (typeof p.onlyGame === 'boolean') o.onlyGame = p.onlyGame;
     if (typeof p.onlySpeaking === 'boolean') o.onlySpeaking = p.onlySpeaking;
     if (typeof p.notifs === 'boolean') o.notifs = p.notifs;
