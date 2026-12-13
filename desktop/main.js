@@ -309,7 +309,7 @@ function buildTray() {
   ]);
   tray.setContextMenu(menu());
   tray.on('click', showWindow);
-  setInterval(() => tray.setContextMenu(menu()), 15000);
+  { let son = lastStatus; setInterval(() => { if (lastStatus !== son) { son = lastStatus; tray.setContextMenu(menu()); } }, 15000); } // menü sadece durum değişince yeniden kurulur
 }
 
 async function changeServer() {

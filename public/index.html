@@ -801,6 +801,8 @@
   #members.has-srch { padding-top: 0; }
   #members .msrch { position: sticky; top: 0; z-index: 3; margin: 0 -10px 4px; padding: 16px 12px 15px; background: var(--panel); border-bottom: 1px solid var(--line); min-height: 70px; box-sizing: border-box; display: flex; align-items: center; }
   #members .msrch .sbox { width: 100%; }
+  #members .mem-more { display: block; width: calc(100% - 8px); margin: 4px 4px 10px; padding: 8px 10px; border: 1px dashed var(--line); border-radius: 10px; background: transparent; color: var(--muted); font: inherit; font-size: 12.5px; font-weight: 700; cursor: pointer; text-align: left; }
+  #members .mem-more:hover { color: var(--ink); background: var(--hover, rgba(255,255,255,.04)); }
   .h-sicon { display: none !important; }
   @media (max-width: 1100px) { #members .msrch { display: none; } .h-sicon:not(.dm) { display: grid !important; } }
   @media (max-width: 900px) { #head-actions .sbox { display: none; } .h-sicon.dm { display: grid !important; } }
@@ -13445,11 +13447,13 @@ function memSet(html, rest) {
   // Kalabalık listede ilk ekran hemen çizilir, gerisi ilk boyamadan sonra eklenir.
   const key = S.view === 'server' && S.server ? 's:' + S.server.id : 'd:' + (S.channel?.id || '');
   if (!old.length || M._memKey !== key) {
-    tpl.innerHTML = html; M._memKey = key; M.replaceChildren(...tpl.content.children); if (w) M.prepend(w);
-    if (rest) requestAnimationFrame(() => setTimeout(() => { if (M._memSeq !== seq) return; M.insertAdjacentHTML('beforeend', rest()); memBind(); }, 0));
+    tpl.innerHTML = html; M._memKey = key; M._memSon = rest ? null : html; M.replaceChildren(...tpl.content.children); if (w) M.prepend(w);
+    if (rest) requestAnimationFrame(() => setTimeout(() => { if (M._memSeq !== seq) return; const r = rest(); M.insertAdjacentHTML('beforeend', r); M._memSon = html + r; memBind(); }, 0));
     return;
   }
-  tpl.innerHTML = rest ? html + rest() : html;
+  const tum = rest ? html + rest() : html;
+  if (tum === M._memSon) return; // görünen hiçbir şey değişmedi (ör. listede gösterilmeyen birinin durumu): DOM'a dokunma
+  M._memSon = tum; tpl.innerHTML = tum;
   const fresh = [...tpl.content.children];
   for (const x of old) x._h ??= x.outerHTML; // karşılaştırma anahtarı ancak gerekince hesaplanır
   // aynı satır (aynı kişi + aynı görünüm) varsa yerinde kalsın; yalnız farklı olanlar değişsin
@@ -13467,6 +13471,7 @@ function memBind() {
   const M = $('#members');
   M.querySelectorAll('.mem[data-n]').forEach(m => m.onclick = e => { e.stopPropagation(); miniProfile(m.dataset.n, m); });
   const bm = M.querySelector('.mem.botmem'); if (bm) bm.onclick = e => { e.stopPropagation(); botPop(e.currentTarget); };
+  M.querySelectorAll('.mem-more').forEach(b => b.onclick = e => { e.stopPropagation(); memLimit.set(b.dataset.mk, +b.dataset.lim + 500); clearTimeout(rmT); rmT = null; rmSon = performance.now(); renderMembersNow(); });
   memTyping();
 }
 let spSeq = 0, spInput = null;
@@ -14960,6 +14965,9 @@ socket.on('message', viaE2E(({ channelId, msg }) => {
   { const nr = box.querySelector(`.row[data-id="${msg.id}"]`); if (nr) { nr.classList.add('new'); setTimeout(() => nr.classList.remove('new'), 700); } }
   if (atBottom || msg.author === S.me || msg.ephemeral) { box.scrollTop = box.scrollHeight; stickBottom = true; if (msg.author === S.me) stickForce = Date.now() + 3000; } // kendi GIF'in/resmin geç yüklense de en altta kal
   else if (msg.author) showJumpNew();
+  // Saatlerce açık kalan kalabalık odada mesajlar (dizi + DOM) sınırsız birikiyordu: en alttayken 400'ü geçince son 250 kalır,
+  // eskiler yukarı kaydırınca sunucudan yeniden yüklenir.
+  if (S.msgs.length > 400 && stickBottom && (atBottom || msg.author === S.me) && !box.querySelector('.editing, textarea')) { S.msgs = S.msgs.slice(-250); histMore = true; renderMessages(true); }
 }));
 // Odaya girince: okunmamış mesaj varsa üstte "N yeni mesaj · saatten beri" şeridi
 function showUnreadBar(lr) {
@@ -15301,7 +15309,15 @@ socket.on('typing', ({ channelId, name, long }) => {
 });
 
 // ================= Üyeler =================
+// Üye listesi çevrimiçi/etkinlik değişimlerinde çok sık çiziliyordu (kalabalıkta saniyede onlarca kez): en fazla 250 ms'de bir.
+// İlk çağrı hemen çizer (sunucu/oda geçişi gecikmesin), aradaki çağrılar tek bir son çizime toplanır.
+const memLimit = new Map(); let rmT = null, rmSon = 0;
 function renderMembers() {
+  const now = performance.now();
+  if (!rmT && now - rmSon > 250) { rmSon = now; return renderMembersNow(); }
+  rmT ||= setTimeout(() => { rmT = null; rmSon = performance.now(); renderMembersNow(); }, Math.max(16, 250 - (now - rmSon)));
+}
+function renderMembersNow() {
   if (S.view === 'discover') { dmpClear(); return; }
   let names;
   if (S.view === 'dm') names = S.channel?.group ? S.channel.members : S.channel?.with ? [S.me, S.channel.with] : [S.me];
@@ -15335,10 +15351,14 @@ function renderMembers() {
   dmpClear();
   const botStatus = srv?.bot?.added ? [...[srv.bot.mod?.on && 'Moderasyon', srv.bot.welcome?.on && 'Karşılama', srv.bot.ticket?.on && 'Destek'].filter(Boolean), ...rolesOf(srv, BOT_NAME).map(r => r.name)].join(' · ') || '/yardım yaz' : '';
   // Satırlar sırayla üretilir; kalabalık listede ilk ekran hemen, gerisi bir sonraki karede eklenir (sunucuya geçiş takılmasın)
-  const rows = [];
+  // Kalabalık sunucuda (HQ: 10 bin kişi) bütün satırları çizmek her çevrimiçi değişiminde ~250 ms ve 130 bin DOM düğümü demekti:
+  // grup başına sınırlı sayıda satır çizilir, gerisi "+N kişi daha" ile istenince eklenir (çevrimdışı listesi büyük sunucuda kısa).
+  const rows = [], limAna = (S.server?.id || S.channel?.id || '') + '|';
   for (const [t, f, icn] of groups) { const g = names.filter(f); if (!g.length) continue;
     rows.push(() => `<div class="label" style="padding:14px 8px 6px"><span class="lbl-in">${icn ? roleIconValHTML(srv, icn) : ''}${esc(t)} — ${g.length}</span></div>`);
-    for (const n of g) rows.push(() => item(n, botStatus)); }
+    const lk = limAna + t, lim = memLimit.get(lk) ?? (t === 'Çevrimdışı' ? (names.length > 1000 ? 50 : 200) : 300);
+    for (const n of g.slice(0, lim)) rows.push(() => item(n, botStatus));
+    if (g.length > lim) rows.push(() => `<button type="button" class="mem-more" data-mk="${esc(lk)}" data-lim="${lim}">+${(g.length - lim).toLocaleString('tr-TR')} kişi daha göster</button>`); }
   const ILK = 80, hepsi = (a, b) => rows.slice(a, b).map(r => r()).join('');
   memSet(mdrH + hepsi(0, ILK), rows.length > ILK ? () => hepsi(ILK) : null);
   memBind();
@@ -23011,8 +23031,12 @@ function freezeGifs(root) {
   });
 }
 { let t = null; const roots = ['#members', '#messages', '#side-list', '#rail', '#stage', '#thread'];
-  const run = () => { t = null; if (document.body.classList.contains('nofreeze')) return; for (const r of roots) { const el = $(r); if (el) freezeGifs(el); } };
-  new MutationObserver(() => { t ||= setTimeout(run, 120); }).observe(document.body, { childList: true, subtree: true });
+  // Sadece yeni eklenen öğelere bakılır (eskiden her DOM değişiminde, saniyelik sayaçlar dahil, bütün listeler baştan taranıyordu)
+  const yeni = new Set(), SEC = roots.join(', ');
+  const run = () => { t = null; if (document.body.classList.contains('nofreeze')) { yeni.clear(); return; }
+    for (const n of yeni) if (n.isConnected && (n.matches?.(SEC) || n.closest?.(SEC))) n.tagName === 'IMG' ? freezeGifs(n.parentNode || n) : freezeGifs(n);
+    yeni.clear(); };
+  new MutationObserver(recs => { for (const r of recs) for (const n of r.addedNodes) if (n.nodeType === 1 && (n.tagName === 'IMG' || n.firstElementChild)) yeni.add(n); if (yeni.size) t ||= setTimeout(run, 120); }).observe(document.body, { childList: true, subtree: true });
   const ROW = '.mem, .row, .room, .srv, .tile, .frow, .yv-act';
   document.addEventListener('mouseover', e => { const r = e.target.closest?.(ROW); if (!r) return; r.querySelectorAll('img[data-gif]:not([data-gif=""])').forEach(i => { if (!i.dataset.st) { i.dataset.st = i.src; i.src = i.dataset.gif; } }); });
   document.addEventListener('mouseout', e => { const r = e.target.closest?.(ROW); if (!r || r.contains(e.relatedTarget)) return; r.querySelectorAll('img[data-gif][data-st]').forEach(i => { i.src = i.dataset.st; delete i.dataset.st; }); }); }
