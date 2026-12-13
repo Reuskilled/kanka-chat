@@ -1678,9 +1678,47 @@ const level = xp => Math.floor(Math.sqrt((xp || 0) / 5)) + 1;
 function addXp(name, n, why, srv, chId) {
   const u = db.users[name]; if (!u || !(n > 0)) return 0;
   const b = level(u.xp); u.xp = (u.xp || 0) + n; const a = level(u.xp);
+  { const gunTR = t => new Date(t + 3 * 3600e3).toISOString().slice(0, 10), d = gunTR(Date.now()), H = (u.xpGun ||= {}); if (!H[d]) { H[d] = {}; const cut = gunTR(Date.now() - 14 * 864e5); for (const k of Object.keys(H)) if (k < cut) delete H[k]; } // XP geçmişi: gün gün kaynağına göre (son 14 gün)
+    const k = XP_KAYNAK.includes(why) ? why : 'diger'; H[d][k] = (H[d][k] || 0) + n; }
   if (a > b) setTimeout(() => io.to('user:' + name).emit('levelUp', { level: a, from: b, why: why || null }), 300);
   if (srv && !srv.public && srv.levels?.on !== false) srvXp(srv, name, n, chId);
   return a - b;
+}
+const XP_KAYNAK = ['mesaj', 'ses', 'seri', 'gorev', 'arena', 'davet'];
+// ---- Görevler: her gün 3 günlük, her hafta (pazartesi başlar) 2 haftalık görev; herkese aynı, gün/hafta anahtarından seçilir.
+// İlerleme u.gorev = { d, p, k (bugün yazılan odalar), b (bitenler), w, wp, wb }. Bitince XP kendiliğinden verilir (gorevBitti).
+const GOREV_GUN = [
+  { id: 'ses10', ad: '10 dakika seste kal', tip: 'ses', hedef: 10, xp: 20 },
+  { id: 'mesaj5', ad: '5 farklı dakikada sohbet et', tip: 'mesaj', hedef: 5, xp: 15 },
+  { id: 'kanal3', ad: '3 farklı odada yaz', tip: 'kanal', hedef: 3, xp: 15 },
+  { id: 'tepki5', ad: '5 mesaja tepki ver', tip: 'tepki', hedef: 5, xp: 10 },
+  { id: 'arena1', ad: '1 Arena oyunu bitir', tip: 'arena', hedef: 1, xp: 20 },
+  { id: 'arkses', ad: 'Bir arkadaşınla 5 dakika seste kal', tip: 'arkses', hedef: 5, xp: 20 },
+];
+const GOREV_HAFTA = [
+  { id: 'ses60', ad: '60 dakika seste kal', tip: 'ses', hedef: 60, xp: 60 },
+  { id: 'gun4', ad: '4 farklı gün gel', tip: 'gun', hedef: 4, xp: 50 },
+  { id: 'arena3', ad: '3 Arena oyunu bitir', tip: 'arena', hedef: 3, xp: 60 },
+  { id: 'mesaj30', ad: '30 farklı dakikada sohbet et', tip: 'mesaj', hedef: 30, xp: 50 },
+];
+const haftaAnah = (t = Date.now()) => { const d = new Date(t + 3 * 3600e3), g = (d.getUTCDay() + 6) % 7; return new Date(+d - g * 864e5).toISOString().slice(0, 10); };
+function secGorev(havuz, anah, k) { let h = 7; for (const c of anah) h = (h * 31 + c.charCodeAt(0)) >>> 0; const l = [...havuz], out = []; while (out.length < k && l.length) { h = (Math.imul(h, 1103515245) + 12345) >>> 0; out.push(l.splice(h % l.length, 1)[0]); } return out; }
+function gorevDurum(u) {
+  const d = ymd(), w = haftaAnah(); let g = u.gorev;
+  if (!g || g.d !== d) { const ayniHafta = g?.w === w; u.gorev = g = { d, p: {}, k: [], b: [], w, wp: ayniHafta ? { ...g.wp } : {}, wb: ayniHafta ? [...(g.wb || [])] : [] }; }
+  if (g.w !== w) { g.w = w; g.wp = {}; g.wb = []; }
+  return g;
+}
+const gorevListe = g => [...secGorev(GOREV_GUN, g.d, 3).map(x => [false, x]), ...secGorev(GOREV_HAFTA, g.w, 2).map(x => [true, x])];
+function gorevler(u) { const g = gorevDurum(u); return gorevListe(g).map(([hafta, x]) => ({ id: x.id, ad: x.ad, hedef: x.hedef, xp: x.xp, hafta, n: Math.min(x.hedef, (hafta ? g.wp : g.p)[x.id] || 0), bitti: (hafta ? g.wb : g.b).includes(x.id) })); }
+function gorevIlerle(name, tip, n = 1, oda) {
+  const u = db.users[name]; if (!u || u.bot) return; const g = gorevDurum(u);
+  if (tip === 'kanal') { if (!oda || g.k.includes(oda)) return; g.k.push(oda); if (g.k.length > 20) g.k.shift(); }
+  for (const [hafta, x] of gorevListe(g)) {
+    if (x.tip !== tip) continue; const P = hafta ? g.wp : g.p, B = hafta ? g.wb : g.b; if (B.includes(x.id)) continue;
+    P[x.id] = (P[x.id] || 0) + n;
+    if (P[x.id] >= x.hedef) { B.push(x.id); addXp(name, x.xp, 'gorev'); io.to('user:' + name).emit('gorevBitti', { id: x.id, ad: x.ad, xp: x.xp, hafta }); }
+  }
 }
 // ---- Sunucu seviyeleri: her sunucunun kendi XP'si, sıralaması ve rol ödülleri ----
 // s.levels = { on, announce: 'same' | 'channel' | 'off', channel, rewards: [{ level, role }], stack }
@@ -1700,7 +1738,7 @@ function srvXp(s, name, n, chId) {
 }
 // Profil: çerçeveler (seviyeyle açılır) ve sosyal bağlantılar
 const isPisago = n => typeof n === 'string' && n.toLowerCase() === 'pisago';
-const FRAMES = { halka: 2, gokkusagi: 5, ates: 10, neon: 15, altin: 25, okyanus: 30, zumrut: 35, geceyarisi: 40, prizma: 45, elmas: 50, kurucu: 0 }; // Sv 30-50 çerçeveleri seviye panelindeki ödül yolunu doldurur
+const FRAMES = { halka: 2, gokkusagi: 5, ates: 10, neon: 15, altin: 25, okyanus: 30, zumrut: 35, geceyarisi: 40, prizma: 45, elmas: 50, kuzey: 60, karadelik: 75, efsane: 100, kurucu: 0 }; // Sv 30-50 çerçeveleri seviye panelindeki ödül yolunu doldurur
 const FRAMES_SOON = ['kitsune', 'sakuramoon', 'minikhayalet', 'kankaasit', 'ikizkoi', 'altinas', 'kozmik', 'korcelik', 'yinyang', 'gunesay', 'buzalev', 'isikgolge', 'zamancark']; // şimdilik sadece pisago'da aktif (yakında mağazada)
 const PEFFECTS = ['glitch', 'matrix', 'starry', 'embers', 'lightning', 'snow', 'rain', 'sakura', 'sparkles'];
 const PEFFECTS_OWNER = ['yin_yang', 'sun_moon', 'frost_flame', 'light_shadow', 'chrono_gear', 'acid_volt', 'koi_ripple', 'gold_ace', 'cosmic_orbit', 'ember_blade', 'ghost_wisp', 'sakura_moon', 'kitsune_cyber', 'dragon_crimson', 'dragon_jade', 'dragon_frost', 'vfx_inferno', 'vfx_volt', 'vfx_rift', 'vfx_blackhole', 'vfx_aurora'];
@@ -3494,6 +3532,7 @@ function touchStreak(name) {
   const u = db.users[name]; if (!u) return null;
   const t = ymd(), y = ymd(new Date(Date.now() - 864e5)); markActive(u, t);
   if (u.streak?.last === t) return null;
+  gorevIlerle(name, 'gun');
   const count = u.streak?.last === y ? (u.streak.count || 0) + 1 : 1;
   const bonus = 5 + Math.min(count, 10) * 2;
   u.streak = { last: t, count, best: Math.max(count, u.streak?.best || 0) };
@@ -4025,9 +4064,12 @@ setInterval(() => {
   for (const n of who) { const u = db.users[n]; if (!u) continue; u.firstVoiceAt ||= Date.now(); u.vtot = (u.vtot || 0) + 1; const v = (u.vmin ||= {}); v[d] = (v[d] || 0) + 1; for (const k of Object.keys(v)) if (k < cut) delete v[k]; }
   for (const [ch, m] of voice) { // sesli XP
     if (m.size < 2) continue; const f = ch.startsWith('call:') ? null : findChannel(ch); if (f && (f.s.afk?.ch || f.s.afk) === ch) continue;
-    for (const [sid, n] of m) { const u = db.users[n], fl = voiceFlags.get(sid) || {}; if (!u || fl.d) continue;
+    const odadakiler = [...new Set(m.values())], sayildi = new Set();
+    for (const [sid, n] of m) { const u = db.users[n], fl = voiceFlags.get(sid) || {}; if (!u || fl.d || sayildi.has(n)) continue; sayildi.add(n);
+      const ark = odadakiler.some(o => o !== n && areFriends(n, o)); // arkadaşınla seste: mikrofon açıksa +1 XP/dk
+      gorevIlerle(n, 'ses'); if (ark) gorevIlerle(n, 'arkses');
       const vx = u.vxp?.d === d ? u.vxp : (u.vxp = { d, n: 0 }); if (vx.n >= 240) continue;
-      const g = fl.m ? 1 : 2; vx.n += g; addXp(n, g, 'ses', f?.s || null, null); } }
+      const g = fl.m ? 1 : 2 + (ark ? 1 : 0); vx.n += g; addXp(n, g, 'ses', f?.s || null, null); } }
   save(); if (who.size) pushUsers();
 }, 60e3);
 const voiceStart = new Map();
@@ -4324,7 +4366,8 @@ function postMessage(me, chId, p = {}) {
   { const now = Date.now(), txt = String(msg.text || '').trim().toLocaleLowerCase('tr'), rich = !!(msg.image || msg.gif || msg.files?.length || msg.audio || msg.poll || msg.song || msg.plan);
     const real = rich || !!msg.enc || txt.replace(/\s+/g, '').length >= 3, fresh = !txt || txt !== u.xpLast;
     const srvCh = !chId.startsWith('dm:') && !chId.startsWith('g:'), f0 = srvCh ? findChannel(chId) : null, crowd = !srvCh || (f0 && membersOf(f0.s).length >= 3);
-    if (real && fresh && crowd && now - (u.xpAt || 0) >= 60e3) { u.xpAt = now; addXp(me, 3 + Math.floor(Math.random() * 4), 'mesaj', f0?.s || null, chId); }
+    if (real && fresh && crowd) gorevIlerle(me, 'kanal', 1, chId);
+    if (real && fresh && crowd && now - (u.xpAt || 0) >= 60e3) { u.xpAt = now; addXp(me, 3 + Math.floor(Math.random() * 4), 'mesaj', f0?.s || null, chId); gorevIlerle(me, 'mesaj'); }
     if (txt) u.xpLast = txt.slice(0, 200); }
   if (!p.scheduled && !p.xfrom) statMsg(me, chId, msg.text);
   if (!chId.startsWith('dm:') && !chId.startsWith('g:')) { const pf = findChannel(chId); if (pf?.s.partnerCamp) { partnerAct(pf.s, me); if (!p.scheduled && !p.xfrom && (kind !== 'text' || String(msg.text || '').replace(/\s+/g, '').length >= 2 || msg.image || msg.files?.length)) partnerReal(pf.s, me); } /* zamanlanmış mesaj ve tek harf sayılmaz */ }
@@ -5986,7 +6029,7 @@ function arenaRate(game, rank, draw) {
 function arenaFinish(L) {
   const E = ARENA_GAMES[L.game], o = L.st.over, rank = o.rank.filter(n => db.users[n]);
   const delta = rank.length >= 2 ? arenaRate(L.game, rank, !!o.draw) : {};
-  for (const n of rank) { addXp(n, n === rank[0] && !o.draw ? 30 : 10, 'arena', null, null); STAT.me(n, 'ar:' + E.ad + ':o'); if (n === rank[0] && !o.draw) STAT.me(n, 'ar:' + E.ad + ':w'); }
+  for (const n of rank) { addXp(n, n === rank[0] && !o.draw ? 30 : 10, 'arena', null, null); gorevIlerle(n, 'arena'); STAT.me(n, 'ar:' + E.ad + ':o'); if (n === rank[0] && !o.draw) STAT.me(n, 'ar:' + E.ad + ':w'); }
   L.state = 'end'; L.res = { rank, draw: !!o.draw, delta, forfeit: o.forfeit || null, why: o.why || null }; L.rematch = []; L.endAt = Date.now();
   save(); arenaPush(L); arenaPushCh(L.ch); arenaCardUpdate(L);
   pushUsers();
@@ -8464,7 +8507,7 @@ io.on('connection', socket => {
     const i = arr.indexOf(me);
     i >= 0 ? arr.splice(i, 1) : arr.push(me);
     if (!arr.length) delete msg.reactions[emoji];
-    update(cur, msg); botReact(cur, msg, emoji, me, i < 0);
+    update(cur, msg); botReact(cur, msg, emoji, me, i < 0); if (i < 0 && msg.author !== me) gorevIlerle(me, 'tepki');
     if (i < 0 && !cm) { STAT.me(me, 'em:' + emoji); const sv = serverOf(cur); if (sv && !sv.public) STAT.add('#' + sv.id, 'em:' + emoji); }
   });
 
@@ -9786,7 +9829,8 @@ io.on('connection', socket => {
     const n = typeof name === 'string' && db.users[name] ? name : me, u = db.users[n]; if (!u || u.bot) return cb(null);
     const T = hqTopsData(), xp = u.xp || 0, d = dayKeyTR();
     const r = { name: n, xp, level: level(xp), rank: T ? 1 + kacBuyuk(T.xps, xp) : null, toplam: T ? T.xps.length : null, seri: u.streak?.count || 0, enIyi: u.streak?.best || 0 };
-    if (n === me) Object.assign(r, { ses: u.vxp?.d === d ? u.vxp.n : 0, sesMax: 240, seriBugun: u.streak?.last === ymd(), mesajHazir: Date.now() - (u.xpAt || 0) >= 60e3 });
+    if (n === me) { const H = u.xpGun || {}, gecmis = []; for (let i = 6; i >= 0; i--) { const k = ymd(new Date(Date.now() - i * 864e5)); gecmis.push({ d: k, ...(H[k] || {}) }); }
+      Object.assign(r, { ses: u.vxp?.d === d ? u.vxp.n : 0, sesMax: 240, seriBugun: u.streak?.last === ymd(), mesajHazir: Date.now() - (u.xpAt || 0) >= 60e3, gorevler: gorevler(u), gecmis }); }
     cb(r);
   });
   socket.on('leaderboard', (serverId, cb) => {
