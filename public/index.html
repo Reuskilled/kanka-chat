@@ -8386,6 +8386,7 @@ function uykuTip() {
 }
 function onAuth(res) {
   hideBoot();
+  if (devirGizli && window.__devirP && !res.error) { const p0 = window.__devirP; window.__devirP = null; setTimeout(() => p0.then(st => st ? devirDevral(st) : DEV_API?.devirIptal?.()).catch(() => DEV_API?.devirIptal?.()), 300); }
   if (!res.error) { authed = true; setTimeout(flushSendQ, 50); clearTimeout(restartToast); if (restartShown && Date.now() - restartingAt < 120e3) toast('✅ Kanka güncellendi'); restartingAt = 0; restartShown = false; }
   if (res.error) { vcResume = null; forgetToken(store.get('kanka-token')); store.set('kanka-token', null); showAuth(); return setTimeout(() => $('#auth-err') && authErr(res), 0); }
   if (location.pathname !== APP_PATH && !location.pathname.startsWith('/kanal/')) try { history.replaceState(null, '', APP_PATH + location.search); } catch {}
@@ -16987,6 +16988,7 @@ socket.on('chanActivity', ({ channelId, serverId, from, p }) => {
 // Bildirim izni varsa bilgisayarda Kanka içi kutu yerine sistemin kendi bildirimi (Windows'ta sağ altta) çıkar
 const liveNotifs = new Set();
 function sysNotify(title, n) {
+  if (devirGizli) return true; // gizli yeni sürüm penceresi: bildirimi eski (görünen) pencere gösteriyor
   if (isMobileDev || !('Notification' in window) || Notification.permission !== 'granted') return false;
   if (document.visibilityState !== 'visible' && pushActive && !window.kankaDesktop) return true; // sekme arka plandaysa sunucunun gönderdiği bildirim zaten çıkıyor
   const body = n.friend ? 'sana arkadaşlık isteği gönderdi' : String(n.text || '') + (n.dm || !n.where ? '' : '\n' + n.where);
@@ -17437,6 +17439,10 @@ function tickVoiceTimes() {
 }
 setInterval(tickVoiceTimes, 1000);
 let myVoice = null, localStream = null, muted = false, videoStream = null, videoKind = null, pttDown = false;
+// Kesintisiz güncelleme (masaüstü): bu sayfa yeni sürüm olarak gizli pencerede açıldıysa (?devir=1) devir bitene kadar ses/bildirim çıkarmaz;
+// devirSus: mikrofon kapalı ve gelen sesler kısık (eski sayfa hâlâ konuşuyor/dinliyor)
+let devirGizli = new URLSearchParams(location.search).has('devir'), devirSus = devirGizli;
+if (devirGizli) try { const q = new URLSearchParams(location.search); q.delete('devir'); history.replaceState(null, '', location.pathname + (q.toString() ? '?' + q : '')); } catch {}
 const peers = {}, peerNames = {}, peerMedia = {}, peerVideo = {}, speaking = new Set();
 const vol = JSON.parse(store.get('kanka-vol') || '{}');
 const ICE = { iceServers: [{ urls: 'stun:stun.l.google.com:19302' }, { urls: 'stun:stun1.l.google.com:19302' }] };
@@ -17456,14 +17462,15 @@ async function joinVoiceNow0(chId, keep = null) {
   if (myVoice === chId) return true;
   if (!navigator.mediaDevices?.getUserMedia) return toast('Tarayıcın mikrofon erişimini desteklemiyor (localhost ya da https gerekli).');
   // Önce izin: yoksa mikrofon hiç açılmaz, bulunduğun odadan da çıkılmaz
-  const can = await new Promise(res => { const t = setTimeout(() => res({}), 4000); socket.emit('voiceCan', chId, x => { clearTimeout(t); res(x || {}); }); });
+  const devir = keep?.devir || null; // kesintisiz güncelleme: eski sayfanın yerini sessizce al (izni sunucu kontrol eder)
+  const can = devir ? {} : await new Promise(res => { const t = setTimeout(() => res({}), 4000); socket.emit('voiceCan', chId, x => { clearTimeout(t); res(x || {}); }); });
   if (can.error) { toast(can.error); return false; }
   const hadMic = !!localStream, prev = myVoice;
   try { if (!localStream) localStream = await getMic(); }
-  catch { toast('Mikrofon izni verilmedi.'); return false; }
-  return new Promise(resolve => socket.emit('voiceJoin', chId, r => {
+  catch { if (!devir) toast('Mikrofon izni verilmedi.'); return false; }
+  return new Promise(resolve => socket.emit(devir ? 'voiceDevral' : 'voiceJoin', devir ? { ch: chId, eski: devir.eski } : chId, r => {
     if (r.error) { // girilemedi: eski odada kal; hiçbir odada değilken açtığımız mikrofonu kapat
-      toast(r.error);
+      if (!devir) toast(r.error);
       if (!prev && !hadMic && !myVoice) { localStream?.getTracks().forEach(t => t.stop()); localStream = null; stopMic(); }
       return resolve(false);
     }
@@ -17483,6 +17490,7 @@ async function joinVoiceNow0(chId, keep = null) {
     { const f = vch(); if (f?.c.type === 'stage' && f.c.canManage && !r.stage?.speakers?.includes(S.me)) socket.emit('stageSpeaker', { name: S.me, on: true }, () => {});
       if (f && !canSpeakNow()) toast(f.c.type === 'stage' ? '🎧 Sahnede dinleyicisin. Konuşmak için ✋ el kaldır.' : '🎧 Bu odada sadece dinleyebilirsin'); }
     applyMute(); startSpeakDetect(); watchMic(); vqStart(); renderCallBar(); if (!keep && !chId.startsWith('call:')) playSound('vIn'); // aramada: arayana çevir sesi, açana bağlandı sesi çalar
+    if (devir) { srvMutedNow = !!r.srvMuted; srvDeafNow = !!r.srvDeaf; }
     if (!keep) setTimeout(() => tip('voice', '#voicebar', 'Sesli odadasın 🎧', 'Buradan mikrofonunu kapatabilir, kamerayı açabilir, ekranını paylaşabilir ve gürültü engellemeyi yönetebilirsin.', 'right'), 900);
     r.peers.forEach(p => { peerNames[p.sid] = p.name; peerMedia[p.sid] = p.media || {}; makePeer(p.sid); });
     // "Katıl ve izle": girdiğin odada yayın zaten açıksa hemen izle (eskiden sadece sonradan başlayan yayında çalışıyordu,
@@ -17632,7 +17640,7 @@ function makePeer(sid) {
       if (!a) { a = document.createElement('audio'); a.id = 'a-' + sid; a.autoplay = true; document.body.appendChild(a); }
       a.srcObject = e.streams[0] || new MediaStream([e.track]);
       if (deaf) { a.dataset.dm = ''; }
-      applySink(a); a.volume = Math.min(1, (vol[peerNames[sid]] ?? 1) * ovol()); a.muted = deaf || uMuted.has(peerNames[sid]) || stageSilenced(peerNames[sid]);
+      applySink(a); a.volume = Math.min(1, (vol[peerNames[sid]] ?? 1) * ovol()); a.muted = devirSus || deaf || uMuted.has(peerNames[sid]) || stageSilenced(peerNames[sid]);
       meter(sid, () => peerNames[pc._sid], new MediaStream([e.track]));
     } else {
       peerVideo[sid] = new MediaStream([e.track]);
@@ -17650,8 +17658,11 @@ function makePeer(sid) {
   setTimeout(renderStage);
   return pc;
 }
-socket.on('voiceJoined', ({ sid, name }) => {
+const devirCikan = new Set(); // sesi yeni sayfasına devreden kişinin eski bağlantısı: çıkarken ses çalmasın
+socket.on('voiceDevir', ({ eski, sid, name } = {}) => { if (eski) { devirCikan.add(eski); setTimeout(() => devirCikan.delete(eski), 30e3); } if (sid && name) peerNames[sid] = name; });
+socket.on('voiceJoined', ({ sid, name, devir }) => {
   peerNames[sid] = name;
+  if (devir) { sendMedia(); renderStage(); return; } // aynı kişi kesintisiz güncellemeyle yeni sayfasından bağlanıyor
   if (myVoice?.startsWith('call:')) { const first = callOutTimer; callOutStop(); playSound(first ? 'callOk' : 'vIn'); } else playSound('vIn');
   sendMedia();
   renderStage();
@@ -17715,6 +17726,7 @@ function closePeer(sid) {
   document.getElementById('a-' + sid)?.remove(); document.getElementById('as-' + sid)?.remove(); dropMeter(sid); renderStage();
 }
 socket.on('voiceLeft', sid => {
+  if (devirCikan.has(sid)) { devirCikan.delete(sid); closePeer(sid); return; }
   closePeer(sid); playSound(myVoice?.startsWith('call:') && !Object.keys(peers).length ? 'callEnd' : 'vOut');
   // Aramada tek kalınca görüşme hemen bitmez (karşı taraf bağlantı kopmasından ya da yanlışlıkla çıkıp dönebilir).
   // 5 dakika kimse gelmezse sunucu aramayı kapatır (voiceKicked).
@@ -20682,7 +20694,7 @@ function pttSync() { // masaüstünde: sesli odadayken ve bas-konuş açıkken a
   window.kankaDesktop.ptt(want).catch(() => {});
 }
 window.kankaDesktop?.onPtt?.(d => pttSet(undefined, d));
-const micLive = () => !muted && (!pttOn() || pttDown) && canSpeakNow();
+const micLive = () => !muted && !devirSus && (!pttOn() || pttDown) && canSpeakNow();
 // Hoparlörü kapat (sağırlaştır): kimseyi duymazsın, mikrofonun da kapanır; açınca eski haline döner
 let deaf = false, deafWasMuted = false;
 const deafOn = () => deaf;
@@ -22358,6 +22370,7 @@ function ubYerlestir() {
 addEventListener('resize', () => { if (document.body.classList.contains('has-ub')) ubYerlestir(); });
 $('#upd-go').onclick = () => {
   if (updKind === 'app') { $('#upd-go').textContent = 'Kuruluyor…'; window.kankaDesktop.installUpdate(); }
+  else if (DEV_API && devirUygun(false)) { $('#upd-go').disabled = true; $('#upd-go').textContent = 'Güncelleniyor…'; devirBaslat().then(ok => { if (!ok) safeReload(); }); }
   else safeReload();
 };
 // Yenilemeden önce sunucunun gerçekten açık olduğuna bak: güncelleme sırasında birkaç saniye kapalıyken yenilenirse boş/karanlık ekranda kalınıyordu
@@ -22427,7 +22440,10 @@ function safeToReload() {
   return away;
 }
 setInterval(async () => {
-  if (!pendingBuild || updKind) return;
+  if (!pendingBuild) return;
+  // Masaüstünde: yeni sürüm arka planda hazırlanıp sessizce geçilir (seste olsan bile kesinti yok); uygun an beklenir
+  if (DEV_API && devirUygun(true)) { devirBaslat(); return; }
+  if (updKind) return;
   if (safeToReload()) {
     try { const r = await fetch('/api/surum', { cache: 'no-store' }); if (!r.ok || !safeToReload()) return; } catch { return; }
     saveView(); location.reload(); return;
@@ -22473,6 +22489,85 @@ function navReload() {
   saveView(); location.reload(); return true;
 }
 window.kankaDesktop?.onUpdateReady?.(() => showUpdate('app'));
+// ================= Kesintisiz güncelleme (masaüstü 1.2.19+) =================
+// Yeni sürüm gizli bir pencerede açılır, aynı sohbeti açar ve seste isen odaya mikrofonu kapalı, gelen sesler kısık bağlanır
+// (eski sayfa konuşmaya devam ederken). Herkesle bağlantı kurulunca eski sayfa susar, yenisi açılır ve pencereler yer değiştirir:
+// ekran yanıp sönmez, ses kesilmez. Ekran/kamera yayını, izlenen yayın, arama, oyun lobisi, açık pencere varken yapılmaz.
+const DEV_API = window.kankaDesktop?.devirBaslat ? window.kankaDesktop : null;
+let devirSurerken = false, devirDeneme = { b: null, n: 0, at: 0 };
+function devirUygun(oto) {
+  if (!DEV_API || !authed || devirSurerken || devirGizli) return false;
+  if (myVoice?.startsWith('call:') || videoStream || watching || vJoin || (typeof calling !== 'undefined' && calling)) return false;
+  if (typeof AR !== 'undefined' && AR.lobby) return false;
+  if ($('#modal')?.classList.contains('open') || document.querySelector('.vpop, #msheet.open, #sbpanel, #viewer.open, .ctx')) return false;
+  if (document.querySelector('#attach:not([hidden])')) return false;
+  if (oto) {
+    if (devirDeneme.b === pendingBuild && (devirDeneme.n >= 3 || Date.now() - devirDeneme.at < 3 * 60e3)) return false; // olmadıysa 3 dk ara, en çok 3 kez
+    if (Date.now() - lastAct < 8000) return false; // az önce bir şeye dokundu/yazdı
+    const ae = document.activeElement; if (ae && /^(INPUT|TEXTAREA)$/.test(ae.tagName) && ae.value && ae.id !== 'input') return false;
+    const m = $('#messages'); if (m && m.scrollHeight - m.scrollTop - m.clientHeight > 200) return false; // eski mesajları okuyor
+  }
+  return true;
+}
+async function devirBaslat() {
+  if (!devirUygun(false)) return false;
+  if (draftFor && $('#input')?.value.trim()) { drafts[draftFor] = $('#input').value; draftsSave(); }
+  const st = { ch: myVoice || null, muted, deaf, deafWasMuted, sid: socket.id, vview: document.body.classList.contains('vview'),
+    view: { v: S.view, sid: S.server?.id || null, cid: S.channel?.id || null, w: S.channel?.with || null, ft: typeof friendTab !== 'undefined' ? friendTab : null } };
+  devirSurerken = true;
+  if (devirDeneme.b !== pendingBuild) devirDeneme = { b: pendingBuild, n: 0, at: 0 }; devirDeneme.n++; devirDeneme.at = Date.now();
+  let ok = false; try { ok = await DEV_API.devirBaslat(st); } catch {}
+  if (!ok) devirSurerken = false;
+  return ok;
+}
+// Yeni (gizli) sayfa: kaldığı yeri aç, sesi devral, hazır olunca haber ver
+async function devirDevral(st) {
+  const bekle = ms => new Promise(r => setTimeout(r, ms));
+  try {
+    const g = st.view || {};
+    if (g.v === 'server' && g.sid && S.servers.some(x => x.id === g.sid)) selectServer(g.sid, g.cid || undefined);
+    else if (g.v === 'dm' && g.cid && (S.dms || []).some(d => d.id === g.cid)) { S.view = 'dm'; openChat(g.cid, g.w); }
+    else if (g.v === 'dm') { openDMHome(); if (g.ft) showFriends(g.ft); }
+    else if (g.v === 'discover') showDiscover();
+    if (st.ch) {
+      muted = st.muted || st.deaf; deaf = st.deaf; deafWasMuted = st.deafWasMuted; applyDeaf();
+      const ok = await joinVoiceNow(st.ch, { muted: st.muted, deaf: st.deaf, deafWasMuted: st.deafWasMuted, devir: { eski: st.sid } });
+      if (!ok) throw new Error('ses devralınamadı');
+      // odadakilerle bağlantılar kurulsun (en çok 8 sn; kurulamayan olursa da devam, normal yoldan toparlanır)
+      const t0 = Date.now(); while (Date.now() - t0 < 8000 && Object.values(peers).some(pc => pc.connectionState !== 'connected')) await bekle(150);
+      if (st.vview) try { setVView(true); } catch {}
+    }
+    await bekle(500);
+    DEV_API.devirHazir();
+  } catch (e) {
+    console.warn('devir', e);
+    if (myVoice) { socket.emit('voiceLeave'); cleanupVoice(); }
+    DEV_API.devirIptal?.();
+  }
+}
+// Pencereler yer değiştirdi: yeni sayfa asıl sayfa olur (mikrofon ve sesler açılır), eski sayfa susar
+function devirBitir() {
+  devirGizli = false; devirSus = false;
+  if (myVoice) {
+    applyMute();
+    document.querySelectorAll('audio[id^="a-"]').forEach(a => { const n = peerNames[a.id.slice(2)]; a.muted = deaf || uMuted.has(n) || stageSilenced(n); });
+    socket.emit('voiceDevirTamam', {}, () => DEV_API.devirBitti());
+    setTimeout(() => DEV_API.devirBitti(), 3000);
+  } else DEV_API.devirBitti();
+  pushOverlay(); renderCallBar?.();
+}
+DEV_API?.onDevir?.(cmd => {
+  if (cmd === 'tamam' && devirGizli) return devirBitir();
+  if (cmd === 'sus' && !devirGizli) { // eski sayfa: yenisi devraldı, hemen sus (birkaç sn sonra pencere kapanır)
+    devirSus = true; applyMute(); sbStopAll();
+    document.querySelectorAll('audio, video').forEach(a => { a.muted = true; }); try { DN.yt?.mute(); } catch {}
+    return;
+  }
+  if (cmd === 'iptal') { devirSurerken = false; if (pendingBuild && !updKind) showUpdate('web', true); }
+});
+if (devirGizli && DEV_API) { const p0 = DEV_API.devirDurum(); window.__devirP = p0; }
+socket.on('voiceDevredildi', () => { if (!myVoice) return; myVoice = null; cleanupVoice(); }); // eski sayfa: ses yeni sayfaya geçti
+
 // Yedek denetim: bir olay kaçarsa (uyku, ağ değişimi) uyarı yine de çıksın. 10 dk'da bir ve sekme öne gelince (en sık dakikada bir)
 let verSon = 0;
 async function verDenetle() {
@@ -22543,7 +22638,7 @@ function tone(f, st, d, type = 'sine', f2, vol = .12, dest = actx.destination) {
   }
 }
 function playSound(kind) {
-  if (!soundOn()) return;
+  if (!soundOn() || devirGizli) return;
   try {
     if (!actx) { actx = new (window.AudioContext || window.webkitAudioContext)(); try { const sid = sinkId(); if (sid && actx.setSinkId) actx.setSinkId(sid).catch(() => {}); } catch {} }
     if (actx.state === 'suspended') actx.resume().catch(() => {});

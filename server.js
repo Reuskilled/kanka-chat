@@ -10081,8 +10081,39 @@ io.on('connection', socket => {
     if (Date.now() - BOOT_AT > REKEY_ACILIS && vGhost.get(old)?.name !== me) return cb({ error: 'yeniden', yeniden: true });
     joinVoice(ch, cb, old);
   });
+  // ---- Kesintisiz güncelleme (masaüstü 1.2.19+): yeni sürüm gizli pencerede açılır ve sesi devralır ----
+  // Aynı kişinin yeni sayfası eskisini atmadan aynı odaya girer, karşı taraf yeni bağlantıyı kurar (giriş sesi çalmaz). Devir bitince
+  // (voiceDevirTamam) eski bağlantı odadan sessizce çıkar (önce 'voiceDevir', yeni istemciler çıkış sesi çalmaz). Aramalar devredilmez.
+  socket.on('voiceDevral', ({ ch, eski } = {}, cb = () => {}) => {
+    if (typeof cb !== 'function') return;
+    if (!me || typeof ch !== 'string' || ch.startsWith('call:') || typeof eski !== 'string' || eski.length > 40 || eski === socket.id || myVoice) return cb({ error: 'geçersiz' });
+    const room = voice.get(ch), f = findChannel(ch);
+    if (!f || room?.get(eski) !== me || (online.get(eski) !== me && !vGhost.has(eski))) return cb({ error: 'devredilecek ses yok' });
+    { const e = voiceDeny(ch, false, true); if (e) return cb({ error: e }); }
+    const peers = [...room].filter(([sid]) => sid !== eski).map(([sid, name]) => ({ sid, name, media: voiceMedia.get(sid) || null }));
+    room.set(socket.id, me); myVoice = ch; socket.join('v:' + ch); socket.data.devirEski = eski;
+    if (voiceFlags.has(eski)) voiceFlags.set(socket.id, voiceFlags.get(eski));
+    socket.to('v:' + ch).emit('voiceJoined', { sid: socket.id, name: me, devir: true });
+    pushVoice();
+    cb({ peers, stage: f.c.type === 'stage' ? stageView(ch) : null, srvMuted: srvMuted.has(f.s.id + '|' + me), srvDeaf: srvDeaf.has(f.s.id + '|' + me) });
+  });
+  socket.on('voiceDevirTamam', (_, cb = () => {}) => {
+    if (typeof cb !== 'function') cb = () => {};
+    const eski = socket.data.devirEski; delete socket.data.devirEski;
+    if (!eski || !myVoice) return cb({ error: 'devir yok' });
+    socket.to('v:' + myVoice).emit('voiceDevir', { eski, sid: socket.id, name: me });
+    const os = io.sockets.sockets.get(eski);
+    if (os?.data.sesBirak) os.data.sesBirak(); // eski sayfa odadan çıkar (karşı tarafa voiceLeft gider)
+    else { // eski bağlantı zaten kopmuş, yeri tutuluyorsa bırak
+      const g = vGhost.get(eski); if (g) { clearTimeout(g.t); vGhost.delete(eski); }
+      const r = voice.get(myVoice); if (r?.get(eski) === me) { r.delete(eski); io.to('v:' + myVoice).emit('voiceLeft', eski); }
+      voiceMedia.delete(eski); voiceFlags.delete(eski); pushVoice();
+    }
+    cb({ ok: true });
+  });
+  socket.data.sesBirak = () => { if (!myVoice) return; leaveVoice(); socket.emit('voiceDevredildi'); };
   // Sesli odaya girme izni: hata metni ya da null. consume=false iken yetkili taşıma izni (voicePass) harcanmaz (ön kontrol için)
-  function voiceDeny(chId, consume) {
+  function voiceDeny(chId, consume, devir) {
     const isCall = typeof chId === 'string' && chId.startsWith('call:');
     const f = isCall ? null : findChannel(chId);
     if (!me) return 'Erişim yok';
@@ -10094,7 +10125,7 @@ io.on('connection', socket => {
     if (f && !f.s.public && f.s.welcome?.enabled && f.s.owner !== me && !f.s.accepted?.[me]) return f.s.applications?.[me]?.st === 'bekliyor' ? 'Katılım başvurun onay bekliyor' : 'Önce sunucu kurallarını kabul etmelisin';
     { const sb = f && secBlock(f.s, me); if (sb) return sb; }
     // dolu oda: sahip, oda yönetimi ya da üye taşıma yetkisi olan (Discord'daki gibi) ve yetkilinin taşıdığı kişi yine girer
-    if (f?.c.limit && myVoice !== chId && !passOk && [...(voice.get(chId) || new Map())].filter(([sid, n]) => !(n === me && vGhost.has(sid))).length >= f.c.limit && !can(f.s, me, 'manageChannels') && !can(f.s, me, 'voiceMove') && f.s.owner !== me) return `Oda dolu (${f.c.limit}/${f.c.limit})`;
+    if (f?.c.limit && myVoice !== chId && !passOk && !devir && [...(voice.get(chId) || new Map())].filter(([sid, n]) => !(n === me && vGhost.has(sid))).length >= f.c.limit && !can(f.s, me, 'manageChannels') && !can(f.s, me, 'voiceMove') && f.s.owner !== me) return `Oda dolu (${f.c.limit}/${f.c.limit})`;
     if (passOk && consume) voicePass.delete(socket.id);
     return null;
   }

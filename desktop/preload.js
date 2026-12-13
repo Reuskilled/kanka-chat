@@ -33,4 +33,11 @@ contextBridge.exposeInMainWorld('kankaDesktop', {
   // Sistem bildirimi (tıklanınca pencere açılır ve onNotifOpen ile hangi sohbet olduğu gelir)
   notify: n => ipcRenderer.invoke('kanka:notify', n),
   onNotifOpen: cb => { ipcRenderer.removeAllListeners('kanka:notif-open'); ipcRenderer.on('kanka:notif-open', (e, d) => cb(d || {})); },
+  // Kesintisiz güncelleme: yeni sürüm gizli pencerede açılır, sesi devralır, sonra pencereler yer değiştirir
+  devirBaslat: st => ipcRenderer.invoke('kanka:devir-baslat', st),
+  devirDurum: () => ipcRenderer.invoke('kanka:devir-durum'),
+  devirHazir: () => ipcRenderer.send('kanka:devir-hazir'),
+  devirBitti: () => ipcRenderer.send('kanka:devir-bitti'),
+  devirIptal: () => ipcRenderer.send('kanka:devir-iptal'),
+  onDevir: cb => { ipcRenderer.removeAllListeners('kanka:devir'); ipcRenderer.on('kanka:devir', (e, c) => cb(String(c || ''))); },
 });

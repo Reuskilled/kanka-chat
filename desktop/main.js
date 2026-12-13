@@ -45,6 +45,7 @@ function showWindow() {
   if (!win || win.isDestroyed()) { win = null; return createWindow(); }
   if (win.isMinimized()) win.restore();
   win.show(); win.focus();
+  if (win._maxla) { delete win._maxla; win.maximize(); }
 }
 
 function createSplash() {
@@ -115,45 +116,46 @@ setInterval(() => {
 ipcMain.handle('kanka:install-update', () => { if (!updateReady) return { ok: false }; quitting = true; setTimeout(() => autoUpdater.quitAndInstall(), 200); return { ok: true }; });
 ipcMain.handle('kanka:update-pending', () => updateReady);
 
-function createWindow() {
-  win = new BrowserWindow({
+function createWindow(o = {}) {
+  const gizli = !!o.gizli; // gizli: kesintisiz güncellemede yeni sürüm arka planda açılır, hazır olunca eskisiyle yer değiştirir
+  const w = new BrowserWindow({
     width: 1280, height: 820, minWidth: 420, minHeight: 560,
     backgroundColor: '#09090b', title: 'Kanka Chat', icon: ICON, show: false, autoHideMenuBar: true,
     // Windows'un açık renkli başlık çubuğu yerine temaya uyan koyu çubuk (butonlar Windows'un kendi butonları)
     titleBarStyle: 'hidden', titleBarOverlay: { color: config.tbColor || '#09090b', symbolColor: config.tbSymbol || '#a1a1aa', height: 34 },
     webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, nodeIntegration: false, sandbox: true, webSecurity: true, spellcheck: false, backgroundThrottling: false },
   });
-  win.removeMenu();
-  win.loadURL(config.server).catch(() => showOffline());
-  win.webContents.on('did-fail-load', (e, code, desc, url, isMain) => { if (isMain && code !== -3) showOffline(); });
+  w.removeMenu();
+  if (!gizli) win = w;
+  w.loadURL(gizli ? appUrl() + '?devir=1' : config.server).catch(() => gizli ? devirIptal('yüklenemedi') : showOffline());
+  w.webContents.on('did-fail-load', (e, code, desc, url, isMain) => { if (!isMain || code === -3) return; if (w !== win) return devirIptal('yüklenemedi'); showOffline(); });
   // Sunucu güncellenirken (birkaç saniye kapalı) yenilenirse 502/503 boş sayfası gelir: karanlık ekranda kalma, kendiliğinden tekrar dene
-  win.webContents.on('did-navigate', (e, url, code) => { if (/^https?:/.test(url) && code >= 500) showOffline(true); else if (/^https?:/.test(url)) offlineTries = 0; });
+  w.webContents.on('did-navigate', (e, url, code) => { if (/^https?:/.test(url) && code >= 500) { if (w !== win) return devirIptal('sunucu hatası'); showOffline(true); } else if (/^https?:/.test(url) && w === win) offlineTries = 0; });
   // Sayfa çöktü ya da dondu: boş pencere bırakma, yeniden yükle
-  win.webContents.on('render-process-gone', (e, d) => { if (d.reason !== 'clean-exit') setTimeout(() => win && !win.isDestroyed() && win.loadURL(appUrl()).catch(() => showOffline()), 800); });
-  win.on('unresponsive', () => { clearTimeout(win._hang); win._hang = setTimeout(() => { if (win && !win.isDestroyed()) win.webContents.reload(); }, 8000); });
-  win.on('responsive', () => clearTimeout(win?._hang));
+  w.webContents.on('render-process-gone', (e, d) => { if (d.reason === 'clean-exit') return; if (w !== win) return devirIptal('sayfa çöktü'); setTimeout(() => !w.isDestroyed() && w.loadURL(appUrl()).catch(() => showOffline()), 800); });
+  w.on('unresponsive', () => { clearTimeout(w._hang); w._hang = setTimeout(() => { if (w && !w.isDestroyed()) w.webContents.reload(); }, 8000); });
+  w.on('responsive', () => clearTimeout(w?._hang));
   // Bazı ekran kartlarında yenilemeden sonra pencere karanlık kalıyordu: her yüklemede bir kez yeniden çizdir
-  win.webContents.on('did-finish-load', () => { for (const t of [300, 1200]) setTimeout(() => { try { if (win && !win.isDestroyed()) win.webContents.invalidate(); } catch {} }, t); });
-  win.webContents.once('did-finish-load', finishSplash);
-  win.webContents.once('did-fail-load', () => setTimeout(finishSplash, 500));
+  w.webContents.on('did-finish-load', () => { for (const t of [300, 1200]) setTimeout(() => { try { if (w && !w.isDestroyed()) w.webContents.invalidate(); } catch {} }, t); });
+  if (!gizli) { w.webContents.once('did-finish-load', finishSplash); w.webContents.once('did-fail-load', () => setTimeout(finishSplash, 500)); }
   // Dış linkleri tarayıcıda aç
   // Yayını ayrı pencerede izleme (Discord'daki "pencereye al"): sayfa boş bir pencere açıp yayını içine koyar.
   // Pencere normal bir penceredir: başka ekrana taşınabilir, tam ekran yapılabilir.
-  win.webContents.setWindowOpenHandler(({ url, frameName }) => {
+  w.webContents.setWindowOpenHandler(({ url, frameName }) => {
     if (url === 'about:blank' && frameName === 'kanka-yayin') return { action: 'allow', overrideBrowserWindowOptions: {
       width: 1280, height: 760, minWidth: 320, minHeight: 200, backgroundColor: '#000000', title: 'Kanka Chat · Yayın', icon: ICON, autoHideMenuBar: true,
       webPreferences: { contextIsolation: true, nodeIntegration: false, sandbox: true, backgroundThrottling: false } } };
     if (/^https?:/.test(url)) shell.openExternal(url); return { action: 'deny' };
   });
-  win.webContents.on('did-create-window', w => { try { w.removeMenu(); w.webContents.on('will-navigate', e => e.preventDefault()); w.webContents.setWindowOpenHandler(() => ({ action: 'deny' })); } catch {} });
+  w.webContents.on('did-create-window', w => { try { w.removeMenu(); w.webContents.on('will-navigate', e => e.preventDefault()); w.webContents.setWindowOpenHandler(() => ({ action: 'deny' })); } catch {} });
   // Sadece Kanka'nın kendi adresinde gezinilsin (ör. "kankahq.com.sahte-site.com" gibi benzer adresler engellenir)
   const sameOrigin = url => { try { return new URL(url).origin === new URL(config.server).origin; } catch { return false; } };
   const guard = (e, url) => { if (!sameOrigin(url)) { e.preventDefault(); if (/^https?:/i.test(url)) shell.openExternal(url); } };
-  win.webContents.on('will-navigate', guard);
-  win.webContents.on('will-redirect', guard);
+  w.webContents.on('will-navigate', guard);
+  w.webContents.on('will-redirect', guard);
   // Mikrofon, kamera, ekran paylaşımı ve bildirim izinleri
-  win.webContents.session.setPermissionRequestHandler((wc, perm, cb) => cb(['media', 'notifications', 'clipboard-sanitized-write', 'fullscreen', 'display-capture'].includes(perm)));
-  win.webContents.session.setDisplayMediaRequestHandler((req, cb) => {
+  w.webContents.session.setPermissionRequestHandler((wc, perm, cb) => cb(['media', 'notifications', 'clipboard-sanitized-write', 'fullscreen', 'display-capture'].includes(perm)));
+  w.webContents.session.setDisplayMediaRequestHandler((req, cb) => {
     const { desktopCapturer } = require('electron');
     const chosen = pendingPick; pendingPick = null;
     desktopCapturer.getSources({ types: ['screen', 'window'], thumbnailSize: { width: 320, height: 180 } }).then(async sources => {
@@ -167,16 +169,60 @@ function createWindow() {
     }).catch(() => cb({}));
   }, { useSystemPicker: true });
   // Kapatınca tepsiye küçült
-  win.on('closed', () => { win = null; });
-  win.on('close', e => {
-    if (quitting) return;
-    e.preventDefault(); win.hide();
+  w.on('closed', () => { if (win === w) win = null; });
+  w.on('close', e => {
+    if (quitting || w !== win) return;
+    e.preventDefault(); w.hide();
     if (!config.trayHintShown && Notification.isSupported()) {
       new Notification({ title: 'Kanka Chat arka planda', body: 'Saatin yanındaki simgeden tekrar açabilirsin. Kapatmak için simgeye sağ tıkla › Çıkış.', icon: ICON }).show();
       config.trayHintShown = true; saveConfig();
     }
   });
+  return w;
 }
+
+// ---------------- Kesintisiz güncelleme (devir) ----------------
+// Sayfanın yeni sürümü çıkınca sayfa yenilenmez: yeni sürüm gizli bir pencerede açılır, aynı sohbeti açar, sesteysen odaya mikrofonu
+// kapalı bağlanır. Hazır olunca eski pencere susar, yenisi aynı yerde ve boyutta gösterilir, eskisi kapanır. 45 sn'de hazır olmazsa iptal.
+let devir = null;
+function devirKapat() { if (!devir) return; const { eski } = devir; clearTimeout(devir.t); clearTimeout(devir.bitis); devir = null; try { if (eski && !eski.isDestroyed()) eski.destroy(); } catch {} }
+function devirIptal(neden) {
+  if (!devir || devir.gecti) return;
+  const { w, eski } = devir; clearTimeout(devir.t); devir = null;
+  try { if (w && !w.isDestroyed()) w.destroy(); } catch {}
+  try { if (eski && !eski.isDestroyed()) eski.webContents.send('kanka:devir', 'iptal'); } catch {}
+  console.warn('[kanka] kesintisiz güncelleme iptal:', neden);
+}
+ipcMain.handle('kanka:devir-baslat', (e, st) => {
+  if (!win || win.isDestroyed() || e.sender !== win.webContents || devir || quitting || !st || typeof st !== 'object') return false;
+  let durum; try { durum = JSON.parse(JSON.stringify(st)); } catch { return false; }
+  const eski = win; devir = { eski, st: durum, w: null };
+  try { devir.w = createWindow({ gizli: true }); } catch (er) { devir = null; return false; }
+  devir.t = setTimeout(() => devirIptal('zaman aşımı'), 45e3);
+  return true;
+});
+ipcMain.handle('kanka:devir-durum', e => devir && devir.w && e.sender === devir.w.webContents ? devir.st : null);
+ipcMain.on('kanka:devir-iptal', e => { if (devir && devir.w && e.sender === devir.w.webContents) devirIptal('sayfa vazgeçti'); });
+ipcMain.on('kanka:devir-hazir', e => {
+  if (!devir || !devir.w || e.sender !== devir.w.webContents || devir.gecti) return;
+  const { w, eski } = devir; clearTimeout(devir.t); devir.gecti = true;
+  try { if (!eski.isDestroyed()) eski.webContents.send('kanka:devir', 'sus'); } catch {}
+  try { w.webContents.send('kanka:devir', 'tamam'); } catch {}
+  // Yer değiştir: aynı boyut ve konum, aynı görünürlük (tepsideyse tepside kalır)
+  try {
+    const gorunur = !eski.isDestroyed() && eski.isVisible() && !eski.isMinimized(), odak = !eski.isDestroyed() && eski.isFocused();
+    if (!eski.isDestroyed()) {
+      if (eski.isFullScreen()) w.setFullScreen(true);
+      else { w.setBounds(eski.getNormalBounds ? eski.getNormalBounds() : eski.getBounds()); if (eski.isMaximized()) { if (gorunur) w.maximize(); else w._maxla = true; } }
+      if (eski.isMinimized()) w.minimize();
+    }
+    if (gorunur) { if (odak) w.show(); else w.showInactive(); }
+    if (!eski.isDestroyed()) eski.hide();
+  } catch {}
+  win = w;
+  devir.bitis = setTimeout(devirKapat, 4000); // yeni sayfa sesi devraldığını söyleyince (ya da en geç 4 sn) eski pencere kapanır
+});
+ipcMain.on('kanka:devir-bitti', e => { if (devir && devir.w && e.sender === devir.w.webContents && devir.gecti) devirKapat(); });
 
 // Windows'ta bazı ekran kartlarında pencerenin bir kısmı çizilmeden kalabiliyor: sayfa isteyince tüm pencereyi yeniden çiz
 ipcMain.on('kanka:repaint', () => { try { if (win && !win.isDestroyed()) win.webContents.invalidate(); } catch {} });
