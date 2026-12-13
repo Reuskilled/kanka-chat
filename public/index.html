@@ -8513,7 +8513,7 @@ const YAS_KEY = 'kanka-yas3', minorLocked = () => { const t = +store.get(YAS_KEY
 function renderAuth(mode = authMode, keep) {
   if (mode === 'register' && minorLocked()) mode = 'minor';
   authMode = mode;
-  if ($('#auth').style.display !== 'none' && (mode === 'login' || mode === 'register')) { const p = mode === 'login' ? '/login' : '/register'; if (location.pathname !== p) try { history.replaceState(null, '', p + location.search); } catch {} }
+  if ($('#auth').style.display !== 'none' && (mode === 'login' || mode === 'register')) { const p = mode === 'login' ? '/login' : '/register'; if (location.pathname !== p) try { history.replaceState(history.state, '', p + location.search); } catch {} }
   const b = $('#auth-body'), v = keep ? Object.fromEntries([...b.querySelectorAll('input[id], select[id]')].map(i => [i.id, i.type === 'checkbox' ? i.checked : i.value])) : {};
   const beta = authBeta?.on, pill = beta ? `<div class="beta-pill"><i></i>Kapalı beta${authBeta.full ? ' · şu an dolu' : authBeta.left != null && authBeta.left < 1000 ? ` · ${authBeta.left} yer kaldı` : ''}</div>` : '';
   const tabs = `<div class="tabs"><button type="button" class="${mode === 'login' ? 'on' : ''}" data-m="login">Giriş yap</button><button type="button" class="${mode === 'register' ? 'on' : ''}" data-m="register">Kayıt ol</button></div>`;
@@ -8578,7 +8578,7 @@ function renderAuth(mode = authMode, keep) {
     $('#a-code').oninput = chk; chk();
   }
   if (mode === 'reset') socket.emit('checkReset', authQ.sifirla, r => { const w = $('#a-reset-who'); if (!w) return;
-    if (r.ok) w.innerHTML = `<b>${esc(r.name)}</b> hesabı için yeni bir şifre seç.`; else { w.innerHTML = `<span style="color:var(--red)">${esc(r.error)}</span>`; $('#auth-body').querySelectorAll('.afield').forEach(x => x.remove()); const bt = $('#a-btn'); bt.type = 'button'; bt.textContent = 'Yeni link iste'; bt.onclick = () => { history.replaceState(null, '', APP_PATH); authQ.sifirla = null; renderAuth('forgot'); }; } });
+    if (r.ok) w.innerHTML = `<b>${esc(r.name)}</b> hesabı için yeni bir şifre seç.`; else { w.innerHTML = `<span style="color:var(--red)">${esc(r.error)}</span>`; $('#auth-body').querySelectorAll('.afield').forEach(x => x.remove()); const bt = $('#a-btn'); bt.type = 'button'; bt.textContent = 'Yeni link iste'; bt.onclick = () => { history.replaceState(history.state, '', APP_PATH); authQ.sifirla = null; renderAuth('forgot'); }; } });
   b.querySelectorAll('.afield input, .afield select, #a-terms').forEach(i => i.addEventListener('input', () => i.closest('.afield, .acheck')?.classList.remove('bad')));
 }
 function authErr(r) {
@@ -8615,7 +8615,7 @@ $('#auth-form').onsubmit = e => {
     const p1 = $('#a-pass').value, p2 = $('#a-pass2').value;
     if (p1.length < 8) return authErr({ error: 'Şifre en az 8 karakter olmalı.' });
     if (p1 !== p2) return authErr({ error: 'Şifreler aynı değil.' });
-    busy(true); E2E.pend(p1); socket.emit('resetPw', { token: authQ.sifirla, password: p1 }, r => { busy(false); if (r.error) return authErr(r); history.replaceState(null, '', APP_PATH); authQ.sifirla = null; toast('Şifren yenilendi, hoş geldin!'); onAuth(r); });
+    busy(true); E2E.pend(p1); socket.emit('resetPw', { token: authQ.sifirla, password: p1 }, r => { busy(false); if (r.error) return authErr(r); history.replaceState(history.state, '', APP_PATH); authQ.sifirla = null; toast('Şifren yenilendi, hoş geldin!'); onAuth(r); });
   } else if (authMode === 'wait') {
     if (!val('a-wmail')) return authErr({ error: 'E-postanı yaz.' });
     busy(true); socket.emit('waitlist', { email: val('a-wmail'), ref: authQ.davet || null }, r => { busy(false); if (r.error) return authErr(r);
@@ -8782,7 +8782,7 @@ function onAuth(res) {
   if (devirGizli && window.__devirP && !res.error) { const p0 = window.__devirP; window.__devirP = null; setTimeout(() => p0.then(st => st ? devirDevral(st) : DEV_API?.devirIptal?.()).catch(() => DEV_API?.devirIptal?.()), 300); }
   if (!res.error) { authed = true; setTimeout(flushSendQ, 50); clearTimeout(restartToast); if (restartShown && Date.now() - restartingAt < 120e3) toast('✅ Kanka güncellendi'); restartingAt = 0; restartShown = false; }
   if (res.error) { vcResume = null; forgetToken(store.get('kanka-token')); store.set('kanka-token', null); showAuth(); return setTimeout(() => $('#auth-err') && authErr(res), 0); }
-  if (location.pathname !== APP_PATH && !location.pathname.startsWith('/kanal/')) try { history.replaceState(null, '', APP_PATH + location.search); } catch {}
+  if (location.pathname !== APP_PATH && !location.pathname.startsWith('/kanal/')) try { history.replaceState(history.state, '', APP_PATH + location.search); } catch {}
   if (vcHold) setTimeout(voiceRejoin, 150); else if (vcResume) setTimeout(resumeVoice, 300);
   if (AR.lobby) setTimeout(() => AR.lobby && arOpenLobby(AR.lobby.id), 600); // güncellemeden sonra açık oyuna yeniden bağlan
   S.minor = !!res.minor; S.ytAra = !!res.ytAra; S.ytKapali = !!res.ytKapali; if (PLAY_BILL) setTimeout(() => playRestore(false), 4000); if (res.needVeli) setTimeout(veliGate, 1500); S.inboxUnseen = res.inboxUnseen || 0; setTimeout(() => { try { mtabsSync(); } catch {} }, 0);
@@ -8806,7 +8806,7 @@ function onAuth(res) {
   if (res.ageGate) return showAgeGate(res.ageGate === 'u15' ? { u15: res.u15 } : res.ageGate === 'locked'); // doğum tarihi girilene kadar uygulama açılmaz
   if (res.ice?.length) ICE.iceServers = res.ice;
   S.gifHosts = res.gifHosts || S.gifHosts || []; E2E.boot(S.me); S.botDmOff = !!res.botDmOff; S.wrapOff = !!res.wrapOff; S.tagDefs = res.tagDefs || {}; S.tagCan = res.tagCan || []; S.tagCfg = res.tagCfg || null; setTimeout(tagIntro, 6000); S.arenaRooms = res.arenaRooms || {}; S.entrySound = res.entrySound || null; S.matchOff = !!res.matchOff;
-  { const be = new URLSearchParams(location.search).get('botekle'); if (be) { const iz = new URLSearchParams(location.search).get('izin') || ''; history.replaceState(null, '', APP_PATH); setTimeout(() => showBotAuthorize(be, iz.split(',').filter(Boolean)), 900); } }
+  { const be = new URLSearchParams(location.search).get('botekle'); if (be) { const iz = new URLSearchParams(location.search).get('izin') || ''; history.replaceState(history.state, '', APP_PATH); setTimeout(() => showBotAuthorize(be, iz.split(',').filter(Boolean)), 900); } }
   if (window.kankaDesktop) socket.emit('presenceKey', {}, r => window.kankaDesktop.setPresenceKey(r.key));
   if (res.reward) (res.onb && !res.onb.seen && !res.onb.done && !res.onb.dismissed ? f => { S.afterWelcome = () => setTimeout(f, 700); } : f => setTimeout(f, 600))(() => { playSound('reward'); toast(`<b class="streak">${ic('fire')} ${res.reward.count}. gün serisi!</b><br>Günlük ödülün: +${res.reward.bonus} XP${res.reward.count > 1 ? '' : '<small>Yarın da gel, seri büyüsün</small>'}`, null, true); });
   $('#auth').style.display = 'none'; $('#app').style.display = 'flex';
@@ -8814,8 +8814,8 @@ function onAuth(res) {
   S.myEmail = res.myEmail || null; setTimeout(remindEmail, 1500); S.tfa = !!res.tfa; S.siteAdmin = !!res.siteAdmin; S.staff = res.staff || null; if (res.warns?.length) setTimeout(() => showWarns(res.warns), 1200); S.rc = res.reportCounts || { site: 0, servers: {} }; S.beta = !!res.beta; setGifOn(res.gif); S.gifSrc = res.gifSrc || 'klipy'; S.gifFav = Array.isArray(res.gifFav) ? res.gifFav : [];
   renderMe(); renderModPill();
   S.onb = res.onb || { done: true }; S.presets = res.presets || []; onbWon = ''; renderOnb();
-  if (new URLSearchParams(location.search).has('androidtest')) { history.replaceState(null, '', APP_PATH); setTimeout(() => { if (S.servers.some(x => x.id === 's1')) selectServer('s1'); atPanel(); }, 700); }
-  if (new URLSearchParams(location.search).has('rehber')) { history.replaceState(null, '', APP_PATH); setTimeout(onbRestart, 400); }
+  if (new URLSearchParams(location.search).has('androidtest')) { history.replaceState(history.state, '', APP_PATH); setTimeout(() => { if (S.servers.some(x => x.id === 's1')) selectServer('s1'); atPanel(); }, 700); }
+  if (new URLSearchParams(location.search).has('rehber')) { history.replaceState(history.state, '', APP_PATH); setTimeout(onbRestart, 400); }
   else if (!S.onb.seen && !S.onb.done && !S.onb.dismissed) setTimeout(showOnbWelcome, 650);
   if (res.prefs?.at) { applyServerPrefs(res.prefs); if (!res.prefs.emoji && (eFav.length || Object.keys(eUse).length)) syncPrefs(); } // emoji favorileri eski hesaba ilk kez taşınır
   else socket.emit('prefs', prefsNow()); // sunucuda yoksa bu cihazın ayarlarını yükle
@@ -8823,12 +8823,12 @@ function onAuth(res) {
   pushSync(); setTimeout(pushNudge, 4000); setTimeout(wrNudge, 2500); setTimeout(() => pullBackup(), 15000);
   socket.emit('vis', document.visibilityState === 'visible');
   { const ac = new URLSearchParams(location.search).get('ac'), kim = new URLSearchParams(location.search).get('kim');
-    if (ac) { history.replaceState(null, '', APP_PATH); setTimeout(() => openFromNotif({ ch: ac === 'arkadaslar' ? null : ac, friend: ac === 'arkadaslar', from: kim, dm: /^(dm|g):/.test(ac) }), 300); } }
+    if (ac) { history.replaceState(history.state, '', APP_PATH); setTimeout(() => openFromNotif({ ch: ac === 'arkadaslar' ? null : ac, friend: ac === 'arkadaslar', from: kim, dm: /^(dm|g):/.test(ac) }), 300); } }
   const odaQ = new URLSearchParams(location.search).get('oda');
-  if (odaQ) { history.replaceState(null, '', APP_PATH); const f = roomFind(odaQ); if (f && voiceLike(f.c.type)) { selectServer(f.sv.id); setTimeout(() => joinVoice(odaQ), 400); return; } if (f) return selectServer(f.sv.id, odaQ); toast('Bu odayı göremiyorsun'); }
-  if (authQ.kod) { authQ.kod = null; if (!QS.get('davet')) history.replaceState(null, '', APP_PATH); }
+  if (odaQ) { history.replaceState(history.state, '', APP_PATH); const f = roomFind(odaQ); if (f && voiceLike(f.c.type)) { selectServer(f.sv.id); setTimeout(() => joinVoice(odaQ), 400); return; } if (f) return selectServer(f.sv.id, odaQ); toast('Bu odayı göremiyorsun'); }
+  if (authQ.kod) { authQ.kod = null; if (!QS.get('davet')) history.replaceState(history.state, '', APP_PATH); }
   const invite = new URLSearchParams(location.search).get('davet');
-  if (invite) { history.replaceState(null, '', APP_PATH); return S.servers.some(x => x.invite === invite) ? selectServer(S.servers.find(x => x.invite === invite).id) : joinInviteNow(invite); }
+  if (invite) { history.replaceState(history.state, '', APP_PATH); return S.servers.some(x => x.invite === invite) ? selectServer(S.servers.find(x => x.invite === invite).id) : joinInviteNow(invite); }
   const last = S.view === 'dm' ? null : S.server && S.servers.find(s => s.id === S.server.id);
   // Yeniden bağlanma (ör. sunucu güncellendi): açık sohbet silinip baştan yüklenmesin, yerinde tazelensin
   const reAuth = everAuthed === S.me; if (reAuth) softUntil = Date.now() + 3000; everAuthed = S.me;
@@ -10643,29 +10643,49 @@ const mobileNav = (isTouch || innerWidth <= 1100) && !iosSafari;
 // o geçmiş kaydını devralır. Önceden history.back() geç işlendiği için her geçişte bir kayıt kayboluyor, birkaç geçişten sonra
 // geri tuşu siteden çıkıyordu (Android'de "Kanka kapandı").
 let ovBackN = 0, ovBackT = null;
+// Sağlam sürüm (14 Aralık 2026, hızlı aç/kapa testinde telefonda sayfa geçmişin başını aşıp siteden çıkıyordu):
+// her katman kaydı derinliğini taşır (state.d); programla geri gidiş asla bu derinlikten fazla olamaz (uygulamanın taban kaydının
+// altına inmez). Geri gidiş sürerken (ovGoing) yeni kayıt eklenmez, sıraya alınır; popstate gelince eklenir. Böylece pushState ile
+// bekleyen history.go çakışıp sayaç kaymaz.
+let ovGoing = false, ovNeedPush = 0, ovGoT = null;
+const ovDepth = () => +(history.state?.d) || 0;
+const ovPush = name => { try { history.pushState({ kov: name, d: ovDepth() + 1 }, ''); return true; } catch (e) { return false; } };
 function ovOpen(name, close) {
   if (!mobileNav || !ovStack || ovStack.at(-1)?.name === name) return;
   if (ovBackN > 0) { ovBackN--; ovStack.push({ name, close }); return; } // kapanan katmanın kaydını kullan
-  try { history.pushState({ kov: name }, ''); } catch (e) { return; }
   ovStack.push({ name, close });
+  if (ovGoing) { ovNeedPush++; return; }
+  if (!ovPush(name)) ovStack.pop();
+}
+function ovFlush() {
+  if (ovGoing) return;
+  const n = Math.min(ovBackN, ovDepth()); ovBackN = 0;
+  if (n <= 0) return;
+  ovGoing = true; history.go(-n);
+  clearTimeout(ovGoT); ovGoT = setTimeout(() => { if (ovGoing) { ovGoing = false; ovAfter(); } }, 800); // popstate hiç gelmezse kilitte kalma
+}
+function ovAfter() {
+  while (ovNeedPush > 0) { ovNeedPush--; ovPush('k'); }
+  if (ovBackN > 0) ovBackT = setTimeout(ovFlush, 0);
 }
 function ovClosed(name) {
   if (!mobileNav || !ovStack) return;
   const i = ovStack.map(o => o.name).lastIndexOf(name); if (i < 0) return;
   ovStack.splice(i, 1);
+  if (ovNeedPush > 0) { ovNeedPush--; return; } // henüz geçmişe yazılmamış kayıt: geri gitmeye gerek yok
   ovBackN++; clearTimeout(ovBackT);
-  ovBackT = setTimeout(() => { const n = ovBackN; ovBackN = 0; if (n > 0) { popSkip++; history.go(-n); } }, 0);
+  ovBackT = setTimeout(ovFlush, 0);
 }
-if (mobileNav) { history.replaceState({ kbase: 1 }, ''); history.pushState({ kapp: 1 }, ''); }
+if (mobileNav) { history.replaceState({ kbase: 1, d: -1 }, ''); history.pushState({ kapp: 1, d: 0 }, ''); }
 addEventListener('popstate', () => {
   if (!mobileNav) return;
-  if (popSkip > 0) { popSkip--; return; }
+  if (ovGoing) { ovGoing = false; clearTimeout(ovGoT); ovAfter(); return; } // programla yaptığımız geri gidiş
   const o = ovStack.pop();
-  if (o) { if (o.close() === false) { history.pushState({ kov: o.name }, ''); ovStack.push(o); } return; }
+  if (o) { if (o.close() === false) { ovPush(o.name); ovStack.push(o); } return; }
   // Açık bir şey yoksa: telefonda sohbetten geri = oda listesi (Discord gibi); oradan geri = uygulamadan çık
   if (narrow() && !document.body.classList.contains('drawer') && (S.view === 'server' || S.view === 'dm' || S.view === 'discover')) { atBase = true; document.body.classList.add('drawer'); }
 });
-const reArm = () => { if (atBase) { atBase = false; history.pushState({ kapp: 1 }, ''); } };
+const reArm = () => { if (atBase) { atBase = false; history.pushState({ kapp: 1, d: 0 }, ''); } };
 function openDrawer() { closeMembers(); document.body.classList.add('drawer'); ovOpen('drawer', () => document.body.classList.remove('drawer')); }
 // Telefonda yan menü (kanallar) ya da üye listesi açılınca yazma alanına ait her şey kapansın: emoji/GIF paneli, öneri listesi ve klavye.
 // Açık kalınca menünün üstüne biniyordu (emoji açıkken kenardan kaydırınca).
@@ -17935,7 +17955,7 @@ let myVoice = null, localStream = null, muted = false, videoStream = null, video
 // Kesintisiz güncelleme (masaüstü): bu sayfa yeni sürüm olarak gizli pencerede açıldıysa (?devir=1) devir bitene kadar ses/bildirim çıkarmaz;
 // devirSus: mikrofon kapalı ve gelen sesler kısık (eski sayfa hâlâ konuşuyor/dinliyor)
 let devirGizli = new URLSearchParams(location.search).has('devir'), devirSus = devirGizli;
-if (devirGizli) try { const q = new URLSearchParams(location.search); q.delete('devir'); history.replaceState(null, '', location.pathname + (q.toString() ? '?' + q : '')); } catch {}
+if (devirGizli) try { const q = new URLSearchParams(location.search); q.delete('devir'); history.replaceState(history.state, '', location.pathname + (q.toString() ? '?' + q : '')); } catch {}
 const peers = {}, peerNames = {}, peerMedia = {}, peerVideo = {}, speaking = new Set();
 const vol = JSON.parse(store.get('kanka-vol') || '{}');
 const ICE = { iceServers: [{ urls: 'stun:stun.l.google.com:19302' }, { urls: 'stun:stun1.l.google.com:19302' }] };
@@ -21549,6 +21569,7 @@ function vaTick() {
   const now = performance.now();
   if (vaCtx?.state === 'suspended') vaCtx.resume().catch(() => {});
   for (const [key, m] of Object.entries(vaMeters)) {
+    if (!m.an) continue;
     m.an.getFloatTimeDomainData(m.buf);
     let e = 0; for (const v of m.buf) e += v * v;
     const db = 10 * Math.log10(e / m.buf.length + 1e-12);
@@ -23315,7 +23336,7 @@ function viewPath() {
 function urlSync() {
   if (!authed || $('#auth')?.style.display !== 'none' && $('#auth')) return;
   const p = viewPath(); if (location.pathname === p) return;
-  try { history.replaceState(null, '', p + (p === APP_PATH ? location.search : '')); } catch {}
+  try { history.replaceState(history.state, '', p + (p === APP_PATH ? location.search : '')); } catch {}
 }
 setInterval(urlSync, 700); // gezinme birçok yerden olur: adresi düzenli eşitle (sadece fark varsa yazar)
 function routeOpen() {
@@ -23324,11 +23345,11 @@ function routeOpen() {
   try {
     if (c) { // mesaj bağlantısı: önce erişimi olan bir yere in, sonra kontrol edip mesaja git
       const okHere = a === '@me' ? (S.dms || []).some(d => d.id === b) : S.servers.some(x => x.id === a && x.channels?.some(k => k.id === b));
-      if (!okHere) { history.replaceState(null, '', APP_PATH); setTimeout(() => openMsgLink(a, b, c), 600); return false; }
+      if (!okHere) { history.replaceState(history.state, '', APP_PATH); setTimeout(() => openMsgLink(a, b, c), 600); return false; }
       setTimeout(() => openMsgLink(a, b, c), 0); return true;
     }
     if (a === '@me') { if (b && (S.dms || []).some(d => d.id === b)) { S.view = 'dm'; const d = S.dms.find(x => x.id === b); openChat(b, d.with); } else { openDMHome(); } return true; }
-    const sv = S.servers.find(x => x.id === a); if (!sv) { history.replaceState(null, '', APP_PATH); return false; }
+    const sv = S.servers.find(x => x.id === a); if (!sv) { history.replaceState(history.state, '', APP_PATH); return false; }
     selectServer(sv.id, b && sv.channels?.some(c => c.id === b) ? b : undefined); return true;
   } catch { return false; }
 }
@@ -23594,7 +23615,7 @@ const ACCENTS = {
 const uiNew = () => true; // eski arayüz kaldırıldı: herkes yeni arayüzü görür
 store.set('kanka-ui', null);
 function applyUI() { document.body.classList.toggle('ui2', uiNew()); if (S.me) { if (S.view === 'server' && S.server) renderSide(); renderRail(); renderMe(); } }
-{ const q = new URLSearchParams(location.search).get('arayuz'); if (q === 'yeni' || q === 'eski') { store.set('kanka-ui', q === 'yeni' ? null : '1'); history.replaceState(null, '', location.pathname + location.search.replace(/[?&]arayuz=[^&]*/, '').replace(/^&/, '?') + location.hash); } }
+{ const q = new URLSearchParams(location.search).get('arayuz'); if (q === 'yeni' || q === 'eski') { store.set('kanka-ui', q === 'yeni' ? null : '1'); history.replaceState(history.state, '', location.pathname + location.search.replace(/[?&]arayuz=[^&]*/, '').replace(/^&/, '?') + location.hash); } }
 document.body.classList.toggle('ui2', uiNew());
 function applyTheme() {
   const t = THEMES[store.get('kanka-theme')] || THEMES.noir, a = ACCENTS[store.get('kanka-accent')] || ACCENTS.asit;
@@ -24224,12 +24245,15 @@ async function mtStart() {
     const curId = rawStream?.getAudioTracks()[0]?.getSettings().deviceId || store.get('kanka-mic');
     $('#mt-dev').innerHTML = devs.length ? devs.map(d => `<option value="${esc(d.deviceId)}" ${d.deviceId === curId ? 'selected' : ''}>${esc(d.label || 'Mikrofon')}</option>`).join('') : '<option>Mikrofon bulunamadı</option>';
   } catch {}
+  if (!mt || !localStream || !$('#mt-bar')) return; // beklerken pencere kapandı ya da mikrofon bırakıldı
   mt.ctx ||= new (window.AudioContext || window.webkitAudioContext)();
   if (mt.ctx.state === 'suspended') mt.ctx.resume().catch(() => {});
+  mtMeterOff(); // aynı anda iki başlatma: önceki ölçer kalmasın
   mt.src = mt.ctx.createMediaStreamSource(localStream); mt.an = mt.ctx.createAnalyser(); mt.an.fftSize = 1024; mt.src.connect(mt.an);
   const buf = new Float32Array(1024), bars = [...document.querySelectorAll('#mt-bar i')], N = bars.length;
+  const m0 = mt, an0 = mt.an; // hızlı aç/kapa: eski döngü yeni testin (ya da kapatılmış ölçerin) üstünde çalışmasın
   const tick = now => {
-    if (!mt) return;
+    if (!mt || mt !== m0 || mt.an !== an0 || !an0) return;
     if (!$('#modal').classList.contains('open') || !$('#mt-bar')) { mtEnd(false); return; } // dışarı tıklayıp kapattıysa
     const dt = now - mt.t; mt.t = now;
     mt.an.getFloatTimeDomainData(buf); let sum = 0; for (let i = 0; i < buf.length; i++) sum += buf[i] * buf[i];
