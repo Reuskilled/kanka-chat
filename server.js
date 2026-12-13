@@ -2332,8 +2332,10 @@ function dcMerge(s, c, who) {
 // ---------- Sunucu rozetleri ----------
 // resmi: Kanka HQ · dogrulanmis/partner: site yöneticisi verir · topluluk: 15+ üye ve 7+ gün
 // ---- Kanka ekibi: rütbeler ----
-// owner: Kanka HQ sahibi (her şey + ekibi yönetir) · admin: yönetim (her şey, ekip hariç) · mod: şikayet, uyarı, askıya alma · destek: şikayetleri görür, uyarır
-const STAFF_RANKS = { owner: 'Kurucu', admin: 'Yönetici', mod: 'Moderatör', destek: 'Destek' };
+// owner: Kurucu (her şey + ekibi yönetir) · admin: Yönetici (her şey, ekip hariç) · isbirligi: İş Birliği Sorumlusu (partnerler, sunucu rozetleri,
+// bot geliştiriciler ve botlar; şikayet/ceza yok) · mod: Moderatör (şikayet, uyarı, askıya alma) · destek: Rehber (şikayetleri görür, uyarır, üyelere yol gösterir)
+// Not: 'destek' anahtarı eski kayıtlar bozulmasın diye aynı kaldı, görünen adı Rehber.
+const STAFF_RANKS = { owner: 'Kurucu', admin: 'Yönetici', isbirligi: 'İş Birliği Sorumlusu', mod: 'Moderatör', destek: 'Rehber' };
 const CO_OWNERS = new Set(['babayim']);
 const isCoOwner = n => !!n && CO_OWNERS.has(String(n).toLowerCase());
 const coOwnerNames = () => Object.keys(db.users || {}).filter(isCoOwner);
@@ -2348,8 +2350,8 @@ const rkSil = t => String(t ?? '').replace(/\[\/?(#[0-9A-Fa-f]{6}|#[0-9A-Fa-f]{3
 const staffRank = n => !n || !db.users?.[n] ? null : (srvById('s1')?.owner === n || isCoOwner(n)) ? 'owner' : db.staff?.[n]?.rank || ((db.siteAdmins || []).includes(n) ? 'admin' : null);
 const siteAdmin = n => ['owner', 'admin'].includes(staffRank(n));
 const siteMod = n => !!staffRank(n);
-const ALL_STAFF = ['owner', 'admin', 'mod', 'destek'];
-const STAFF_CAN = { warn: ALL_STAFF, reports: ALL_STAFF, lookup: ALL_STAFF, suspend: ['owner', 'admin', 'mod'], ban: ['owner', 'admin'], del: ['owner', 'admin'], email: ['owner', 'admin'], reset: ['owner', 'admin'] };
+const ALL_STAFF = ['owner', 'admin', 'isbirligi', 'mod', 'destek'], MOD_STAFF = ['owner', 'admin', 'mod', 'destek'];
+const STAFF_CAN = { warn: MOD_STAFF, reports: MOD_STAFF, lookup: ALL_STAFF, isbirligi: ['owner', 'admin', 'isbirligi'], suspend: ['owner', 'admin', 'mod'], ban: ['owner', 'admin'], del: ['owner', 'admin'], email: ['owner', 'admin'], reset: ['owner', 'admin'] };
 const canStaff = (n, act) => (STAFF_CAN[act] || []).includes(staffRank(n));
 const staffList = () => [...new Set([srvById('s1')?.owner, ...coOwnerNames(), ...Object.keys(db.staff || {}), ...(db.siteAdmins || [])])].filter(n => n && db.users[n] && staffRank(n));
 function staffLog(by, action, target, detail) { (db.staffLog ||= []).unshift({ at: Date.now(), by, action, target: target || null, detail: String(detail || '').slice(0, 200) }); if (db.staffLog.length > 1500) db.staffLog.length = 1500; }
@@ -4788,10 +4790,10 @@ async function sendInviteMail(email, code) {
 const REPORT_REASONS = { spam: 'Spam ya da reklam', taciz: 'Taciz veya zorbalık', nefret: 'Nefret söylemi', cinsel: 'Cinsel içerik', siddet: 'Şiddet ya da tehdit', dolandir: 'Dolandırıcılık', cocuk: 'Çocuk güvenliği', taklit: 'Başkasını taklit', telif: 'Telif hakkı ihlali', diger: 'Diğer' };
 const siteAdmins = () => { const s1 = srvById('s1')?.owner; return [...new Set([s1, ...coOwnerNames(), ...Object.keys(db.staff || {}).filter(n => db.staff[n]?.rank === 'owner'), ...(db.siteAdmins || [])].filter(Boolean))]; };
 const srvOf = id => id && srvById(id);
-const reportVisible = (r, n) => siteMod(n) || (!!r.serverId && !!srvOf(r.serverId) && isMod(srvOf(r.serverId), n));
+const reportVisible = (r, n) => canStaff(n, 'reports') || (!!r.serverId && !!srvOf(r.serverId) && isMod(srvOf(r.serverId), n));
 function reportCounts(n) {
   const open = db.reports.filter(r => r.status === 'open');
-  const out = { site: siteMod(n) ? open.length : 0, servers: {} };
+  const out = { site: canStaff(n, 'reports') ? open.length : 0, servers: {} };
   for (const r of open) if (r.serverId && srvOf(r.serverId) && isMod(srvOf(r.serverId), n)) out.servers[r.serverId] = (out.servers[r.serverId] || 0) + 1;
   return out;
 }
@@ -7491,7 +7493,7 @@ io.on('connection', socket => {
     if (!me) return cb({ error: 'Giriş yap' });
     let list;
     if (serverId) { const s = srvOf(serverId); if (!s || !isMod(s, me)) return cb({ error: 'Yetkin yok' }); list = db.reports.filter(r => r.serverId === serverId); }
-    else { if (!siteMod(me)) return cb({ error: 'Yetkin yok' }); list = db.reports; }
+    else { if (!canStaff(me, 'reports')) return cb({ error: 'Yetkin yok' }); list = db.reports; }
     list = list.filter(r => status === 'all' || r.status === status).slice(0, 200);
     cb({ ok: true, reports: list.map(r => reportView(r, me)) });
   });
@@ -7836,7 +7838,7 @@ io.on('connection', socket => {
     if (u.name === me) return cb({ error: 'Kendi rütbeni değiştiremezsin' });
     const cur = staffRank(u.name), isMainOwner = srvById('s1')?.owner === u.name;
     if (isMainOwner || (cur === 'owner' && my !== 'owner')) return cb({ error: 'Kurucunun rütbesi değişmez' });
-    if (rank && !['owner', 'admin', 'mod', 'destek'].includes(rank)) return cb({ error: 'Geçersiz rütbe' });
+    if (rank && !ALL_STAFF.includes(rank)) return cb({ error: 'Geçersiz rütbe' });
     if (my !== 'owner' && ['owner', 'admin'].includes(rank || cur)) return cb({ error: 'Bu rütbeyi sadece kurucu verebilir ya da alabilir' });
     if (rank && isBanned(u)) return cb({ error: 'Kapatılmış bir hesap ekibe alınamaz' });
     db.staff ||= {}; db.siteAdmins = (db.siteAdmins || []).filter(n => n !== u.name);
@@ -8964,12 +8966,12 @@ io.on('connection', socket => {
   });
   socket.on('devAppWithdraw', (_ = {}, cb = () => {}) => { const a = me && devApp(me); if (!a || a.status !== 'pending') return cb({ error: 'Geri çekilecek başvuru yok' }); delete db.devApps[me]; save(); cb({ ok: true }); });
   socket.on('adminDevApps', (_ = {}, cb = () => {}) => {
-    if (!siteMod(me)) return cb({ error: 'Yetkin yok' });
+    if (!canStaff(me, 'isbirligi')) return cb({ error: 'Yetkin yok' });
     const list = Object.entries(db.devApps || {}).map(([n, a]) => ({ name: n, ...a, level: level(db.users[n]?.xp || 0), joined: db.users[n]?.createdAt, earned: !!db.users[n]?.devEarned, stats: db.users[n]?.devStats || {}, seen: db.users[n]?.seen || null, inCh: (db.messages[db.devChId] || []).filter(m => m.author === n).length })).sort((a, b) => (a.status === 'pending' ? 0 : 1) - (b.status === 'pending' ? 0 : 1) || b.at - a.at);
     cb({ list, open: db.devBetaOpen !== false, goal: DEV_GOAL });
   });
   socket.on('adminDevDecide', ({ name, status, note } = {}, cb = () => {}) => {
-    if (!siteMod(me)) return cb({ error: 'Yetkin yok' });
+    if (!canStaff(me, 'isbirligi')) return cb({ error: 'Yetkin yok' });
     const a = devApp(name); if (!a || !['accepted', 'rejected', 'pending'].includes(status)) return cb({ error: 'Geçersiz' });
     a.status = status; a.by = me; a.decidedAt = Date.now(); a.note = String(note || '').slice(0, 300);
     const u = db.users[name]; if (u) { u.devBeta = status === 'accepted' || undefined; if (!u.devBeta) delete u.devBeta; }
@@ -8982,7 +8984,7 @@ io.on('connection', socket => {
     console.log(`[dev] ${me} -> ${name}: ${status}`); cb({ ok: true });
   });
   socket.on('adminDevBadge', ({ name, on } = {}, cb = () => {}) => {
-    if (!siteMod(me)) return cb({ error: 'Yetkin yok' }); const u = db.users[name]; if (!u) return cb({ error: 'Kullanıcı yok' });
+    if (!canStaff(me, 'isbirligi')) return cb({ error: 'Yetkin yok' }); const u = db.users[name]; if (!u) return cb({ error: 'Kullanıcı yok' });
     if (on) devAward(name, me); else { delete u.devEarned; if (u.badgeAt) delete u.badgeAt.dev; save(); pushUsers(); devPerks(); }
     staffLog(me, on ? 'Bot geliştirici rozeti verdi' : 'Bot geliştirici rozetini aldı', name); cb({ ok: true });
   });
@@ -9214,11 +9216,11 @@ io.on('connection', socket => {
   socket.on('appDirectory', (_ = {}, cb = () => {}) => cb({ ok: true, apps: Object.values(db.apps || {}).filter(a => a.verified && a.listed && !a.killed).map(a => ({ ...appView(a), sunucu: botServers(a).length, erisim: reachOf(a) })).sort((x, y) => y.erisim - x.erisim) }));
   // Yönetim: doğrulama istekleri ve acil kapatma
   socket.on('adminApps', (_ = {}, cb = () => {}) => {
-    if (!staffRank(me)) return cb({ error: 'Yetkin yok' });
+    if (!canStaff(me, 'isbirligi')) return cb({ error: 'Yetkin yok' });
     cb({ ok: true, esik: REACH_MAX, apps: Object.values(db.apps || {}).map(a => ({ ...appView(a, true), sahipSeviye: level(db.users[a.owner]?.xp || 0) })).sort((x, y) => (y.dogrulama?.status === 'pending') - (x.dogrulama?.status === 'pending') || y.erisim - x.erisim) });
   });
   socket.on('adminAppAct', ({ id: aid, action, note, contentOk: cOk } = {}, cb = () => {}) => {
-    if (!staffRank(me) || !['owner', 'admin'].includes(staffRank(me))) return cb({ error: 'Sadece kurucu ve yöneticiler' });
+    if (!canStaff(me, 'isbirligi')) return cb({ error: 'Sadece yönetim ve iş birliği ekibi' });
     const a = db.apps?.[aid]; if (!a) return cb({ error: 'Uygulama yok' }); note = clean(note, 400);
     if (action === 'verify') { a.verified = Date.now(); a.contentOk = !!cOk; if (a.verifyReq) Object.assign(a.verifyReq, { status: 'ok', by: me, decidedAt: Date.now(), note });
       botDm(a.owner, { title: `✅ ${a.bot} doğrulandı`, tone: 'good', text: `botun artık ${REACH_MAX} kişi sınırı olmadan her sunucuya eklenebilir${cOk ? ' ve mesaj içeriklerini görebilir' : ''}. adının yanında doğrulanmış tiki görünüyor.${note ? '\n\nekipten not: ' + note : ''}` }); staffLog(me, 'Botu doğruladı', a.bot); }
@@ -9247,7 +9249,7 @@ io.on('connection', socket => {
     const first = Math.min(...all.map(x => x.bot.addedAt || x.created || Date.now()), Date.now());
     cb({ total: all.length + 1, mutual: [{ id: 's1', name: 'Kanka HQ' }, ...mine.map(x => ({ id: x.id, name: x.name, icon: x.icon, iconImg: x.iconImg }))].slice(0, 30), since: first });
   });
-  socket.on('adminDevOpen', ({ open } = {}, cb = () => {}) => { if (!siteMod(me)) return cb({ error: 'Yetkin yok' }); db.devBetaOpen = !!open; save(); cb({ ok: true }); });
+  socket.on('adminDevOpen', ({ open } = {}, cb = () => {}) => { if (!canStaff(me, 'isbirligi')) return cb({ error: 'Yetkin yok' }); db.devBetaOpen = !!open; save(); cb({ ok: true }); });
   // Kanka ekibi kullanıcıya elle rozet verir/geri alır (ör. Hata Avcısı)
   socket.on('userAward', ({ name, badge, on } = {}, cb = () => {}) => {
     if (!siteMod(me)) return cb({ error: 'Bu rozeti sadece Kanka ekibi verebilir' });
@@ -9340,15 +9342,15 @@ io.on('connection', socket => {
     delete db.webhooks[wid]; audit(s, me, 'Webhook sildi', w.name); save(); cb({ ok: true });
   });
   socket.on('adminSrvApps', (_ = {}, cb = () => {}) => {
-    if (!siteMod(me)) return cb({ error: 'Yetkin yok' });
+    if (!canStaff(me, 'isbirligi')) return cb({ error: 'Yetkin yok' });
     const list = [];
     for (const [sid, A] of Object.entries(db.srvApps || {})) { const s = srvById(sid); if (!s) continue;
       for (const type of ['dogrulanmis', 'partner', 'yildiz']) if (A[type]) list.push({ serverId: sid, name: s.name, owner: s.owner, iconImg: s.iconImg || null, icon: s.icon || null, code: A.code, type, ...A[type], now: sbInfo(s) }); }
     list.sort((a, b) => (a.status === 'pending' ? 0 : 1) - (b.status === 'pending' ? 0 : 1) || b.at - a.at);
-    cb({ list, canDecide: siteAdmin(me) });
+    cb({ list, canDecide: canStaff(me, 'isbirligi') });
   });
   socket.on('adminSrvDecide', ({ serverId, type, status, note } = {}, cb = () => {}) => {
-    if (!siteAdmin(me)) return cb({ error: 'Rozet kararını sadece Kanka yönetimi verebilir' });
+    if (!canStaff(me, 'isbirligi')) return cb({ error: 'Rozet kararını sadece yönetim ve iş birliği ekibi verebilir' });
     const s = srvById(serverId), a = db.srvApps?.[serverId]?.[type];
     if (!s || !a || !['accepted', 'rejected'].includes(status)) return cb({ error: 'Geçersiz' });
     a.status = status; a.decidedBy = me; a.decidedAt = Date.now(); a.note = String(note || '').slice(0, 300);
@@ -9358,7 +9360,7 @@ io.on('connection', socket => {
     save(); console.log(`[rozet-başvuru] ${me} -> ${s.name}: ${type} ${status}`); cb({ ok: true });
   });
   socket.on('partnerCampSet', ({ serverId, camp } = {}, cb = () => {}) => {
-    if (!siteAdmin(me)) return cb({ error: 'Kampanyayı sadece Kanka Chat yönetimi ayarlar' });
+    if (!canStaff(me, 'isbirligi')) return cb({ error: 'Kampanyayı sadece yönetim ve iş birliği ekibi ayarlar' });
     const s = srvById(serverId); if (!s || s.public) return cb({ error: 'Geçersiz' });
     if (camp === null) { delete s.partnerCamp; delete s.actDays; delete s.actReal; delete s.actVm; delete s.partnerReview; delete s.partnerJoins; audit(s, me, 'Partner kampanyasını sildi', ''); save(); pushServers(membersOf(s)); return cb({ ok: true }); }
     if (camp?.endNow) { // sonlandır: sayılar o an donar, kayıtlar kalır
@@ -9376,12 +9378,12 @@ io.on('connection', socket => {
   });
   socket.on('partnerStats', ({ serverId } = {}, cb = () => {}) => {
     const s = srvById(serverId); if (!me || !s || s.public) return cb({ error: 'Geçersiz' });
-    if (s.owner !== me && !siteAdmin(me)) return cb({ error: 'Partner panelini sadece sunucu sahibi görür' });
+    if (s.owner !== me && !canStaff(me, 'isbirligi')) return cb({ error: 'Partner panelini sadece sunucu sahibi görür' });
     if (limited('pstat|' + me, 30, 60e3)) return cb({ error: 'Biraz yavaş' });
-    cb({ ok: true, stats: partnerStats(s, siteAdmin(me)), partner: !!s.badges?.partner });
+    cb({ ok: true, stats: partnerStats(s, canStaff(me, 'isbirligi')), partner: !!s.badges?.partner });
   });
   socket.on('partnerReview', ({ serverId, names, v } = {}, cb = () => {}) => { // Kanka Kalkan: incelemedeki ya da sayılmayan hesabı ekip onaylar / reddeder / otomatiğe bırakır
-    if (!siteAdmin(me)) return cb({ error: 'Bunu sadece Kanka yönetimi yapabilir' });
+    if (!canStaff(me, 'isbirligi')) return cb({ error: 'Bunu sadece yönetim ve iş birliği ekibi yapabilir' });
     const s = srvById(serverId); if (!s?.partnerCamp) return cb({ error: 'Kampanya yok' });
     if (!['ok', 'red', null].includes(v ?? null)) return cb({ error: 'Geçersiz' });
     const list = (Array.isArray(names) ? names : [names]).map(String).filter(n => db.users[n]).slice(0, 500); if (!list.length) return cb({ error: 'Kişi yok' });
@@ -9389,7 +9391,7 @@ io.on('connection', socket => {
     audit(s, me, v === 'ok' ? 'Partner sayımına onayladı' : v === 'red' ? 'Partner sayımından çıkardı' : 'Partner kararını geri aldı', nm3(list)); save(); cb({ ok: true, stats: partnerStats(s, true) });
   });
   socket.on('partnerFind', (q, cb = () => {}) => {
-    if (!siteAdmin(me)) return cb({ error: 'Yetkin yok' });
+    if (!canStaff(me, 'isbirligi')) return cb({ error: 'Yetkin yok' });
     const code = clean(q, 200).split(/[=/]/).filter(Boolean).pop() || '';
     const s = db.servers.find(x => !x.public && (x.id === code || x.invite === code || (x.vanity && x.vanity === code.toLowerCase()))) || findInvite(code)?.s;
     if (!s || s.public) return cb({ error: 'Sunucu bulunamadı. Davet linkini ya da kodunu yapıştır.' });
@@ -9397,7 +9399,7 @@ io.on('connection', socket => {
   });
   socket.on('partnerList', (_, cb = () => {}) => {
     if (typeof _ === 'function') cb = _;
-    if (!siteAdmin(me)) return cb({ error: 'Yetkin yok' });
+    if (!canStaff(me, 'isbirligi')) return cb({ error: 'Yetkin yok' });
     cb({ ok: true, list: db.servers.filter(x => x.partnerCamp || x.badges?.partner).map(x => { const st = partnerStats(x); return { id: x.id, name: x.name, owner: x.owner, members: x.members.length, partner: !!x.badges?.partner, camp: st?.camp || null, sum: st?.sum || null, ended: st?.ended || false }; }).sort((a, b) => (b.camp?.start || 0) - (a.camp?.start || 0)) });
   });
   // 4K ekran yayını: sunucu bazında, sadece Kanka Chat yönetimi açar (yayıncının yüklemesi ~25 Mbps'e kadar çıkabildiği için herkese açık değil)
@@ -9411,7 +9413,7 @@ io.on('connection', socket => {
     cb({ ok: true });
   });
   socket.on('serverBadge', ({ serverId, badge, on } = {}, cb = () => {}) => {
-    if (!siteAdmin(me)) return cb({ error: 'Rozetleri sadece Kanka Chat yönetimi verebilir' });
+    if (!canStaff(me, 'isbirligi')) return cb({ error: 'Rozetleri sadece yönetim ve iş birliği ekibi verebilir' });
     const s = srvById(serverId);
     if (!s || !SB_LABEL[badge]) return cb({ error: 'Geçersiz' });
     s.badges ||= {};
