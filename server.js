@@ -564,18 +564,7 @@ app.get('/api/surum', (req, res) => {
   try { sha = JSON.parse(fs.readFileSync(path.join(DATA_DIR, 'guncelleme.json'), 'utf8')).sha; } catch {}
   res.json({ surum: sha ? sha.slice(0, 7) : 'yerel', baslama: STARTED, kjs: buildParts?.kjs || null, bildirim: pushStats, node: process.version, sqlite: SQLITE_OK, kayit: saveSummary(), satirDeposu: typeof rows === 'object' && rows.on ? { goruntuMs: rows.lastSnapMs, goruntuMB: rows.lastSnapMB, yakalanan: rows.caught, sonGoruntu: rows.snapAt } : null, masaustu: { sunulan: (() => { try { return fs.readFileSync(path.join(__dirname, 'indir', '.surum'), 'utf8').trim(); } catch { return null; } })(), kullanilan48s: deskVersions() } });
 });
-const artCache = new Map();
-async function albumArt(title, artist) {
-  const k = (artist + ' ' + title).toLowerCase();
-  if (artCache.has(k)) return artCache.get(k);
-  let url = null;
-  try {
-    const r = await fetch('https://itunes.apple.com/search?entity=song&limit=1&term=' + encodeURIComponent(k), { signal: AbortSignal.timeout(4000) });
-    url = (await r.json()).results?.[0]?.artworkUrl100?.replace('100x100', '300x300') || null;
-  } catch {}
-  if (artCache.size > 500) artCache.clear();
-  artCache.set(k, url); return url;
-}
+// Albüm kapağı iTunes'tan çekilmiyor: Apple'ın şartı kapakların sadece mağaza içeriğini tanıtmak için kullanılması (müzik kartında not simgesi çıkar)
 // Etkinlik gizliliği: kişi neyi, kime göstereceğini seçer (Ayarlar › Etkinlik). Varsayılan: her şey açık, herkes görür.
 const ACT_DEF = { on: true, game: true, music: true, dinle: true, detail: true, time: true, kim: 'herkes', gizli: [] };
 const actCfgOf = u => ({ ...ACT_DEF, ...(u.actCfg || {}) });
@@ -621,7 +610,6 @@ async function lfmPoll(u) {
   lfmNow.set(u.name, { at: Date.now(), music: mus });
   if (same || (!prev && !mus)) return;
   pushActivity(u);
-  if (mus && !mus.art) albumArt(mus.title, mus.artist).then(a => { const cur = lfmNow.get(u.name)?.music; if (a && cur && cur.title === mus.title) { cur.art = a; pushActivity(u); } });
 }
 let lfmBusy = false;
 setInterval(async () => { // çevrimiçi, bağlı kişileri 20 sn'de bir yoklar; Last.fm'i saniyede ~4 istekle sınırlar
@@ -780,7 +768,6 @@ app.post('/api/presence', express.json({ limit: '64kb' }), async (req, res) => {
   if (gg && (u.gamesSeen || [])[0] !== gg.name) u.gamesSeen = [gg.name, ...(u.gamesSeen || []).filter(x => x !== gg.name)].slice(0, 30); // Etkinlik ayarındaki "son oynadıkların" listesi (sadece kişinin kendisi görür)
   if (changed) {
     pushActivity(u);
-    if (next.music && !next.music.art) albumArt(next.music.title, next.music.artist).then(a => { if (a && u.auto?.music?.title === next.music.title) { u.auto.music.art = a; pushActivity(u); } });
   }
   res.json({ ok: true });
 });
@@ -4749,7 +4736,7 @@ async function sendInviteMail(email, code) {
 }
 
 // ---------- Şikayetler ----------
-const REPORT_REASONS = { spam: 'Spam ya da reklam', taciz: 'Taciz veya zorbalık', nefret: 'Nefret söylemi', cinsel: 'Cinsel içerik', siddet: 'Şiddet ya da tehdit', dolandir: 'Dolandırıcılık', cocuk: 'Çocuk güvenliği', taklit: 'Başkasını taklit', diger: 'Diğer' };
+const REPORT_REASONS = { spam: 'Spam ya da reklam', taciz: 'Taciz veya zorbalık', nefret: 'Nefret söylemi', cinsel: 'Cinsel içerik', siddet: 'Şiddet ya da tehdit', dolandir: 'Dolandırıcılık', cocuk: 'Çocuk güvenliği', taklit: 'Başkasını taklit', telif: 'Telif hakkı ihlali', diger: 'Diğer' };
 const siteAdmins = () => { const s1 = srvById('s1')?.owner; return [...new Set([s1, ...coOwnerNames(), ...Object.keys(db.staff || {}).filter(n => db.staff[n]?.rank === 'owner'), ...(db.siteAdmins || [])].filter(Boolean))]; };
 const srvOf = id => id && srvById(id);
 const reportVisible = (r, n) => siteMod(n) || (!!r.serverId && !!srvOf(r.serverId) && isMod(srvOf(r.serverId), n));
