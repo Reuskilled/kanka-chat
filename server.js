@@ -312,6 +312,16 @@ async function deskSync() {
     if (!rel) { deskState.last = Date.now(); return; }
     const cur = (() => { try { return fs.readFileSync(path.join(INDIR, '.surum'), 'utf8').trim(); } catch { return ''; } })();
     if (cur === rel.tag_name) { deskState.last = Date.now(); deskState.err = null; return; }
+    // 1.2.17 ve öncesi, açıkken inen güncellemede kendini aniden kapatıp açıyordu (masaüstü main.js hatası, 1.2.18'de düzeldi).
+    // Bu sürümlerden yenisine geçiş onlarda son bir kez daha kapatıp açacağı için yeni sürüm gece (04:00-07:00 İstanbul)
+    // yayına alınır: seste ya da yazarken kimse kopmasın. Gece açık olmayanlar bir sonraki açılışta (açılış ekranında) alır.
+    const vNo = t => (String(t).match(/(\d+)\.(\d+)\.(\d+)/) || []).slice(1).reduce((x, y) => x * 1000 + +y, 0);
+    const saatTR = (new Date().getUTCHours() + 3) % 24;
+    if (cur && vNo(cur) <= vNo('1.2.17') && vNo(rel.tag_name) > vNo('1.2.17') && !(saatTR >= 4 && saatTR < 7)) {
+      if (deskState.gece !== rel.tag_name) { deskState.gece = rel.tag_name; console.log('Masaüstü', rel.tag_name, 'gece 04:00-07:00 arası yayına alınacak (eski sürümler güncellemede kapanıyordu)'); }
+      deskState.last = Date.now(); deskState.err = null; return;
+    }
+    deskState.gece = null;
     const want = rel.assets.filter(a => /^(KankaChat-Kurulum\.exe|RELEASES|[\w.-]+-full\.nupkg)$/.test(a.name));
     if (!want.some(a => a.name === 'KankaChat-Kurulum.exe') || !want.some(a => a.name === 'RELEASES')) throw new Error(rel.tag_name + ': dosyalar eksik');
     fs.mkdirSync(INDIR, { recursive: true });
@@ -1476,8 +1486,20 @@ const extIce = () => {
   const credential = crypto.createHmac('sha1', t.secret).update(username).digest('base64');
   return [{ urls: [`stun:${t.host}:3478`] }, { urls: [`turn:${t.host}:3478?transport=udp`, `turn:${t.host}:3478?transport=tcp`], username, credential }];
 };
+// Dış ses sunucusu (coturn) sağlıklıyken iç TURN dağıtılmaz: iç TURN bu uygulama sunucusunun içinde çalışır, Kanka her
+// güncellendiğinde yeniden başlar ve üzerinden giden sesli bağlantılar (çoğu mobil veri) kopardı. Dış sunucu 2 kez üst üste
+// (2 dakikada bir denenir) cevap vermezse iç TURN yine yedek olarak verilir. Durum değişince bağlı herkese yeni liste gider.
+let extOk = null, extFail = 0;
+async function extCheck() {
+  let t; try { t = npCfg.turnExt; } catch { return; }
+  if (!t?.host || !t?.secret) { extOk = null; extFail = 0; return; }
+  const r = await stunPing(t.host).catch(() => ({ ok: false })), was = extOk;
+  if (r.ok) { extFail = 0; extOk = true; } else if (++extFail >= 2) extOk = false;
+  if (was !== extOk) { if (extOk === false) console.error('Dış ses sunucusu cevap vermiyor, iç TURN yedek olarak veriliyor'); try { io.emit('ice', iceServers()); } catch {} }
+}
+setTimeout(extCheck, 5e3).unref?.(); setInterval(extCheck, 2 * 60e3).unref?.();
 const iceServers = () => {
-  const e = extIce(); if (e) return turnInfo ? [...e, turnInfo] : e;
+  const e = extIce(); if (e) return turnInfo && extOk !== true ? [...e, turnInfo] : e;
   return turnInfo ? [{ urls: [turnInfo.urls[0].replace(/^turn:/, 'stun:').replace(/\?transport=udp$/, '')] }, turnInfo] : [{ urls: ['stun:stun.l.google.com:19302', 'stun:stun1.l.google.com:19302'] }];
 };
 setInterval(() => { if (extIce()) try { io.emit('ice', iceServers()); } catch {} }, 12 * 3600e3).unref(); // 2 günlük şifreler eskimeden yenilensin
@@ -4815,7 +4837,7 @@ function appView(a, full) {
   if (!full) return v;
   return { ...v, emojiler: Object.entries(a.emojis || {}).map(([ad, url]) => ({ ad, url })), tokenVar: !!a.tokenH, tokenAt: a.tokenAt || null, gizlilik: a.privacy || '', etkilesimUrl: a.interUrl || '', dmIzin: a.dmOk !== false, kapali: a.killed || null,
     erisim: reachOf(a), esik: REACH_MAX, sunucular: botServers(a).map(s => ({ id: s.id, ad: s.name, uye: humans(s.members).length })),
-    dogrulama: a.verifyReq || null, icerikIzni: contentOk(a), icerikIstiyor: !!a.wantsContent || !!a.verifyReq?.needContent, komutlar: (a.cmds || []).length, istatistik: appStatsOut(a), cevrimici: botConnsOf(a.id).length > 0,
+    dogrulama: a.verifyReq || null, icerikIzni: contentOk(a), icerikIstiyor: !!a.wantsContent || !!a.verifyReq?.needContent, komutlar: (a.cmds || []).length, istatistik: appStatsOut(a), cevrimici: botConnsOf(a.id).length > 0, kutuphane: a.sdk || null, baglantiGecmisi: (a.gwLog || []).slice(0, 20),
     sirIpucu: a.secret ? a.secret.slice(0, 6) + '…' : null };
 }
 function appStatsOut(a) { const st = a.stats || {}, d = ymd(); return { komutToplam: st.cmds || 0, komutBugun: st.day?.[d] || 0, kullanan: (st.users || []).length, gun: Object.entries(st.day || {}).slice(-14) }; }
@@ -4981,7 +5003,7 @@ function gwConnection(ws, req) {
       const d = m.d || {}, a = appByToken(String(d.token || '').replace(/^Bot\s+/i, ''));
       if (!a) return ws.close(4004, 'Token geçersiz');
       if (a.killed) return ws.close(4014, 'Bu bot Kanka ekibi tarafından durduruldu');
-      if (botConnsOf(a.id).length >= 2) return ws.close(4005, 'Bu bot zaten 2 bağlantıyla bağlı');
+      if (botConnsOf(a.id).length >= 2) { gwLog(a, 'reddedildi', { k: 4005 }); return ws.close(4005, 'Bu bot zaten 2 bağlantıyla bağlı'); }
       conn.app = a; conn.alive = Date.now(); conn.cokluSes = !!(d.cokluSes ?? d.coklu_ses ?? d.multiVoice); // yeni SDK: her sunucuda ayrı sesli oda
       const want = Array.isArray(d.niyetler ?? d.intents) ? (d.niyetler ?? d.intents) : ['mesajlar', 'uyeler', 'tepkiler', 'dm'];
       conn.intents = new Set(want.filter(x => BOT_INTENTS.includes(x)));
@@ -4993,6 +5015,9 @@ function gwConnection(ws, req) {
       conn.session = resumed ? String(d.oturum ?? d.session_id) : crypto.randomBytes(12).toString('hex'); botSessions.set(conn.session, sess);
       (botConns.get(a.id) || botConns.set(a.id, new Set()).get(a.id)).add(conn); conn.ready = true; clearTimeout(kill); pushPresence();
       a.lastOnline = Date.now();
+      { const sdk = String(d.sdk ?? d.library ?? '').replace(/[^\w./ +-]/g, '').slice(0, 40); conn.sdk = sdk || (conn.cokluSes ? 'kanka.js / kanka.py (1.10 öncesi)' : 'eski kütüphane ya da kendi kodu'); if (a.sdk !== conn.sdk) a.sdk = conn.sdk; }
+      gwLog(a, resumed ? 'devam' : 'baglandi', { sdk: conn.sdk });
+      gwSesGeriKoy(a, conn);
       { const pr = d.durum ?? d.presence; if (pr && typeof pr === 'object') { const r = botSetPresence(a, pr); if (r.error) gwSend(conn, { op: 0, t: 'HATA', d: { islem: 'durum', hata: r.error } }); } }
       if (resumed) { const from = +(d.sira ?? d.seq) || 0; for (const ev of sess.buf.filter(e => e.s > from)) gwSend(conn, ev); gwSend(conn, { op: 0, t: 'DEVAM_EDILDI', s: sess.seq, d: {} }); }
       else gwSend(conn, { op: 0, t: 'HAZIR', s: ++sess.seq, d: { oturum: conn.session, bot: appView(a), niyetler: [...conn.intents], icerikIzni: contentOk(a),
@@ -5026,17 +5051,54 @@ function gwConnection(ws, req) {
       return gwSend(conn, r.error ? { op: 0, t: 'HATA', d: { islem: 'durum', hata: r.error } } : { op: 0, t: 'DURUM_GUNCELLENDI', d: r });
     }
   });
-  ws.on('close', () => { clearTimeout(kill); clearInterval(hb); if (conn.app) { botVoiceLeave(conn.app.id, 'bağlantı koptu', { conn }); botConns.get(conn.app.id)?.delete(conn); if (conn.ready) setTimeout(pushPresence, 0); const s = botSessions.get(conn.session); if (s) s.closedAt = Date.now(); } });
+  ws.on('close', (code, reason) => { clearTimeout(kill); clearInterval(hb); if (conn.app && conn.ready && !shuttingDown) gwLog(conn.app, 'koptu', { k: code, s: String(reason || '').slice(0, 80) }); if (conn.app) { botVoiceLeave(conn.app.id, 'bağlantı koptu', { conn }); botConns.get(conn.app.id)?.delete(conn); if (conn.ready) setTimeout(pushPresence, 0); const s = botSessions.get(conn.session); if (s) s.closedAt = Date.now(); } });
   ws.on('error', () => {});
 }
 setInterval(() => { for (const [k, s] of botSessions) if (s.closedAt && Date.now() - s.closedAt > 120e3) botSessions.delete(k); }, 60e3);
 // ---- Güncellemede botlar kopmasın: oturumlar diske yazılır, yeni sunucu açılınca bot "devam et" (op 6) ile kaldığı yerden döner ----
 const GW_SESS_FILE = path.join(DATA_DIR, 'gw-oturumlar.json');
+// Güncellemeden önce bağlı olan botlar ve sesli odaları: geri dönen bot odasına kendisi girmezse sunucu koyar (eski kütüphaneler
+// "devam" sonrası sese dönmüyordu); 3 dakikada dönmeyen botun sahibine nedeniyle birlikte haber verilir.
+const gwSesGeri = new Map(); let gwOnceki = [];
 try {
   const o = JSON.parse(fs.readFileSync(GW_SESS_FILE, 'utf8'));
-  if (Date.now() - o.at < 180e3) for (const [k, v] of Object.entries(o.s || {})) botSessions.set(k, { app: v.app, seq: v.seq || 0, buf: [], closedAt: Date.now() });
+  if (Date.now() - o.at < 180e3) {
+    for (const [k, v] of Object.entries(o.s || {})) botSessions.set(k, { app: v.app, seq: v.seq || 0, buf: [], closedAt: Date.now() });
+    for (const [k, v] of Object.entries(o.ses || {})) if (Array.isArray(v) && v.length) gwSesGeri.set(k, v.slice(0, 5).map(String));
+    gwOnceki = Array.isArray(o.bagli) ? o.bagli.map(String) : [];
+    const ara = Date.now() - o.at; db.gwKesinti = [ara, ...(Array.isArray(db.gwKesinti) ? db.gwKesinti : [])].slice(0, 5); save(); // güncellemedeki kesinti süresi (bot bekleme süresi bundan)
+  }
   fs.unlinkSync(GW_SESS_FILE);
 } catch {}
+setTimeout(() => gwSesGeri.clear(), 5 * 60e3).unref?.();
+setTimeout(() => {
+  for (const id of gwOnceki) {
+    const a = db.apps?.[id]; if (!a || a.killed || botConnsOf(id).length) continue;
+    gwLog(a, 'donmedi');
+    if (a.owner && Date.now() - (a.donmediDm || 0) > 24 * 3600e3) { a.donmediDm = Date.now(); save();
+      botDm(a.owner, { title: `🤖 ${a.bot} güncellemeden sonra geri bağlanmadı`, tone: 'warn', text: `Kanka az önce birkaç saniyeliğine güncellendi. **${a.name || a.bot}** botunun bağlantısı kapandı ama 3 dakikada geri dönmedi, şu an çevrimdışı.\n\n` +
+        `• **kanka.js / kanka.py** kullanıyorsan son sürümü (1.11) indir (kankahq.com/gelistirici). Node 22'de eski kanka.js, güncelleme anında bağlanamayınca bir daha denemiyordu; 1.11 kendiliğinden geri bağlanır, sesteyse odasına döner.${a.sdk ? ` Botunun kullandığı: ${a.sdk}.` : ''}\n` +
+        `• **Kendi kodunla** bağlanıyorsan: op 7 ya da 1012 kodu gelince birkaç saniye bekle ve op 6 (devam) ile yeniden bağlan. 4004 ve 4014 dışında her kopmada yeniden dene.\n` +
+        `• Botun çalıştığı yerde süreç kapanıyorsa (bağlantı hatasında çıkıyorsa) pm2 gibi bir süreç yöneticisiyle çalıştır.\n\nGeliştirici panelinde botunun **Bağlantı geçmişi** bölümünden ne olduğunu görebilirsin.` });
+    }
+  }
+}, 3 * 60e3).unref?.();
+// Bot kendisi 6 sn içinde güncellemeden önceki sesli odasına dönmezse sunucu onu odaya geri koyar
+function gwSesGeriKoy(a, conn) {
+  const chs = gwSesGeri.get(a.id); if (!chs) return; gwSesGeri.delete(a.id);
+  setTimeout(() => {
+    if (!conn.ready || conn.ws.readyState !== 1 || !botConns.get(a.id)?.has(conn)) return;
+    for (const ch of chs) {
+      const mine = botVoicesOfApp(a.id); if (mine.some(v => v.ch === ch)) continue;
+      if (!conn.cokluSes && mine.length) break; // eski kütüphane tek odada durur
+      const r = botVoiceJoin(a, ch, conn); if (!r.error) gwLog(a, 'ses', { oda: (findChannel(ch)?.c.name || '').slice(0, 40) });
+    }
+  }, 6000);
+}
+// Güncellemede botlara "şu kadar sonra dön" süresi: son 5 kesintinin en uzunu + pay (6-40 sn); ölçüm yoksa 15 sn
+function gwBekleMs() { const l = (Array.isArray(db.gwKesinti) ? db.gwKesinti : []).filter(x => x > 0 && x < 180e3); return l.length ? Math.min(40e3, Math.max(6000, Math.round(Math.max(...l) * 1.3 + 2500))) : 15000; }
+// Bot bağlantı geçmişi (son 20): geliştirici panelinde görünür, "bot neden düşüyor" sorusu için
+function gwLog(a, e, x = {}) { if (!a) return; const l = Array.isArray(a.gwLog) ? a.gwLog : (a.gwLog = []); l.unshift({ t: Date.now(), e, ...x }); if (l.length > 20) l.length = 20; save(); }
 let shuttingDown = false;
 // =================== Kanka Arena ===================
 // Sesli odalarda oyun lobileri. Lobiler bellekte durur (sunucu güncellenirken sıra tabanlı oyunlar arena.json'a yazılıp geri yüklenir).
@@ -5840,12 +5902,21 @@ try { const j = JSON.parse(fs.readFileSync(ARENA_FILE, 'utf8')); if (Date.now() 
 function gracefulShutdown(why = 'güncelleme') {
   if (shuttingDown) return; shuttingDown = true;
   console.log('Sunucu düzgün kapanıyor:', why);
-  try { const o = {}; for (const [k, v] of botSessions) o[k] = { app: v.app, seq: v.seq }; fs.writeFileSync(GW_SESS_FILE, JSON.stringify({ at: Date.now(), s: o })); } catch {}
+  try {
+    const o = {}, ses = {}, bagli = [...botConns].filter(([, set]) => set.size).map(([id]) => id);
+    for (const [k, v] of botSessions) o[k] = { app: v.app, seq: v.seq };
+    for (const [, v] of botVoice) (ses[v.appId] ||= []).includes(v.ch) || ses[v.appId].push(v.ch);
+    for (const id of bagli) gwLog(db.apps?.[id], 'guncelleme');
+    fs.writeFileSync(GW_SESS_FILE, JSON.stringify({ at: Date.now(), s: o, ses, bagli }));
+  } catch (e) { console.error('Bot oturumları yazılamadı:', e.message); }
   // Kullanıcılara: birkaç saniyelik kesinti (uygulama "güncelleniyor" der, sesli oda kendiliğinden geri bağlanır)
   try { io.emit('serverRestart', { ms: 5000 }); } catch {}
   try { fs.writeFileSync(VARLIK_FILE, JSON.stringify({ at: Date.now(), l: presenceList0() })); } catch {}
   // Botlara: op 7 = yeniden bağlan (oturum korunur), 1012 = sunucu yeniden başlıyor
-  for (const set of botConns.values()) for (const conn of set) { gwSend(conn, { op: 7, d: { bekle: 4000, sebep: 'Sunucu güncelleniyor' } }); try { conn.ws.close(1012, 'Sunucu güncelleniyor, birkaç saniye sonra yeniden bağlan'); } catch {} }
+  // bekle: eski kütüphaneler (ve Node 22'deki kanka.js 1.10 öncesi) ilk denemesi boşa giderse bir daha denemiyordu; bu yüzden ilk deneme
+  // sunucu kesin açılmış olacağı ana (son güncellemelerin kesinti süresine göre) bırakılır. ilkDeneme: 1.11+ (başarısızsa kendisi tekrar dener).
+  const bekle = gwBekleMs();
+  for (const set of botConns.values()) for (const conn of set) { gwSend(conn, { op: 7, d: { bekle, ilkDeneme: 4000, sebep: 'Sunucu güncelleniyor' } }); try { conn.ws.close(1012, 'Sunucu güncelleniyor, birkaç saniye sonra yeniden bağlan'); } catch {} }
   try { flushDb(); } catch (e) { console.error('Kapanışta kayıt:', e.message); }
   STAT.close(); arenaSave();
   setTimeout(() => process.exit(0), 700);
@@ -7620,15 +7691,16 @@ io.on('connection', socket => {
         if (!r.ok) { const j = await r.json().catch(() => ({})); return cb({ error: 'Anahtar çalışmadı: ' + (j.error?.errors?.[0]?.reason || j.error?.message || r.status) + '. Google Cloud\'da YouTube Data API v3 açık mı?' }); }
       } catch (e) { return cb({ error: 'YouTube\'a ulaşılamadı: ' + e.message }); }
       npCfg.youtube = { key: k }; ytKotaBitti = 0; }
-    if (clear === 'turnExt') delete npCfg.turnExt;
+    if (clear === 'turnExt') { delete npCfg.turnExt; extOk = null; extFail = 0; }
     if (turnExt) {
       const host = String(turnExt.host || '').trim(), secret = String(turnExt.secret || '').trim();
       if (!/^(\d{1,3}\.){3}\d{1,3}$|^[a-z0-9.-]+\.[a-z]{2,}$/i.test(host)) return cb({ error: 'Ses sunucusunun IP adresini ya da alan adını yaz' });
       if (secret.length < 16) return cb({ error: 'Gizli anahtar en az 16 karakter olmalı (kurulum betiğinin verdiğini yapıştır)' });
       const p = await stunPing(host);
       if (!p.ok) return cb({ error: 'Ses sunucusuna ulaşılamadı: ' + p.error });
-      npCfg.turnExt = { host, secret, at: Date.now() };
+      npCfg.turnExt = { host, secret, at: Date.now() }; extOk = true; extFail = 0;
     }
+    if (clear === 'turnExt' || turnExt) setTimeout(() => { try { io.emit('ice', iceServers()); } catch {} }, 0);
     if (lastfm) { const k = String(lastfm).trim(); if (!/^[0-9a-f]{32}$/i.test(k)) return cb({ error: 'Last.fm API anahtarı 32 karakterlik bir koddur' }); npCfg.lastfm = { key: k }; }
     if (play) { let j; try { j = typeof play === 'string' ? JSON.parse(play) : play; } catch { return cb({ error: 'Google Play hizmet hesabı JSON dosyası okunamadı' }); }
       if (j.type !== 'service_account' || !j.client_email || !/BEGIN PRIVATE KEY/.test(j.private_key || '')) return cb({ error: 'Bu bir Google Cloud hizmet hesabı anahtarı değil (client_email, private_key olmalı)' });

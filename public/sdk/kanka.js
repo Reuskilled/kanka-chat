@@ -6,7 +6,7 @@
 //   bot.komut('zar', { aciklama: 'Zar at' }, k => k.cevapla(`🎲 ${1 + Math.floor(Math.random() * 6)}`));
 //   bot.baglan();
 'use strict';
-const SURUM = '1.10.0';
+const SURUM = '1.11.0';
 const EventEmitter = require('events');
 
 class KankaHata extends Error { constructor(mesaj, durum, veri) { super(mesaj); this.name = 'KankaHata'; this.durum = durum; this.veri = veri; } }
@@ -276,29 +276,42 @@ class Kanka extends EventEmitter {
   kapat() { this._kapat = true; clearInterval(this._nabiz); for (const c of this._sesler.values()) c.yokEt(); this._sesler.clear(); try { this._ws && this._ws.close(); } catch {} }
   _ac() {
     const WS = globalThis.WebSocket || require('ws');
-    const ws = this._ws = new WS(this.adres.replace(/^http/, 'ws') + '/bot/gateway');
-    const gonder = o => { try { ws.send(JSON.stringify(o)); } catch {} }; this._gonder = gonder;
-    const al = async veri => {
-      let m; try { m = JSON.parse(typeof veri === 'string' ? veri : veri.data !== undefined ? veri.data : String(veri)); } catch { return; }
-      if (m.op === 10) {
-        clearInterval(this._nabiz); this._nabiz = setInterval(() => gonder({ op: 1, d: this._sira }), m.d.nabizAraligi || 30000);
-        if (this._oturum) gonder({ op: 6, d: { token: this.token, oturum: this._oturum, sira: this._sira, niyetler: this.niyetler, cokluSes: true, ...(this._durum ? { durum: this._durum } : {}) } });
-        else gonder({ op: 2, d: { token: this.token, niyetler: this.niyetler, cokluSes: true, ...(this._durum ? { durum: this._durum } : {}) } });
-        this._log('bağlandı, kimlik gönderildi');
-      }
-      if (m.op === 0) { if (m.s) this._sira = m.s; if (m.t === 'DEVAM_EDILDI') this._deneme = 0; this._log('olay', m.t); this._olay(m.t, m.d).catch(e => this.emit('hata', e)); }
-      if (m.op === 7) this._ilkBekle = (m.d && m.d.bekle) || 4000; // sunucu güncelleniyor: biraz bekleyip aynı oturumla dön
-    };
+    // Her bağlantı denemesi bir kez sonuçlanır (kapandı en fazla bir kez çalışır). Node 22'nin yerleşik WebSocket'i bağlanamayınca
+    // (sunucu güncellenirken 502 / bağlantı reddi) sadece "error" verip "close" vermiyordu: bot bir daha denemiyor, kapalı kalıyordu.
+    let bitti = false, ws;
     const kapandi = (kod, sebep) => {
-      clearInterval(this._nabiz); if (this._kapat) return;
+      if (bitti) return; bitti = true; clearTimeout(acilis); clearInterval(this._nabiz);
+      if (this._ws === ws) this._ws = null;
+      try { ws && (ws.terminate ? ws.terminate() : ws.close()); } catch {}
+      if (this._kapat) return;
       if ([4004, 4014].includes(kod)) { this.emit('hata', new KankaHata(`Bağlantı reddedildi: ${sebep || kod}`, kod)); return; }
-      // 1012 / op 7: sunucu güncelleniyor; birkaç saniye bekle. Diğer kopmalarda artan bekleme (en çok 15 sn) + küçük rastgelelik
-      const bekle = this._ilkBekle || (kod === 1012 ? 4000 : Math.min(15000, 1000 * 2 ** this._deneme++)) + Math.floor(Math.random() * 500); this._ilkBekle = 0;
+      // 1012 / op 7: sunucu güncelleniyor; söylediği kadar bekle. Diğer kopmalarda artan bekleme (en çok 15 sn) + küçük rastgelelik
+      const bekle = (this._ilkBekle || (kod === 1012 ? 4000 : Math.min(15000, 1000 * 2 ** Math.min(4, this._deneme++)))) + Math.floor(Math.random() * 500); this._ilkBekle = 0;
       this._log('koptu', kod, sebep, `${bekle} ms sonra yeniden bağlanılacak`);
       this.emit('koptu', { kod, sebep, bekle }); setTimeout(() => this._ac(), bekle);
     };
-    if (ws.on) { ws.on('message', al); ws.on('close', (k, s) => kapandi(k, String(s || ''))); ws.on('error', e => this.emit('hata', e)); }
-    else { ws.onmessage = al; ws.onclose = e => kapandi(e.code, e.reason); ws.onerror = () => {}; }
+    // 15 sn içinde sunucu "merhaba" (op 10) demezse bu deneme ölü sayılır, yeniden denenir
+    const acilis = setTimeout(() => kapandi(1006, 'bağlantı kurulamadı (zaman aşımı)'), 15000);
+    try { ws = this._ws = new WS(this.adres.replace(/^http/, 'ws') + '/bot/gateway'); } catch (e) { return kapandi(1006, 'bağlanılamadı: ' + (e && e.message || e)); }
+    const gonder = o => { try { ws.send(JSON.stringify(o)); } catch {} }; this._gonder = gonder;
+    let son = Date.now();
+    const al = async veri => {
+      son = Date.now();
+      let m; try { m = JSON.parse(typeof veri === 'string' ? veri : veri.data !== undefined ? veri.data : String(veri)); } catch { return; }
+      if (m.op === 10) {
+        clearTimeout(acilis); const ara = (m.d && m.d.nabizAraligi) || 30000;
+        // Nabız: sunucudan 2,5 nabız süresince hiçbir şey gelmezse bağlantı askıda demektir (ör. ağ değişti): kapatıp yeniden bağlan
+        clearInterval(this._nabiz); this._nabiz = setInterval(() => { if (Date.now() - son > ara * 2.5) return kapandi(1006, 'sunucudan cevap gelmiyor'); gonder({ op: 1, d: this._sira }); }, ara);
+        if (this._oturum) gonder({ op: 6, d: { token: this.token, oturum: this._oturum, sira: this._sira, niyetler: this.niyetler, cokluSes: true, sdk: 'kanka.js/' + SURUM, ...(this._durum ? { durum: this._durum } : {}) } });
+        else gonder({ op: 2, d: { token: this.token, niyetler: this.niyetler, cokluSes: true, sdk: 'kanka.js/' + SURUM, ...(this._durum ? { durum: this._durum } : {}) } });
+        this._log('bağlandı, kimlik gönderildi');
+      }
+      if (m.op === 0) { if (m.s) this._sira = m.s; if (m.t === 'DEVAM_EDILDI') this._deneme = 0; this._log('olay', m.t); this._olay(m.t, m.d).catch(e => this.emit('hata', e)); }
+      if (m.op === 7) this._ilkBekle = (m.d && (m.d.ilkDeneme || m.d.bekle)) || 4000; // sunucu güncelleniyor: biraz bekleyip aynı oturumla dön (açılmadıysa artan beklemeyle tekrar dener)
+    };
+    // Bağlantı hatası "hata" olayına gitmez (yeniden bağlanma kendiliğinden olur; botun "hata"da kapanmasın): sadece hataAyikla ile görünür
+    if (ws.on) { ws.on('message', al); ws.on('close', (k, s) => kapandi(k, String(s || ''))); ws.on('error', e => { this._log('bağlantı hatası', e && e.message); if (ws.readyState !== 1) kapandi(1006, 'bağlanılamadı: ' + (e && e.message || '')); }); }
+    else { ws.onmessage = al; ws.onclose = e => kapandi(e.code, e.reason); ws.onerror = e => { this._log('bağlantı hatası', e && e.message); if (ws.readyState !== 1) kapandi(1006, 'bağlanılamadı'); }; }
   }
   async _olay(t, d) {
     if (t === 'HAZIR') setTimeout(() => { for (const c of this._sesler.values()) if (c.oda) this._gonder({ op: 4, d: { oda: c.oda } }); }, 500); // yeniden bağlanınca seslere geri dön

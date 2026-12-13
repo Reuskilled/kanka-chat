@@ -781,6 +781,10 @@
   .dp-perms { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
   .dp-tok { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; } .dp-tok code { flex: 1; min-width: 200px; padding: 10px 12px; border-radius: 10px; background: var(--bg); font: 700 12.5px ui-monospace, monospace; word-break: break-all; user-select: all; }
   .dp-sir { font: 700 12px ui-monospace, monospace; word-break: break-all; user-select: all; }
+  .dp-logs { display: flex; flex-direction: column; gap: 4px; max-height: 300px; overflow: auto; margin-bottom: 8px; }
+  .dp-log { display: grid; grid-template-columns: 22px 1fr auto; align-items: center; gap: 2px 8px; padding: 7px 10px; border-radius: 10px; background: var(--card); font-size: 13px; }
+  .dp-log b { font-weight: 600; } .dp-log.bad b { color: #ff8a8a; } .dp-log.ok b { color: var(--text, #fff); }
+  .dp-log small { grid-column: 2; color: var(--muted, #9a9aa5); font-size: 11.5px; } .dp-log time { grid-row: 1; grid-column: 3; color: var(--muted, #9a9aa5); font-size: 11.5px; white-space: nowrap; }
   .dp-srv { display: grid; gap: 6px; margin-bottom: 12px; } .dp-srv > div { display: flex; justify-content: space-between; padding: 8px 12px; border-radius: 10px; background: var(--card); } .dp-srv small { color: var(--muted); }
   .dp-adm.pend { border-color: #f6c44566; } .dp-req { margin-top: 10px; padding: 10px 12px; border-radius: 10px; background: var(--bg); font-size: 13.5px; } .dp-req p { margin: 4px 0 0; color: var(--muted); } .adm-h { margin: 6px 0 8px; }
   .dir-h { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; margin: 26px 0 10px; } .dir-h small { color: var(--muted); font-size: 13px; font-weight: 600; } .dir-h .ic { width: 18px; height: 18px; }
@@ -22319,7 +22323,7 @@ function showUpdate(kind, quiet, big) {
   if (updKind === 'app') return; // masaüstü güncellemesi öncelikli
   updKind = kind;
   $('#upd-t').textContent = kind === 'app' ? 'Yeni Kanka Chat sürümü hazır' : big ? 'Büyük güncelleme geldi 🎉' : 'Kanka Chat güncellendi';
-  $('#upd-s').textContent = kind === 'app' ? 'Yeniden başlatınca birkaç saniyede kurulur' : `${big ? 'Yeni özellikleri görmek için yenile' : 'Yeni özellikler ve düzeltmeler için yenile'}${myVoice ? '. Sesli odaya kendiliğinden geri dönersin' : ''}`;
+  $('#upd-s').textContent = kind === 'app' ? 'İstersen şimdi yeniden başlat; yoksa Kanka boştayken kendiliğinden kurulur' : `${big ? 'Yeni özellikleri görmek için yenile' : 'Yeni özellikler ve düzeltmeler için yenile'}${myVoice ? '. Sesli odaya kendiliğinden geri dönersin' : ''}`;
   $('#upd-go').textContent = kind === 'app' ? 'Şimdi yeniden başlat' : 'Yenile';
   $('#updbar').classList.add('on'); if (!quiet) playSound('join');
 }
@@ -24714,6 +24718,21 @@ function wireAccount() {
 
 // ================= Geliştirici Portalı =================
 const BOT_ADD_URL = (id, perms) => `${location.origin}/bot-ekle/${id}${perms?.length ? '?izin=' + perms.join(',') : ''}`;
+// Botun bağlantı geçmişi: "botum neden düşüyor" sorusunun cevabı (bağlandı / koptu + kod / Kanka güncellendi / geri dönmedi)
+const DP_KOD = { 1000: 'bot bağlantıyı kendisi kapattı', 1001: 'bot kapandı ya da yeniden başladı', 1005: 'sebep belirtilmeden kapandı', 1006: 'bağlantı aniden kesildi (botun interneti ya da çalıştığı süreç)', 1011: 'sunucu hatası', 1012: 'Kanka güncelleniyor', 4002: 'geçersiz JSON gönderdi', 4003: 'kimlik doğrulama (op 2) gelmedi', 4004: 'token geçersiz', 4005: 'aynı anda 2 bağlantı sınırı', 4008: 'çok sık bağlanıyor/mesaj atıyor', 4009: 'nabız (op 1) gelmedi', 4014: 'bot durduruldu' };
+function dpConnLog(a) {
+  const l = a.baglantiGecmisi || [], t = x => new Date(x).toLocaleString('tr-TR', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', second: '2-digit' });
+  const satir = x => {
+    const [ik, cls, yazi] = x.e === 'baglandi' ? ['🟢', 'ok', 'Bağlandı'] : x.e === 'devam' ? ['🟢', 'ok', 'Kaldığı yerden devam etti'] : x.e === 'ses' ? ['🔊', 'ok', `Kanka botu sesli odasına geri koydu${x.oda ? ` (${esc(x.oda)})` : ''}`]
+      : x.e === 'guncelleme' ? ['🔄', '', 'Kanka güncellendi, bağlantı kapatıldı (bot birkaç saniye içinde dönmeli)'] : x.e === 'donmedi' ? ['⚠️', 'bad', 'Güncellemeden sonra 3 dakikada geri dönmedi']
+      : x.e === 'reddedildi' ? ['⛔', 'bad', `Bağlantı reddedildi${x.k ? ` · ${x.k} (${DP_KOD[x.k] || 'bilinmiyor'})` : ''}`]
+      : ['🔴', 'bad', `Koptu${x.k ? ` · ${x.k} (${DP_KOD[x.k] || 'bilinmeyen kod'})` : ''}${x.s ? ` · ${esc(x.s)}` : ''}`];
+    return `<div class="dp-log ${cls}"><span>${ik}</span><b>${yazi}</b>${x.sdk && x.e !== 'koptu' ? `<small>${esc(x.sdk)}</small>` : ''}<time>${t(x.t)}</time></div>`;
+  };
+  const eski = /eski|kendi kodu|1\.10 öncesi/.test(a.kutuphane || '');
+  return `${a.kutuphane ? `<p class="hint" style="margin-top:0">Kullandığı kütüphane: <b>${esc(a.kutuphane)}</b>${eski ? ' · Güncellemelerde kendiliğinden geri bağlanması için <a href="/gelistirici" target="_blank">son kanka.js / kanka.py</a>\'yi indir.' : ''}</p>` : ''}
+    ${l.length ? `<div class="dp-logs">${l.map(satir).join('')}</div>` : '<p class="hint">Henüz kayıt yok. Bot bağlanınca, koptuğunda ve Kanka güncellenince burada görünür.</p>'}`;
+}
 function devPortal(root, openId) {
   socket.emit('appMine', {}, r => {
     if (!root.isConnected) return;
@@ -24769,6 +24788,8 @@ function appDetail(root, a, r) {
     <p class="hint" style="margin-top:0">Token oluşturuldu: ${a.tokenAt ? new Date(a.tokenAt).toLocaleString('tr-TR', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : '—'}. Token'ı unuttuysan ya da sızdıysa yenile; eskisi anında çalışmaz olur.</p>
     <div class="st-field" style="display:flex;gap:8px;flex-wrap:wrap"><button class="btns2" id="ap-tok">${ic('refresh')} Token'ı yenile</button><button class="btns2" id="ap-sir">${ic('lock')} İmza sırrını yenile</button></div>
     <div class="st-field"><label>HTTP etkileşim adresi (isteğe bağlı)</label><div style="display:flex;gap:8px"><input class="field" id="ap-url" placeholder="https://botum.ornek.com/kanka" value="${esc(a.etkilesimUrl)}" style="margin:0"><button class="btns2" id="ap-url-s">Kaydet</button></div><small class="hint" style="font-size:12px">Bot sürekli bağlı değilken komutlar bu adrese imzalı POST olarak gider. Kaydederken adres <code>{"tur":"PING"}</code> isteğine <code>{"tur":"PONG"}</code> dönmeli.</small></div>
+    <div class="st-sec">Bağlantı geçmişi</div>
+    ${dpConnLog(a)}
     <div class="st-sec">Doğrulama</div>
     ${a.dogrulandi ? `<div class="acc-warn ok">${ic('check')}<span><b>Doğrulanmış bot</b>Sınır yok${a.icerikIzni ? ', mesaj içeriklerini görebilir' : '; mesaj içeriği izni yok (sadece komutlar ve etiketlendiği mesajlar)'}.</span></div>`
       : a.dogrulama?.status === 'pending' ? `<div class="acc-warn">${ic('clock')}<span><b>İsteğin inceleniyor</b>${new Date(a.dogrulama.at).toLocaleDateString('tr-TR', { day: 'numeric', month: 'long' })} tarihinde istedin.</span></div>`

@@ -65,32 +65,53 @@ function finishSplash() {
 }
 
 // ---------------- Otomatik güncelleme (Squirrel) ----------------
+// Açılışta (pencere gelmeden önce) yeni sürüm varsa indirilip hemen kurulur. Uygulama AÇILDIKTAN sonra inen güncelleme
+// uygulamayı ASLA kendiliğinden kapatmaz: "güncelleme hazır" çubuğu çıkar; kişi isterse yeniden başlatır, istemezse
+// bir sonraki açılışta ya da uygulama kimse kullanmıyorken (tepside/simge durumunda, seste değil, bilgisayar 15 dk boşta)
+// sessizce kurulur ve yine tepside açılır.
+// 1.2.17'ye kadar: açılıştaki once('update-downloaded') dinleyicisi açılış bitince silinmiyordu; 10 dakikalık kontrolde yeni
+// sürüm inince uygulama 0,9 sn sonra aniden kapanıp yeniden açılıyordu (seste olanların bile).
+let startupUpd = false;
 function checkUpdates() {
   return new Promise(resolve => {
     if (!app.isPackaged || process.platform !== 'win32') return resolve();
-    let done = false; const end = () => { if (!done) { done = true; resolve(); } };
+    let done = false, t = null;
+    const off = () => { for (const [ev, f] of [['update-not-available', end], ['error', end], ['update-available', onAvail], ['update-downloaded', onDl]]) autoUpdater.removeListener(ev, f); };
+    function end() { if (done) return; done = true; startupUpd = false; clearTimeout(t); off(); resolve(); }
+    // Yeni sürüm bulundu: indirme bitene kadar açılış ekranında bekle (en fazla 60 sn; yavaş internette sonra arka planda iner)
+    function onAvail() { setSplash('Güncelleme indiriliyor…', 'Yeni özellikler geliyor'); clearTimeout(t); t = setTimeout(end, 60e3); }
+    function onDl() { if (done || !startupUpd) return; off(); setSplash('Güncelleme kuruluyor…', 'Kanka Chat yeniden başlayacak'); if (!splash) { config.sessizBasla = true; saveConfig(); } setTimeout(() => { quitting = true; autoUpdater.quitAndInstall(); }, 900); }
     try {
+      startupUpd = true;
       autoUpdater.setFeedURL({ url: config.server.replace(/\/$/, '') + '/indir' });
-      autoUpdater.once('update-not-available', end);
-      autoUpdater.once('error', end);
-      autoUpdater.once('update-available', () => setSplash('Güncelleme indiriliyor…', 'Yeni özellikler geliyor'));
-      autoUpdater.once('update-downloaded', () => { setSplash('Güncelleme kuruluyor…', 'Kanka Chat yeniden başlayacak'); setTimeout(() => { quitting = true; autoUpdater.quitAndInstall(); }, 900); });
+      autoUpdater.on('update-not-available', end); autoUpdater.on('error', end); autoUpdater.on('update-available', onAvail); autoUpdater.on('update-downloaded', onDl);
       autoUpdater.checkForUpdates();
-      setTimeout(end, 8000); // sunucu yavaşsa açılışı bekletme; indirme arka planda sürer
+      t = setTimeout(end, 8000); // sunucu yavaşsa açılışı bekletme; indirme arka planda sürer
     } catch { end(); }
   });
 }
-setInterval(() => { try { if (app.isPackaged && process.platform === 'win32') autoUpdater.checkForUpdates(); } catch {} }, 10 * 60e3);
+autoUpdater.on?.('error', e => { try { console.warn('[kanka] güncelleme denetlenemedi:', e?.message || e); } catch {} }); // sunucu güncellenirken /indir birkaç sn cevap vermez: hata yutulur, 10 dk sonra yeniden denenir
+setInterval(() => { try { if (app.isPackaged && process.platform === 'win32' && !updateReady && !startupUpd) autoUpdater.checkForUpdates(); } catch {} }, 10 * 60e3);
 let updateReady = false;
 autoUpdater.on?.('update-downloaded', (e, notes, version) => {
-  if (splash) return;
+  if (startupUpd) return; // açılıştaysa checkUpdates kurar
   updateReady = true;
   if (win && !win.isDestroyed()) win.webContents.send('kanka:update-ready', version || '');
   if (!win?.isVisible() && Notification.isSupported()) {
-    const n = new Notification({ title: 'Kanka Chat güncellemesi hazır', body: 'Yeniden başlatmak için tıkla.', icon: ICON });
+    const n = new Notification({ title: 'Kanka Chat güncellemesi hazır', body: 'Yeniden başlatmak için tıkla. Tıklamazsan uygulama boştayken kendiliğinden kurulur.', icon: ICON });
     n.on('click', () => { quitting = true; autoUpdater.quitAndInstall(); }); n.show();
   }
 });
+// Hazır güncelleme, kimse kullanmıyorken sessizce kurulur: pencere gizli ya da simge durumunda (ya da ekran kilitli),
+// seste değil (katman durumu boş) ve bilgisayar 15 dakikadır boşta. Yeniden açılınca tepside başlar, kimse fark etmez.
+setInterval(() => {
+  if (!updateReady || quitting || ovState) return;
+  let idle = 0; try { idle = powerMonitor.getSystemIdleTime(); } catch { return; }
+  const away = screenLocked || !win || win.isDestroyed() || !win.isVisible() || win.isMinimized();
+  if (!away || idle < 15 * 60) return;
+  config.sessizBasla = true; saveConfig(); quitting = true;
+  try { autoUpdater.quitAndInstall(); } catch { quitting = false; }
+}, 60e3);
 ipcMain.handle('kanka:install-update', () => { if (!updateReady) return { ok: false }; quitting = true; setTimeout(() => autoUpdater.quitAndInstall(), 200); return { ok: true }; });
 ipcMain.handle('kanka:update-pending', () => updateReady);
 
@@ -630,7 +651,9 @@ app.whenReady().then(async () => {
   // İlk açılışta varsayılan olarak "bilgisayar açılınca başlat" açık
   if (config.autostart === undefined) setAutostart(true);
   else if (config.autostart) setAutostart(true); // her açılışta kaydı yeniden yaz: eski/bozuk kayıtlar kendiliğinden onarılır
-  const hidden = config.startHidden && (process.argv.includes('--hidden') || process.argv.includes('--autostart'));
+  // Boştayken sessizce güncellendiyse yine tepside (pencere açılmadan) başla
+  const sessiz = !!config.sessizBasla; if (sessiz) { delete config.sessizBasla; saveConfig(); }
+  const hidden = sessiz || (config.startHidden && (process.argv.includes('--hidden') || process.argv.includes('--autostart')));
   if (!hidden) createSplash();
   await new Promise(r => setTimeout(r, 350));
   setSplash('Güncellemeler denetleniyor…');

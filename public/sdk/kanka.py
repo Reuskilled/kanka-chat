@@ -15,7 +15,7 @@ import asyncio, time, random, hashlib, hmac, json, re, os
 from urllib.parse import quote
 import aiohttp
 
-SURUM = "1.10.0"
+SURUM = "1.11.0"
 
 
 class KankaHata(Exception):
@@ -498,11 +498,11 @@ class Bot:
                         while True: await asyncio.sleep(araligi); await ws.send_json({"op": 1, "d": self._sira})
                     nabiz = asyncio.create_task(nabiz_at())
                     ek = {"durum": self._durum} if self._durum else {}
-                    if self._oturum_id: await ws.send_json({"op": 6, "d": {"token": self.token, "oturum": self._oturum_id, "sira": self._sira, "niyetler": self.niyetler, "cokluSes": True, **ek}})
-                    else: await ws.send_json({"op": 2, "d": {"token": self.token, "niyetler": self.niyetler, "cokluSes": True, **ek}})
+                    if self._oturum_id: await ws.send_json({"op": 6, "d": {"token": self.token, "oturum": self._oturum_id, "sira": self._sira, "niyetler": self.niyetler, "cokluSes": True, "sdk": "kanka.py/" + SURUM, **ek}})
+                    else: await ws.send_json({"op": 2, "d": {"token": self.token, "niyetler": self.niyetler, "cokluSes": True, "sdk": "kanka.py/" + SURUM, **ek}})
                     self._log("bağlandı, kimlik gönderildi")
                 elif p["op"] == 7:
-                    self._ilk_bekle = (p.get("d") or {}).get("bekle", 4000) / 1000
+                    self._ilk_bekle = ((p.get("d") or {}).get("ilkDeneme") or (p.get("d") or {}).get("bekle") or 4000) / 1000
                 elif p["op"] == 0:
                     if p.get("s"): self._sira = p["s"]
                     self._log("olay", p["t"])
