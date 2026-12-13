@@ -2542,6 +2542,23 @@
   .at-bar .at-t small { font-size: 11.5px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .at-bar .at-p { height: 4px; border-radius: 2px; background: rgba(255,255,255,.1); overflow: hidden; margin-top: 4px; }
   .at-bar .at-p i { display: block; height: 100%; background: #3ddc84; }
+  .at-bar { position: relative; overflow: hidden; border: 1.5px solid #3ddc84; background: linear-gradient(120deg, rgba(61,220,132,.26), rgba(61,220,132,.07) 70%); }
+  .at-bar .at-yeni { font-style: normal; font-size: 9.5px; font-weight: 800; letter-spacing: .3px; margin-left: 6px; padding: 1px 5px; border-radius: 4px; background: #3ddc84; color: #063b1d; vertical-align: 1px; }
+  .at-bar .at-rozet { position: relative; flex-shrink: 0; width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; font-size: 18px; background: radial-gradient(circle at 35% 30%, #2a3a31, #101a14); box-shadow: inset 0 0 0 2px #3ddc84, inset 0 0 0 4px rgba(245,197,66,.55); }
+  .at-bar .at-rozet i { position: absolute; bottom: -4px; left: 50%; transform: translateX(-50%); font-style: normal; font-size: 8.5px; font-weight: 800; padding: 0 4px; border-radius: 4px; background: #f5c542; color: #3a2a00; line-height: 13px; }
+  .at-bar.at-cagir::after { content: ''; position: absolute; top: 0; bottom: 0; width: 60px; left: -80px; background: linear-gradient(100deg, transparent, rgba(255,255,255,.22), transparent); animation: atParla 3.6s ease-in-out infinite; pointer-events: none; }
+  .at-bar.at-cagir .at-ic { animation: atSalla 3.6s ease-in-out infinite; }
+  .at-bar.at-and { box-shadow: inset 0 0 0 1px #3ddc84; animation: atNabiz 2.2s ease-in-out infinite; }
+  @keyframes atParla { 0%, 55% { left: -80px; } 85%, 100% { left: calc(100% + 20px); } }
+  @keyframes atSalla { 0%, 70%, 100% { transform: rotate(0); } 75% { transform: rotate(-12deg); } 80% { transform: rotate(10deg); } 85% { transform: rotate(-6deg); } 90% { transform: rotate(0); } }
+  @keyframes atNabiz { 0%, 100% { background-color: rgba(61,220,132,.0); } 50% { background-color: rgba(61,220,132,.14); } }
+  @media (prefers-reduced-motion: reduce) { .at-bar::after, .at-bar .at-ic, .at-bar.at-and { animation: none !important; } }
+  .atp-and { display: flex; gap: 10px; align-items: center; padding: 10px 12px; border-radius: 10px; background: #3ddc84; color: #063b1d; font-size: 13.5px; line-height: 1.4; } .atp-and b { font-size: 14.5px; } .atp-and span:first-child { font-size: 24px; }
+  .atp-rozet { display: grid; grid-template-columns: auto 1fr; gap: 14px; align-items: center; padding: 14px; border-radius: 12px; background: linear-gradient(135deg, rgba(245,197,66,.12), rgba(61,220,132,.08)); border: 1px solid rgba(245,197,66,.35); }
+  .atp-madalya { width: 64px; height: 64px; border-radius: 50%; display: grid; place-items: center; font-size: 34px; background: radial-gradient(circle at 35% 30%, #2a3a31, #0c140f); box-shadow: inset 0 0 0 3px #3ddc84, inset 0 0 0 6px rgba(245,197,66,.7), 0 0 0 1px rgba(245,197,66,.4); }
+  .atp-rozet h4 { margin: 0; font-size: 15px; } .atp-rozet p { margin: 2px 0 8px; font-size: 12.5px; color: var(--muted); }
+  .atp-onizle { display: flex; align-items: center; gap: 8px; padding: 6px 10px; border-radius: 999px; background: var(--bg, rgba(0,0,0,.25)); width: fit-content; font-size: 13px; } .atp-onizle .av { width: 22px !important; height: 22px !important; font-size: 10px; }
+  .atp-onizle .atp-chip { display: inline-flex; align-items: center; gap: 4px; padding: 2px 8px; border-radius: 999px; background: rgba(61,220,132,.16); color: #3ddc84; font-size: 12px; font-weight: 700; }
   .atp { display: grid; gap: 14px; }
   .atp-h { display: flex; gap: 12px; align-items: center; }
   .atp-h .at-ic { width: 44px; height: 44px; border-radius: 12px; background: #3ddc84; display: grid; place-items: center; flex-shrink: 0; }
@@ -10189,12 +10206,13 @@ document.addEventListener('click', e => { const b = e.target.closest('[data-goli
   document.querySelector(`#side-list .room[data-id="${ch}"]`)?.click(); });
 // ---------- Android kapalı testi: HQ kanal listesinin üstünde bar + katılım penceresi ----------
 const AT_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M17.6 9.48l1.84-3.18a.4.4 0 00-.69-.4l-1.87 3.23A11.4 11.4 0 0012 8.1c-1.77 0-3.43.39-4.88 1.03L5.25 5.9a.4.4 0 00-.69.4L6.4 9.48A10.8 10.8 0 001 18h22a10.8 10.8 0 00-5.4-8.52zM7 15.25a1.25 1.25 0 110-2.5 1.25 1.25 0 010 2.5zm10 0a1.25 1.25 0 110-2.5 1.25 1.25 0 010 2.5z"/></svg>';
+const atAndroid = () => /Android/i.test(navigator.userAgent) || !!S.at?.android;
 function atBarHTML() {
   const a = S.at; if (!a || (!a.on && !a.mine)) return '';
-  const m = a.mine, pct = Math.min(100, Math.round(a.count / Math.max(1, a.cap) * 100));
-  const alt = m?.bitti ? 'Tamamladın · Android Öncüsü 🤖' : m?.added ? `Testtesin · ${m.gun}/14 gün` : m ? 'Kaydın alındı · bağlantı bekleniyor' : a.count >= a.cap ? 'Kontenjan doldu' : `${a.count}/${a.cap} kişi · katılmak için tıkla`;
+  const m = a.mine, pct = Math.min(100, Math.round(a.count / Math.max(1, a.cap) * 100)), and = atAndroid() && !m;
+  const alt = m?.bitti ? 'Tamamladın · rozetin profilinde' : m?.added ? `Testtesin · ${m.gun}/14 gün` : m ? 'Kaydın alındı · bağlantı bekleniyor' : a.count >= a.cap ? 'Kontenjan doldu' : and ? `Android'in var! Katıl · ${a.count}/${a.cap}` : `Katıl, rozeti kap · ${a.count}/${a.cap}`;
   const p = m?.added ? Math.round(m.gun / 14 * 100) : pct;
-  return `<button type="button" class="at-bar" id="at-bar"><span class="at-ic">${AT_SVG}</span><span class="at-t"><b>Android testine katıl</b><small>${esc(alt)}</small><span class="at-p"><i style="width:${p}%"></i></span></span></button>`;
+  return `<button type="button" class="at-bar${m ? ' at-kayitli' : ' at-cagir'}${and ? ' at-and' : ''}" id="at-bar"><span class="at-ic">${AT_SVG}</span><span class="at-t"><b>${m?.bitti ? 'Android Öncüsü' : 'Android testi'}${m ? '' : '<em class="at-yeni">YENİ</em>'}</b><small>${esc(alt)}</small><span class="at-p"><i style="width:${p}%"></i></span></span><span class="at-rozet" title="Katılana Android Öncüsü rozeti">🤖<i>${m?.bitti ? 'senin' : 'rozet'}</i></span></button>`;
 }
 function atGuncelle(x) { S.at = { ...(S.at || {}), ...x }; refreshAtCards(); if (S.view === 'server' && S.server?.id === 's1') renderSide(); if ($('#modal-box .atp')) atCiz(); }
 socket.on('atSayi', x => atGuncelle(x));
@@ -10209,8 +10227,10 @@ function atCiz() {
       <div class="atp-err" id="atp-err"></div><div class="atp-not">${ic('lock')} Adresini sadece Kanka ekibi görür ve sadece Play test listesine eklenir.</div></div>` : '';
   $('#modal-box').innerHTML = `<div class="atp">
     <div class="atp-h"><span class="at-ic">${AT_SVG}</span><div><h3>Android testine katıl</h3><p>Kanka Chat'in Play Store'a çıkması için 14 günlük test</p></div></div>
+    ${atAndroid() && !m ? `<div class="atp-and"><span>📱</span><span><b>Android kullanıyorsun, tam aradığımız kişisin!</b><br>Kanka Chat'i Play Store'a birlikte çıkaralım.</span></div>` : ''}
     <ol class="atp-adim"><li>Play Store'da kullandığın Gmail adresini yaz.</li><li>Ekip seni test listesine ekleyince Kanka Bot sana katılım bağlantısını gönderir.</li><li>Bağlantıdan "Test kullanıcısı ol" de, uygulamayı Play Store'dan kur.</li><li>14 gün testten çıkma, arada uygulamayı açıp kullan.</li></ol>
-    <div class="atp-odul"><span>🤖</span><div><b>Android Öncüsü rozeti</b><br><small class="muted">14 günü tamamlayan herkesin profiline kalıcı rozet.</small></div></div>
+    <div class="atp-rozet"><span class="atp-madalya">🤖</span><div><h4>Ödülün: Android Öncüsü rozeti</h4><p>14 günü tamamlayan herkesin profiline kalıcı olarak eklenir. Kanka Chat Play Store'a çıkmadan önce onu test eden ilk kankalardan olduğunu gösterir.</p>
+      <div class="atp-onizle">${av(S.me)}<b>${esc(dn(S.me))}</b><span class="atp-chip">🤖 Android Öncüsü</span></div></div></div>
     <div class="atp-sayac"><span>${a.count || 0}/${a.cap || 25} kişi</span><span class="at-p"><i style="width:${pct}%"></i></span></div>
     ${durum}${form}${!m && !a.on ? '<div class="atp-not">Android testi şu an kapalı.</div>' : ''}${dolu ? '<div class="atp-not">Kontenjan doldu, teşekkürler kanka! 🧡</div>' : ''}
     <div class="rowb">${m && !m.added ? '<button class="ghost" id="atp-ayril">Kaydımı sil</button>' : ''}<button class="ghost" id="atp-link">${ic('link')} Bağlantıyı kopyala</button><button class="ghost" id="atp-kapat">Kapat</button>${form ? '<button class="primary go" id="atp-katil" style="width:auto;padding:11px 22px">Katıl</button>' : ''}</div></div>`;
@@ -10308,6 +10328,7 @@ function renderSide() {
   const sl = $('#side-list');
   if (va) $('#va-x').onclick = () => { viewAs = null; renderSide(); };
   if ($('#at-bar')) $('#at-bar').onclick = () => atPanel();
+  if ($('#at-bar.at-and') && !store.get('kanka-at-pop')) { store.set('kanka-at-pop', '1'); setTimeout(() => { if (!$('#modal').classList.contains('open')) atPanel(); }, 1500); }
   sl.querySelectorAll('[data-catk]').forEach(l => l.onclick = e => { if (e.target.closest('button') || dndOn) return; const k = l.dataset.catk; shut.has(k) ? shut.delete(k) : shut.add(k); store.set('kanka-cats', JSON.stringify([...shut])); renderSide(); });
   sl.querySelectorAll('.room[data-id]:not(.vroom)').forEach(d => d.onclick = e => { if (e.target.closest('.rset')) return; if (alreadyIn(d.dataset.id)) return; selectChannel(d.dataset.id); });
   renderStageBar();

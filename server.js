@@ -2458,7 +2458,7 @@ const atDb = () => (db.androidTest ||= { on: false, cap: 25, link: '', list: {} 
 const atMailOk = m => typeof m === 'string' && m.length <= 120 && /^[^\s@<>]+@[^\s@<>]+\.[a-z]{2,}$/i.test(m);
 function atMine(n) { const t = atDb(), e = t.list[n]; if (!e) return null;
   return { mail: e.mail, at: e.at, added: e.added || 0, gun: e.added ? Math.min(AT_GUN, Math.floor((Date.now() - e.added) / 864e5)) : 0, link: e.added ? t.link : '', bitti: !!e.bitti }; }
-const atPub = n => { const t = atDb(); return { on: !!t.on, cap: t.cap, count: Object.keys(t.list).length, mine: n ? atMine(n) : null }; };
+const atPub = n => { const t = atDb(); return { on: !!t.on, cap: t.cap, count: Object.keys(t.list).length, mine: n ? atMine(n) : null, android: !!(n && db.users[n]?.npush?.some(d => d.p === 'android')) }; };
 const atYay = () => { const t = atDb(); io.emit('atSayi', { on: !!t.on, cap: t.cap, count: Object.keys(t.list).length }); };
 function atTick() {
   const t = atDb(); let ch = false;
