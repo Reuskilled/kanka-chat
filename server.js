@@ -9780,6 +9780,15 @@ io.on('connection', socket => {
     const meU = db.users[me]; if (!meU) return cb(null);
     cb({ lvl: T.lvl, stk: T.stk, me: { ...hqRow(meU), lvlRank: 1 + kacBuyuk(T.xps, meU.xp || 0), stkRank: 1 + kacBuyuk(T.sts, meU.streak?.count || 0) } });
   });
+  // Seviye paneli (seviye rozetine tıklayınca): seviye, XP, Kanka sırası; kendi panelinde bugünkü ses XP'si, seri ve mesaj XP'sinin hazır olup olmadığı
+  socket.on('seviyeBilgi', (name, cb) => {
+    if (typeof cb !== 'function') return; if (!me) return cb(null);
+    const n = typeof name === 'string' && db.users[name] ? name : me, u = db.users[n]; if (!u || u.bot) return cb(null);
+    const T = hqTopsData(), xp = u.xp || 0, d = dayKeyTR();
+    const r = { name: n, xp, level: level(xp), rank: T ? 1 + kacBuyuk(T.xps, xp) : null, toplam: T ? T.xps.length : null, seri: u.streak?.count || 0, enIyi: u.streak?.best || 0 };
+    if (n === me) Object.assign(r, { ses: u.vxp?.d === d ? u.vxp.n : 0, sesMax: 240, seriBugun: u.streak?.last === ymd(), mesajHazir: Date.now() - (u.xpAt || 0) >= 60e3 });
+    cb(r);
+  });
   socket.on('leaderboard', (serverId, cb) => {
     if (typeof cb !== 'function') return; const s = srvById(serverId);
     if (!s || !(s.public || isMember(s, me))) return cb([]);
