@@ -22445,10 +22445,19 @@ async function swapCss(want) {
     else { const t = await (await fetch(APP_PATH, { cache: 'no-store' })).text(), m = t.match(/<style id="kcss">([\s\S]*?)<\/style>/); if (m?.[1]) { el.textContent = m[1]; $('#kcssl')?.remove(); myParts.css = want; } }
   } catch {} finally { cssBusy = false; }
 }
+// Bu sayfanın çalıştırdığı kod paketi (/_k/<özet>.js) ve stil: sunucudakiyle doğrudan karşılaştırılır. Eskiden ilk gelen sürüm "benimki"
+// sayılıyordu; sayfa eski kodla açılıp sunucu o arada yenilendiyse uyarı hiç çıkmıyordu.
+const BEN_JS = (document.querySelector('script[src^="/_k/"]')?.getAttribute('src') || '').match(/\/_k\/(\w+)\.js/)?.[1] || null;
+const BEN_CSS = (document.querySelector('#kcssl')?.getAttribute('href') || '').match(/\/_k\/(\w+)\.css/)?.[1] || null;
 socket.on('buildParts', p => {
   if (!p?.b) return;
   socket.emit('yeniIstemci');
-  if (!myParts) { myParts = { ...p }; myBuild = p.b; return; }
+  if (!myParts) {
+    myParts = { ...p }; myBuild = p.b;
+    if (BEN_CSS && p.css && p.css !== BEN_CSS && !$('#kcss')?.textContent) { myParts.css = BEN_CSS; swapCss(p.css); }
+    if (!(BEN_JS && p.kjs && p.kjs !== BEN_JS)) return;
+    myParts.js = 'eski'; // kodum sunucudakinden eski: aşağıda uyarı çıkar
+  }
   if (p.css !== myParts.css) swapCss(p.css);
   if (p.js !== myParts.js) { if (!pendingBuild) pendingAt = Date.now(); pendingBuild = p.b; }
   // Kod güncellendiyse hemen "Yenile" düğmesi çıkar (seste olsan bile; yenileyince sese geri dönülür).
@@ -22464,6 +22473,13 @@ function navReload() {
   saveView(); location.reload(); return true;
 }
 window.kankaDesktop?.onUpdateReady?.(() => showUpdate('app'));
+// Yedek denetim: bir olay kaçarsa (uyku, ağ değişimi) uyarı yine de çıksın. 10 dk'da bir ve sekme öne gelince (en sık dakikada bir)
+let verSon = 0;
+async function verDenetle() {
+  if (!BEN_JS || pendingBuild || updKind || Date.now() - verSon < 60e3) return; verSon = Date.now();
+  try { const j = await (await fetch('/api/surum', { cache: 'no-store' })).json(); if (j?.kjs && j.kjs !== BEN_JS && !pendingBuild) { pendingAt = Date.now(); pendingBuild = j.kjs; if (!updKind) showUpdate('web', false); } } catch {}
+}
+setInterval(verDenetle, 10 * 60e3); document.addEventListener('visibilitychange', () => { if (!document.hidden) verDenetle(); });
 
 // ================= Sesler =================
 let actx = null;

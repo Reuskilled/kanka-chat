@@ -556,7 +556,7 @@ const SQLITE_OK = (() => { try { require('node:sqlite'); return true; } catch { 
 app.get('/api/surum', (req, res) => {
   let sha = null;
   try { sha = JSON.parse(fs.readFileSync(path.join(DATA_DIR, 'guncelleme.json'), 'utf8')).sha; } catch {}
-  res.json({ surum: sha ? sha.slice(0, 7) : 'yerel', baslama: STARTED, bildirim: pushStats, node: process.version, sqlite: SQLITE_OK, kayit: saveSummary(), satirDeposu: typeof rows === 'object' && rows.on ? { goruntuMs: rows.lastSnapMs, goruntuMB: rows.lastSnapMB, yakalanan: rows.caught, sonGoruntu: rows.snapAt } : null, masaustu: { sunulan: (() => { try { return fs.readFileSync(path.join(__dirname, 'indir', '.surum'), 'utf8').trim(); } catch { return null; } })(), kullanilan48s: deskVersions() } });
+  res.json({ surum: sha ? sha.slice(0, 7) : 'yerel', baslama: STARTED, kjs: buildParts?.kjs || null, bildirim: pushStats, node: process.version, sqlite: SQLITE_OK, kayit: saveSummary(), satirDeposu: typeof rows === 'object' && rows.on ? { goruntuMs: rows.lastSnapMs, goruntuMB: rows.lastSnapMB, yakalanan: rows.caught, sonGoruntu: rows.snapAt } : null, masaustu: { sunulan: (() => { try { return fs.readFileSync(path.join(__dirname, 'indir', '.surum'), 'utf8').trim(); } catch { return null; } })(), kullanilan48s: deskVersions() } });
 });
 const artCache = new Map();
 async function albumArt(title, artist) {
@@ -4759,7 +4759,10 @@ const readBuild = () => { try { return crypto.createHash('sha1').update(fs.readF
 build = readBuild();
 // Görünüm (stil) ve kod ayrı özetlenir: sadece stil değiştiyse açık sayfalar yenilenmeden yeni görünümü alır
 const sh = x => crypto.createHash('sha1').update(x).digest('hex').slice(0, 12);
-const readParts = () => { try { const t = fs.readFileSync(INDEX, 'utf8'), m = t.match(/<style[^>]*>([\s\S]*?)<\/style>/); return { b: sh(t), css: sh(m ? m[1] : ''), js: sh(m ? t.replace(m[0], '') : t), major: /<meta name="kanka-buyuk" content="([^"]+)"/.exec(t)?.[1] || null }; } catch { return null; } };
+// kjs: sayfanın yüklediği /_k/<özet>.js adı. Sayfa kendi kodunun adını bildiği için, bağlandığında sunucudaki sürümle
+// doğrudan karşılaştırır (ilk gelen sürümü "benimki" saymaz: eski kodla açılan sayfa uyarısız kalmasın)
+const kjsOf = t => { let best = null; for (const m of t.matchAll(/<script>([\s\S]*?)<\/script>/g)) if (!best || m[1].length > best[1].length) best = m; return best && best[1].length >= 1e5 ? sh(best[1]) : null; };
+const readParts = () => { try { const t = fs.readFileSync(INDEX, 'utf8'), m = t.match(/<style[^>]*>([\s\S]*?)<\/style>/); return { b: sh(t), css: sh(m ? m[1] : ''), js: sh(m ? t.replace(m[0], '') : t), kjs: kjsOf(t), major: /<meta name="kanka-buyuk" content="([^"]+)"/.exec(t)?.[1] || null }; } catch { return null; } };
 let buildParts = readParts();
 // ---------- Uygulama paketi ----------
 // index.html tek dosya olarak yazılmaya devam eder; sunulurken stil ve kod ayrı dosyalara bölünür:
@@ -4787,10 +4790,13 @@ function kbSend(req, res, f) {
   if (/\bgzip\b/.test(ae)) { res.set('Content-Encoding', 'gzip'); return res.end(f.gz); }
   res.end(f.raw);
 }
-let buildTimer = null;
-try {
-  fs.watch(path.dirname(INDEX), (ev, file) => { if (file && file !== 'index.html') return; clearTimeout(buildTimer); buildTimer = setTimeout(() => { const b = readBuild(); if (b && b !== build) { build = b; buildParts = readParts(); kbBuild(); io.emit('build', build); if (buildParts) io.emit('buildParts', buildParts); } }, 25000); }); // güncelleyici dosyaları yazıp sunucuyu yeniden başlatır: "yenile" uyarısı yeni sunucu açıldıktan sonra (yeniden bağlanınca) gelsin, kapanırken basılıp boş ekranda kalınmasın
-} catch {}
+let buildTimer = null, idxStat = '';
+// Sayfa dosyası değişti: 25 sn bekleyip (güncelleyici dosyaları yazıp sunucuyu yeniden başlatabilir) açık sayfalara "yenile" uyarısı
+const buildDegisti = () => { clearTimeout(buildTimer); buildTimer = setTimeout(() => { const b = readBuild(); if (b && b !== build) { build = b; buildParts = readParts(); kbBuild(); io.emit('build', build); if (buildParts) io.emit('buildParts', buildParts); } }, 25000); };
+try { fs.watch(path.dirname(INDEX), (ev, file) => { if (file && file !== 'index.html') return; buildDegisti(); }); } catch {}
+// Yedek: fs.watch Windows'ta bazen değişikliği kaçırıyordu (o zaman ne uyarı çıkıyor ne de yeni sayfa veriliyordu); 20 sn'de bir dosyaya bakılır
+try { const st = fs.statSync(INDEX); idxStat = st.mtimeMs + ':' + st.size; } catch {}
+setInterval(() => { try { const st = fs.statSync(INDEX), k = st.mtimeMs + ':' + st.size; if (k !== idxStat) { idxStat = k; buildDegisti(); } } catch {} }, 20e3).unref?.();
 
 // =====================================================================
 // ---------- Kanka Bot API: geliştiricilerin kendi botları ----------
