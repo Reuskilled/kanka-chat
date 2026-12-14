@@ -27,6 +27,30 @@ fs.mkdirSync(UPLOADS, { recursive: true });
 const OLD_UP = path.join(__dirname, 'public', 'uploads');
 if (fs.existsSync(OLD_UP) && OLD_UP !== UPLOADS) for (const f of fs.readdirSync(OLD_UP)) { try { fs.renameSync(path.join(OLD_UP, f), path.join(UPLOADS, f)); } catch {} }
 
+// ---------- Jeton kovası (token bucket) hız sınırı ----------
+// Her IP'nin bir kovası var; kova saniyede sabit hızda dolar, her istek bir jeton harcar. Jeton yoksa 429 (sunucu işi yapmadan reddeder).
+// Bellek O(IP sayısı), istek başına O(1). Asıl DDoS koruması ön katmanda (Cloudflare, vds/CLOUDFLARE.md); bu, tek kaynaktan gelen seli
+// uygulama içinde durdurur. Mobil operatörler çok kişiyi tek IP'den çıkardığı için sınırlar cömert.
+const kova = new Map();
+function kovaAl(key, kap, hiz, n = 1) {
+  const now = Date.now(); let b = kova.get(key);
+  if (!b) { b = { t: kap, at: now, kap }; kova.set(key, b); }
+  b.t = Math.min(kap, b.t + (now - b.at) / 1000 * hiz); b.at = now;
+  if (b.t < n) return false;
+  b.t -= n; return true;
+}
+setInterval(() => { const now = Date.now(); for (const [k, b] of kova) if (now - b.at > 120e3) kova.delete(k); }, 60e3).unref();
+const kovaLog = new Map(); // aynı IP için dakikada en çok bir kayıt
+const kovaUyar = (tur, ip) => { const now = Date.now(); if (now - (kovaLog.get(tur + ip) || 0) < 60e3) return; kovaLog.set(tur + ip, now); if (kovaLog.size > 5000) kovaLog.clear(); try { secLog(tur, 'ip:' + ip, 'jeton kovası boşaldı, istekler 429 ile reddediliyor'); } catch {} };
+const KOVA_HTTP = { kap: 600, hiz: 120 }, KOVA_API = { kap: 120, hiz: 20 }; // genel: 600 anlık, saniyede 120 dolar; /api: 120 anlık, saniyede 20
+app.use((req, res, next) => {
+  if (req.path.startsWith('/socket.io/')) return next(); // Socket.IO'nun kendi sınırları var (bağlantı kovası aşağıda)
+  const ip = reqIp(req), api = req.path.startsWith('/api/');
+  const ok = kovaAl('h|' + ip, KOVA_HTTP.kap, KOVA_HTTP.hiz) && (!api || kovaAl('a|' + ip, KOVA_API.kap, KOVA_API.hiz));
+  if (ok) return next();
+  kovaUyar('http-seli', ip);
+  res.set('Retry-After', '5').status(429).type('text/plain').end('Çok fazla istek, biraz bekle.');
+});
 // Temel güvenlik başlıkları: başka sitelerin Kanka'yı çerçeve içine alıp tıklama tuzağı kurmasını ve tür tahminini engelle
 app.use((req, res, next) => {
   res.set({ 'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'strict-origin-when-cross-origin', 'X-Frame-Options': 'SAMEORIGIN' });
@@ -7128,6 +7152,10 @@ const EV_HEAVY = { updateProfile: 30, setStatus: 30, setCustomStatus: 30, prefs:
 io.on('connection', socket => {
   socket.data.uy = socket.handshake.auth?.uy === 1; // açık sunucu üye listesini kendisi kurabilen istemci (bkz. pushServers)
   socket.on('usersPatchOk', () => socket.join('up2'));
+  { // bağlantı açma hızı: aynı IP'den aç-kapa seli (her yeni bağlantı girişte pahalı iş yaptırır). 60 anlık, saniyede 2 dolar (güncelleme sonrası aynı ağdan toplu yeniden bağlanma sığsın)
+    const ipk = clientIp(socket.handshake.address, socket.handshake.headers['x-forwarded-for'], socket.handshake.headers['cf-connecting-ip']);
+    if (!kovaAl('io|' + ipk, 60, 2)) { kovaUyar('baglanti-hizi', ipk); return socket.disconnect(true); }
+  }
   { // aynı IP'den aşırı bağlantı açılmasın (bir evde birkaç cihaz rahatça sığar)
     const ipc = clientIp(socket.handshake.address, socket.handshake.headers['x-forwarded-for'], socket.handshake.headers['cf-connecting-ip']), n = (ipConns.get(ipc) || 0) + 1;
     ipConns.set(ipc, n); socket.on('disconnect', () => { const k = (ipConns.get(ipc) || 1) - 1; k ? ipConns.set(ipc, k) : ipConns.delete(ipc); });
