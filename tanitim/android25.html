@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="tr"><head><meta charset="utf-8">
+<!-- "25 Android testçisi" Shorts (20 sn, 1080×1920). Play Store kapalı testi için çağrı.
+     Android'in var mı? → 25 kişilik test ekibi → 14 gün → gerçek uygulama: Kanka HQ'daki yeşil bar → test penceresi
+     → Android Öncüsü rozeti (gerçek madalya SVG'si) → kankahq.com/android-test.
+     Ekranlar k/android/ (yerel test sunucusu, 432×768 @2.5, Android tarayıcı kimliği). Rakip adı yok, Play puanı karşılığı ödül yok. -->
+<style>
+@font-face{font-family:'Luckiest';src:url(fonts/luckiest-guy-latin-400-normal.woff2)}@font-face{font-family:'Luckiest';src:url(fonts/luckiest-guy-latin-ext-400-normal.woff2);unicode-range:U+0100-024F}
+*{margin:0;padding:0}html,body{width:1080px;height:1920px;overflow:hidden;background:#070709}canvas{position:absolute;left:0;top:0}
+</style></head><body>
+<canvas id="c" width="1080" height="1920"></canvas>
+<script>
+document.fonts.load("100px 'Luckiest'"); document.fonts.load("100px 'Luckiest'", 'ĞİŞÜÖÇ'); document.fonts.load("900 40px 'Inter Display'");
+const TOT = 20, cv = document.getElementById('c'), x = cv.getContext('2d');
+const cl = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)), eo = v => 1 - Math.pow(1 - cl(v), 3), eio = v => { v = cl(v); return v < .5 ? 4 * v * v * v : 1 - Math.pow(-2 * v + 2, 3) / 2 };
+const back = v => { v = cl(v); const c = 1.7; return 1 + (c + 1) * Math.pow(v - 1, 3) + c * Math.pow(v - 1, 2) };
+const hash = i => { const s = Math.sin(i * 127.1 + 311.7) * 43758.5453; return s - Math.floor(s) };
+const img = s => { const i = new Image(); i.src = s; return i };
+const LOGO = img('k/logo.png'), CEK = img('k/android/cekmece.jpg'), PEN = img('k/android/pencere.png'), MAD = img('k/android/madalya.svg');
+const LIME = '#D4FF00', YESIL = '#3ddc84', KOYU = '#091410';
+const RENK = [LIME, YESIL, '#2ee6d6', '#ff5c7a', '#a66bff', '#ffb347'];
+// sahne başları (120 BPM, 0,5 sn vuruş)
+const V = { s2: 2.5, gun: 5.0, s3: 8.0, tap: 10.5, pen: 11.0, s4: 13.5, s5: 16.5 };
+const F = (w, s) => `${w} ${s}px 'Inter Display', 'Inter', system-ui, sans-serif`;
+const rr = (X, Y, W, H, r) => { x.beginPath(); x.roundRect(X, Y, W, H, r) };
+function yaz(s, X, Y, size, col, o = {}) {
+  const a = o.a ?? 1; if (a <= 0) return; x.save(); x.globalAlpha = a; x.translate(X, Y); if (o.sc) x.scale(o.sc, o.sc); if (o.rot) x.rotate(o.rot);
+  x.font = o.L ? `${size}px 'Luckiest'` : F(o.w || 900, size); x.textAlign = o.al || 'center'; x.textBaseline = 'middle';
+  if (o.st) { x.lineJoin = 'round'; x.lineWidth = o.st; x.strokeStyle = '#000'; x.strokeText(s, 0, 0) } x.fillStyle = col; x.fillText(s, 0, 0); x.restore()
+}
+function arka(t) {
+  x.fillStyle = '#070709'; x.fillRect(0, 0, 1080, 1920);
+  const g = x.createRadialGradient(540, 560, 40, 540, 560, 950); g.addColorStop(0, 'rgba(61,220,132,.17)'); g.addColorStop(1, 'transparent'); x.fillStyle = g; x.fillRect(0, 0, 1080, 1920);
+  const g2 = x.createRadialGradient(200, 1500, 20, 200, 1500, 700); g2.addColorStop(0, 'rgba(212,255,0,.10)'); g2.addColorStop(1, 'transparent'); x.fillStyle = g2; x.fillRect(0, 0, 1080, 1920);
+  x.strokeStyle = 'rgba(255,255,255,.045)'; x.lineWidth = 2; const off = (t * 30) % 72;
+  for (let X = -72 + off; X < 1080; X += 72) { x.beginPath(); x.moveTo(X, 0); x.lineTo(X, 1920); x.stroke() }
+  for (let Y = -72 + off; Y < 1920; Y += 72) { x.beginPath(); x.moveTo(0, Y); x.lineTo(1080, Y); x.stroke() }
+}
+// basit telefon çizimi (marka yok)
+function telefon(X, Y, s, rot, col, a = 1) { if (a <= 0) return; x.save(); x.globalAlpha = a; x.translate(X, Y); x.rotate(rot); x.scale(s, s);
+  x.fillStyle = '#0b0b10'; rr(-60, -110, 120, 220, 24); x.fill(); x.strokeStyle = col; x.lineWidth = 8; x.stroke();
+  x.fillStyle = col; x.globalAlpha *= .9; rr(-44, -88, 88, 168, 12); x.fill(); x.globalAlpha = a;
+  x.fillStyle = KOYU; for (let i = 0; i < 5; i++) { const h = [26, 48, 70, 44, 22][i]; rr(-30 + i * 13, -4 - h / 2, 8, h, 4); x.fill() }
+  x.fillStyle = '#0b0b10'; rr(-14, -100, 28, 6, 3); x.fill(); x.restore() }
+function av(X, Y, r, col, a = 1) { if (a <= 0) return; x.save(); x.globalAlpha = a; x.fillStyle = col; x.beginPath(); x.arc(X, Y, r, 0, 7); x.fill();
+  x.fillStyle = '#0b0b10'; x.beginPath(); x.arc(X - r * .32, Y - r * .08, r * .13, 0, 7); x.arc(X + r * .32, Y - r * .08, r * .13, 0, 7); x.fill();
+  x.strokeStyle = '#0b0b10'; x.lineWidth = r * .1; x.lineCap = 'round'; x.beginPath(); x.arc(X, Y + r * .12, r * .3, .35, Math.PI - .35); x.stroke(); x.restore() }
+
+const UCAN = [...Array(14)].map((_, i) => ({ x: 90 + hash(i) * 900, y: 260 + hash(i + 30) * 1250, s: .55 + hash(i + 7) * .5, r: (hash(i + 3) - .5) * .9, c: RENK[i % 6], d: hash(i + 50) * .9 }));
+function sahne1(t) { // ANDROİD'İN VAR MI?
+  const out = 1 - cl((t - V.s2 + .3) / .3); if (out <= 0) return;
+  UCAN.forEach((k, i) => { const p = back((t - k.d) / .5); telefon(k.x + Math.sin(t * 1.4 + i) * 12, k.y + Math.cos(t * 1.2 + i) * 12, k.s * p, k.r + Math.sin(t * 2 + i) * .06, k.c, cl((t - k.d) / .2) * out * .55) });
+  const tit = Math.sin(t * 40) * 3 * (1 - cl((t - .45) / .3));
+  telefon(540 + tit, 560, 2.2 * back((t - .05) / .45), Math.sin(t * 5) * .05, YESIL, cl(t / .1) * out);
+  yaz("ANDROİD'İN", 540, 930, 130, '#fff', { L: 1, st: 18, sc: back((t - .35) / .45), a: cl((t - .3) / .12) * out });
+  yaz('VAR MI?', 540, 1085, 170, YESIL, { L: 1, st: 20, sc: back((t - .85) / .45), a: cl((t - .8) / .12) * out });
+}
+function sahne2(t) { // 25 kişilik ekip + 14 gün
+  const u = t - V.s2, out = 1 - cl((t - V.s3 + .3) / .3); if (u < 0 || out <= 0) return;
+  yaz('25 KİŞİ', 540, 380, 190, LIME, { L: 1, st: 20, sc: back(u / .45), a: cl(u / .1) * out });
+  yaz('ARIYORUZ', 540, 535, 120, '#fff', { L: 1, st: 16, sc: back((u - .3) / .45), a: cl((u - .25) / .1) * out });
+  // 25 yuva: 5×5, sırayla yanar
+  const g = V.gun - V.s2, yer = u < g ? 1 : 1 - eio((u - g) / .5);
+  for (let i = 0; i < 25; i++) { const c = i % 5, r = (i / 5) | 0, X = 220 + c * 160, Y = 720 + r * 150 - (1 - yer) * 140, d = .45 + i * .06, e = cl((u - d) / .2);
+    x.save(); x.globalAlpha = out * yer; x.setLineDash([10, 10]); x.lineWidth = 4; x.strokeStyle = 'rgba(255,255,255,.22)'; x.beginPath(); x.arc(X, Y, 56, 0, 7); x.stroke(); x.restore();
+    if (i === 24) { const pu = 1 + Math.sin(u * 9) * .06; if (e > 0) { x.save(); x.globalAlpha = out * yer * e; x.fillStyle = 'rgba(212,255,0,.18)'; x.beginPath(); x.arc(X, Y, 62 * pu, 0, 7); x.fill(); x.strokeStyle = LIME; x.lineWidth = 6; x.stroke(); x.restore();
+      yaz('SEN?', X, Y + 3, 40, LIME, { L: 1, a: out * yer * e }) } }
+    else av(X, Y, 52 * back((u - d) / .35), RENK[i % 6], out * yer * e) }
+  // 14 gün
+  const v = u - g; if (v > 0) { const e = eo(v / .4);
+    yaz('14 GÜN TEST', 540, 760 + (1 - e) * 60, 120, '#fff', { L: 1, st: 16, a: e * out });
+    for (let i = 0; i < 14; i++) { const c = i % 7, r = (i / 7) | 0, X = 150 + c * 130, Y = 930 + r * 150, d = .35 + i * .14, k = cl((v - d) / .2);
+      x.save(); x.globalAlpha = e * out; x.fillStyle = k > 0 ? 'rgba(61,220,132,.16)' : '#13131a'; rr(X - 55, Y - 60, 110, 120, 22); x.fill(); x.strokeStyle = k > 0 ? YESIL : 'rgba(255,255,255,.1)'; x.lineWidth = 3; x.stroke();
+      x.fillStyle = '#9898a6'; x.font = F(800, 28); x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(String(i + 1), X, Y - 30);
+      if (k > 0) { const s = back(k); x.translate(X, Y + 16); x.scale(s, s); x.strokeStyle = YESIL; x.lineWidth = 9; x.lineCap = 'round'; x.lineJoin = 'round'; x.beginPath(); x.moveTo(-20, 0); x.lineTo(-6, 14); x.lineTo(22, -16); x.stroke() }
+      x.restore() }
+    yaz("Kanka Chat'i Play Store'a birlikte çıkaralım", 540, 1300, 44, '#d4d4de', { w: 800, a: eo((v - 1.2) / .4) * out });
+  }
+}
+// gerçek uygulama: telefon çerçevesi içinde çekmece → yeşil bar → test penceresi
+const PW = 600, PH = 1066, PX = 540 - PW / 2, PY = 400;
+const BAR = { x: 212 / 1080 * PW, y: 372 / 1920 * PH, w: 655 / 1080 * PW, h: 141 / 1920 * PH };
+function sahne3(t) {
+  const u = t - V.s3, out = 1 - cl((t - V.s4 + .3) / .3); if (u < 0 || out <= 0) return;
+  const gir = eo(u / .5), k1 = eio((t - (V.tap - 1.3)) / .9) * (1 - eio((t - V.pen - .1) / .6)), k3 = eio((t - V.pen - .8) / .6);
+  const bx = PX + BAR.x + BAR.w / 2, by = PY + BAR.y + BAR.h / 2, cx = 540, cy = PY + PH / 2;
+  const pvx = k1 > 0 ? bx : cx, pvy = k1 > 0 ? by : cy, z = 1 + .8 * k1 + .2 * k3, tx = pvx + (540 - pvx) * k1, ty = pvy + (820 - pvy) * k1 + (1000 - cy) * k3;
+  x.save(); x.globalAlpha = out; x.translate(0, (1 - gir) * 300);
+  x.translate(tx, ty); x.scale(z, z); x.translate(-pvx, -pvy);
+  // çerçeve
+  x.fillStyle = '#000'; rr(PX - 18, PY - 18, PW + 36, PH + 36, 70); x.fill(); x.strokeStyle = '#2a2a33'; x.lineWidth = 6; x.stroke();
+  x.save(); rr(PX, PY, PW, PH, 54); x.clip(); if (CEK.complete) x.drawImage(CEK, PX, PY, PW, PH);
+  // bar parlaması
+  const nb = .5 + .5 * Math.sin(t * 7); x.strokeStyle = `rgba(61,220,132,${.35 + .5 * nb})`; x.lineWidth = 6; rr(PX + BAR.x - 6, PY + BAR.y - 6, BAR.w + 12, BAR.h + 12, 22); x.stroke();
+  // dokunuş
+  const tp = t - V.tap; if (tp > -.5 && tp < .9) { const fx = PX + BAR.x + BAR.w * .55, fy = PY + BAR.y + BAR.h * .55;
+    if (tp > 0) { x.strokeStyle = `rgba(255,255,255,${.8 * (1 - tp / .9)})`; x.lineWidth = 6; x.beginPath(); x.arc(fx, fy, 10 + tp * 90, 0, 7); x.stroke() }
+    x.fillStyle = `rgba(255,255,255,${.75 * cl((tp + .5) / .2) * (1 - cl((tp - .4) / .3))})`; x.beginPath(); x.arc(fx + (tp < 0 ? -tp * 60 : 0), fy + (tp < 0 ? -tp * 80 : 0), tp > 0 && tp < .15 ? 20 : 26, 0, 7); x.fill() }
+  // test penceresi aşağıdan gelir
+  const pe = eo((t - V.pen) / .5); if (pe > 0) { x.fillStyle = `rgba(0,0,0,${.55 * pe})`; x.fillRect(PX, PY, PW, PH);
+    const w = PW - 40, h = PEN.height ? w * PEN.height / PEN.width : 900; if (PEN.complete) { x.globalAlpha = out * pe; x.drawImage(PEN, PX + 20, PY + 60 + (1 - pe) * PH, w, h) } }
+  x.restore(); x.restore();
+  const bs = 1 - k3 * .25; x.save(); x.globalAlpha = out * .85 * Math.max(k1, k3); x.fillStyle = '#070709'; x.fillRect(0, 0, 1080, 330 * bs); x.restore();
+  yaz("KANKA HQ'DA", 540, 140 * bs, 96 * bs, '#fff', { L: 1, st: 14, a: cl(u / .15) * out });
+  yaz('YEŞİL BARA DOKUN', 540, 250 * bs, 96 * bs, YESIL, { L: 1, st: 14, sc: back((u - .2) / .45), a: cl((u - .2) / .12) * out });
+}
+function sahne4(t) { // Android Öncüsü rozeti
+  const u = t - V.s4, out = 1 - cl((t - V.s5 + .3) / .3); if (u < 0 || out <= 0) return;
+  const s = back(u / .6), sw = Math.cos(u * 2.2) * .12 * (1 - cl(u / 2));
+  x.save(); x.globalAlpha = out; x.translate(540, 640);
+  const gl = x.createRadialGradient(0, 0, 20, 0, 0, 420); gl.addColorStop(0, 'rgba(212,255,0,.35)'); gl.addColorStop(1, 'transparent'); x.fillStyle = gl; x.fillRect(-440, -440, 880, 880);
+  for (let i = 0; i < 12; i++) { x.save(); x.rotate(i / 12 * 6.283 + u * .4); x.fillStyle = 'rgba(212,255,0,.05)'; x.beginPath(); x.moveTo(0, 0); x.lineTo(-60, -620); x.lineTo(60, -620); x.fill(); x.restore() }
+  x.scale(s * Math.cos(sw * 3), s); if (MAD.complete) x.drawImage(MAD, -260, -260, 520, 520); x.restore();
+  if (u < 1.3) for (let i = 0; i < 18; i++) { const a = i / 18 * 6.283, d = 180 + eo(u / 1.3) * 420; x.globalAlpha = (1 - cl(u / 1.3)) * out; x.fillStyle = i % 2 ? LIME : YESIL; x.beginPath(); x.arc(540 + Math.cos(a) * d, 640 + Math.sin(a) * d, 10, 0, 7); x.fill() } x.globalAlpha = 1;
+  yaz('ANDROİD', 540, 1010, 140, '#fff', { L: 1, st: 18, sc: back((u - .35) / .45), a: cl((u - .3) / .12) * out });
+  yaz('ÖNCÜSÜ', 540, 1155, 150, LIME, { L: 1, st: 18, sc: back((u - .6) / .45), a: cl((u - .55) / .12) * out });
+  // profil önizlemesi
+  const p = eo((u - 1.2) / .45); if (p > 0) { x.save(); x.globalAlpha = p * out; x.translate(0, (1 - p) * 60);
+    x.fillStyle = '#13131a'; rr(200, 1270, 680, 120, 60); x.fill(); x.strokeStyle = 'rgba(255,255,255,.1)'; x.lineWidth = 2; x.stroke();
+    av(265, 1330, 42, '#ffb347'); x.textAlign = 'left'; x.textBaseline = 'middle'; x.fillStyle = '#fff'; x.font = F(900, 44); x.fillText('sen', 325, 1330);
+    x.fillStyle = 'rgba(61,220,132,.16)'; rr(430, 1295, 420, 70, 35); x.fill(); x.strokeStyle = 'rgba(61,220,132,.55)'; x.stroke();
+    if (MAD.complete) x.drawImage(MAD, 448, 1305, 50, 50); x.fillStyle = LIME; x.font = F(900, 36); x.fillText('Android Öncüsü', 508, 1331); x.restore() }
+}
+function sahne5(t) { // çağrı
+  const u = t - V.s5; if (u < 0) return;
+  const s = Math.max(.01, back(u / .5)); x.save(); x.translate(540, 560); x.scale(s, s);
+  const gl = x.createRadialGradient(0, 0, 10, 0, 0, 300); gl.addColorStop(0, 'rgba(61,220,132,.4)'); gl.addColorStop(1, 'transparent'); x.fillStyle = gl; x.fillRect(-320, -320, 640, 640);
+  if (LOGO.complete) x.drawImage(LOGO, -130, -130, 260, 260); x.restore();
+  yaz('TEST EKİBİNE', 540, 830, 112, '#fff', { L: 1, st: 16, sc: back((u - .2) / .45), a: cl((u - .15) / .12) });
+  yaz('KATIL', 540, 965, 170, YESIL, { L: 1, st: 20, sc: back((u - .45) / .45), a: cl((u - .4) / .12) });
+  const b = eo((u - .8) / .4); if (b > 0) { x.save(); x.globalAlpha = b; x.translate(0, (1 - b) * 40); x.fillStyle = LIME; rr(110, 1080, 860, 140, 70); x.fill(); x.fillStyle = '#09090b'; x.font = F(900, 54); x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText('kankahq.com/android-test', 540, 1152); x.restore() }
+  yaz('Ücretsiz · 25 kişilik ekip · Sadece Android', 540, 1290, 38, '#cfcde8', { w: 700, a: eo((u - 1.2) / .4) });
+}
+const CAP = [[0, 2.4, 'Kanka Chat telefon uygulaması geliyor'], [2.5, 4.9, 'Play Store için test ekibi kuruyoruz'], [5.0, 7.9, 'Uygulamayı kur, 14 gün kullan'], [8.0, 13.4, 'Gmail adresini yaz, gerisini biz hallederiz'], [13.5, 16.4, '14 günü bitirene kalıcı rozet'], [16.5, 20, '']];
+function alt(t) { const c = CAP.find(([a, b]) => t >= a && t < b); if (!c || !c[2]) return; const a = cl((t - c[0]) / .2) * (1 - cl((t - c[1] + .2) / .2)); x.font = F(900, 54); const w = x.measureText(c[2]).width + 70;
+  x.save(); x.globalAlpha = a * .72; x.fillStyle = '#070709'; rr(540 - w / 2, 1615, w, 92, 46); x.fill(); x.restore(); yaz(c[2], 540, 1660, 54, '#fff', { st: 12, a }) }
+function setT(t) { t = cl(t, 0, TOT - 1e-6); arka(t); sahne1(t); sahne2(t); sahne3(t); sahne4(t); sahne5(t); alt(t) }
+const MARKS = [{ t: 0, k: 'acilis' }, ...Object.entries(V).map(([k, t]) => ({ t, k }))];
+setT(0);
+</script></body></html>
