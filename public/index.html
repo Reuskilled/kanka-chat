@@ -4000,48 +4000,73 @@
   .adm-user { display: flex; gap: 12px; align-items: center; margin-top: 10px; } .adm-user .av { width: 40px; height: 40px; } .adm-user b { display: block; } .adm-user small { display: block; color: var(--muted); font-size: 12.5px; } .adm-user .no { color: var(--red); }
   @media (max-width: 700px) { .adm-stats { grid-template-columns: 1fr; } .seg.big { grid-template-columns: 1fr 1fr; } .acc-danger, .acc-tpl { flex-direction: column; align-items: stretch; } }
 
-  /* ---------- Küçük profil 2.0 ---------- */
-  .vpop { width: 320px; border-radius: 20px; --ring: var(--card); background: var(--card); border: 1px solid rgba(255,255,255,.07); box-shadow: 0 24px 60px rgba(0,0,0,.6), 0 0 0 1px rgba(0,0,0,.3); }
+  /* ---------- Küçük profil 2.0 (Obsidian Glass) ---------- */
+  .vpop { width: 332px; border-radius: 22px; --ring: var(--card); background: var(--card); border: 1px solid rgba(255,255,255,.09); box-shadow: 0 24px 60px rgba(0,0,0,.68), 0 0 0 1px rgba(0,0,0,.35); }
   .vpop.themed { --ring: color-mix(in srgb, var(--t1) 82%, #000); background: linear-gradient(170deg, var(--t1), var(--t2)); }
-  .vpop .vp-banner { height: 104px; position: relative; }
-  .vpop .vp-banner::after { content: ''; position: absolute; inset: 0; background: linear-gradient(180deg, transparent 55%, rgba(0,0,0,.18)); pointer-events: none; }
-  .vp-ico { position: absolute; z-index: 1; top: 10px; right: 10px; width: 32px; height: 32px; border-radius: 50%; display: grid; place-items: center; background: rgba(0,0,0,.42); color: #fff; backdrop-filter: blur(6px); opacity: .85; transition: opacity .15s, transform .15s; }
-  .vp-ico:hover { opacity: 1; transform: scale(1.06); } .vp-ico .ic { width: 15px; height: 15px; }
-  .vp-head { position: relative; display: flex; align-items: flex-start; gap: 10px; padding: 0 16px; margin-top: -48px; min-height: 48px; }
+  .vpop .vp-banner { height: 112px; position: relative; }
+  .vpop .vp-banner::after { content: ''; position: absolute; inset: 0; background: linear-gradient(180deg, rgba(0,0,0,0) 24%, var(--card) 100%); pointer-events: none; }
+  .vpop.themed .vp-banner::after { background: linear-gradient(180deg, rgba(0,0,0,0) 38%, rgba(12,12,16,.45) 100%); }
+  .vp-tools { position: absolute; z-index: 2; top: 12px; right: 12px; display: flex; align-items: center; gap: 6px; }
+  .vp-ico { position: relative; width: 30px; height: 30px; border-radius: 9px; display: grid; place-items: center; background: rgba(10,10,14,.55); border: 1px solid rgba(255,255,255,.14); color: #fff; backdrop-filter: blur(10px); opacity: .92; transition: opacity .15s, transform .15s, background .15s, border-color .15s; }
+  .vp-ico:hover { opacity: 1; transform: translateY(-1px); background: rgba(16,16,22,.78); border-color: rgba(255,255,255,.24); }
+  .vp-ico.is-ok { color: var(--green); border-color: rgba(35,209,139,.35); }
+  .vp-ico.is-pend { color: var(--accent); border-color: rgba(212,255,0,.32); }
+  .vp-ico .ic { width: 14px; height: 14px; }
+  .vp-head { position: relative; z-index: 2; display: flex; align-items: flex-end; justify-content: space-between; gap: 10px; padding: 0 18px; margin-top: -54px; min-height: 54px; }
   .vp-avw { border-radius: 50%; flex-shrink: 0; transition: box-shadow .2s; }
   .vpop .vp-avw .pav .av { border-color: var(--ring); }
   .vpop .vp-avw .pav .pdot { border-color: var(--ring); }
   .vp-avw.vp-spk .pav .av { box-shadow: 0 0 0 3px var(--green); }
-  .vp-bub { position: relative; margin-top: 54px; max-width: 180px; padding: 7px 11px; border-radius: 14px; background: rgba(0,0,0,.34); border: 1px solid rgba(255,255,255,.08); font-size: 12.5px; font-weight: 700; color: #f1e4d9; line-height: 1.35; }
-  .vp-bub::before { content: ''; position: absolute; left: -5px; top: 9px; width: 9px; height: 9px; border-radius: 50%; background: inherit; border: inherit; }
-  .vp-bub::after { content: ''; position: absolute; left: -11px; top: 18px; width: 5px; height: 5px; border-radius: 50%; background: rgba(0,0,0,.34); }
+  .vp-hside { display: flex; flex-direction: column; align-items: flex-end; gap: 6px; padding-bottom: 4px; min-width: 0; }
+  .vp-badges { display: inline-flex; flex-wrap: wrap; justify-content: flex-end; gap: 4px; padding: 5px 8px; border-radius: 12px; background: rgba(22,22,28,.86); backdrop-filter: blur(10px); border: 1px solid rgba(255,255,255,.09); box-shadow: 0 8px 20px rgba(0,0,0,.35); max-width: 196px; }
+  .vpop.themed .vp-badges { background: rgba(12,12,16,.72); border-color: rgba(255,255,255,.12); }
+  .vp-bub { display: inline-flex; align-items: center; margin-top: 10px; max-width: 100%; padding: 6px 11px; border-radius: 11px; background: rgba(255,255,255,.045); border: 1px solid rgba(255,255,255,.08); font-size: 12.5px; font-weight: 650; color: var(--ink); line-height: 1.35; }
   .vp-bub span { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; word-break: break-word; }
   .vpop .vp-body { display: none; }
-  .vp-in { margin: 10px 10px 10px; padding: 14px; border-radius: 16px; background: rgba(0,0,0,.2); border: 1px solid rgba(255,255,255,.045); max-height: calc(100vh - 190px); overflow-y: auto; }
-  .vpop.themed .vp-in { background: rgba(14,10,8,.62); border-color: rgba(255,255,255,.06); }
-  .vpop .vp-name { display: block; font-size: 20px; font-weight: 900; line-height: 1.25; margin: -3px -6px; padding: 3px 6px; text-align: left; color: var(--ink); max-width: calc(100% + 12px); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .vp-in { margin: 0; padding: 12px 18px 18px; border-radius: 0; background: transparent; border: 0; max-height: calc(100vh - 190px); overflow-y: auto; }
+  .vpop.themed .vp-in { margin: 8px 10px 10px; padding: 14px; border-radius: 16px; background: rgba(12,12,16,.66); backdrop-filter: blur(12px); border: 1px solid rgba(255,255,255,.08); }
+  .vp-idrow { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 7px; }
+  .vpop .vp-name { display: inline-block; font-size: 20px; font-weight: 850; letter-spacing: -.025em; line-height: 1.2; margin: -2px -4px; padding: 2px 4px; text-align: left; color: var(--ink); max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .vpop .vp-name:hover { text-decoration: underline; text-underline-offset: 3px; }
-  .vpop .vp-un { display: flex; align-items: center; flex-wrap: wrap; gap: 0 2px; margin-top: 2px; color: var(--muted); font-size: 13px; font-weight: 700; }
-  .vpop .vp-un i { font-style: normal; margin: 0 5px; opacity: .5; } .vpop .vp-un .badge, .vpop .vp-un [class*="role-"] { margin-left: 8px; }
-  .vp-badges { display: flex; flex-wrap: wrap; gap: 3px; margin-top: 9px; padding: 4px 6px; border-radius: 10px; background: rgba(0,0,0,.22); width: max-content; max-width: 100%; }
+  .vpop .vp-un { display: flex; align-items: center; flex-wrap: wrap; gap: 0 2px; margin-top: 4px; color: var(--muted); font-size: 12.5px; font-weight: 650; }
+  .vpop .vp-un i { font-style: normal; margin: 0 5px; opacity: .45; } .vpop .vp-un .badge, .vpop .vp-un [class*="role-"] { margin-left: 8px; }
   .vpop .vp-tags { margin-top: 10px; }
-  .vp-act { margin-top: 10px; padding: 8px 10px; border-radius: 10px; background: rgba(255,255,255,.04); font-size: 13px; }
+  .vp-act { margin-top: 10px; padding: 8px 10px; border-radius: 12px; background: rgba(255,255,255,.04); border: 1px solid rgba(255,255,255,.06); font-size: 13px; }
   .vp-act .act-line { display: flex; align-items: center; gap: 7px; } .vp-act .ic { width: 15px; height: 15px; }
-  .vpop .vp-mut { display: flex; align-items: center; gap: 7px; margin-top: 10px; padding: 0; font-size: 12.5px; font-weight: 800; color: var(--muted); text-align: left; }
-  .vpop .vp-mut .ic { width: 14px; height: 14px; }
-  .vpop .vp-sec { margin-top: 14px; padding-top: 12px; border-top: 1px solid rgba(255,255,255,.07); }
-  .vpop .vp-sec h5 { font-size: 11px; margin-bottom: 7px; color: var(--muted); }
-  .vpop .vp-bio { max-height: none; overflow: visible; color: var(--ink); display: flex; flex-direction: column; gap: 8px; }
+  .vp-meta { display: grid; grid-template-columns: repeat(auto-fit, minmax(122px, 1fr)); gap: 9px; margin-top: 13px; padding-top: 13px; border-top: 1px solid rgba(255,255,255,.07); }
+  .vp-mtile { padding: 9px 11px; border-radius: 12px; background: rgba(255,255,255,.035); border: 1px solid rgba(255,255,255,.065); text-align: left; color: var(--ink); transition: background .15s, border-color .15s; min-width: 0; }
+  .vp-mtile small { display: block; font-size: 9.5px; font-weight: 800; letter-spacing: .07em; text-transform: uppercase; color: var(--muted); opacity: .8; margin-bottom: 5px; }
+  .vp-mval { display: flex; align-items: center; gap: 6px; font-size: 12.5px; font-weight: 700; color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .vp-mval .ic { width: 17px; height: 17px; padding: 3px; border-radius: 5px; background: #F2652F; color: #fff; box-sizing: border-box; flex-shrink: 0; }
+  .vp-mval.vp-mutv .ic { background: none; color: var(--muted); padding: 0; width: 14px; height: 14px; }
+  .vp-mval .avs { display: inline-flex; flex-shrink: 0; }
+  .vp-mval .avs .av { width: 18px; height: 18px; font-size: 8px; margin-left: -5px; border: 2px solid var(--card); }
+  .vp-mval .avs .av:first-child { margin-left: 0; }
+  .vp-mtile.vp-mut { cursor: pointer; }
+  .vp-mtile.vp-mut:hover { background: rgba(255,255,255,.065); border-color: rgba(255,255,255,.14); }
+  .vp-mtile[hidden] { display: none; }
+  .vp-sj-sub { display: flex; align-items: center; gap: 6px; margin-top: 5px; font-size: 11.5px; font-weight: 650; color: var(--muted); }
+  .vp-sj-sub[hidden] { display: none; }
+  .vpop .vp-mut:not(.vp-mtile) { display: flex; align-items: center; gap: 7px; margin-top: 10px; padding: 0; font-size: 12.5px; font-weight: 800; color: var(--muted); text-align: left; }
+  .vpop .vp-mut:not(.vp-mtile) .ic { width: 14px; height: 14px; }
+  .vpop .vp-sec { margin-top: 13px; padding-top: 12px; border-top: 1px solid rgba(255,255,255,.07); }
+  .vpop .vp-sec.vp-roles-sec { border-top: 0; padding-top: 0; margin-top: 11px; }
+  .vpop .vp-sec h5 { font-size: 10px; letter-spacing: .07em; margin-bottom: 7px; color: var(--muted); opacity: .85; }
+  .vpop .vp-bio { max-height: none; overflow: visible; color: var(--ink); display: flex; flex-direction: column; gap: 8px; font-size: 13px; }
   .vpop .vp-bio .bio-txt { display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden; }
-  .vpop .vp-roles span { background: rgba(255,255,255,.05); border-color: rgba(255,255,255,.06); }
-  .vp-since { display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: 13px; font-weight: 700; color: #e3d3c6; }
+  .vpop .vp-roles { gap: 6px; }
+  .vpop .vp-roles span { padding: 4px 9px; border-radius: 8px; background: rgba(255,255,255,.04); border: 1px solid rgba(255,255,255,.07); font-size: 11.5px; font-weight: 700; }
+  .vpop .vp-roles i { width: 7px; height: 7px; }
+  .vp-since { display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: 13px; font-weight: 700; color: var(--ink); }
   .vp-since span { display: inline-flex; align-items: center; gap: 7px; }
   .vp-since .ic { width: 18px; height: 18px; padding: 3px; border-radius: 6px; background: #F2652F; color: #fff; box-sizing: border-box; }
   .vp-since span[hidden] { display: none; }
-  .vp-sic { width: 18px; height: 18px; border-radius: 6px; overflow: hidden; display: grid; place-items: center; background: var(--accent-soft); color: var(--accent); font-size: 10px; font-weight: 900; } .vp-sic img { width: 100%; height: 100%; object-fit: cover; }
-  .vpop .vp-box { background: rgba(0,0,0,.2); border-color: rgba(255,255,255,.06); }
-  .vpop .vp-msg { margin-top: 14px; background: rgba(0,0,0,.25); border-color: rgba(255,255,255,.08); }
-  .vpop .vp-acts { margin-top: 14px; }
+  .vp-sic { width: 17px; height: 17px; border-radius: 5px; overflow: hidden; display: grid; place-items: center; background: var(--accent-soft); color: var(--accent); font-size: 9.5px; font-weight: 900; flex-shrink: 0; } .vp-sic img { width: 100%; height: 100%; object-fit: cover; }
+  .vpop .vp-box { background: rgba(255,255,255,.035); border-color: rgba(255,255,255,.07); border-radius: 13px; }
+  .vpop .vp-msg { margin-top: 14px; padding: 5px 5px 5px 13px; border-radius: 13px; background: rgba(255,255,255,.045); border: 1px solid rgba(255,255,255,.09); }
+  .vpop .vp-msg input { font-size: 13px; font-weight: 550; }
+  .vpop .vp-msg button { width: 34px; height: 32px; border-radius: 9px; background: var(--accent); color: #09090b; box-shadow: 0 4px 14px color-mix(in srgb, var(--accent) 26%, transparent); }
+  .vpop .vp-acts { margin-top: 13px; }
   .vpop.sheet { border-radius: 22px; }
   .vpop.sheet .vp-in { max-height: 60vh; }
   .vpop.sheet { transition: transform .2s cubic-bezier(.2,.8,.2,1), opacity .2s; touch-action: pan-y; }
@@ -17233,20 +17258,21 @@ function voicePop(n, anchor, chId) {
   const hasB = !!badgeChips(u, 22) || !!u.sp, act = !inVc && actCards(u), dshort = t => new Date(t).toLocaleDateString('tr-TR', { day: 'numeric', month: 'short', year: 'numeric' });
   const stTxt = online ? stLabel(n) : 'Çevrimdışı';
   const vWhere = inVc ? null : (() => { for (const sv of S.servers) for (const c of sv.channels) if (voiceLike(c.type) && (S.voice?.[c.id] || []).includes(n)) return { s: sv, c }; return null; })();
-  p.innerHTML = `<div class="vp-banner" style="${banStyle(n, u)}"><button class="vp-ico" id="vp-prof" title="Tam profili aç" aria-label="Tam profili aç">${ic('expand')}</button></div>
+  const sc = S.social, isFr = sc.friends.includes(n), isOut = sc.reqOut.includes(n), isIn = sc.reqIn.includes(n);
+  const frBtn = !me && !u.bot ? `<button class="vp-ico ${isFr ? 'is-ok' : isOut || isIn ? 'is-pend' : ''}" id="vp-fr" title="${isFr ? 'Arkadaşsınız' : isOut ? 'İstek gönderildi' : isIn ? 'Arkadaşlık isteğini kabul et' : 'Arkadaş ekle'}" aria-label="${isFr ? 'Arkadaşsınız' : isIn ? 'İsteği kabul et' : 'Arkadaş ekle'}">${ic(isFr ? 'check' : isOut ? 'clock' : 'userplus')}</button>` : '';
+  p.innerHTML = `<div class="vp-banner" style="${banStyle(n, u)}"><div class="vp-tools">${frBtn}<button class="vp-ico" id="vp-prof" title="Tam profili aç" aria-label="Tam profili aç">${ic('expand')}</button></div></div>
     <div class="vp-head"><button class="vp-avw ${speaking.has(n) ? 'vp-spk' : ''}" id="vp-avb" aria-label="Tam profili aç">${pAv(n, u, 88)}<span class="vp-avh">${ic('user')}Profili<br>görüntüle</span></button>
-      ${u.status ? `<div class="vp-bub" title="${esc(u.status)}"><span>${esc(u.status)}</span></div>` : ''}</div>
+      ${hasB ? `<div class="vp-hside"><div class="vp-badges">${badgesHTML(u, 'sm')}</div></div>` : ''}</div>
     <div class="vp-in">
-      <button class="vp-name" id="vp-nm">${styledNameHTML(dn(n), u?.nameStyle)}</button>${sparkTag(u)}${srvTag(n)}
+      <div class="vp-idrow"><button class="vp-name" id="vp-nm">${styledNameHTML(dn(n), u?.nameStyle)}</button>${sparkTag(u)}${srvTag(n)}</div>
       <div class="vp-un"><span>@${esc(n)}</span>${u.pronouns ? `<i>•</i><span>${esc(u.pronouns)}</span>` : ''}<i>•</i><span class="vp-st"><b style="background:${dotColor(n)}"></b>${esc(stTxt)}</span>${badge(roleOf(srv, n))}</div>
-      ${hasB ? `<div class="vp-badges">${badgesHTML(u, 'sm')}</div>` : ''}
+      ${u.status ? `<div class="vp-bub" title="${esc(u.status)}"><span>${esc(u.status)}</span></div>` : ''}
       ${tags ? `<div class="vp-tags">${tags}</div>` : ''}
       ${vWhere ? `<button class="vp-where" id="vp-where">${ic('volume')}<span>Seste · ${esc(vWhere.s.name)} › ${esc(vWhere.c.name)}</span><em>${myVoice === vWhere.c.id ? 'Odaya git' : 'Katıl'}</em></button>` : ''}
       ${act ? `<div class="vp-sec vp-now">${act.replace('<div class="pc-sec">', '<div>')}</div>` : ''}
-      ${me ? '' : '<button class="vp-mut" id="vp-mut"></button>'}
       ${!inVc && u.bio ? `<div class="vp-sec"><h5>Hakkımda</h5><div class="vp-bio">${bioFmt(u.bio)}</div></div>` : ''}
-      ${myRoles.length ? `<div class="vp-sec"><h5>Roller</h5><div class="vp-roles">${myRoles.map(r => `<span><i style="background:${r.color}"></i>${esc(r.name)}</span>`).join('')}</div></div>` : ''}
-      ${!inVc ? `<div class="vp-sec"><h5>Üyelik</h5><div class="vp-since"><span title="Kanka'ya katıldı">${ic('logo')}${u.createdAt ? dshort(u.createdAt) : 'Eskiden beri'}</span><span id="vp-sj" hidden></span></div></div>` : ''}
+      ${!inVc ? `<div class="vp-meta"><div class="vp-mtile" title="Kanka'ya katıldı"><small>Üyelik</small><div class="vp-mval">${ic('logo')}<span>${u.createdAt ? dshort(u.createdAt) : 'Eskiden beri'}</span></div><div class="vp-sj-sub" id="vp-sj" hidden></div></div>${me ? '' : '<button class="vp-mtile vp-mut" id="vp-mut" hidden></button>'}</div>` : (!me ? '<button class="vp-mut" id="vp-mut"></button>' : '')}
+      ${myRoles.length ? `<div class="vp-sec vp-roles-sec"><div class="vp-roles">${myRoles.map(r => `<span><i style="background:${r.color}"></i>${esc(r.name)}</span>`).join('')}</div></div>` : ''}
       ${same ? `<div class="vp-box"><label>${ic('volume')} Ses seviyesi <b id="vp-vv">${Math.round((vol[n] ?? 1) * 100)}%</b></label><input type="range" class="krange" id="vp-vol" min="0" max="1" step="0.05" value="${vol[n] ?? 1}">
         <button class="vp-tg ${uMuted.has(n) ? 'on' : ''}" id="vp-mute">${ic('micoff')}<span>${uMuted.has(n) ? 'Susturmayı kaldır' : 'Benim için sustur'}</span></button></div>` : ''}
       ${me && chId && myVoice === chId ? `<div class="vp-box"><button class="vp-tg ${muted ? 'on' : ''}" id="vp-self">${ic(muted ? 'mic' : 'micoff')}<span>${muted ? 'Mikrofonu aç' : 'Mikrofonu kapat'}</span></button></div>` : ''}
@@ -17259,11 +17285,22 @@ function voicePop(n, anchor, chId) {
   if (W < 760) { p.classList.add('sheet'); sheetDrag(p, () => { if (p.isConnected) closeVPop(); }, '.vp-in'); }
   else { const left = r.right + 12 + pw > W - 10 ? r.left - pw - 12 : r.right + 12; p.style.left = Math.max(10, left) + 'px'; p.style.top = Math.max(10, Math.min(r.top + r.height / 2 - 70, H - ph - 10)) + 'px'; }
   p.onclick = e => e.stopPropagation();
-  socket.emit('mutuals', n, x => { if (vpopFor !== n || !x) return; const el = $('#vp-mut') || document.createElement('i'); const parts = [];
-    if (x.servers.length) parts.push(`${x.servers.length} ortak sunucu`); if (x.friends.length) parts.push(`${x.friends.length} ortak arkadaş`);
-    const sj = srv && !srv.public && x.joined?.[srv.id], sjEl = $('#vp-sj'); if (sj && sjEl) { sjEl.hidden = false; sjEl.title = `${srv.name} sunucusuna katıldı`; sjEl.innerHTML = `<b class="vp-sic">${srv.iconImg ? `<img src="${esc(srv.iconImg)}" alt="">` : esc(srv.icon || srv.name[0])}</b>${new Date(sj).toLocaleDateString('tr-TR', { day: 'numeric', month: 'short', year: 'numeric' })}`; }
-    if (!parts.length) return; el.innerHTML = `${x.friends.length ? `<span class="avs">${x.friends.slice(0, 3).map(f => av(f)).join('')}</span>` : ic('grid')}${parts.join(' · ')}`;
+  socket.emit('mutuals', n, x => { if (vpopFor !== n || !x) return; const el = $('#vp-mut'); const parts = [];
+    if (x.servers.length) parts.push(`${x.servers.length} sunucu`); if (x.friends.length) parts.push(`${x.friends.length} arkadaş`);
+    const sj = srv && !srv.public && x.joined?.[srv.id], sjEl = $('#vp-sj'); if (sj && sjEl) { sjEl.hidden = false; sjEl.title = `${srv.name} sunucusuna katıldı`; sjEl.innerHTML = `<b class="vp-sic">${srv.iconImg ? `<img src="${esc(srv.iconImg)}" alt="">` : esc(srv.icon || srv.name[0])}</b><span>${new Date(sj).toLocaleDateString('tr-TR', { day: 'numeric', month: 'short', year: 'numeric' })}</span>`; }
+    if (!el || !parts.length) return;
+    if (el.classList.contains('vp-mtile')) {
+      el.hidden = false;
+      el.innerHTML = `<small>Ortak</small><div class="vp-mval vp-mutv">${x.friends.length ? `<span class="avs">${x.friends.slice(0, 2).map(f => av(f)).join('')}</span>` : ic('grid')}<span>${parts.join(' · ')}</span></div>`;
+    } else {
+      el.innerHTML = `${x.friends.length ? `<span class="avs">${x.friends.slice(0, 3).map(f => av(f)).join('')}</span>` : ic('grid')}${parts.join(' · ')}`;
+    }
     el.onclick = () => { closeVPop(); showProfile(n, x.friends.length && !x.servers.length ? 'friends' : 'servers'); }; });
+  if ($('#vp-fr')) $('#vp-fr').onclick = () => {
+    const s2 = S.social, act2 = s2.friends.includes(n) || s2.reqOut.includes(n) ? null : s2.reqIn.includes(n) ? 'friendAccept' : 'friendRequest';
+    if (!act2) return showProfile(n);
+    socket.emit(act2, n, x => { if (x?.error) return toast(x.error); toast(act2 === 'friendAccept' ? 'Arkadaş oldunuz!' : 'Arkadaşlık isteği gönderildi'); const b = $('#vp-fr'); if (b) { b.className = 'vp-ico ' + (act2 === 'friendAccept' ? 'is-ok' : 'is-pend'); b.innerHTML = ic(act2 === 'friendAccept' ? 'check' : 'clock'); b.title = act2 === 'friendAccept' ? 'Arkadaşsınız' : 'İstek gönderildi'; } });
+  };
   if ($('#vp-vol')) $('#vp-vol').oninput = e => { vol[n] = +e.target.value; store.set('kanka-vol', JSON.stringify(vol)); applyPeerAudio(); $('#vp-vv').textContent = Math.round(vol[n] * 100) + '%'; };
   if ($('#vp-mute')) $('#vp-mute').onclick = () => { uMuted.has(n) ? uMuted.delete(n) : uMuted.add(n); saveU(); applyPeerAudio(); refreshPeerAudio(); vpopFor = null; voicePop(n, anchor, chId); };
   if ($('#vp-self')) $('#vp-self').onclick = () => { $('#mute').click(); vpopFor = null; voicePop(n, anchor, chId); };
