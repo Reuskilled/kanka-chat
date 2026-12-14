@@ -4012,15 +4012,23 @@
   .vp-ico.is-ok { color: var(--green); border-color: rgba(35,209,139,.35); }
   .vp-ico.is-pend { color: var(--accent); border-color: rgba(212,255,0,.32); }
   .vp-ico .ic { width: 14px; height: 14px; }
-  .vp-head { position: relative; z-index: 2; display: flex; align-items: flex-end; justify-content: space-between; gap: 10px; padding: 0 18px; margin-top: -54px; min-height: 54px; }
+  .vp-head { position: relative; z-index: 3; display: flex; align-items: flex-end; justify-content: space-between; gap: 10px; padding: 0 18px; margin-top: -54px; min-height: 54px; overflow: visible; }
   .vp-avw { border-radius: 50%; flex-shrink: 0; transition: box-shadow .2s; }
   .vpop .vp-avw .pav .av { border-color: var(--ring); }
   .vpop .vp-avw .pav .pdot { border-color: var(--ring); }
   .vp-avw.vp-spk .pav .av { box-shadow: 0 0 0 3px var(--green); }
-  .vp-hside { display: flex; flex-direction: column; align-items: flex-end; gap: 6px; padding-bottom: 4px; min-width: 0; }
-  .vp-badges { display: inline-flex; flex-wrap: wrap; justify-content: flex-end; gap: 4px; padding: 5px 8px; border-radius: 12px; background: rgba(22,22,28,.86); backdrop-filter: blur(10px); border: 1px solid rgba(255,255,255,.09); box-shadow: 0 8px 20px rgba(0,0,0,.35); max-width: 196px; }
-  .vpop.themed .vp-badges { background: rgba(12,12,16,.72); border-color: rgba(255,255,255,.12); }
-  .vp-bub { display: inline-flex; align-items: center; margin-top: 10px; max-width: 100%; padding: 6px 11px; border-radius: 11px; background: rgba(255,255,255,.045); border: 1px solid rgba(255,255,255,.08); font-size: 12.5px; font-weight: 650; color: var(--ink); line-height: 1.35; }
+  .vp-hside { flex: 1; display: flex; flex-direction: column; align-items: flex-end; justify-content: flex-end; gap: 7px; padding-bottom: 2px; min-width: 0; }
+  .vp-badges { display: inline-flex; flex-wrap: wrap; justify-content: flex-end; gap: 4px; padding: 5px 8px; border-radius: 12px; background: rgba(22,22,28,.88); backdrop-filter: blur(10px); border: 1px solid rgba(255,255,255,.09); box-shadow: 0 8px 20px rgba(0,0,0,.35); max-width: 196px; }
+  .vpop.themed .vp-badges { background: rgba(12,12,16,.74); border-color: rgba(255,255,255,.12); }
+  .vp-bub { position: relative; align-self: flex-start; margin-left: 6px; max-width: calc(100% - 6px); padding: 7px 11px; border-radius: 14px; background: rgba(20,20,27,.94); backdrop-filter: blur(12px); border: 1px solid rgba(255,255,255,.14); box-shadow: 0 8px 22px rgba(0,0,0,.46); font-size: 12.5px; font-weight: 650; color: #f4f4f8; line-height: 1.35; text-align: left; }
+  .vp-bub::before { content: ''; position: absolute; left: -6px; bottom: 8px; width: 9px; height: 9px; border-radius: 50%; background: rgba(20,20,27,.94); border: 1px solid rgba(255,255,255,.14); pointer-events: none; }
+  .vp-bub::after { content: ''; position: absolute; left: -12px; bottom: 3px; width: 5px; height: 5px; border-radius: 50%; background: rgba(20,20,27,.92); border: 1px solid rgba(255,255,255,.12); pointer-events: none; }
+  .vp-bub.vp-bub-me { cursor: pointer; transition: border-color .15s, background .15s, transform .15s; }
+  .vp-bub.vp-bub-me:hover { border-color: rgba(212,255,0,.35); background: rgba(26,26,35,.96); transform: translateY(-1px); }
+  .vp-bub.vp-bub-add { color: var(--muted); border-style: dashed; border-color: rgba(255,255,255,.18); background: rgba(18,18,24,.78); font-size: 11.5px; padding: 5px 10px; }
+  .vp-bub.vp-bub-add:hover { color: var(--ink); border-style: solid; border-color: rgba(212,255,0,.4); }
+  body.light .vp-bub { background: rgba(255,255,255,.95); border-color: rgba(0,0,0,.1); color: var(--ink); box-shadow: 0 6px 18px rgba(0,0,0,.12); }
+  body.light .vp-bub::before, body.light .vp-bub::after { background: rgba(255,255,255,.95); border-color: rgba(0,0,0,.1); }
   .vp-bub span { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; word-break: break-word; }
   .vpop .vp-body { display: none; }
   .vp-in { margin: 0; padding: 12px 18px 18px; border-radius: 0; background: transparent; border: 0; max-height: calc(100vh - 190px); overflow-y: auto; }
@@ -17260,13 +17268,15 @@ function voicePop(n, anchor, chId) {
   const vWhere = inVc ? null : (() => { for (const sv of S.servers) for (const c of sv.channels) if (voiceLike(c.type) && (S.voice?.[c.id] || []).includes(n)) return { s: sv, c }; return null; })();
   const sc = S.social, isFr = sc.friends.includes(n), isOut = sc.reqOut.includes(n), isIn = sc.reqIn.includes(n);
   const frBtn = !me && !u.bot ? `<button class="vp-ico ${isFr ? 'is-ok' : isOut || isIn ? 'is-pend' : ''}" id="vp-fr" title="${isFr ? 'Arkadaşsınız' : isOut ? 'İstek gönderildi' : isIn ? 'Arkadaşlık isteğini kabul et' : 'Arkadaş ekle'}" aria-label="${isFr ? 'Arkadaşsınız' : isIn ? 'İsteği kabul et' : 'Arkadaş ekle'}">${ic(isFr ? 'check' : isOut ? 'clock' : 'userplus')}</button>` : '';
+  const bubHTML = u.status
+    ? (me ? `<button type="button" class="vp-bub vp-bub-me" id="vp-stedit" title="Özel durumu düzenle: ${esc(u.status)}"><span>${esc(u.status)}</span></button>` : `<div class="vp-bub" title="${esc(u.status)}"><span>${esc(u.status)}</span></div>`)
+    : (me ? `<button type="button" class="vp-bub vp-bub-me vp-bub-add" id="vp-stedit" title="Özel durum ayarla"><span>+ Durum ekle</span></button>` : '');
   p.innerHTML = `<div class="vp-banner" style="${banStyle(n, u)}"><div class="vp-tools">${frBtn}<button class="vp-ico" id="vp-prof" title="Tam profili aç" aria-label="Tam profili aç">${ic('expand')}</button></div></div>
     <div class="vp-head"><button class="vp-avw ${speaking.has(n) ? 'vp-spk' : ''}" id="vp-avb" aria-label="Tam profili aç">${pAv(n, u, 88)}<span class="vp-avh">${ic('user')}Profili<br>görüntüle</span></button>
-      ${hasB ? `<div class="vp-hside"><div class="vp-badges">${badgesHTML(u, 'sm')}</div></div>` : ''}</div>
+      ${bubHTML || hasB ? `<div class="vp-hside">${bubHTML}${hasB ? `<div class="vp-badges">${badgesHTML(u, 'sm')}</div>` : ''}</div>` : ''}</div>
     <div class="vp-in">
       <div class="vp-idrow"><button class="vp-name" id="vp-nm">${styledNameHTML(dn(n), u?.nameStyle)}</button>${sparkTag(u)}${srvTag(n)}</div>
       <div class="vp-un"><span>@${esc(n)}</span>${u.pronouns ? `<i>•</i><span>${esc(u.pronouns)}</span>` : ''}<i>•</i><span class="vp-st"><b style="background:${dotColor(n)}"></b>${esc(stTxt)}</span>${badge(roleOf(srv, n))}</div>
-      ${u.status ? `<div class="vp-bub" title="${esc(u.status)}"><span>${esc(u.status)}</span></div>` : ''}
       ${tags ? `<div class="vp-tags">${tags}</div>` : ''}
       ${vWhere ? `<button class="vp-where" id="vp-where">${ic('volume')}<span>Seste · ${esc(vWhere.s.name)} › ${esc(vWhere.c.name)}</span><em>${myVoice === vWhere.c.id ? 'Odaya git' : 'Katıl'}</em></button>` : ''}
       ${act ? `<div class="vp-sec vp-now">${act.replace('<div class="pc-sec">', '<div>')}</div>` : ''}
@@ -17306,6 +17316,7 @@ function voicePop(n, anchor, chId) {
   if ($('#vp-self')) $('#vp-self').onclick = () => { $('#mute').click(); vpopFor = null; voicePop(n, anchor, chId); };
   if ($('#vp-watch')) $('#vp-watch').onclick = () => { closeVPop(); const sid = Object.keys(peers).find(k => peerNames[k] === n); if (sid) watchStream(sid); setVView(true); };
   $('#vp-prof').onclick = () => { closeVPop(); showProfile(n); };
+  if ($('#vp-stedit')) $('#vp-stedit').onclick = () => { closeVPop(); showCustomStatus(); };
   $('#vp-nm').onclick = $('#vp-avb').onclick = () => { closeVPop(); showProfile(n); };
   if ($('#vp-dm')) $('#vp-dm').onclick = () => { closeVPop(); openDM(n); };
   if ($('#vp-edit')) $('#vp-edit').onclick = () => { closeVPop(); showSettings('profile'); };
@@ -17386,7 +17397,7 @@ function showCustomStatus() {
   $('#mx').onclick = closeModal;
   const go = () => { const v = $('#cs-u').value, text = inp.value.trim();
     socket.emit('setCustomStatus', { text, until: text ? untilOf(v === 'today' ? 'today' : +v) : null }, r => {
-      if (r?.error) return toast(r.error); S.customUntil = r.until || null; closeModal(); renderMe();
+      if (r?.error) return toast(r.error); if (S.users[S.me]) S.users[S.me].status = text; S.customUntil = r.until || null; closeModal(); renderMe(); renderMembers();
       toast(text ? `Özel durum: <b>${esc(text)}</b>${r.until ? ' · ' + leftTxt(r.until) : ''}` : 'Özel durum temizlendi', null, true); }); };
   $('#cs-ok').onclick = go; inp.onkeydown = e => { if (e.key === 'Enter') go(); };
   setTimeout(() => { inp.focus(); inp.select(); }, 60);
