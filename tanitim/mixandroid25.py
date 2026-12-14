@@ -1,0 +1,101 @@
+#!/usr/bin/env python3
+# "25 Android testçisi" Shorts müziği (20 sn). Fonksiyonlar mixdunya400.py'den (pad, pluck, davul, vuruş, süpürme).
+# Kullanım: python3 mixandroid25.py out/android25-marks.json out/android25.wav
+import numpy as np, json, wave, sys
+from scipy.signal import lfilter
+SR = 44100
+M = json.load(open(sys.argv[1])); T = M['TOT']; N = int(round(T * SR)); K = M['M']
+L = np.zeros(N); R = np.zeros(N); rng = np.random.default_rng(5)
+def add(sig, at, g=1.0, pan=0.0):
+    i = int(round(at * SR)); s = sig * g
+    if i >= N: return
+    s = s[:N - i]; L[i:i + len(s)] += s * np.sqrt(.5 * (1 - pan)); R[i:i + len(s)] += s * np.sqrt(.5 * (1 + pan))
+def env(n, a=.005, d=.2): x = np.arange(n) / SR; return np.minimum(1, x / a) * np.exp(-x / d)
+def lp(x, c): return lfilter([c], [1, c - 1], x)
+B = .5
+def kick():
+    n = int(.34 * SR); x = np.arange(n) / SR; f = 45 + 130 * np.exp(-x * 26)
+    return np.tanh(2.4 * np.sin(2 * np.pi * np.cumsum(f) / SR) * env(n, .001, .17))
+def clap():
+    n = int(.25 * SR); w = rng.standard_normal(n); e = np.zeros(n)
+    for o in (0, .01, .021): k = int(o * SR); e[k:] += env(n - k, .0005, .012)
+    e += env(n, .002, .1) * .5; return (w - lp(w, .25)) * e
+def hat(op=False):
+    n = int((.2 if op else .05) * SR); w = rng.standard_normal(n); return (w - lp(w, .6)) * env(n, .0005, .07 if op else .012)
+def saw(f, n, d=0.): x = np.arange(n) / SR; return 2 * ((f * (1 + d) * x) % 1) - 1
+def pad(fs, n):
+    s = sum(saw(f, n, d) for f in fs for d in (-.006, 0, .006)) / (len(fs) * 3); s = lp(s, .05)
+    x = np.arange(n) / SR; return s * np.minimum(1, x / .05) * np.minimum(1, (n / SR - x) / .05)
+def impact(g=1.):
+    n = int(1.4 * SR); x = np.arange(n) / SR; w = rng.standard_normal(n)
+    return (np.sin(2 * np.pi * np.cumsum(38 + 170 * np.exp(-x * 16)) / SR) * np.exp(-x * 3.5) * 1.2 + lp(w, .3) * np.exp(-x * 8) * .8) * g
+def pluck(f, ln=.35):
+    n = int(ln * SR); x = np.arange(n) / SR
+    s = (np.sin(2 * np.pi * f * x) + .5 * np.sin(2 * np.pi * 2 * f * x) + .25 * np.sign(np.sin(2 * np.pi * f * x)))
+    return s * env(n, .002, .09)
+def bell(f, ln=1.2):
+    n = int(ln * SR); x = np.arange(n) / SR
+    return sum(np.sin(2 * np.pi * f * m * x) * a * np.exp(-x * (2 + m)) for m, a in ((1, 1), (2.76, .5), (5.4, .25), (8.9, .12)))
+def riser(ln):
+    n = int(ln * SR); w = rng.standard_normal(n); x = np.arange(n) / SR
+    y = lfilter([.08], [1, -.92], w) * 0  # yer tutucu
+    cs = .01 + .6 * (x / ln) ** 2; a = 0.; y = np.zeros(n)
+    for i in range(n): a += cs[i] * (w[i] - a); y[i] = a
+    tone = np.sin(2 * np.pi * np.cumsum(180 + 1500 * (x / ln) ** 2) / SR) * .25
+    return (y * 1.4 + tone) * (x / ln) ** 2
+
+def whoosh(ln=.35):
+    n = int(ln * SR); w = rng.standard_normal(n); x = np.arange(n) / SR
+    return lp(w, .15) * np.sin(np.pi * x / ln) ** 2 * 1.5
+CH = [[220, 261.6, 329.6], [174.6, 220, 261.6], [261.6, 329.6, 392], [196, 246.9, 293.7]]
+BASS = [55, 43.65, 65.41, 49]
+def music(a, b):
+    bar = int(a // 2)
+    while bar * 2 < b - .01:
+        at = max(a, bar * 2); e = min(b, bar * 2 + 2); c = bar % 4; n = int((e - at) * SR)
+        if n > 100:
+            add(pad(CH[c], n), at, .22, -.2); add(pad([f * 2 for f in CH[c]], n), at, .08, .25)
+            q = at
+            while q < e - .01:
+                m = int(.25 * SR); x = np.arange(m) / SR
+                add(lp(saw(BASS[c] * 2, m), .1) * np.minimum(1, x / .01) * np.exp(-x / .15), q, .5); q += .25
+        bar += 1
+def drums(a, b, half=False, build=False):
+    k = 0
+    while a + k * B < b - .01:
+        at = a + k * B
+        if not half or k % 2 == 0: add(kick(), at, .9)
+        if build: add(kick(), at + B / 2, .6)
+        if (k % 2 == 1) and not half: add(clap(), at, .5)
+        if half and k % 4 == 2: add(clap(), at, .55)
+        add(hat(), at + B / 2, .2, .35); add(hat(), at + B * .75, .09, -.4)
+        k += 1
+
+
+def pop():
+    n = int(.12 * SR); x = np.arange(n) / SR; return np.sin(2 * np.pi * np.cumsum(500 + 900 * np.exp(-x * 40)) / SR) * env(n, .001, .04)
+
+V = {m['k']: m['t'] for m in K}
+def tick():
+    n = int(.08 * SR); x = np.arange(n) / SR; return np.sin(2 * np.pi * 1800 * x) * env(n, .001, .02)
+music(0, T)
+drums(0, V['s2'], half=True)
+drums(V['s2'], V['s3'])
+drums(V['s3'], V['tap'] - 1, half=True)
+drums(V['tap'] - 1, V['s4'], build=True)
+drums(V['s4'], V['s5'])
+drums(V['s5'], T, half=True)
+add(riser(V['s4'] - V['pen']), V['pen'], .4)
+for k in ('s2', 's4', 's5'): add(impact(), V[k], .75)
+for k in ('gun', 's3'): add(whoosh(), V[k] - .15, .5)
+add(impact(.6), .05, .6)
+for i in range(24): add(pop(), V['s2'] + .45 + i * .06, .28, (i % 5 - 2) * .3)
+add(bell(880), V['s2'] + .45 + 24 * .06, .35)
+for i in range(14): add(tick(), V['gun'] + .35 + i * .14, .35, (i % 7 - 3) * .2)
+add(pop(), V['tap'], .8); add(whoosh(.3), V['pen'], .45)
+for i, f in enumerate((523.3, 659.3, 784, 1046.5)): add(bell(f), V['s4'] + i * .08, .3)
+fade = np.ones(N); fl = int(1.0 * SR); fade[-fl:] = np.linspace(1, 0, fl); L *= fade; R *= fade
+m = max(np.abs(L).max(), np.abs(R).max()); L /= m / .89; R /= m / .89
+out = (np.stack([L, R], 1) * 32767).astype(np.int16)
+with wave.open(sys.argv[2], 'wb') as f: f.setnchannels(2); f.setsampwidth(2); f.setframerate(SR); f.writeframes(out.tobytes())
+print('yazıldı', sys.argv[2], T, 'sn')
