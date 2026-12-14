@@ -21602,7 +21602,7 @@ function codeToVk(c) {
   if ((m = /^Digit(\d)$/.exec(c))) return 48 + +m[1];
   if ((m = /^Numpad(\d)$/.exec(c))) return 96 + +m[1];
   if ((m = /^F(\d{1,2})$/.exec(c)) && +m[1] >= 1 && +m[1] <= 24) return 111 + +m[1];
-  return { Mouse4: 5, Mouse5: 6, Space: 32, Tab: 9, CapsLock: 20, ShiftLeft: 160, ShiftRight: 161, ControlLeft: 162, ControlRight: 163, AltLeft: 164, AltRight: 165,
+  return { Mouse3: 4, Mouse4: 5, Mouse5: 6, Space: 32, Tab: 9, CapsLock: 20, ShiftLeft: 160, ShiftRight: 161, ControlLeft: 162, ControlRight: 163, AltLeft: 164, AltRight: 165,
     Backquote: 192, Minus: 189, Equal: 187, BracketLeft: 219, BracketRight: 221, Backslash: 220, Semicolon: 186, Quote: 222, Comma: 188, Period: 190, Slash: 191, IntlBackslash: 226,
     Insert: 45, Delete: 46, Home: 36, End: 35, PageUp: 33, PageDown: 34, Pause: 19, ScrollLock: 145, NumpadAdd: 107, NumpadSubtract: 109, NumpadMultiply: 106, NumpadDivide: 111, NumpadDecimal: 110,
     ArrowUp: 38, ArrowDown: 40, ArrowLeft: 37, ArrowRight: 39 }[c] || 0;
@@ -21611,7 +21611,7 @@ function pttKeyName(c = pttKey()) {
   let m;
   if ((m = /^Key([A-Z])$/.exec(c)) || (m = /^Digit(\d)$/.exec(c))) return m[1];
   if ((m = /^Numpad(\d)$/.exec(c))) return 'Num ' + m[1];
-  return { Mouse4: 'Fare yan tuşu 1', Mouse5: 'Fare yan tuşu 2', Space: 'Boşluk', CapsLock: 'Caps Lock', ShiftLeft: 'Sol Shift', ShiftRight: 'Sağ Shift', ControlLeft: 'Sol Ctrl', ControlRight: 'Sağ Ctrl', AltLeft: 'Sol Alt', AltRight: 'Alt Gr', Backquote: '"' }[c] || c;
+  return { Mouse3: 'Fare orta tuşu', Mouse4: 'Fare yan tuşu 1', Mouse5: 'Fare yan tuşu 2', Space: 'Boşluk', CapsLock: 'Caps Lock', ShiftLeft: 'Sol Shift', ShiftRight: 'Sağ Shift', ControlLeft: 'Sol Ctrl', ControlRight: 'Sağ Ctrl', AltLeft: 'Sol Alt', AltRight: 'Alt Gr', Backquote: '"' }[c] || c;
 }
 // Harf/rakam gibi yazı tuşları yazı kutusundayken yazıya gider; diğerleri (F tuşları, Caps Lock, fare yan tuşu...) her yerde çalışır
 const pttTyping = c => /^(Key|Digit|Space$|Minus$|Equal$|Bracket|Backslash$|Semicolon$|Quote$|Comma$|Period$|Slash$|Backquote$|IntlBackslash$)/.test(c);
@@ -21623,6 +21623,7 @@ function pttSet(page, hook) {
 function pttSync() { // masaüstünde: sesli odadayken ve bas-konuş açıkken arka plan dinleyicisini aç, değilse kapat
   if (!window.kankaDesktop?.ptt) return;
   const want = myVoice && pttOn() ? codeToVk(pttKey()) : 0;
+  try { ksSync(); } catch {}
   if (want === pttHookVk) return; pttHookVk = want; pttHookDown = false;
   window.kankaDesktop.ptt(want).catch(() => {});
 }
@@ -21952,34 +21953,59 @@ $('#vname').title = 'Odaya git';
 const KS_DEF = { mute: 'Ctrl+Shift+KeyM', deaf: 'Ctrl+Shift+KeyD', leave: '', go: '' };
 const KS_AD = { mute: 'Mikrofonu aç / kapat', deaf: 'Kulaklığı aç / kapat', leave: 'Sesli odadan ayrıl', go: 'Bulunduğun sesli odaya git' };
 const ksAll = () => { let o = {}; try { o = JSON.parse(store.get('kanka-kisayol') || '{}') || {}; } catch {} return { ...KS_DEF, ...o }; };
-const ksSet = (k, v) => { const o = ksAll(); o[k] = v; const d = {}; for (const x in o) if (o[x] !== KS_DEF[x]) d[x] = o[x]; store.set('kanka-kisayol', Object.keys(d).length ? JSON.stringify(d) : null); };
-const ksOf = e => [e.ctrlKey && 'Ctrl', e.altKey && 'Alt', e.shiftKey && 'Shift', e.metaKey && 'Meta', e.code].filter(Boolean).join('+');
+const ksSet = (k, v) => { const o = ksAll(); o[k] = v; const d = {}; for (const x in o) if (o[x] !== KS_DEF[x]) d[x] = o[x]; store.set('kanka-kisayol', Object.keys(d).length ? JSON.stringify(d) : null); try { ksSync(); } catch {} };
+const KS_FARE = { 1: 'Mouse3', 3: 'Mouse4', 4: 'Mouse5' }; // orta tuş, yan tuşlar (makro tuşları da genelde bunlar ya da F13-F24)
+const ksOf = (e, fare) => [e.ctrlKey && 'Ctrl', e.altKey && 'Alt', e.shiftKey && 'Shift', e.metaKey && 'Meta', fare || e.code].filter(Boolean).join('+');
 const ksName = c => c ? c.split('+').map(p => /^(Ctrl|Alt|Shift|Meta)$/.test(p) ? (p === 'Meta' ? '⌘' : p) : pttKeyName(p)).join(' + ') : 'Atanmadı';
 const KS_MOD = /^(Control|Shift|Alt|Meta|OS)(Left|Right)?$/;
 let ksPicking = false;
+function ksRun(k) { if (k === 'mute') $('#mute').click(); else if (k === 'deaf') toggleDeaf(); else if (k === 'leave') { if (myVoice) leaveVoice(false); } else if (k === 'go') $('#vname').click(); }
+const ksFind = c => { const all = ksAll(); return Object.keys(all).find(x => all[x] && all[x] === c); };
 document.addEventListener('keydown', e => {
   if (ksPicking || !S.me || e.repeat || KS_MOD.test(e.code)) return;
-  const c = ksOf(e), all = ksAll(), k = Object.keys(all).find(x => all[x] && all[x] === c); if (!k) return;
+  const c = ksOf(e), k = ksFind(c); if (!k) return;
   if (!/^(Ctrl|Alt|Meta)\+/.test(c) && typingTarget(e) && pttTyping(e.code)) return; // tek harf atandıysa yazarken çalışmasın
-  e.preventDefault(); e.stopPropagation();
-  if (k === 'mute') $('#mute').click(); else if (k === 'deaf') toggleDeaf(); else if (k === 'leave') { if (myVoice) leaveVoice(false); } else if (k === 'go') $('#vname').click();
+  e.preventDefault(); e.stopPropagation(); ksRun(k);
 }, true);
+// fare tuşları: basınca çalışır; bırakınca tarayıcının "geri/ileri" gitmesi engellenir
+document.addEventListener('mousedown', e => { const f = KS_FARE[e.button]; if (ksPicking || !S.me || !f) return; const k = ksFind(ksOf(e, f)); if (!k) return; e.preventDefault(); e.stopPropagation(); ksRun(k); }, true);
+['mouseup', 'auxclick'].forEach(t => document.addEventListener(t, e => { const f = KS_FARE[e.button]; if (f && (ksPicking || ksFind(ksOf(e, f)))) { e.preventDefault(); e.stopPropagation(); } }, true));
+// Masaüstü: uygulama arka plandayken (oyundayken) de çalışsın. Sesli odadayken atanan tuşlar Windows'ta dinlenir;
+// pencere odaktaysa sayfanın kendi dinleyicisi çalışır (çift çalışmasın). Modifiyersiz harf/rakam arka planda dinlenmez (oyunda yazı yazarken susturmasın).
+const KS_MVK = { Ctrl: 17, Alt: 18, Shift: 16, Meta: 91 };
+let ksHookSig = '';
+function ksSync() {
+  if (!window.kankaDesktop?.kisayol) return;
+  const all = ksAll(), list = [];
+  if (myVoice) for (const k in all) { const c = all[k]; if (!c) continue; const ps = c.split('+'), key = ps.pop(), vk = codeToVk(key); if (!vk) continue;
+    if (!ps.some(m => m !== 'Shift') && pttTyping(key)) continue;
+    list.push({ id: k, vk, mod: ps.map(m => KS_MVK[m]).filter(Boolean) }); }
+  const sig = JSON.stringify(list); if (sig === ksHookSig) return; ksHookSig = sig;
+  window.kankaDesktop.kisayol(list).catch(() => {});
+}
+window.kankaDesktop?.onKisayol?.(k => { if (!document.hasFocus() && S.me && !ksPicking && KS_AD[k]) ksRun(k); });
 function ksPanel(box) { // ayarlar sayfasındaki tuş atama listesi
-  const draw = () => { const all = ksAll(); box.innerHTML = Object.keys(KS_AD).map(k => `<div class="ks-row"><span>${KS_AD[k]}</span><button class="btns2 ks-key ${all[k] ? '' : 'bos'}" data-ks="${k}">${esc(ksName(all[k]))}</button>${all[k] ? `<button class="ibtn ks-x" data-ksx="${k}" title="Kaldır" aria-label="Kaldır">${ic('x')}</button>` : '<span class="ks-x"></span>'}</div>`).join('') + `<p class="hint" style="margin-top:6px">Değiştirmek için tuşa tıkla, sonra istediğin tuşa ya da Ctrl/Alt/Shift'li bir birleşime bas. Esc vazgeçer. <button class="linkbtn" id="ks-reset">Varsayılana dön</button></p>`; };
+  const draw = () => { const all = ksAll(); box.innerHTML = Object.keys(KS_AD).map(k => `<div class="ks-row"><span>${KS_AD[k]}</span><button class="btns2 ks-key ${all[k] ? '' : 'bos'}" data-ks="${k}">${esc(ksName(all[k]))}</button>${all[k] ? `<button class="ibtn ks-x" data-ksx="${k}" title="Kaldır" aria-label="Kaldır">${ic('x')}</button>` : '<span class="ks-x"></span>'}</div>`).join('') + `<p class="hint" style="margin-top:6px">Değiştirmek için tuşa tıkla, sonra istediğin tuşa, Ctrl/Alt/Shift'li bir birleşime ya da farenin yan/orta tuşuna bas. Esc vazgeçer. <button class="linkbtn" id="ks-reset">Varsayılana dön</button></p><p class="hint">${window.kankaDesktop?.kisayol ? 'Sesli odadayken uygulama arka plandayken de (oyundayken) çalışır. Tek harf ya da rakam arka planda çalışmaz, Ctrl/Alt ile ata.' : window.kankaDesktop ? 'Arka planda (oyundayken) çalışması için masaüstü uygulamasını güncelle.' : 'Tarayıcıda sadece Kanka sekmesi öndeyken çalışır. Oyundayken de çalışması için masaüstü uygulamasını kullan.'} Makro tuşlarını farenin kendi programında F13-F24 gibi bir tuşa atarsan onu da buraya atayabilirsin.</p>`; };
   draw();
   box.onclick = e => {
     const x = e.target.closest('[data-ksx]'); if (x) { ksSet(x.dataset.ksx, ''); return draw(); }
-    if (e.target.closest('#ks-reset')) { store.set('kanka-kisayol', null); toast('Kısayollar varsayılana döndü'); return draw(); }
+    if (e.target.closest('#ks-reset')) { store.set('kanka-kisayol', null); ksSync(); toast('Kısayollar varsayılana döndü'); return draw(); }
     const b = e.target.closest('[data-ks]'); if (!b || ksPicking) return;
     b.textContent = 'Bir tuşa bas…'; b.classList.add('bekle'); ksPicking = true;
-    const kd = ev => { if (KS_MOD.test(ev.code)) return; ev.preventDefault(); ev.stopPropagation(); document.removeEventListener('keydown', kd, true); ksPicking = false;
+    let kd = ev => { if (KS_MOD.test(ev.code)) return; ev.preventDefault(); ev.stopPropagation(); document.removeEventListener('keydown', kd, true); ksPicking = false;
       if (ev.code !== 'Escape') { const c = ksOf(ev), all = ksAll(), dup = Object.keys(all).find(k => k !== b.dataset.ks && all[k] === c);
         if (!/^(Ctrl|Alt|Meta)\+/.test(c) && /^Key[A-Z]$|^Digit/.test(ev.code)) toast('Bilgi: tek harf ya da rakam yazı yazarken çalışmaz, Ctrl/Alt ile birlikte atarsan her yerde çalışır');
         if (c === pttKey() && store.get('kanka-ptt') === 'on') toast('Bu tuş bas-konuş tuşu da, ikisi birden çalışır');
         if (dup) { ksSet(dup, ''); toast(`${KS_AD[dup]} kısayolundan kaldırıldı`); }
         ksSet(b.dataset.ks, c); }
       draw(); };
-    setTimeout(() => document.addEventListener('keydown', kd, true), 0);
+    const md = ev => { const f = KS_FARE[ev.button]; if (!f) return; ev.preventDefault(); ev.stopPropagation(); document.removeEventListener('keydown', kd, true); document.removeEventListener('mousedown', md, true);
+      const c = ksOf(ev, f), all = ksAll(), dup = Object.keys(all).find(k => k !== b.dataset.ks && all[k] === c);
+      if (c === pttKey() && store.get('kanka-pttkey') && store.get('kanka-ptt') === 'on') toast('Bu tuş bas-konuş tuşu da, ikisi birden çalışır');
+      if (dup) { ksSet(dup, ''); toast(`${KS_AD[dup]} kısayolundan kaldırıldı`); }
+      ksSet(b.dataset.ks, c); setTimeout(() => { ksPicking = false; }, 300); draw(); };
+    const kd0 = kd; kd = ev => { if (KS_MOD.test(ev.code)) return; document.removeEventListener('mousedown', md, true); kd0(ev); };
+    setTimeout(() => { document.addEventListener('keydown', kd, true); document.addEventListener('mousedown', md, true); }, 0);
   };
 }
 function setVView(on) {
