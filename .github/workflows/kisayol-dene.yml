@@ -1,0 +1,35 @@
+name: kisayol-dene
+on: { push: { branches: ['kisayol-dene/**'] } }
+jobs:
+  dene:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Dinleyiciyi çalıştır, sahte tuş ve fare olayı gönder
+        shell: pwsh
+        run: |
+          node -e "const s=require('fs').readFileSync('desktop/main.js','utf8');const m=s.match(/const src = \`(Add-Type -TypeDefinition @\"[\s\S]*?KankaKs\]::Run\('\\$\{arg\}'\))\`;/);if(!m)process.exit(3);require('fs').writeFileSync('ks.ps1',m[1].replace('\${arg}','77:0,1,0,0;5:0,0,0,0;68:1,1,0,0'))"
+          Get-Content ks.ps1 | Select-Object -Last 2
+          $p = Start-Process powershell -ArgumentList '-NoProfile','-ExecutionPolicy','Bypass','-File','ks.ps1' -RedirectStandardOutput out.txt -RedirectStandardError err.txt -PassThru -WindowStyle Hidden
+          Start-Sleep 8
+          Add-Type -TypeDefinition @"
+          using System; using System.Runtime.InteropServices;
+          public static class S { [DllImport("user32.dll")] public static extern void keybd_event(byte k, byte s, int f, int e); [DllImport("user32.dll")] public static extern void mouse_event(int f, int x, int y, int d, int e); }
+          "@
+          function tus($k){ [S]::keybd_event($k,0,0,0); Start-Sleep -m 80 }
+          function bırak($k){ [S]::keybd_event($k,0,2,0); Start-Sleep -m 80 }
+          # Ctrl+M -> 0
+          tus 17; tus 77; bırak 77; bırak 17; Start-Sleep -m 200
+          # sadece M (Ctrl yok) -> hiçbir şey
+          tus 77; bırak 77; Start-Sleep -m 200
+          # Ctrl+Shift+M -> hiçbir şey (Shift istenmiyor)
+          tus 17; tus 16; tus 77; bırak 77; bırak 16; bırak 17; Start-Sleep -m 200
+          # fare yan tuşu 1 (XBUTTON1) -> 1
+          [S]::mouse_event(0x80,0,0,1,0); Start-Sleep -m 100; [S]::mouse_event(0x100,0,0,1,0); Start-Sleep -m 200
+          # Ctrl+Shift+D -> 2
+          tus 17; tus 16; tus 68; bırak 68; bırak 16; bırak 17; Start-Sleep -m 500
+          Stop-Process $p -Force
+          "--- çıktı"; Get-Content out.txt; "--- hata"; Get-Content err.txt
+          $o = (Get-Content out.txt) -join ','
+          if ($o -ne '0,1,2') { Write-Error "beklenen 0,1,2, gelen: $o"; exit 1 }
+          "TAMAM"

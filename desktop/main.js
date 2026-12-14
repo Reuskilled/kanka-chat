@@ -689,6 +689,40 @@ $p = $false; while ($true) { $d = ([KC.K]::GetAsyncKeyState(${vk}) -band 0x8000)
     if (!pttSlow && Date.now() - t0 < 15000) { pttSlow = true; startPtt(vk); } }); // C# derlenemedi: eski yönteme geç
   return true;
 }
+// Kısayollar (mikrofon/kulaklık/ayrıl/odaya git): sesli odadayken uygulama arka plandayken de çalışsın. Bas-konuş gibi
+// GetAsyncKeyState ile okunur (tuşu oyundan çalmaz, sadece görür). Satır: "<sıra>" = o kısayol basıldı. Fare tuşları da (VK 4/5/6).
+let ksProc = null, ksSig = '', ksIds = [];
+function stopKs() { try { ksProc?.kill(); } catch {} ksProc = null; ksSig = ''; ksIds = []; }
+ipcMain.handle('kanka:kisayol', (e, list) => {
+  if (process.platform !== 'win32') return false;
+  const L = (Array.isArray(list) ? list : []).slice(0, 8).map(o => ({ id: String(o?.id || '').slice(0, 12), vk: Number(o?.vk) | 0, mod: (Array.isArray(o?.mod) ? o.mod : []).map(Number).filter(v => [16, 17, 18, 91].includes(v)) }))
+    .filter(o => /^[a-z]+$/.test(o.id) && o.vk > 0 && o.vk < 255);
+  const sig = JSON.stringify(L); if (sig === ksSig && ksProc) return true;
+  stopKs(); if (!L.length) return true; ksSig = sig; ksIds = L.map(o => o.id);
+  // her kısayol "vk:ctrl,alt..." (16 Shift, 17 Ctrl, 18 Alt, 91 Win; 1 = basılı olmalı, 0 = basılı olmamalı)
+  const arg = L.map(o => o.vk + ':' + [16, 17, 18, 91].map(m => o.mod.includes(m) ? 1 : 0).join(',')).join(';');
+  const src = `Add-Type -TypeDefinition @"
+using System; using System.Runtime.InteropServices; using System.Threading;
+public static class KankaKs {
+  [DllImport("user32.dll")] static extern short GetAsyncKeyState(int v);
+  static bool D(int v) { return (GetAsyncKeyState(v) & 0x8000) != 0; }
+  public static void Run(string a) {
+    string[] r = a.Split(';'); int n = r.Length; int[] vk = new int[n]; int[][] md = new int[n][]; bool[] p = new bool[n]; int[] m = {16,17,18,91};
+    for (int i = 0; i < n; i++) { string[] q = r[i].Split(':'); vk[i] = int.Parse(q[0]); string[] w = q[1].Split(','); md[i] = new int[4]; for (int j = 0; j < 4; j++) md[i][j] = int.Parse(w[j]); }
+    while (true) { for (int i = 0; i < n; i++) { bool d = D(vk[i]);
+        for (int j = 0; j < 4 && d; j++) { bool x = D(m[j]) || (m[j] == 91 && D(92)); if (x != (md[i][j] == 1)) d = false; }
+        if (d && !p[i]) { Console.Out.WriteLine(i); Console.Out.Flush(); } p[i] = d; }
+      Thread.Sleep(15); } }
+}
+"@
+[KankaKs]::Run('${arg}')`;
+  const pr = spawn('powershell', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-EncodedCommand', enc(src)], { windowsHide: true, stdio: ['ignore', 'pipe', 'ignore'] });
+  ksProc = pr; let buf = '';
+  pr.stdout.on('data', d => { buf += d; let i; while ((i = buf.indexOf('\n')) >= 0) { const l = buf.slice(0, i).trim(); buf = buf.slice(i + 1); const id = ksIds[+l];
+    if (/^\d+$/.test(l) && id && win && !win.isDestroyed() && !win.isFocused()) win.webContents.send('kanka:kisayol', id); } });
+  pr.on('exit', () => { if (ksProc === pr) { ksProc = null; ksSig = ''; } });
+  return true;
+});
 // Mesaj bildirimleri ana süreçte gösterilir: sayfanın kendi bildirimi Windows'ta tıklanınca çoğu zaman hiçbir şey yapmıyordu
 // (bildirim nesnesi çöpe gidince tıklama olayı kayboluyor). Burada referansı tutup tıklanınca pencereyi açıp sohbete götürüyoruz.
 const liveNotifs = new Map();
@@ -733,5 +767,5 @@ app.on('before-quit', () => {
   // Kapanış bir yerde takılırsa süreç arkada asılı kalmasın (yoksa uygulama bir daha açılmıyor)
   setTimeout(() => app.exit(0), 6000).unref?.();
 });
-app.on('will-quit', () => { try { globalShortcut.unregisterAll(); } catch {} stopPtt(); });
+app.on('will-quit', () => { try { globalShortcut.unregisterAll(); } catch {} stopPtt(); stopKs(); });
 app.on('window-all-closed', e => e.preventDefault());
