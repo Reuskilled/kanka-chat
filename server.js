@@ -51,6 +51,141 @@ app.use((req, res, next) => {
   kovaUyar('http-seli', ip);
   res.set('Retry-After', '5').status(429).type('text/plain').end('Çok fazla istek, biraz bekle.');
 });
+// ---------- Tarayıcı tuzağı ----------
+// İnternete açılan her sunucuyu botlar dakikalar içinde tarar: .env, .git, wp-login, phpmyadmin, .php... Bizde bu dosyalar yok
+// (statik klasör sadece public/, nokta dosyaları zaten verilmez); yine de bu yollar hiç işlenmeden 3 baytlık 404 alır.
+// 10 dakikada 4 farklı tuzak yolu deneyen IP 1 saat HTTP'den engellenir; o IP'den açık Kanka bağlantısı varsa engellenmez
+// (mobil operatör / yurt gibi ortak IP'deki gerçek üyeler etkilenmesin). Özet: Yönetim › Genel Bakış › Sunucu kalkanı.
+const TUZAK_RE = /(^|\/)\.(env|git|svn|hg|aws|ssh|docker|vscode|idea|ds_store|htaccess|htpasswd|npmrc|bash_history|kube)(\/|$|\.|~|_)|\/(wp-(login|admin|content|includes|config|json)|xmlrpc|phpmyadmin|phpunit|pma|myadmin|adminer|cgi-bin|actuator|boaform|hnap1|owa|ecp|autodiscover|solr|telescope|_ignition|server-status|manager\/html)(\/|$|\.)|\.(php\d?|aspx?|jsp|cgi|env|sql|bak)$/i;
+const tuzak = { ip: new Map(), yasak: new Map(), gun: [], banGun: [] };
+app.use((req, res, next) => {
+  const ip = reqIp(req), now = Date.now(), y = tuzak.yasak.get(ip);
+  if (!klIp(ip)) return next(); // bu makine (güncelleyici, Caddy'siz denemeler) ve iç ağ hiç sayılmaz
+  if (y) { if (y > now) return res.status(403).type('text/plain').end('403'); tuzak.yasak.delete(ip); }
+  if (/^\/(uploads|dosya|indir|socket\.io|_k|emoji|fonts)\//.test(req.path)) return next();
+  let p = req.path; try { p = decodeURIComponent(p); } catch {}
+  if (!TUZAK_RE.test(p)) return next();
+  p = p.slice(0, 60);
+  let r = tuzak.ip.get(ip); if (!r || now - r.t > 10 * 60e3) { r = { t: now, yol: new Set() }; tuzak.ip.set(ip, r); }
+  r.yol.add(p); tuzak.gun.push([now, ip, p]); if (tuzak.gun.length > 20000) tuzak.gun.splice(0, 5000);
+  if (r.yol.size >= 4 && !ipConns.get(ip)) {
+    tuzak.yasak.set(ip, now + 3600e3); tuzak.banGun.push([now, ip]); tuzak.ip.delete(ip);
+    try { secLog('tarayici', 'ip:' + ip, [...r.yol].slice(0, 5).join(' ')); } catch {}
+  }
+  res.status(404).type('text/plain').set('Cache-Control', 'no-store').end('404');
+});
+setInterval(() => {
+  const now = Date.now(), gun = now - 864e5;
+  for (const [k, r] of tuzak.ip) if (now - r.t > 10 * 60e3) tuzak.ip.delete(k);
+  for (const [k, t] of tuzak.yasak) if (t < now) tuzak.yasak.delete(k);
+  while (tuzak.gun.length && tuzak.gun[0][0] < gun) tuzak.gun.shift();
+  while (tuzak.banGun.length && tuzak.banGun[0][0] < gun) tuzak.banGun.shift();
+}, 60e3).unref();
+function tuzakOzet() {
+  const ips = new Set(), yol = new Map();
+  for (const [, ip, p] of tuzak.gun) { ips.add(ip); const sg = p.split('/').filter(Boolean), k = sg.length <= 2 ? p : '/' + sg[0] + '/…'; yol.set(k, (yol.get(k) || 0) + 1); }
+  return { istek: tuzak.gun.length, ip: ips.size, yasak: tuzak.banGun.length, yol: [...yol].sort((a, b) => b[1] - a[1]).slice(0, 6).map(([y, n]) => ({ y, n })) };
+}
+// ---------- Sunucu kalkanı (Windows): RDP / WinRM şifre denemelerini engeller (Linux'taki fail2ban gibi) ----------
+// İnternete açık sunucuya dakikalar içinde şifre deneyen botlar gelir; Windows'ta kapı RDP (3389) ve WinRM (5985/5986).
+// Dakikada bir olay günlüklerinden başarısız girişler okunur: Security 4625 (IpAddress) ve RdpCoreTS 140 (NLA'da 4625'te IP boş kalabiliyor).
+// 30 dakikada KALKAN_ESIK+ deneme yapan IP güvenlik duvarında SADECE bu portlara engellenir (site ve ses etkilenmez):
+// 1. kez 1 saat, 2. kez 1 gün, sonra 7 gün. Son 30 günde RDP'ye başarıyla girmiş IP'ler (RemoteConnectionManager 1149) ve yerel adresler
+// asla engellenmez. Kurallar "KankaKalkan-1..n" (300'er IP). Durum DATA_DIR/kalkan.json. Kapatmak: KANKA_KALKAN=0 (kurallar silinir).
+const KALKAN_ESIK = 10, KALKAN_SURE = [3600e3, 864e5, 7 * 864e5];
+const kalkanAc = process.platform === 'win32' && process.env.KANKA_KALKAN !== '0';
+const KALKAN_DOSYA = path.join(DATA_DIR, 'kalkan.json');
+const KL = { f: new Map(), son: { s: 0, r: 0, o: 0 }, okundu: {}, hata: '', at: 0, port: 3389, uygulanan: null, calisiyor: false, ilk: true,
+  d: { yasak: {}, kez: {}, guvenli: {}, kural: 0 } };
+try { Object.assign(KL.d, JSON.parse(fs.readFileSync(KALKAN_DOSYA, 'utf8'))); } catch {}
+const KL_OZEL = new (require('net').BlockList)();
+for (const c of ['0.0.0.0/8', '10.0.0.0/8', '100.64.0.0/10', '127.0.0.0/8', '169.254.0.0/16', '172.16.0.0/12', '192.168.0.0/16']) { const [a, b] = c.split('/'); KL_OZEL.addSubnet(a, +b, 'ipv4'); }
+for (const c of ['::1/128', 'fc00::/7', 'fe80::/10']) { const [a, b] = c.split('/'); KL_OZEL.addSubnet(a, +b, 'ipv6'); }
+function klIp(x) { // geçerli ve genel bir IP mi? değilse null
+  const ip = String(x || '').trim().replace(/^::ffff:/i, ''), net = require('net'), v = net.isIP(ip);
+  if (!v) return null; try { if (KL_OZEL.check(ip, v === 4 ? 'ipv4' : 'ipv6')) return null; } catch { return null; } return ip;
+}
+// wevtutil /f:xml çıktısını olaylara böler: {id, t, d(ad) EventData, p(ad) UserData}
+function klOlaylar(xml) {
+  return String(xml || '').split('</Event>').map(e => {
+    const id = +((/<EventRecordID>(\d+)</.exec(e) || [])[1] || 0); if (!id) return null;
+    const t = Date.parse((/SystemTime=['"]([^'"]+)['"]/.exec(e) || [])[1] || '') || Date.now();
+    const d = n => ((new RegExp(`<Data Name=['"]${n}['"]>([^<]*)<`).exec(e) || [])[1] || '').trim();
+    const p = n => ((new RegExp(`<${n}>([^<]*)</${n}>`).exec(e) || [])[1] || '').trim();
+    return { id, t, d, p };
+  }).filter(Boolean);
+}
+function klCalistir(cmd, args, ms = 60e3) {
+  return new Promise(res => require('child_process').execFile(cmd, args, { windowsHide: true, timeout: ms, maxBuffer: 200 * 1024 * 1024 }, (e, out, err) => res({ e, out: String(out || ''), err: String(err || '') })));
+}
+async function klOku(gunluk, olay, anahtar, ilkMs) {
+  const kos = KL.son[anahtar] ? `(EventRecordID > ${KL.son[anahtar]})` : `TimeCreated[timediff(@SystemTime) <= ${ilkMs}]`;
+  const r = await klCalistir('wevtutil', ['qe', gunluk, `/q:*[System[(EventID=${olay}) and ${kos}]]`, '/f:xml', '/c:40000', '/rd:true']);
+  if (r.e) { KL.okundu[anahtar] = false; if (!/not found|bulunamad|15007/i.test(r.err)) KL.hata = (gunluk + ': ' + (r.err || r.e.message)).slice(0, 160); return []; }
+  KL.okundu[anahtar] = true;
+  const l = klOlaylar(r.out); for (const o of l) if (o.id > KL.son[anahtar]) KL.son[anahtar] = o.id;
+  if (!l.length && !KL.son[anahtar]) KL.son[anahtar] = 1; // boş günlükte de bundan sonra sadece yenileri oku
+  return l;
+}
+function klKaydet() { try { fs.writeFileSync(KALKAN_DOSYA, JSON.stringify(KL.d)); } catch {} }
+async function klKurallar(liste) { // engelli IP listesini güvenlik duvarına yazar (sadece RDP/WinRM portları)
+  const ports = [...new Set([KL.port, 5985, 5986])].join(','), parca = [];
+  for (let i = 0; i < liste.length; i += 300) parca.push(liste.slice(i, i + 300));
+  for (let i = 1; i <= Math.max(KL.d.kural || 0, parca.length); i++) await klCalistir('netsh', ['advfirewall', 'firewall', 'delete', 'rule', `name=KankaKalkan-${i}`], 20e3);
+  let ok = 0;
+  for (let i = 0; i < parca.length; i++) {
+    const ips = parca[i].filter(klIp); if (!ips.length) continue; // BOŞ liste "herkes" demek olurdu: asla yazılmaz
+    const r = await klCalistir('netsh', ['advfirewall', 'firewall', 'add', 'rule', `name=KankaKalkan-${i + 1}`, 'dir=in', 'action=block', 'protocol=TCP', `localport=${ports}`, `remoteip=${ips.join(',')}`], 20e3);
+    if (r.e) KL.hata = ('Güvenlik duvarı: ' + (r.out || r.err || r.e.message)).trim().slice(0, 160); else ok++;
+  }
+  KL.d.kural = parca.length; return ok === parca.length;
+}
+async function kalkanTur() {
+  if (KL.calisiyor) return; KL.calisiyor = true; KL.hata = '';
+  try {
+    const now = Date.now(), ilk = KL.ilk;
+    if (ilk) { const r = await klCalistir('reg', ['query', 'HKLM\\SYSTEM\\CurrentControlSet\\Control\\Terminal Server\\WinStations\\RDP-Tcp', '/v', 'PortNumber'], 15e3);
+      const m = /PortNumber\s+REG_DWORD\s+0x([0-9a-f]+)/i.exec(r.out); if (m) KL.port = parseInt(m[1], 16) || 3389;
+      // Başarısız giriş denetimi (Windows Server'da varsayılan açık; kapalıysa 4625 yazılmaz). GUID = "Logon" alt kategorisi, dil bağımsız
+      await klCalistir('auditpol', ['/set', '/subcategory:{0CCE9215-69AE-11D9-BED3-505054503030}', '/failure:enable'], 15e3); }
+    // Başarılı RDP girişleri: bu IP'ler hiç engellenmez (kendini kilitleme)
+    for (const o of await klOku('Microsoft-Windows-TerminalServices-RemoteConnectionManager/Operational', 1149, 'o', 30 * 864e5)) {
+      const ip = klIp(o.p('Param3')); if (ip) { KL.d.guvenli[ip] = Math.max(KL.d.guvenli[ip] || 0, o.t); delete KL.d.yasak[ip]; }
+    }
+    const ekle = (ip, k, t, u) => { ip = klIp(ip); if (!ip || t < now - 864e5) return; let r = KL.f.get(ip); if (!r) KL.f.set(ip, r = { s: [], r: [], u: {} }); r[k].push(t); if (u && u !== '-') r.u[u] = (r.u[u] || 0) + 1; };
+    for (const o of await klOku('Security', 4625, 's', 864e5)) ekle(o.d('IpAddress'), 's', o.t, o.d('TargetUserName').toLowerCase().slice(0, 40));
+    for (const o of await klOku('Microsoft-Windows-RemoteDesktopServices-RdpCoreTS/Operational', 140, 'r', 864e5)) ekle(o.d('IPString'), 'r', o.t);
+    // Eskiyenleri at, eşiği geçenleri engelle
+    const yarim = now - 30 * 60e3, gun = now - 864e5;
+    for (const [ip, r] of KL.f) { r.s = r.s.filter(t => t > gun); r.r = r.r.filter(t => t > gun); if (!r.s.length && !r.r.length) { KL.f.delete(ip); continue; }
+      const son = Math.max(r.s.filter(t => t > yarim).length, r.r.filter(t => t > yarim).length), y = KL.d.yasak[ip];
+      if (son >= KALKAN_ESIK && !(y && y.until > now) && !(KL.d.guvenli[ip] > now - 30 * 864e5)) {
+        const kez = (KL.d.kez[ip] || 0) + 1; KL.d.kez[ip] = kez;
+        KL.d.yasak[ip] = { until: now + KALKAN_SURE[Math.min(kez, 3) - 1], kez, at: now, n: son };
+      }
+    }
+    for (const [ip, y] of Object.entries(KL.d.yasak)) if (y.until <= now) delete KL.d.yasak[ip];
+    for (const [ip, t] of Object.entries(KL.d.guvenli)) if (t < now - 30 * 864e5) delete KL.d.guvenli[ip];
+    const kezler = Object.entries(KL.d.kez); if (kezler.length > 20000) KL.d.kez = Object.fromEntries(kezler.slice(-10000));
+    const liste = Object.keys(KL.d.yasak).sort(), imza = liste.join(',');
+    if (imza !== KL.uygulanan) { if (await klKurallar(liste)) KL.uygulanan = imza; }
+    klKaydet(); KL.at = now; KL.ilk = false;
+  } catch (e) { KL.hata = String(e.message || e).slice(0, 160); }
+  finally { KL.calisiyor = false; }
+}
+if (kalkanAc) { setTimeout(kalkanTur, 15e3).unref(); setInterval(kalkanTur, 60e3).unref(); }
+else if (process.platform === 'win32' && (KL.d.kural || 0) > 0) klKurallar([]).then(() => klKaydet()); // kapatıldıysa kuralları kaldır
+function kalkanOzet() {
+  const now = Date.now(), ozet = { web: tuzakOzet() };
+  if (process.platform !== 'win32') return ozet;
+  const ad = {}; let deneme = 0;
+  const ipler = [...KL.f].map(([ip, r]) => { const n = Math.max(r.s.length, r.r.length); deneme += n; for (const [u, k] of Object.entries(r.u)) ad[u] = (ad[u] || 0) + k; return { ip, n }; });
+  const yasak = Object.entries(KL.d.yasak).filter(([, y]) => y.until > now);
+  ozet.rdp = { on: kalkanAc, port: KL.port, deneme, ip: ipler.length, yasakli: yasak.length, guvenli: Object.keys(KL.d.guvenli).length, at: KL.at, hata: KL.hata, okundu: KL.okundu,
+    top: ipler.sort((a, b) => b.n - a.n).slice(0, 5), adlar: Object.entries(ad).sort((a, b) => b[1] - a[1]).slice(0, 8).map(([u, n]) => ({ u, n })),
+    sonYasak: yasak.sort((a, b) => b[1].at - a[1].at).slice(0, 5).map(([ip, y]) => ({ ip, until: y.until, kez: y.kez, n: y.n })) };
+  return ozet;
+}
 // Temel güvenlik başlıkları: başka sitelerin Kanka'yı çerçeve içine alıp tıklama tuzağı kurmasını ve tür tahminini engelle
 app.use((req, res, next) => {
   res.set({ 'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'strict-origin-when-cross-origin', 'X-Frame-Options': 'SAMEORIGIN' });
@@ -8014,7 +8149,7 @@ io.on('connection', socket => {
     const newest = [...us].sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0)).slice(0, 8).map(u => ({ name: u.name, at: u.createdAt || 0, invitedBy: u.invitedBy || null }));
     cb({ ok: true, users: us.length, online: on.length, new1: us.filter(u => (u.createdAt || 0) > day).length, new7: us.filter(u => (u.createdAt || 0) > now - 7 * 864e5).length,
       servers: db.servers.filter(s => !s.public).length, msgsToday, voice: inVoice.size, turn: turnStats(), reports: db.reports.filter(r => r.status === 'open').length, banned: us.filter(isBanned).length,
-      warned: us.filter(u => (u.siteWarns || []).some(w => w.at > now - 30 * 864e5)).length, newest, rank: staffRank(me), sources: (() => {
+      warned: us.filter(u => (u.siteWarns || []).some(w => w.at > now - 30 * 864e5)).length, newest, rank: staffRank(me), kalkan: kalkanOzet(), sources: (() => {
         const m = new Map(); for (const u of us) { if ((u.createdAt || 0) < now - 30 * 864e5) continue; const k = srcLabel(u.src), r = m.get(k) || { k, n: 0, act: 0, ad: !!(u.src?.g || /google/i.test(u.src?.s || '')) };
           r.n++; if ((u.msgs || 0) > 0 || Object.keys(u.vmin || {}).length) r.act++; m.set(k, r); }
         return [...m.values()].sort((a, b) => b.n - a.n).slice(0, 15); })() });
@@ -11349,4 +11484,6 @@ app.use((err, req, res, next) => {
   res.status(code).json({ hata: code === 429 ? 'Çok fazla istek' : code === 403 ? 'Yetkin yok' : 'Beklenmeyen bir sunucu hatası oluştu', ...(refId ? { ref: refId } : {}) });
 });
 
-server.listen(PORT, () => console.log(`Kanka Chat çalışıyor: http://localhost:${PORT}`));
+// Sadece bu makineden dinle: dışarıdan gelen her şey Caddy'den (80/443) geçer, 3000 internete hiç açılmaz
+// (güvenlik duvarı kapansa ya da sağlayıcı açsa bile). Başka adres gerekirse: KANKA_HOST=0.0.0.0
+server.listen(PORT, process.env.KANKA_HOST || '127.0.0.1', () => console.log(`Kanka Chat çalışıyor: http://localhost:${PORT}`));
