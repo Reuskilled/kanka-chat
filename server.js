@@ -2084,7 +2084,7 @@ function chView(s, c, viewer, manager, perms) {
     canAttach: P('attach'), canReact: P('react'), canMention: P('mention'), canManage: P('manage'), canStream: P('stream'), canSpeak: P('speak'), canSound: P('soundboard'), canMuzik: P('muzik'), canMuzikYonet: P('muzikYonet'),
     canVideo: P('video'), canEmbed: P('embed'), canApps: P('apps'), canThread: P('thread'), canHistory: P('history'),
     private: everyoneDenied(ov, 'view'), ann: everyoneDenied(ov, 'send'), locked: voiceLike(c.type) && everyoneDenied(ov, 'connect'),
-    readonly: viewer ? !P('send') : false, canConnect: viewer ? P('connect') : true,
+    readonly: viewer ? !P('send') : false, canConnect: viewer ? P('connect') : true, izo: c.izo ? 1 : undefined,
     ticket: c.ticket ? { no: c.ticket.no, by: c.ticket.by, claimedBy: c.ticket.claimedBy || null, closed: !!c.ticket.closedAt } : undefined };
   if (manager) v.perms = c.perms || {};
   // Görme izni kısıtlı odada üye listesi sadece odayı görebilenleri göstersin
@@ -2484,6 +2484,32 @@ function partnerPerks() {
       else if (!want && has) { hq.memberRoles[n] = l.filter(x => x !== r.id); if (!hq.memberRoles[n].length) delete hq.memberRoles[n]; } } }
   if (perkSig(hq) !== sig0) { save(); pushServers(membersOf(hq)); } pushUsers(); // sahibin profil rozeti güncellensin
 }
+// ================= Kanka Odası (izometrik sesli oda, deneme) =================
+// Kanka HQ'da bir kez kurulur: "Kanka Odası" sesli odası (c.izo) + "Oda Test Ekibi" rolü. Herkes odayı görür, sadece rolü olan
+// (ve sahip/yönetici) girer; diğerleri tıklayınca tanıtım penceresi ("yakında") ve "açılınca haber ver" görür.
+// Sahip odayı silerse yeniden kurulmaz (db.odaKuruldu). İzin: rolü Kanka HQ › Roller'den ver.
+const ODA_W = 12, ODA_H = 10, ODA_GIRIS = [[1, 6], [1, 7], [2, 6], [2, 7], [1, 8], [2, 8], [3, 7], [3, 8]];
+const ODA_HAL = ['selam', 'dans', 'kahkaha', 'kalp', 'alkis', 'ates'];
+const izoPoz = new Map(); // oda → Map(ad → {x, y})
+setTimeout(() => { try {
+  const hq = srvById('s1'); if (!hq || db.odaKuruldu) return;
+  hq.customRoles ||= [];
+  let r = hq.customRoles.find(x => x.id === db.odaRolId);
+  if (!r) { r = { id: id(), name: 'Oda Test Ekibi', color: '#d4ff00', perms: [], hoist: false, icon: '🏠', mentionable: false }; hq.customRoles.push(r); db.odaRolId = r.id; }
+  const vc = hq.channels.find(c => c.type === 'voice'), cat = vc?.cat || undefined;
+  const ch = { id: id(), name: 'Kanka Odası', type: 'voice', izo: true, sync: false, cat, topic: 'Yakında: sesli odalar artık bir yer. Şimdilik test ekibi içeride.',
+    perms: { '@everyone': { connect: false }, [r.id]: { connect: true } } };
+  const i = vc ? hq.channels.indexOf(vc) : hq.channels.length; hq.channels.splice(i, 0, ch);
+  db.odaChId = ch.id; db.odaKuruldu = Date.now(); save(); pushServers(membersOf(hq));
+  console.log('Kanka Odası kuruldu:', ch.id);
+} catch (e) { console.error('[oda]', e.message); } }, 5000);
+const izoOda = chId => { const f = chId && findChannel(chId); return f?.c.izo ? f : null; };
+function izoDurum(chId) {
+  const m = izoPoz.get(chId) || new Map(), ic = new Set((voice.get(chId) || new Map()).values());
+  for (const n of [...m.keys()]) if (!ic.has(n)) m.delete(n);
+  izoPoz.set(chId, m); return Object.fromEntries(m);
+}
+
 // ================= Uçtan uca şifreleme (DM ve grup DM) =================
 // Sunucu anahtarları hiç görmez: her hesabın ECDH (P-256) anahtar çifti cihazda üretilir; gizli anahtar kullanıcının
 // şifresiyle (PBKDF2) kilitlenip burada saklanır. Her sohbetin rastgele bir "sohbet anahtarı" (dönem/epoch) vardır,
@@ -10944,6 +10970,33 @@ io.on('connection', socket => {
     if (limited('sbent|' + me, 3, 60e3)) return;
     setTimeout(() => { if (myVoice === ch) sbPlayIn(ch, snd, true); }, 700);
   }
+  // Kanka Odası: konum, hareket, el hareketleri (sadece o sesli odadakiler), tanıtım ve bekleme listesi
+  socket.on('odaDurum', cb => {
+    if (typeof cb !== 'function') return; const f = izoOda(myVoice); if (!me || !f) return cb({ error: 'Odada değilsin' });
+    const poz = izoDurum(myVoice);
+    if (!poz[me]) { const bos = ODA_GIRIS.filter(([x, y]) => !Object.values(poz).some(p => p.x === x && p.y === y)), [x, y] = bos[Math.floor(Math.random() * bos.length)] || ODA_GIRIS[0];
+      izoPoz.get(myVoice).set(me, { x, y }); socket.to('v:' + myVoice).emit('odaPoz', { ch: myVoice, ad: me, x, y, yeni: true }); }
+    cb({ ok: true, w: ODA_W, h: ODA_H, poz: izoDurum(myVoice) });
+  });
+  socket.on('odaGit', ({ x, y } = {}) => {
+    const f = izoOda(myVoice); if (!me || !f || !kovaAl('og|' + me, 12, 6)) return;
+    x = Math.round(+x); y = Math.round(+y); if (!(x >= 0 && x < ODA_W && y >= 0 && y < ODA_H)) return;
+    (izoPoz.get(myVoice) || izoPoz.set(myVoice, new Map()).get(myVoice)).set(me, { x, y });
+    socket.to('v:' + myVoice).emit('odaPoz', { ch: myVoice, ad: me, x, y });
+  });
+  socket.on('odaHal', ({ e } = {}) => {
+    const f = izoOda(myVoice); if (!me || !f || !ODA_HAL.includes(e) || !kovaAl('oh|' + me, 6, 1)) return;
+    io.to('v:' + myVoice).emit('odaHal', { ch: myVoice, ad: me, e });
+  });
+  socket.on('odaBilgi', (chId, cb) => {
+    if (typeof cb !== 'function' || !me) return; const f = izoOda(chId); if (!f) return cb({ error: 'Oda yok' });
+    const l = db.odaBekleyen || []; cb({ bekleyen: l.length, ben: l.includes(me), icerde: (voice.get(chId) || new Map()).size });
+  });
+  socket.on('odaHaber', cb => {
+    if (typeof cb !== 'function' || !me || !kovaAl('ob|' + me, 5, 1 / 10)) return;
+    const l = (db.odaBekleyen ||= []), i = l.indexOf(me); if (i >= 0) l.splice(i, 1); else if (l.length < 100000) l.push(me);
+    save(); cb({ bekleyen: l.length, ben: l.includes(me) });
+  });
   // Ses sağlık bekçisi (istemci 45 sn bağlanamayınca ya da bağlıyken 9 sn hiç ses paketi gelmeyince bildirir) ve taze ICE listesi
   socket.on('sesSorun', (o = {}) => {
     if (!me || !myVoice || !o || typeof o !== 'object' || !kovaAl('ss|' + me, 6, 1 / 60)) return;

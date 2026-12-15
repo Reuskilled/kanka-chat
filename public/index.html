@@ -1496,6 +1496,38 @@
   body.vview #stage.on { animation: none; }
   body.vview:not(.vchat) #messages, body.vview:not(.vchat) #typing, body.vview:not(.vchat) #replybar, body.vview:not(.vchat) #compose, body.vview #watch { display: none !important; }
   #vchat-head { display: none; }
+  /* ---- Kanka Odası (izometrik sesli oda, deneme) ---- */
+  #stage .izo-wrap { display: none; }
+  body.vview #stage.izo-on .izo-wrap { display: block; position: absolute; inset: 0; z-index: 2; background: #0b0a12; }
+  body.vview #stage.izo-on > .tile, body.vview #stage.izo-on .vv-strip, body.vview #stage.izo-on #zoomchip { display: none !important; }
+  .izo-wrap canvas { width: 100%; height: 100%; display: block; }
+  .izo-ust { position: absolute; top: 64px; left: 18px; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; pointer-events: none; }
+  .izo-ust b { font: 800 15px/1.2 Inter, system-ui, sans-serif; color: #fff; }
+  .izo-ust small { width: 100%; color: rgba(255,255,255,.55); font-size: 12px; }
+  .izo-rozet { font: 900 10px/1 Inter, system-ui, sans-serif; letter-spacing: .08em; background: #d4ff00; color: #0d0b16; padding: 4px 7px; border-radius: 6px; }
+  .izo-arac { position: absolute; left: 14px; top: 50%; transform: translateY(-50%); flex-direction: column; display: flex; gap: 2px; background: rgba(12,10,20,.82); border: 1px solid rgba(255,255,255,.08); border-radius: 14px; padding: 5px; z-index: 3; box-shadow: 0 8px 24px rgba(0,0,0,.35); }
+  .izo-arac button { width: 36px; height: 36px; border-radius: 10px; font-size: 18px; background: transparent; border: 0; color: #fff; cursor: pointer; display: grid; place-items: center; }
+  .izo-arac button:hover { background: rgba(255,255,255,.08); }
+  .izo-arac button.on { background: rgba(212,255,0,.16); box-shadow: inset 0 0 0 1px rgba(212,255,0,.5); }
+  .izo-arac button .ic { width: 18px; height: 18px; }
+  .izo-arac i { height: 1px; background: rgba(255,255,255,.12); margin: 3px 6px; }
+  .vv-bar .vv-izo.on { background: rgba(212,255,0,.16); color: #d4ff00; }
+  #side-list .room.izo-oda { background: linear-gradient(90deg, rgba(212,255,0,.08), transparent 70%); }
+  .izo-ev { font-size: 15px; line-height: 1; }
+  .izo-tag { font: 900 9px/1 Inter, system-ui, sans-serif; letter-spacing: .06em; padding: 3px 5px; border-radius: 5px; background: #d4ff00; color: #0d0b16; margin-left: 4px; flex: none; animation: izoParla 2.4s ease-in-out infinite; }
+  .izo-tag.test { background: rgba(212,255,0,.15); color: #d4ff00; animation: none; }
+  @keyframes izoParla { 50% { box-shadow: 0 0 10px rgba(212,255,0,.7); } }
+  #modal-box.izo-modal { width: min(780px, 94vw); max-width: none; padding: 0; overflow: hidden; }
+  .izo-tan { display: grid; grid-template-columns: 1.3fr 1fr; }
+  .izo-tan-cv { position: relative; min-height: 400px; background: #0b0a12; }
+  .izo-tan-cv canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+  .izo-tan-tx { padding: 26px 24px 22px; display: flex; flex-direction: column; gap: 10px; align-items: flex-start; }
+  .izo-tan-tx h2 { margin: 2px 0 0; font-size: 24px; line-height: 1.15; }
+  .izo-tan-tx p { margin: 0; color: var(--ink2, rgba(255,255,255,.75)); font-size: 14px; line-height: 1.5; }
+  .izo-tan-tx .izo-tan-say { color: #d4ff00; font-size: 13px; }
+  .izo-tan-tx .rowb { margin-top: auto; display: flex; gap: 8px; flex-wrap: wrap; }
+  @media (max-width: 640px) { .izo-tan { grid-template-columns: 1fr; } .izo-tan-cv { min-height: 250px; } }
+  @media (prefers-reduced-motion: reduce) { .izo-tag { animation: none; } }
   /* ---- Sesli oda görünümü (Discord gibi): üye listesi gizli, altta kontrol çubuğu, sağda oda sohbeti ---- */
   .vv-ctl { display: none; }
   @media (min-width: 761px) {
@@ -8291,7 +8323,7 @@ function chIconField(s, st) {
     ${em.length ? `<div class="chi-sub">Sunucunun emojileri</div><div class="chi-grid">${em.map(n => `<button data-chi=":${esc(n)}:" class="${st.icon === ':' + n + ':' ? 'on' : ''}" title=":${esc(n)}:"><img src="${esc(s.emojis[n])}" alt="" loading="lazy"></button>`).join('')}</div>` : ''}
     <p class="hint">Soldaki oda listesinde # yerine görünür. Hareketli GIF de olur.</p></div>`;
 }
-const roomIcon = c => c.icon ? chIconHTML(c.icon) : ic(c.type === 'voice' ? 'volume' : c.type === 'stage' ? 'stage' : c.type === 'forum' ? 'forum' : c.news ? 'megaphone' : ROOM_MAP[c.name] || 'hash');
+const roomIcon = c => c.izo && !c.icon ? '<span class="izo-ev">🏠</span>' : c.icon ? chIconHTML(c.icon) : ic(c.type === 'voice' ? 'volume' : c.type === 'stage' ? 'stage' : c.type === 'forum' ? 'forum' : c.news ? 'megaphone' : ROOM_MAP[c.name] || 'hash');
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const HM_FMT = new Intl.DateTimeFormat('tr-TR', { hour: '2-digit', minute: '2-digit' }), hm = t => HM_FMT.format(new Date(t)); // biçimleyici bir kez kurulur (her mesajda yeniden kurmak pahalı)
 const userColor = n => S.users[n]?.color || '#8a7362';
@@ -10346,7 +10378,7 @@ function renderSide() {
   const canAdd = canAddCh(s), manage = canManageCh(s);
   const isUn = c => S.unread.has(c.id) && notifMode(c.id) !== 'none' && c.id !== S.channel?.id;
   const tRow = c => { const mc = mentCountCh(c.id); return `<div class="room ${c.id === S.channel?.id && !document.body.classList.contains('vview') ? 'active' : ''} ${isUn(c) || mc ? 'unread' : ''} ${mc ? 'has-ment' : ''} ${notifMode(c.id) === 'none' ? 'cmuted' : ''}" data-id="${c.id}" data-list="${c.cat || ''}" ${manage ? 'data-drag="ch"' : ''}><div class="ico">${roomIcon(c)}</div>${chNameHTML(S.server, c)}${mc ? `<span class="mbadge">${mc > 9 ? '9+' : mc}</span>` : chBadge(c)}${notifMode(c.id) === 'none' ? `<button class="rmute" data-unmute="${c.id}" title="Sessizde · sesini açmak için tıkla" aria-label="Odanın sesini aç">${ic('belloff')}</button>` : ''}${!mc && isUn(c) && c.id !== S.channel?.id ? `<span class="udot" title="Son baktığından beri ${chCnt[c.id] ? chCnt[c.id] + ' yeni mesaj' : 'yeni mesaj var'}">${chCnt[c.id] > 1 ? (chCnt[c.id] > 99 ? '99+' : chCnt[c.id]) : ''}</span>` : ''}${manage ? `<button class="rset" data-rset="${c.id}" title="Odayı düzenle" aria-label="Odayı düzenle">${ic('gear')}</button>` : ''}</div>` };
-  const vRow = c => { const yt = S.dinle?.[c.id], hasYt = !!(yt && yt.vid); return `<div class="room vroom ${myVoice === c.id ? 'active' : ''} ${c.canConnect === false ? 'nocon' : ''} ${arGameOf(c.id) ? 'has-game' : ''} ${hasYt ? 'has-yt' : ''} ${hasYt && yt.paused ? 'yt-paused' : ''}" data-id="${c.id}" data-list="${c.cat || ''}" ${manage ? 'data-drag="ch"' : ''}>${arGameOf(c.id) ? `<div class="ico gico" title="${esc(arGameOf(c.id).t)}">${arGameOf(c.id).e}${hasYt ? '<span class="yt-pip"></span>' : ''}</div>` : `<div class="ico">${roomIcon(c)}${hasYt ? '<span class="yt-pip"></span>' : ''}</div>`}${chNameHTML(S.server, c)}${hasYt ? `<span class="vyt-pill" title="YouTube: ${esc(yt.t)}"><span class="vyt-tri"></span><span class="vyt-eq"><i></i><i></i><i></i></span></span>` : ''}${(S.voice[c.id] || []).length ? `<em class="vtm" data-vt="${c.id}" title="Sohbet bu kadar zamandır sürüyor">${voiceSince[c.id] ? vDur(Date.now() - voiceSince[c.id]) : ''}</em>` : ''}${c.limit ? `<em class="vlim ${(S.voice[c.id] || []).length >= c.limit ? 'full' : ''}">${(S.voice[c.id] || []).length}/${c.limit}</em>` : ''}${chBadge(c)}${manage ? `<button class="rset" data-rset="${c.id}" title="Odayı düzenle" aria-label="Odayı düzenle">${ic('gear')}</button>` : ''}</div>` +
+  const vRow = c => { const yt = S.dinle?.[c.id], hasYt = !!(yt && yt.vid); return `<div class="room vroom ${myVoice === c.id ? 'active' : ''} ${c.canConnect === false && !c.izo ? 'nocon' : ''} ${c.izo ? 'izo-oda' : ''} ${arGameOf(c.id) ? 'has-game' : ''} ${hasYt ? 'has-yt' : ''} ${hasYt && yt.paused ? 'yt-paused' : ''}" data-id="${c.id}" data-list="${c.cat || ''}" ${manage ? 'data-drag="ch"' : ''}>${arGameOf(c.id) ? `<div class="ico gico" title="${esc(arGameOf(c.id).t)}">${arGameOf(c.id).e}${hasYt ? '<span class="yt-pip"></span>' : ''}</div>` : `<div class="ico">${roomIcon(c)}${hasYt ? '<span class="yt-pip"></span>' : ''}</div>`}${chNameHTML(S.server, c)}${hasYt ? `<span class="vyt-pill" title="YouTube: ${esc(yt.t)}"><span class="vyt-tri"></span><span class="vyt-eq"><i></i><i></i><i></i></span></span>` : ''}${(S.voice[c.id] || []).length ? `<em class="vtm" data-vt="${c.id}" title="Sohbet bu kadar zamandır sürüyor">${voiceSince[c.id] ? vDur(Date.now() - voiceSince[c.id]) : ''}</em>` : ''}${c.limit ? `<em class="vlim ${(S.voice[c.id] || []).length >= c.limit ? 'full' : ''}">${(S.voice[c.id] || []).length}/${c.limit}</em>` : ''}${chBadge(c)}${manage ? `<button class="rset" data-rset="${c.id}" title="Odayı düzenle" aria-label="Odayı düzenle">${ic('gear')}</button>` : ''}</div>` +
       (hasYt ? `<button type="button" class="vdinle ${yt.paused ? 'paused' : ''}" data-ytgo="${c.id}" title="${myVoice === c.id ? 'YouTube oynatıcısını aç' : 'Odaya katıl ve birlikte dinle'}"><span class="vdinle-th">${S.ytKapali ? '' : `<img src="https://i.ytimg.com/vi/${encodeURIComponent(yt.vid)}/mqdefault.jpg" alt="" loading="lazy">`}</span><span class="vdinle-tx"><b>${esc(yt.t)}</b><small>YouTube · ${esc(dn(yt.by))} açtı${yt.qn ? ` · +${yt.qn} sıra` : ''}${yt.paused ? ' · duraklatıldı' : ''}</small></span><span class="vyt-eq"><i></i><i></i><i></i></span></button>` : '') +
       `<div class="vusers">${vOrder(c).map(n => { const fl = S.vflags?.[c.id]?.[n] || {}, st = c.type === 'stage' && stageSt[c.id]?.speakers?.includes(n), vnb = nbOf(S.users[n]), ytOn = hasYt && !yt.paused && (yt.ls || []).includes(n);
         return `<div class="vuser ${speaking.has(n) ? 'speaking' : ''} ${n === S.me ? 'me' : ''} ${(S.live?.[c.id] || []).includes(n) ? 'islive' : ''}${vnb ? ' has-nb-sp nb-' + vnb : ''}" data-vu="${esc(n)}" data-ch="${c.id}" role="button" tabindex="0" title="${esc(n)}">${vnb ? nbLayers(vnb) : ''}${av(n)}<span class="vn">${styledNameHTML(dn(n), S.users[n]?.nameStyle)}</span>${srvTag(n)}<span class="vic">${ytOn ? '<span class="vyt-meq" title="YouTube birlikte dinliyor"><i></i><i></i><i></i></span>' : ''}${st ? ic('stage', 'vs') : ''}${fl.cam ? ic('video') : ''}${(fl.m || fl.sm || fl.sd || uMuted.has(n)) ? `<span class="vstat vm-mic${fl.sm || fl.sd ? ' srv' : ''}" title="${fl.sm || fl.sd ? 'Yetkili tarafından susturuldu' : uMuted.has(n) ? 'Senin için susturuldu' : 'Mikrofonu kapalı'}">${ic('micoff', 'vm')}</span>` : ''}${(fl.d || fl.sd) ? `<span class="vstat vm-deaf${fl.sd ? ' srv' : ''}" title="${fl.sd ? 'Yetkili tarafından sağırlaştırıldı' : 'Kulaklığı kapalı'}">${ic('headsetoff', 'vm')}</span>` : ''}${(S.live?.[c.id] || []).includes(n) ? `<span class="livebadge" data-live="${esc(n)}" data-ch="${c.id}" title="Yayını izle"><i></i>CANLI</span>` : ''}</span></div>`; }).join('')}</div>`; };
@@ -22231,10 +22263,228 @@ function renderPip() {
   const v = p.querySelector('video'); if (v.srcObject !== src.stream) v.srcObject = src.stream;
   p.querySelector('.plabel').innerHTML = `${src.live ? '<span class="red">CANLI</span>' : ''}${esc(src.name)}`;
 }
+// ================= Kanka Odası (izometrik sesli oda, deneme) =================
+// Sesli oda c.izo ise oda görünümünde kutular yerine çapraz bakışlı bir oda çizilir: herkesin karakteri, tıkla-yürü,
+// konuşma halkası, oda sohbetinden baloncuk, el hareketleri, yakınlık sesi (uzaktakini daha kısık duyarsın).
+// Konumlar sunucuda (odaDurum/odaGit/odaPoz/odaHal). Bütün çizimler kod ile (dosya yok, başka oyundan alıntı yok).
+// Girme izni olmayanlar tıklayınca odaTanitim(): canlı önizleme (soru işaretli karakterler) + "Açılınca haber ver".
+const IZO = (() => {
+  const W = 12, H = 10, TW = 64, TH = 32, DUVAR = 150;
+  const ESYA = [
+    { t: 'hali', x: 3, y: 0, w: 5, h: 4, gec: 1 },
+    { t: 'kanepe', x: 4, y: 0, w: 3, h: 1 },
+    { t: 'sehpa', x: 5, y: 2, w: 1, h: 1 },
+    { t: 'puf', x: 3, y: 3, w: 1, h: 1, r: '#ff5c7a' },
+    { t: 'puf', x: 7, y: 3, w: 1, h: 1, r: '#2ee6d6' },
+    { t: 'lamba', x: 8, y: 0, w: 1, h: 1 },
+    { t: 'arcade', x: 11, y: 0, w: 1, h: 1 },
+    { t: 'arcade', x: 10, y: 0, w: 1, h: 1, r: '#a66bff' },
+    { t: 'bitki', x: 0, y: 0, w: 1, h: 1 },
+    { t: 'bitki', x: 11, y: 5, w: 1, h: 1 },
+    { t: 'dj', x: 9, y: 6, w: 2, h: 1 },
+    { t: 'tabure', x: 0, y: 3, w: 1, h: 1 },
+  ];
+  const dolu = new Set(); for (const e of ESYA) if (!e.gec) for (let i = 0; i < e.w; i++) for (let j = 0; j < e.h; j++) dolu.add((e.x + i) + ',' + (e.y + j));
+  const yurunur = (x, y) => x >= 0 && y >= 0 && x < W && y < H && !dolu.has(x + ',' + y);
+  // 8 yönlü en kısa yol (köşeden kesme yok)
+  function yol(ax, ay, bx, by) {
+    if (!yurunur(bx, by)) { let en = null, ed = 1e9; for (let x = 0; x < W; x++) for (let y = 0; y < H; y++) if (yurunur(x, y)) { const d = (x - bx) ** 2 + (y - by) ** 2; if (d < ed) { ed = d; en = [x, y]; } } if (!en) return []; [bx, by] = en; }
+    const k = (x, y) => x + ',' + y, onceki = new Map([[k(ax, ay), null]]), q = [[ax, ay]];
+    while (q.length) { const [x, y] = q.shift(); if (x === bx && y === by) break;
+      for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]]) { const nx = x + dx, ny = y + dy;
+        if (!yurunur(nx, ny) || onceki.has(k(nx, ny))) continue; if (dx && dy && (!yurunur(x + dx, y) || !yurunur(x, y + dy))) continue;
+        onceki.set(k(nx, ny), [x, y]); q.push([nx, ny]); } }
+    if (!onceki.has(k(bx, by))) return []; const out = []; let c = [bx, by]; while (c && (c[0] !== ax || c[1] !== ay)) { out.unshift(c); c = onceki.get(k(c[0], c[1])); } return out;
+  }
+  const iso = (x, y) => [(x - y) * TW / 2, (x + y) * TH / 2];
+  const kisi = new Map(); // ad → {x, y, yol, hal, halAt, balon, balonAt, renk}
+  const resim = new Map();
+  const res = n => { const u = S.users?.[n]?.avatar; if (!u) return null; let r = resim.get(u); if (!r) { r = new Image(); r.src = u; resim.set(u, r); } return r.complete && r.naturalWidth ? r : null; };
+  let cv = null, x = null, wrap = null, raf = 0, kam = { s: 1, ox: 0, oy: 0 }, hover = null, demo = null, sesT = 0, sonCiz = 0;
+  const benAd = () => demo ? null : S.me;
+  // ---- çizim yardımcıları ----
+  function poly(pts, fill, stroke) { x.beginPath(); pts.forEach(([a, b], i) => i ? x.lineTo(a, b) : x.moveTo(a, b)); x.closePath(); if (fill) { x.fillStyle = fill; x.fill(); } if (stroke) { x.strokeStyle = stroke; x.lineWidth = 1; x.stroke(); } }
+  // (gx, gy) köşesinden w×h taban, z yüksekliğinde kutu; üst, sol ve sağ yüz renkleri
+  function kutu(gx, gy, w, h, z, ust, sol, sag, z0 = 0) {
+    const a = iso(gx, gy + h), b = iso(gx + w, gy + h), c = iso(gx + w, gy), d = iso(gx, gy);
+    const u = p => [p[0], p[1] - z0 - z], t = p => [p[0], p[1] - z0];
+    poly([t(a), t(b), u(b), u(a)], sol); poly([t(b), t(c), u(c), u(b)], sag); poly([u(a), u(b), u(c), u(d)], ust);
+  }
+  const koyu = (h, k) => { const n = parseInt(h.slice(1), 16); let r = n >> 16, g = (n >> 8) & 255, b = n & 255; r = Math.round(r * k); g = Math.round(g * k); b = Math.round(b * k); return `rgb(${Math.min(255, r)},${Math.min(255, g)},${Math.min(255, b)})`; };
+  function renkKutu(gx, gy, w, h, z, renk, z0) { kutu(gx, gy, w, h, z, renk, koyu(renk, .62), koyu(renk, .8), z0); }
+  function zemin(t) {
+    for (let gx = 0; gx < W; gx++) for (let gy = 0; gy < H; gy++) {
+      const a = iso(gx, gy), b = iso(gx + 1, gy), c = iso(gx + 1, gy + 1), d = iso(gx, gy + 1);
+      poly([a, b, c, d], (gx + gy) % 2 ? '#1f1b2e' : '#24203a', 'rgba(255,255,255,.035)');
+    }
+    // duvarlar: arka sağ (y=0 boyunca) ve arka sol (x=0 boyunca)
+    const sagG = x.createLinearGradient(0, -DUVAR, 0, 0); sagG.addColorStop(0, '#2b2347'); sagG.addColorStop(1, '#3a2f5e');
+    poly([iso(0, 0), iso(W, 0), [iso(W, 0)[0], iso(W, 0)[1] - DUVAR], [0, -DUVAR]], sagG);
+    const solG = x.createLinearGradient(0, -DUVAR, 0, 0); solG.addColorStop(0, '#221c3a'); solG.addColorStop(1, '#2f264d');
+    poly([iso(0, 0), iso(0, H), [iso(0, H)[0], iso(0, H)[1] - DUVAR], [0, -DUVAR]], solG);
+    x.strokeStyle = '#d4ff00'; x.globalAlpha = .55; x.lineWidth = 2; x.beginPath(); x.moveTo(...iso(0, H)); x.lineTo(...iso(0, 0)); x.lineTo(...iso(W, 0)); x.stroke(); x.globalAlpha = 1;
+    // pencere (sağ duvar): gece göğü + yıldızlar + ay
+    duvarSag(7.6, 9.6, 40, 100, (w, h) => { const g = x.createLinearGradient(0, 0, 0, h); g.addColorStop(0, '#0b0f2e'); g.addColorStop(1, '#2a1b52'); x.fillStyle = g; x.fillRect(0, 0, w, h);
+      x.fillStyle = '#fff'; for (let i = 0; i < 14; i++) { const sx = (i * 37 % w), sy = (i * 23 % (h - 10)) + 4; x.globalAlpha = .4 + .6 * Math.abs(Math.sin(t / 900 + i)); x.fillRect(sx, sy, 1.6, 1.6); } x.globalAlpha = 1;
+      x.fillStyle = '#ffe9a8'; x.beginPath(); x.arc(w * .72, h * .3, 8, 0, 7); x.fill(); x.fillStyle = '#0b0f2e'; x.beginPath(); x.arc(w * .72 + 4, h * .3 - 3, 7, 0, 7); x.fill();
+      x.strokeStyle = '#5a4a8a'; x.lineWidth = 4; x.strokeRect(0, 0, w, h); x.beginPath(); x.moveTo(w / 2, 0); x.lineTo(w / 2, h); x.stroke(); });
+    // neon tabela (sağ duvar)
+    duvarSag(1.2, 4.6, 64, 92, (w, h) => { const p = .75 + .25 * Math.sin(t / 380); x.shadowColor = '#d4ff00'; x.shadowBlur = 14 * p; x.fillStyle = `rgba(212,255,0,${.75 + .25 * p})`; x.font = '900 22px Inter, system-ui, sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText('KANKA', w / 2, h / 2); x.shadowBlur = 0; });
+    // ekran (sol duvar): renkli dalga
+    duvarSol(1.4, 3.8, 44, 104, (w, h) => { x.fillStyle = '#0d0b16'; x.fillRect(0, 0, w, h); for (let i = 0; i < 5; i++) { x.strokeStyle = ['#ff5c7a', '#d4ff00', '#2ee6d6', '#a66bff', '#ffb347'][i]; x.lineWidth = 2; x.beginPath(); for (let k = 0; k <= w; k += 4) { const yy = h / 2 + Math.sin(k / 9 + t / 300 + i) * (8 + i * 3); k ? x.lineTo(k, yy) : x.moveTo(k, yy); } x.stroke(); } x.strokeStyle = '#3a3358'; x.lineWidth = 4; x.strokeRect(0, 0, w, h); });
+    // kapı (sol duvar)
+    duvarSol(5.8, 7.8, 0, 96, (w, h) => { x.fillStyle = '#15121f'; x.fillRect(0, 0, w, h); x.strokeStyle = '#d4ff00'; x.globalAlpha = .7; x.lineWidth = 3; x.strokeRect(1.5, 1.5, w - 3, h); x.globalAlpha = 1; x.fillStyle = '#d4ff00'; x.font = '800 10px Inter, system-ui, sans-serif'; x.textAlign = 'center'; x.fillText('GİRİŞ', w / 2, 14); });
+  }
+  // duvara düz çizim: sağ duvarda x ekseni boyunca, sol duvarda y ekseni boyunca (eğik dönüşüm)
+  function duvarSag(a, b, zAlt, zUst, f) { const [px, py] = iso(a, 0), w = (b - a) * TW / 2, h = zUst - zAlt; x.save(); x.transform(1, .5, 0, 1, px, py - zUst); f(w, h); x.restore(); }
+  function duvarSol(a, b, zAlt, zUst, f) { const [px, py] = iso(0, b), w = (b - a) * TW / 2, h = zUst - zAlt; x.save(); x.transform(1, -.5, 0, 1, px, py - zUst); f(w, h); x.restore(); }
+  function esyaCiz(e, t) {
+    const { x: gx, y: gy } = e;
+    if (e.t === 'hali') { const a = iso(gx + .15, gy + .15), b = iso(gx + e.w - .15, gy + .15), c = iso(gx + e.w - .15, gy + e.h - .15), d = iso(gx + .15, gy + e.h - .15); poly([a, b, c, d], '#3b2a5c'); const a2 = iso(gx + .45, gy + .45), b2 = iso(gx + e.w - .45, gy + .45), c2 = iso(gx + e.w - .45, gy + e.h - .45), d2 = iso(gx + .45, gy + e.h - .45); poly([a2, b2, c2, d2], null, 'rgba(212,255,0,.45)'); return; }
+    if (e.t === 'kanepe') { renkKutu(gx + .1, gy + .1, e.w - .2, .8, 16, '#5b3fd1'); renkKutu(gx + .1, gy + .05, e.w - .2, .3, 34, '#6c4ff0', 0); renkKutu(gx + .05, gy + .1, .3, .8, 24, '#4a33b0'); renkKutu(gx + e.w - .35, gy + .1, .3, .8, 24, '#4a33b0'); return; }
+    if (e.t === 'sehpa') { renkKutu(gx + .2, gy + .2, .6, .6, 4, '#2a2340', 10); renkKutu(gx + .15, gy + .15, .7, .7, 4, '#c9a26b', 14); const [cx, cy] = iso(gx + .5, gy + .5); x.fillStyle = '#d4ff00'; x.beginPath(); x.ellipse(cx, cy - 22, 5, 3, 0, 0, 7); x.fill(); return; }
+    if (e.t === 'puf') { const [cx, cy] = iso(gx + .5, gy + .5); x.fillStyle = koyu(e.r, .6); x.beginPath(); x.ellipse(cx, cy - 6, 20, 11, 0, 0, Math.PI); x.fill(); x.fillStyle = e.r; x.beginPath(); x.ellipse(cx, cy - 10, 20, 12, 0, 0, 7); x.fill(); x.fillStyle = 'rgba(255,255,255,.18)'; x.beginPath(); x.ellipse(cx - 6, cy - 14, 7, 4, 0, 0, 7); x.fill(); return; }
+    if (e.t === 'lamba') { const [cx, cy] = iso(gx + .5, gy + .5); const g = x.createRadialGradient(cx, cy, 2, cx, cy, 60); g.addColorStop(0, 'rgba(255,214,120,.28)'); g.addColorStop(1, 'rgba(255,214,120,0)'); x.fillStyle = g; x.beginPath(); x.ellipse(cx, cy, 60, 30, 0, 0, 7); x.fill(); x.fillStyle = '#2a2340'; x.fillRect(cx - 1.5, cy - 70, 3, 70); x.fillStyle = '#ffd678'; poly([[cx - 14, cy - 70], [cx + 14, cy - 70], [cx + 9, cy - 88], [cx - 9, cy - 88]], '#ffd678'); return; }
+    if (e.t === 'bitki') { renkKutu(gx + .25, gy + .25, .5, .5, 18, '#c96b4a'); const [cx, cy] = iso(gx + .5, gy + .5); const sall = Math.sin(t / 800 + gx) * 2; for (const [dx, dy, r, c] of [[-8, -34, 11, '#2f9e5b'], [8, -36, 12, '#38b36a'], [0, -46, 12, '#45c97a'], [sall, -54, 9, '#5ad68c']]) { x.fillStyle = c; x.beginPath(); x.arc(cx + dx, cy + dy, r, 0, 7); x.fill(); } return; }
+    if (e.t === 'tabure') { renkKutu(gx + .3, gy + .3, .4, .4, 22, '#3a3358'); renkKutu(gx + .2, gy + .2, .6, .6, 5, '#ffb347', 22); return; }
+    if (e.t === 'arcade') { const r = e.r || '#d4ff00'; renkKutu(gx + .12, gy + .12, .76, .76, 74, '#1c1830'); const [px, py] = iso(gx + .12, gy + .88); x.save(); x.transform(1, -.5, 0, 1, px + 2, py - 62); const p = .7 + .3 * Math.sin(t / 250 + gx); x.fillStyle = r; x.globalAlpha = .25 + .2 * p; x.fillRect(0, 0, 20, 22); x.globalAlpha = 1; x.fillStyle = r; x.font = '900 16px Inter, system-ui, sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText('K', 10, 12); x.restore(); kutu(gx + .12, gy + .12, .76, .76, 3, r, koyu(r, .6), koyu(r, .8), 74); return; }
+    if (e.t === 'dj') { renkKutu(gx + .1, gy + .15, e.w - .2, .7, 28, '#241f38'); for (const k of [.55, 1.45]) { const [cx, cy] = iso(gx + k, gy + .5); x.fillStyle = '#0d0b16'; x.beginPath(); x.ellipse(cx, cy - 29, 15, 8, 0, 0, 7); x.fill(); x.strokeStyle = '#a66bff'; x.lineWidth = 1.5; x.beginPath(); x.ellipse(cx, cy - 29, 15 * .6, 8 * .6, t / 200, 0, 4); x.stroke(); } const [ex, ey] = iso(gx + 1, gy + .85); for (let i = 0; i < 7; i++) { const hh = 4 + Math.abs(Math.sin(t / 140 + i * 1.3)) * 12; x.fillStyle = ['#ff5c7a', '#ffb347', '#d4ff00', '#2ee6d6', '#a66bff', '#d4ff00', '#ff5c7a'][i]; x.fillRect(ex - 18 + i * 5, ey - 6 - hh, 3, hh); } return; }
+  }
+  // ---- karakter ----
+  const HAL = { selam: '👋', dans: '💃', kahkaha: '😂', kalp: '❤️', alkis: '👏', ates: '🔥' };
+  function figurCiz(n, k, t) {
+    const [cx, cy0] = iso(k.x + .5, k.y + .5), yuru = k.yol?.length, dans = k.hal === 'dans' && t - k.halAt < 30000 && !yuru;
+    const bob = yuru ? Math.abs(Math.sin(t / 90)) * 3 : dans ? Math.abs(Math.sin(t / 160)) * 5 : Math.sin(t / 700 + cx) * .8, cy = cy0 - bob, egik = dans ? Math.sin(t / 160) * .18 : 0;
+    const kon = !demo && speaking.has(n), r0 = k.renk || userColor(n), renk = /^#[0-9a-f]{6}$/i.test(r0) ? r0 : '#8a7362';
+    x.fillStyle = 'rgba(0,0,0,.35)'; x.beginPath(); x.ellipse(cx, cy0, 15, 7, 0, 0, 7); x.fill();
+    if (hover === n) { x.strokeStyle = 'rgba(212,255,0,.8)'; x.lineWidth = 2; x.beginPath(); x.ellipse(cx, cy0, 17, 8.5, 0, 0, 7); x.stroke(); }
+    x.save(); x.translate(cx, cy); x.rotate(egik);
+    // ayaklar
+    const adim = yuru ? Math.sin(t / 90) * 3 : 0; x.fillStyle = koyu(renk, .45); x.beginPath(); x.ellipse(-5 + adim, -2, 4.5, 3, 0, 0, 7); x.fill(); x.beginPath(); x.ellipse(5 - adim, -2, 4.5, 3, 0, 0, 7); x.fill();
+    // gövde (yuvarlak kapsül) ve kollar
+    const g = x.createLinearGradient(0, -30, 0, 0); g.addColorStop(0, renk); g.addColorStop(1, koyu(renk, .7)); x.fillStyle = g; x.beginPath(); x.roundRect(-11, -30, 22, 27, 10); x.fill();
+    const kol = dans ? Math.sin(t / 160) * 8 : k.hal === 'selam' && t - k.halAt < 2500 ? -14 + Math.sin(t / 80) * 4 : 0;
+    x.fillStyle = koyu(renk, .85); x.beginPath(); x.ellipse(-12, -18 + (dans ? kol : 0), 3.5, 7, .25, 0, 7); x.fill(); x.beginPath(); x.ellipse(12, -18 + kol, 3.5, 7, -.25 - (kol ? .5 : 0), 0, 7); x.fill();
+    // kafa: profil fotoğrafı
+    const hy = -44, r = 14;
+    if (kon) { x.strokeStyle = '#3ddc84'; x.lineWidth = 3; x.beginPath(); x.arc(0, hy, r + 3, 0, 7); x.stroke(); x.globalAlpha = .5 + .5 * Math.sin(t / 120); x.beginPath(); x.arc(0, hy, r + 7, -.6, .6); x.stroke(); x.beginPath(); x.arc(0, hy, r + 7, Math.PI - .6, Math.PI + .6); x.stroke(); x.globalAlpha = 1; }
+    x.save(); x.beginPath(); x.arc(0, hy, r, 0, 7); x.clip(); const im = demo ? null : res(n);
+    if (im) x.drawImage(im, -r, hy - r, r * 2, r * 2); else { x.fillStyle = koyu(renk, 1.15); x.fillRect(-r, hy - r, r * 2, r * 2); x.fillStyle = '#fff'; x.font = '900 14px Inter, system-ui, sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(demo ? '?' : (n[0] || '?').toUpperCase(), 0, hy + 1); }
+    x.restore(); x.strokeStyle = 'rgba(0,0,0,.35)'; x.lineWidth = 1.5; x.beginPath(); x.arc(0, hy, r, 0, 7); x.stroke();
+    const f = demo ? {} : n === S.me ? { m: muted, d: deaf } : (S.vflags?.[myVoice]?.[n] || {});
+    if (f.m || f.d || f.sm || f.sd) { x.fillStyle = f.sd || f.sm ? '#ff5c6c' : '#3a3358'; x.beginPath(); x.arc(11, hy + 10, 6, 0, 7); x.fill(); x.strokeStyle = '#fff'; x.lineWidth = 1.5; x.beginPath(); x.moveTo(8, hy + 7); x.lineTo(14, hy + 13); x.stroke(); }
+    x.restore();
+    if (dans && Math.floor(t / 400) % 2) { x.fillStyle = '#d4ff00'; x.font = '14px system-ui'; x.fillText('♪', cx + 16, cy - 58 - (t / 30 % 10)); }
+    // ad etiketi
+    const ad = demo ? k.ad : dn(n); x.font = '800 11px Inter, system-ui, sans-serif'; const tw = x.measureText(ad).width + 12;
+    x.fillStyle = n === benAd() ? 'rgba(212,255,0,.92)' : 'rgba(12,10,20,.78)'; x.beginPath(); x.roundRect(cx - tw / 2, cy0 + 8, tw, 17, 8); x.fill();
+    x.fillStyle = n === benAd() ? '#0d0b16' : '#fff'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(ad, cx, cy0 + 17);
+    // baloncuk (oda sohbeti) ya da el hareketi
+    const em = k.hal && t - k.halAt < 2600 && k.hal !== 'dans' ? HAL[k.hal] : null;
+    if (em) { x.font = '26px system-ui'; x.textAlign = 'center'; x.fillText(em, cx, cy - 72 - Math.min(10, (t - k.halAt) / 60)); }
+    else if (k.balon && t - k.balonAt < 7000) {
+      const a = Math.min(1, (7000 - (t - k.balonAt)) / 600); x.globalAlpha = a; x.font = '600 12px Inter, system-ui, sans-serif';
+      const sat = []; let s = ''; for (const w of k.balon.split(' ')) { if (x.measureText(s + ' ' + w).width > 160 && s) { sat.push(s); s = w; } else s = s ? s + ' ' + w : w; } sat.push(s); const L = sat.slice(0, 3);
+      const bw = Math.max(...L.map(l => x.measureText(l).width)) + 18, bh = L.length * 15 + 10, by = cy - 70 - bh;
+      x.fillStyle = '#fff'; x.beginPath(); x.roundRect(cx - bw / 2, by, bw, bh, 9); x.fill(); poly([[cx - 6, by + bh], [cx + 6, by + bh], [cx, by + bh + 7]], '#fff');
+      x.fillStyle = '#15121f'; x.textBaseline = 'top'; L.forEach((l, i) => x.fillText(l, cx, by + 6 + i * 15)); x.globalAlpha = 1;
+    }
+  }
+  // ---- döngü ----
+  function boyut() {
+    if (!cv) return; const r = cv.getBoundingClientRect(), dpr = Math.min(2, devicePixelRatio || 1);
+    cv.width = Math.max(1, r.width * dpr); cv.height = Math.max(1, r.height * dpr);
+    const odaW = (W + H) * TW / 2, odaH = (W + H) * TH / 2 + DUVAR + 40, s = Math.min(r.width / (odaW + 40), r.height / (odaH + 30), 1.6);
+    kam = { s: s * dpr, ox: r.width * dpr / 2 + (H - W) * TW / 4 * s * dpr, oy: (r.height - odaH * s) / 2 * dpr + (DUVAR + 30) * s * dpr };
+  }
+  function adim(dt) {
+    for (const k of kisi.values()) {
+      if (k.yol?.length) { const [tx, ty] = k.yol[0], dx = tx - k.x, dy = ty - k.y, d = Math.hypot(dx, dy), v = 4.2 * dt / 1000;
+        if (d <= v) { k.x = tx; k.y = ty; k.yol.shift(); } else { k.x += dx / d * v; k.y += dy / d * v; } }
+      else if (demo && Math.random() < .004) { const hx = Math.floor(Math.random() * W), hy = Math.floor(Math.random() * H); k.yol = yol(Math.round(k.x), Math.round(k.y), hx, hy); }
+      if (demo && Math.random() < .0015) { k.hal = ['selam', 'dans', 'kahkaha', 'ates', 'kalp'][Math.floor(Math.random() * 5)]; k.halAt = performance.now(); }
+    }
+  }
+  function yakinlik() { // uzaktakini kısık duy: 3 kare içinde tam, 10 karede %12
+    if (demo || store.get('kanka-izo-yakin') === '0') return; const ben = kisi.get(S.me); if (!ben) return;
+    for (const [sid, n] of Object.entries(peerNames)) { const a = document.getElementById('a-' + sid), k = kisi.get(n); if (!a || !k) continue;
+      const d = Math.hypot(k.x - ben.x, k.y - ben.y), f = d <= 3 ? 1 : d >= 10 ? .12 : 1 - (d - 3) / 7 * .88;
+      const v = Math.min(1, (vol[n] ?? 1) * ovol()) * f; if (Math.abs(a.volume - v) > .01) a.volume = v; }
+  }
+  function kare(t) {
+    raf = requestAnimationFrame(kare); if (!cv || !cv.isConnected) return dur();
+    if (t - sonCiz < 30) return; // ~30 kare/sn yeter, işlemciyi yormasın
+    const dt = Math.min(80, t - (sonCiz || t)); sonCiz = t; if (!demo) esitle(); adim(dt);
+    if (t - sesT > 150) { sesT = t; yakinlik(); }
+    x.setTransform(1, 0, 0, 1, 0, 0); x.clearRect(0, 0, cv.width, cv.height);
+    const bg = x.createRadialGradient(cv.width / 2, cv.height / 2, 10, cv.width / 2, cv.height / 2, Math.max(cv.width, cv.height) * .7); bg.addColorStop(0, '#1a1530'); bg.addColorStop(1, '#0b0a12'); x.fillStyle = bg; x.fillRect(0, 0, cv.width, cv.height);
+    x.setTransform(kam.s, 0, 0, kam.s, kam.ox, kam.oy);
+    zemin(t); esyaCiz(ESYA[0], t);
+    if (hoverKare && !demo) { const [a, b] = hoverKare; if (yurunur(a, b)) poly([iso(a, b), iso(a + 1, b), iso(a + 1, b + 1), iso(a, b + 1)], 'rgba(212,255,0,.12)', 'rgba(212,255,0,.5)'); }
+    const ciz = [...ESYA.slice(1).map(e => ({ d: e.x + e.w - 1 + e.y + e.h - 1 + .1, f: () => esyaCiz(e, t) })), ...[...kisi].map(([n, k]) => ({ d: k.x + k.y + .5, f: () => figurCiz(n, k, t) }))];
+    ciz.sort((a, b) => a.d - b.d).forEach(o => o.f());
+  }
+  let hoverKare = null;
+  function dur() { cancelAnimationFrame(raf); raf = 0; }
+  // odadakilerle eşitle: gelen/giden kişiler (telefon uygulamasından girenin konumu yoksa giriş kapısının önüne konur)
+  function esitle() {
+    const odada = new Set([S.me, ...Object.values(peerNames)].filter(Boolean));
+    for (const n of [...kisi.keys()]) if (!odada.has(n)) kisi.delete(n);
+    for (const n of odada) if (!kisi.has(n)) { let h = 0; for (const c of n) h = (h * 31 + c.charCodeAt(0)) >>> 0; const [gx, gy] = [[1, 6], [1, 7], [2, 6], [2, 7], [1, 8], [2, 8], [3, 7], [3, 8]][h % 8]; kisi.set(n, { x: gx, y: gy }); }
+  }
+  function ekrandanKare(ev) { const r = cv.getBoundingClientRect(), dpr = cv.width / r.width, px = ((ev.clientX - r.left) * dpr - kam.ox) / kam.s, py = ((ev.clientY - r.top) * dpr - kam.oy) / kam.s;
+    const gx = (py / (TH / 2) + px / (TW / 2)) / 2, gy = (py / (TH / 2) - px / (TW / 2)) / 2; return { gx, gy, px, py }; }
+  function kimde(px, py) { let en = null, ed = 22; for (const [n, k] of kisi) { const [cx, cy] = iso(k.x + .5, k.y + .5), d = Math.hypot(px - cx, py - (cy - 28)); if (d < ed) { ed = d; en = n; } } return en; }
+  function kur(el, demoKisiler) {
+    demo = demoKisiler || null; kisi.clear();
+    el.innerHTML = `<canvas class="izo-cv${demo ? ' pfx-cv' : ''}"></canvas>${demo ? '' : `<div class="izo-ust"><span class="izo-rozet">DENEME</span><b>Kanka Odası</b><small>Tıkla, yürü · yanına gittiğini daha net duyarsın</small></div>
+      <div class="izo-arac">${Object.entries(HAL).map(([k, e]) => `<button type="button" data-izh="${k}" title="${({ selam: 'Selam ver', dans: 'Dans et', kahkaha: 'Gül', kalp: 'Kalp', alkis: 'Alkışla', ates: 'Ateş' })[k]}">${e}</button>`).join('')}<i></i><button type="button" data-izy class="${store.get('kanka-izo-yakin') === '0' ? '' : 'on'}" title="Yakınlık sesi: uzaktakini daha kısık duy">📡</button><button type="button" data-izk title="Klasik görünüme geç">${ic('users')}</button></div>`}`;
+    cv = el.querySelector('canvas'); x = cv.getContext('2d'); wrap = el;
+    if (demo) demo.forEach((d, i) => kisi.set('demo' + i, { x: d[0], y: d[1], renk: d[2], ad: d[3] }));
+    boyut(); new ResizeObserver(boyut).observe(cv);
+    if (!demo) {
+      cv.onmousemove = ev => { const { gx, gy, px, py } = ekrandanKare(ev); hoverKare = [Math.floor(gx), Math.floor(gy)]; hover = kimde(px, py); cv.style.cursor = hover ? 'pointer' : yurunur(...hoverKare) ? 'pointer' : 'default'; };
+      cv.onmouseleave = () => { hoverKare = null; hover = null; };
+      cv.onclick = ev => { const { gx, gy, px, py } = ekrandanKare(ev), n = kimde(px, py);
+        if (n && n !== S.me) return userMenu(n, ev.clientX, ev.clientY);
+        const ben = kisi.get(S.me); if (!ben) return; const hx = Math.floor(gx), hy = Math.floor(gy); if (hx < 0 || hy < 0 || hx >= W || hy >= H) return;
+        const p = yol(Math.round(ben.x), Math.round(ben.y), hx, hy); if (!p.length) return; ben.yol = p; ben.hal = null; const son = p[p.length - 1]; socket.emit('odaGit', { x: son[0], y: son[1] }); };
+      el.querySelector('.izo-arac').onclick = ev => { const b = ev.target.closest('button'); if (!b) return;
+        if (b.dataset.izh) return socket.emit('odaHal', { e: b.dataset.izh });
+        if (b.hasAttribute('data-izy')) { const on = store.get('kanka-izo-yakin') === '0'; store.set('kanka-izo-yakin', on ? null : '0'); b.classList.toggle('on', on); if (!on) applyPeerAudio(); toast(on ? '📡 Yakınlık sesi açık: uzaktakini daha kısık duyarsın' : 'Yakınlık sesi kapalı: herkesi aynı seviyede duyarsın'); return; }
+        if (b.hasAttribute('data-izk')) { store.set('kanka-izo-kapat', '1'); renderStage(); toast('Klasik görünüm. Odaya dönmek için üstteki 🏠 düğmesine bas.'); } };
+      socket.emit('odaDurum', r => { if (!r?.poz) return; for (const [n, p] of Object.entries(r.poz)) { const k = kisi.get(n) || {}; kisi.set(n, { ...k, x: p.x, y: p.y, yol: [] }); } });
+    }
+    if (!raf) raf = requestAnimationFrame(kare);
+  }
+  socket.on('odaPoz', ({ ch, ad, x: px, y: py, yeni } = {}) => { if (ch !== myVoice || !cv) return; const k = kisi.get(ad); if (!k || yeni) kisi.set(ad, { ...(k || {}), x: px, y: py, yol: [] }); else k.yol = yol(Math.round(k.x), Math.round(k.y), px, py); });
+  socket.on('odaHal', ({ ch, ad, e } = {}) => { if (ch !== myVoice) return; const k = kisi.get(ad); if (k) { k.hal = e; k.halAt = performance.now(); } });
+  // oda sohbeti baloncuğu: sohbeti açık olana 'message', sahnede duran herkese 'chanActivity' (önizleme) gelir
+  socket.on('chanActivity', ({ channelId, from, p } = {}) => { if (!cv || demo || channelId !== myVoice || !from || !p) return; const k = kisi.get(from); if (k) { k.balon = String(p).slice(0, 90); k.balonAt = performance.now(); } });
+  socket.on('message', ({ channelId, msg } = {}) => { if (!cv || demo || channelId !== myVoice || !msg?.author || msg.kind === 'bot') return; const k = kisi.get(msg.author); if (!k) return; const tx = String(mdPlain?.(msg.text || '') || msg.text || (msg.files?.length ? '📎' : '')).replace(/\s+/g, ' ').trim().slice(0, 90); if (tx) { k.balon = tx; k.balonAt = performance.now(); } });
+  return {
+    bagla(st) { let el = st.querySelector('.izo-wrap'); if (!el) { el = document.createElement('div'); el.className = 'izo-wrap'; st.appendChild(el); kur(el); } else if (!raf) raf = requestAnimationFrame(kare); },
+    ayir(st) { const el = st?.querySelector('.izo-wrap'); if (el) { el.remove(); dur(); cv = null; kisi.clear(); applyPeerAudio(); } },
+    demo(el) { kur(el, [[2, 5, '#ff5c7a', '?'], [6, 5, '#2ee6d6', '?'], [8, 3, '#a66bff', '?'], [4, 7, '#ffb347', '?'], [9, 8, '#3ddc84', '?']]); },
+    dur() { dur(); cv = null; kisi.clear(); },
+  };
+})();
+function odaTanitim(chId) {
+  modal(`<div class="izo-tan"><div class="izo-tan-cv"></div><div class="izo-tan-tx"><span class="izo-rozet">YAKINDA</span><h2>Kanka Odası geliyor</h2>
+    <p>Sesli odalar artık sadece bir liste değil, bir <b>yer</b> olacak. Karakterin odada yürüyecek, kimin yanına gidersen onu daha net duyacaksın. Dans, el sallama, baloncuk sohbeti, seviye atladıkça açılan eşyalar…</p>
+    <p class="izo-tan-say">Şu an test ekibi içeride.</p>
+    <div class="rowb"><button class="primary" id="izo-haber">Açılınca haber ver</button><button id="izo-kapat">Kapat</button></div></div></div>`, 'izo-modal');
+  IZO.demo($('#modal-box .izo-tan-cv'));
+  const yaz = r => { if (!r || r.error) return; const b = $('#izo-haber'); if (!b) return; b.textContent = r.ben ? '✓ Listedesin · çık' : 'Açılınca haber ver'; b.classList.toggle('primary', !r.ben);
+    const s = $('#modal-box .izo-tan-say'); if (s) s.innerHTML = `${r.icerde ? `Şu an içeride <b>${r.icerde}</b> kişi test ediyor` : 'Test ekibi hazırlanıyor'} · <b>${r.bekleyen}</b> kişi bekliyor`; };
+  socket.emit('odaBilgi', chId, yaz);
+  $('#izo-haber').onclick = () => socket.emit('odaHaber', r => { yaz({ ...r, icerde: undefined }); socket.emit('odaBilgi', chId, yaz); if (r?.ben) toast('🏠 Tamam! Kanka Odası açılınca sana haber vereceğiz.'); });
+  $('#izo-kapat').onclick = () => closeModal();
+}
 function renderStage() {
   const st = $('#stage');
   if (!myVoice && AR.el?.classList.contains('embed')) closeArena();
-  if (!myVoice) { st.classList.remove('on', 'focus', 'act'); st.innerHTML = ''; fsOn(false); clearInterval(stageStats); stageStats = null; document.body.classList.remove('vview', 'vchat'); renderPip(); return; }
+  if (!myVoice) { IZO.dur(); st.classList.remove('on', 'focus', 'act', 'izo-on'); st.innerHTML = ''; fsOn(false); clearInterval(stageStats); stageStats = null; document.body.classList.remove('vview', 'vchat'); renderPip(); return; }
   st.classList.add('on');
   popSync();
   renderPip();
@@ -22242,7 +22492,7 @@ function renderStage() {
   if (!bar) { bar = document.createElement('div'); bar.className = 'vv-bar'; st.prepend(bar); }
   const gmv = arGameOf(myVoice);
   const vtop = vch()?.c?.topic;
-  bar.innerHTML = `<b>${gmv ? `<span class="vv-game" title="${esc(gmv.t)}">${gmv.e}</span>` : ic('volume')}<span class="vv-tt"><span>${esc(vch()?.c?.name || $('#vname')?.textContent || 'Sesli oda')}</span>${vtop ? `<small>${esc(vtop)}</small>` : ''}</span></b><button class="vv-mem" title="${hideMem ? 'Üyeleri göster' : 'Üyeleri gizle'}" aria-label="${hideMem ? 'Üyeleri göster' : 'Üyeleri gizle'}">${ic(hideMem ? 'eye' : 'eyeOff')} ${hideMem ? 'Üyeleri göster' : 'Üyeleri gizle'}</button><button class="vv-ar" title="Kanka Arena" aria-label="Kanka Arena" data-arcount="${myVoice ? arCount(myVoice) || '' : ''}">${ic('gamepad')} Arena</button><button class="vv-muz ${dnCalar() ? 'on' : ''}" title="Birlikte dinle" aria-label="Birlikte dinle" data-dnopen>${ic('music')} Müzik</button><button class="vv-sb" title="Ses paneli" aria-label="Ses paneli" data-sbopen>${ic('sboard')} Ses paneli</button><button class="vv-chat" title="Oda sohbeti" aria-label="Oda sohbeti">${ic('chat')} Oda sohbeti</button><button class="vv-back" title="Geri dön" aria-label="Geri dön">${ic('x')} Geri dön</button>`;
+  bar.innerHTML = `<b>${gmv ? `<span class="vv-game" title="${esc(gmv.t)}">${gmv.e}</span>` : ic('volume')}<span class="vv-tt"><span>${esc(vch()?.c?.name || $('#vname')?.textContent || 'Sesli oda')}</span>${vtop ? `<small>${esc(vtop)}</small>` : ''}</span></b>${vch()?.c?.izo ? `<button class="vv-izo" title="Oda görünümü / klasik görünüm" aria-label="Oda görünümü">🏠 Oda</button>` : ''}<button class="vv-mem" title="${hideMem ? 'Üyeleri göster' : 'Üyeleri gizle'}" aria-label="${hideMem ? 'Üyeleri göster' : 'Üyeleri gizle'}">${ic(hideMem ? 'eye' : 'eyeOff')} ${hideMem ? 'Üyeleri göster' : 'Üyeleri gizle'}</button><button class="vv-ar" title="Kanka Arena" aria-label="Kanka Arena" data-arcount="${myVoice ? arCount(myVoice) || '' : ''}">${ic('gamepad')} Arena</button><button class="vv-muz ${dnCalar() ? 'on' : ''}" title="Birlikte dinle" aria-label="Birlikte dinle" data-dnopen>${ic('music')} Müzik</button><button class="vv-sb" title="Ses paneli" aria-label="Ses paneli" data-sbopen>${ic('sboard')} Ses paneli</button><button class="vv-chat" title="Oda sohbeti" aria-label="Oda sohbeti">${ic('chat')} Oda sohbeti</button><button class="vv-back" title="Geri dön" aria-label="Geri dön">${ic('x')} Geri dön</button>`;
   bar.querySelector('.vv-chat').onclick = openVoiceChat;
   bar.querySelector('.vv-chat').classList.toggle('on', document.body.classList.contains('vchat'));
   vcNewSync();
@@ -22258,6 +22508,9 @@ function renderStage() {
   })];
   st.classList.toggle('video', tiles.some(t => t.stream || t.kind === 'screen'));
   const hasVid = st.classList.contains('video');
+  { const izoAc = !!vch()?.c?.izo && vview() && !hasVid && !store.get('kanka-izo-kapat'); // Kanka Odası: kutular yerine izometrik oda
+    st.classList.toggle('izo-on', izoAc); if (izoAc) IZO.bagla(st); else IZO.ayir(st);
+    const ib = bar.querySelector('.vv-izo'); if (ib) { ib.classList.toggle('on', izoAc); ib.onclick = () => { store.set('kanka-izo-kapat', store.get('kanka-izo-kapat') ? null : '1'); renderStage(); }; } }
   { const mb = bar.querySelector('.vv-mem'); mb.hidden = !hasVid; }
   let chip = st.querySelector('#zoomchip');
   if (!chip) {
@@ -24293,6 +24546,9 @@ function showOnbWelcome() {
 let mt = null;
 function joinVoice(chId) {
   if (myVoice === chId) return Promise.resolve(true);
+  { let c = null; for (const s of S.servers || []) { c = s.channels?.find(x => x.id === chId); if (c) break; } // Kanka Odası: izni olmayana tanıtım
+    if (c?.izo && c.canConnect === false) { odaTanitim(chId); return Promise.resolve(false); }
+    if (c?.izo && !myVoice) setTimeout(() => { if (myVoice === chId && !vview()) setVView(true); }, 1200); }
   if (!myVoice && !String(chId).startsWith('call:') && !store.get('kanka-mictest') && navigator.mediaDevices?.getUserMedia) return micTest(chId);
   return joinVoiceNow(chId);
 }
@@ -24413,7 +24669,7 @@ const canAddCh = s => !!s && ((!(s.customRoles?.length) && !s.lockChannels) || p
 const catsOf = s => s.categories || [];
 const topChs = s => s.channels.filter(c => !c.cat || !catsOf(s).some(k => k.id === c.cat));
 const chIcon = c => roomIcon(c);
-const chBadge = c => c.private ? ic('lock', 'lockic') : c.locked ? ic('lock', 'lockic') : c.ann ? ic('megaphone', 'lockic') : '';
+const chBadge = c => c.izo ? `<em class="izo-tag${c.canConnect === false ? '' : ' test'}">${c.canConnect === false ? 'YAKINDA' : 'TEST'}</em>` : c.private ? ic('lock', 'lockic') : c.locked ? ic('lock', 'lockic') : c.ann ? ic('megaphone', 'lockic') : '';
 // Düzen modeli: { top: [id], cats: [{ id, channels: [id] }] }
 const layoutOf = s => ({ top: topChs(s).map(c => c.id), cats: catsOf(s).map(k => ({ id: k.id, channels: s.channels.filter(c => c.cat === k.id).map(c => c.id) })) });
 function applyLayout(s, L) {
