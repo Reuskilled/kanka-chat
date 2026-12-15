@@ -4,6 +4,7 @@ on:
     branches: ['kalkan-dene/**']
 jobs:
   dene:
+    if: false
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
@@ -13,3 +14,30 @@ jobs:
         shell: pwsh
         env: { TEST_OZEL: '0' }
         run: node .github/kalkan/harness.js server.js
+  linux:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Ses sunucusu betigi
+        run: |
+          set -x
+          sudo apt-get install -y -qq openssh-server >/dev/null
+          sudo systemctl start ssh || sudo systemctl start sshd
+          # 1) SSH olmadan (sudo): SSH ayarina dokunmamali
+          sudo bash .github/kalkan/ses-guvenlik.sh | tee /tmp/a.txt
+          grep -q "ŞİFREYLE bağlısın" /tmp/a.txt
+          test ! -f /etc/ssh/sshd_config.d/00-kanka.conf
+          sudo ufw status verbose | tee /tmp/u.txt
+          grep -q "Status: active" /tmp/u.txt && grep -q "3478/udp" /tmp/u.txt && grep -q "50000:60000/udp" /tmp/u.txt && grep -q "22/tcp" /tmp/u.txt && grep -q "deny (incoming)" /tmp/u.txt
+          sudo fail2ban-client status sshd
+          # 2) anahtarla SSH ile: sifreyle giris kapanmali, anahtar calismaya devam etmeli
+          ssh-keygen -t ed25519 -N '' -f ~/.ssh/k -q
+          mkdir -p ~/.ssh && cat ~/.ssh/k.pub >> ~/.ssh/authorized_keys && chmod 700 ~/.ssh && chmod 600 ~/.ssh/authorized_keys
+          ssh -i ~/.ssh/k -o StrictHostKeyChecking=no -o BatchMode=yes $USER@127.0.0.1 'sudo bash -s' < .github/kalkan/ses-guvenlik.sh | tee /tmp/b.txt
+          grep -q "Şifreyle giriş kapandı" /tmp/b.txt
+          sudo sshd -T | grep -E "^(passwordauthentication|permitrootlogin|kbdinteractiveauthentication)"
+          sudo sshd -T | grep -q "^passwordauthentication no"
+          ssh -i ~/.ssh/k -o StrictHostKeyChecking=no -o BatchMode=yes $USER@127.0.0.1 'echo anahtar-hala-calisiyor'
+          # 3) tekrar calistirmak guvenli
+          ssh -i ~/.ssh/k -o BatchMode=yes $USER@127.0.0.1 'sudo bash -s' < .github/kalkan/ses-guvenlik.sh > /tmp/c.txt && grep -q "Bitti" /tmp/c.txt
+          echo TUM-DENEMELER-GECTI

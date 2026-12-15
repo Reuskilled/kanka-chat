@@ -145,7 +145,9 @@ async function kalkanTur() {
   try {
     const now = Date.now(), ilk = KL.ilk;
     if (ilk) { const r = await klCalistir('reg', ['query', 'HKLM\\SYSTEM\\CurrentControlSet\\Control\\Terminal Server\\WinStations\\RDP-Tcp', '/v', 'PortNumber'], 15e3);
-      const m = /PortNumber\s+REG_DWORD\s+0x([0-9a-f]+)/i.exec(r.out); if (m) KL.port = parseInt(m[1], 16) || 3389; }
+      const m = /PortNumber\s+REG_DWORD\s+0x([0-9a-f]+)/i.exec(r.out); if (m) KL.port = parseInt(m[1], 16) || 3389;
+      // Başarısız giriş denetimi (Windows Server'da varsayılan açık; kapalıysa 4625 yazılmaz). GUID = "Logon" alt kategorisi, dil bağımsız
+      await klCalistir('auditpol', ['/set', '/subcategory:{0CCE9215-69AE-11D9-BED3-505054503030}', '/failure:enable'], 15e3); }
     // Başarılı RDP girişleri: bu IP'ler hiç engellenmez (kendini kilitleme)
     for (const o of await klOku('Microsoft-Windows-TerminalServices-RemoteConnectionManager/Operational', 1149, 'o', 30 * 864e5)) {
       const ip = klIp(o.p('Param3')); if (ip) { KL.d.guvenli[ip] = Math.max(KL.d.guvenli[ip] || 0, o.t); delete KL.d.yasak[ip]; }
