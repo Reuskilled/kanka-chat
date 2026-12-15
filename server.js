@@ -1576,8 +1576,30 @@ async function extCheck() {
   if (was !== extOk) { if (extOk === false) console.error('Dış ses sunucusu cevap vermiyor, iç TURN yedek olarak veriliyor'); try { io.emit('ice', iceServers()); } catch {} }
 }
 setTimeout(extCheck, 5e3).unref?.(); setInterval(extCheck, 2 * 60e3).unref?.();
+// Ses sağlık bekçisi: istemciler bağlanamayan (45 sn) ya da bağlı ama hiç ses paketi gelmeyen (tek yönlü) bağlantıları bildirir.
+// 30 dakikada 3+ farklı çift bağlanamazsa: 2 saat iç TURN da yedek olarak verilir (açık bağlantılar da alır) ve site sahiplerine Kanka Bot DM'i.
+// Yönetim › Mobil bildirimler › Ses sunucusu altında son 24 saat görünür.
+const sesSorunlar = []; let sesAlarmAt = 0, iceYedekAt = 0;
+function sesSorunEkle(o) {
+  const ayni = sesSorunlar.find(x => x.kim === o.kim && x.ile === o.ile && x.tur === o.tur && o.at - x.at < 10 * 60e3); if (ayni) return;
+  sesSorunlar.push(o); while (sesSorunlar.length > 300) sesSorunlar.shift();
+  const now = Date.now(), son = sesSorunlar.filter(x => x.tur === 'baglanamadi' && now - x.at < 30 * 60e3), cift = new Set(son.map(x => [x.kim, x.ile].sort().join('|')));
+  if (cift.size < 3) return;
+  if (turnInfo && extIce() && now - iceYedekAt > 2 * 3600e3) { iceYedekAt = now; console.error('Ses: ' + cift.size + ' çift bağlanamadı, iç TURN 2 saat yedek veriliyor'); try { io.emit('ice', iceServers()); } catch {} }
+  if (now - sesAlarmAt < 6 * 3600e3) return; sesAlarmAt = now;
+  const roleYok = son.filter(x => !x.yerel.includes('relay')).length;
+  const txt = `Son 30 dakikada **${cift.size} farklı çift** sesli odada birbirine bağlanamadı (birbirini duymuyorlar, başkalarını duyuyorlar).\n\n` +
+    `• Ses sunucusu: ${!extIce() ? 'dış sunucu tanımlı değil' : extRelay ? (extRelay.ok ? 'röle denetimi başarılı' : 'röle çalışmıyor: ' + extRelay.error) : 'röle henüz denetlenmedi'}\n` +
+    `• ${roleYok ? `${roleYok} bildirimde cihaz röle adresi hiç alamamış (ses sunucusuna ulaşılamıyor ya da kimlik reddediliyor)` : 'cihazlar röle adresi alabiliyor'}\n` +
+    `${turnInfo && extIce() ? '• Önlem: 2 saat boyunca yedek röle de dağıtılıyor, odadakiler otomatik yeniden bağlanıyor.\n' : ''}\nAyrıntı: Yönetim › Mobil bildirimler › Ses sunucusu.`;
+  for (const n of siteAdmins()) try { botDm(n, { title: '🔇 Ses bağlantı sorunu', tone: 'warn', text: txt }); } catch {}
+}
+function sesSorunOzet() {
+  const now = Date.now(), g = sesSorunlar.filter(x => now - x.at < 864e5), cift = t => new Set(g.filter(x => x.tur === t).map(x => [x.kim, x.ile].sort().join('|'))).size;
+  return { baglanamadi: cift('baglanamadi'), tekYon: cift('tek-yon'), yedek: now - iceYedekAt < 2 * 3600e3, son: g.slice(-8).reverse() };
+}
 const iceServers = () => {
-  const e = extIce(); if (e) return turnInfo && extOk !== true ? [...e, turnInfo] : e;
+  const e = extIce(); if (e) return turnInfo && (extOk !== true || Date.now() - iceYedekAt < 2 * 3600e3) ? [...e, turnInfo] : e;
   return turnInfo ? [{ urls: [turnInfo.urls[0].replace(/^turn:/, 'stun:').replace(/\?transport=udp$/, '')] }, turnInfo] : [{ urls: ['stun:stun.l.google.com:19302', 'stun:stun1.l.google.com:19302'] }];
 };
 setInterval(() => { if (extIce()) try { io.emit('ice', iceServers()); } catch {} }, 12 * 3600e3).unref(); // 2 günlük şifreler eskimeden yenilensin
@@ -8133,7 +8155,7 @@ io.on('connection', socket => {
     if (fcm || apns || play || lastfm || youtube || turnExt || clear) { try { fs.writeFileSync(NPUSH_FILE, JSON.stringify(npCfg), { mode: 0o600 }); } catch (e) { return cb({ error: 'Kaydedilemedi: ' + e.message }); } staffLog(me, 'Mobil bildirim ayarlarını değiştirdi', '-'); }
     const cihaz = Object.values(db.users).reduce((a, u) => { for (const d of u.npush || []) a[d.p] = (a[d.p] || 0) + 1; return a; }, {});
     if (turnExt || clear === 'turnExt') try { io.emit('ice', iceServers()); } catch {} // bağlı olanlar yeni sunucuyu hemen alsın
-    cb({ ok: true, turnExt: npCfg.turnExt ? { host: npCfg.turnExt.host, ping: (await stunPing(npCfg.turnExt.host)), role: extRelay, kullanimda: extOk !== false } : null, lastfm: lfmKey() ? { env: !!process.env.LASTFM_KEY, bagli: Object.values(db.users).filter(u => u.conn?.lastfm).length } : null, youtube: ytKey() ? { env: !!process.env.YT_KEY, bugun: ytGun.gun === new Date().toISOString().slice(0, 10) ? ytGun.n : 0, onb: ytGun.gun === new Date().toISOString().slice(0, 10) ? ytGun.onb : 0, kota: Date.now() < ytKotaBitti } : null, fcm: npCfg.fcm ? { project: npCfg.fcm.project_id, email: npCfg.fcm.client_email } : null, apns: npCfg.apns ? { keyId: npCfg.apns.keyId, teamId: npCfg.apns.teamId, bundle: npCfg.apns.bundle, prod: npCfg.apns.prod } : null, cihaz, stats: npStats,
+    cb({ ok: true, turnExt: npCfg.turnExt ? { host: npCfg.turnExt.host, ping: (await stunPing(npCfg.turnExt.host)), role: extRelay, kullanimda: extOk !== false } : null, sesSorun: sesSorunOzet(), lastfm: lfmKey() ? { env: !!process.env.LASTFM_KEY, bagli: Object.values(db.users).filter(u => u.conn?.lastfm).length } : null, youtube: ytKey() ? { env: !!process.env.YT_KEY, bugun: ytGun.gun === new Date().toISOString().slice(0, 10) ? ytGun.n : 0, onb: ytGun.gun === new Date().toISOString().slice(0, 10) ? ytGun.onb : 0, kota: Date.now() < ytKotaBitti } : null, fcm: npCfg.fcm ? { project: npCfg.fcm.project_id, email: npCfg.fcm.client_email } : null, apns: npCfg.apns ? { keyId: npCfg.apns.keyId, teamId: npCfg.apns.teamId, bundle: npCfg.apns.bundle, prod: npCfg.apns.prod } : null, cihaz, stats: npStats,
       play: npCfg.play ? { email: npCfg.play.client_email, rtdn: `${baseUrl()}/play/rtdn?k=${npCfg.playRtdnKey}`, abone: Object.values(db.playSubs || {}).filter(r => PLAY_ON.includes(r.st) && r.exp > Date.now()).length } : null });
   });
   socket.on('logout', token => { if (typeof token === 'string') { const m = db.sessMeta[tokH(token)]; if (m?.prev) sessDelH(m.prev); if (m?.next) sessDelH(m.next); } sessDel(token); if (socket.data.npTok && db.users[me]?.npush) db.users[me].npush = db.users[me].npush.filter(d => d.t !== socket.data.npTok); save(); });
@@ -10922,6 +10944,14 @@ io.on('connection', socket => {
     if (limited('sbent|' + me, 3, 60e3)) return;
     setTimeout(() => { if (myVoice === ch) sbPlayIn(ch, snd, true); }, 700);
   }
+  // Ses sağlık bekçisi (istemci 45 sn bağlanamayınca ya da bağlıyken 9 sn hiç ses paketi gelmeyince bildirir) ve taze ICE listesi
+  socket.on('sesSorun', (o = {}) => {
+    if (!me || !myVoice || !o || typeof o !== 'object' || !kovaAl('ss|' + me, 6, 1 / 60)) return;
+    const sid = String(o.sid || ''), ile = online.get(sid); if (!ile || ile === me || !voice.get(myVoice)?.has(sid)) return;
+    const tip = a => [...new Set((Array.isArray(a) ? a : []).filter(x => ['host', 'srflx', 'prflx', 'relay'].includes(x)))];
+    sesSorunEkle({ at: Date.now(), kim: me, ile, tur: o.tur === 'tek-yon' ? 'tek-yon' : 'baglanamadi', plat: String(o.plat || '').replace(/[^a-z]/g, '').slice(0, 10), yerel: tip(o.yerel), uzak: tip(o.uzak), turn: !!o.turn, arama: myVoice.startsWith('call:') });
+  });
+  socket.on('iceIste', cb => { if (typeof cb === 'function' && me && kovaAl('ii|' + me, 10, 1 / 30)) cb(iceServers()); });
   socket.on('vflags', ({ m, d } = {}) => {
     if (!myVoice) return;
     const sv = findChannel(myVoice)?.s; if (sv && !m && srvMuted.has(sv.id + '|' + me)) { m = true; socket.emit('srvMute', { on: true }); }
