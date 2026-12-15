@@ -374,6 +374,15 @@ async function deskSync() {
 setTimeout(deskSync, 20e3); setInterval(deskSync, 10 * 60e3);
 app.get('/api/indir-bilgi', (req, res) => res.json(exeInfo() || {}));
 app.get('/guvenli', (req, res) => res.sendFile(path.join(__dirname, 'public', 'guvenli.html')));
+// Takım ilanı paylaşım bağlantısı: önizleme (og) + uygulamada ilanı açar
+app.get('/takim/:id', (req, res) => {
+  const e = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const tid = /^[a-z0-9]{6,24}$/i.test(req.params.id) ? req.params.id : '', t = tid && db.takimlar?.[tid];
+  const bas = t ? `🎯 ${t.oyun} için takım aranıyor` : '🎯 Kanka Takım Bul', ac = t ? `${t.uyeler.length}/${t.kisi} kişi${t.rank ? ' · ' + t.rank : ''}${t.mik ? ' · mikrofon şart' : ''}${t.not ? ' · ' + t.not : ''}. Kanka'da tek tıkla katıl.` : 'Oyun arkadaşı bul, tek tıkla sesli takım kur.';
+  res.set('Content-Type', 'text/html; charset=utf-8').send(`<!doctype html><html lang="tr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="dark"><title>${e(bas)}</title>
+<meta property="og:title" content="${e(bas)}"><meta property="og:description" content="${e(ac)}"><meta property="og:image" content="https://kankahq.com/icon-512.png"><meta property="og:site_name" content="Kanka"><meta name="twitter:card" content="summary">
+<meta http-equiv="refresh" content="0;url=/app?takim=${e(tid)}"></head><body style="background:#0b0a12;color:#fff;font-family:system-ui;padding:40px;text-align:center"><p>${e(bas)}</p><p><a style="color:#d4ff00" href="/app?takim=${e(tid)}">Kanka'da aç</a></p><script>location.replace('/app?takim=${e(tid)}')</script></body></html>`);
+});
 for (const [u, f] of [['/gizlilik', 'gizlilik.html'], ['/kosullar', 'kosullar.html'], ['/kvkk', 'gizlilik.html'], ['/sesli-sohbet', 'sesli-sohbet.html'], ['/destek', 'destek.html'], ['/hesap-silme', 'hesap-silme.html'], ['/hesap-sil', 'hesap-silme.html'], ['/yayinci', 'yayinci.html'], ['/yayinci/', 'yayinci.html'], ['/partner', 'partner/index.html'], ['/partnerlik', 'partner/index.html']]) app.get(u, (req, res) => res.sendFile(path.join(__dirname, 'public', f)));
 // ---------- Beta kayıt sayfası (/beta) ----------
 // Sayfadan gelen kayıt uygulamanın bekleme listesine (db.waitlist) girer. Kontenjan doluysa yedekte bekler;
@@ -2509,6 +2518,29 @@ function izoDurum(chId) {
   for (const n of [...m.keys()]) if (!ic.has(n)) m.delete(n);
   izoPoz.set(chId, m); return Object.fromEntries(m);
 }
+
+// ================= Takım Bul: oyun ilanları =================
+// Biri ilan açar (oyun, mod, rank, toplam kişi, mikrofon, not; 30 dk açık). İlk katılanla birlikte bir takım grubu (grup DM)
+// kurulur, sonra katılanlar gruba eklenir; ses = grubun araması (call:g:<id>), telefon uygulaması da güncellemesiz kullanır.
+// Gerçek sunucu kanalı açılmaz (Kanka HQ'da her oda değişikliği 10 bin kişiye sunucu listesi gönderirdi). Grup kuralları geçerli:
+// engellenen katılamaz, 18 yaş altı sadece arkadaşlarıyla takım kurar. Dolunca ya da süresi bitince ilan panodan kalkar, grup kalır.
+const TAKIM_MOD = ['rekabetci', 'normal', 'eglence', 'turnuva'], TAKIM_SURE = 30 * 60e3;
+const takimlar = () => (db.takimlar ||= {});
+const takimAcik = t => t && !t.kapali && t.bitis > Date.now() && t.uyeler.length < t.kisi;
+function takimView(t, n) {
+  return { id: t.id, by: t.by, oyun: t.oyun, mod: t.mod, rank: t.rank || '', kisi: t.kisi, mik: !!t.mik, not: t.not || '', at: t.at, bitis: t.bitis,
+    uyeler: t.uyeler, acik: takimAcik(t), ben: !!n && t.uyeler.includes(n), grup: n && t.uyeler.includes(n) && t.g ? 'g:' + t.g : null, ses: t.g ? (voice.get('call:g:' + t.g)?.size || 0) : 0 };
+}
+function takimOzet() { const o = {}; let n = 0; for (const t of Object.values(takimlar())) if (takimAcik(t)) { o[t.oyun] = (o[t.oyun] || 0) + 1; n++; } return { toplam: n, oyunlar: o }; }
+let takimYayT = null;
+function takimYay(t) { // panoyu açık olanlara ilan değişikliği; herkese sadece sayı (300 ms toplu)
+  if (t) io.to('takimpano').emit('takimDegisti', takimView(t)), t.uyeler.forEach(n => io.to('user:' + n).emit('takimDegisti', takimView(t, n)));
+  clearTimeout(takimYayT); takimYayT = setTimeout(() => io.emit('takimSay', takimOzet()), 300);
+}
+setInterval(() => { const now = Date.now(); let d = false;
+  for (const [k, t] of Object.entries(takimlar())) if (t.bitis < now - 6 * 3600e3 || (t.g && !db.groups?.[t.g] && t.bitis < now)) { delete takimlar()[k]; d = true; } // eski ilanlar silinir (grup kalır)
+  for (const t of Object.values(takimlar())) if (!t.bitti && !takimAcik(t)) { t.bitti = 1; takimYay(t); d = true; }
+  if (d) save(); }, 30e3).unref?.();
 
 // ================= Uçtan uca şifreleme (DM ve grup DM) =================
 // Sunucu anahtarları hiç görmez: her hesabın ECDH (P-256) anahtar çifti cihazda üretilir; gizli anahtar kullanıcının
@@ -8359,6 +8391,7 @@ io.on('connection', socket => {
     }
     if (leave) {
       g.members = g.members.filter(n => n !== me); notes.push(`${me} gruptan ayrıldı`);
+      { const t = g.takim && db.takimlar?.[g.takim]; if (t && t.uyeler.includes(me) && t.by !== me) { t.uyeler = t.uyeler.filter(n => n !== me); t.bitti = 0; takimYay(t); } }
       if (g.owner === me) g.owner = g.members[0] || null;
       if (!g.members.length) { delete db.groups[g.id]; delete db.messages[gid]; }
     }
@@ -10970,6 +11003,53 @@ io.on('connection', socket => {
     if (limited('sbent|' + me, 3, 60e3)) return;
     setTimeout(() => { if (myVoice === ch) sbPlayIn(ch, snd, true); }, 700);
   }
+  // Takım Bul
+  socket.on('takimListe', ({ izle } = {}, cb) => {
+    if (typeof cb !== 'function' || !me || limited('tl|' + me, 40, 60e3)) return;
+    if (izle) socket.join('takimpano'); else socket.leave('takimpano');
+    const l = Object.values(takimlar()).filter(t => takimAcik(t) || t.uyeler.includes(me) && t.bitis > Date.now() - 3600e3).sort((a, b) => b.at - a.at).slice(0, 200);
+    cb({ list: l.map(t => takimView(t, me)), ozet: takimOzet() });
+  });
+  socket.on('takimGetir', (tid, cb) => { if (typeof cb !== 'function' || !me) return; const t = takimlar()[String(tid || '')]; cb(t ? { takim: takimView(t, me) } : { error: 'İlan bulunamadı ya da süresi doldu' }); });
+  socket.on('takimAc', (o = {}, cb = () => {}) => {
+    if (typeof cb !== 'function' || !me || !o || typeof o !== 'object') return;
+    if (db.users[me]?.siteBan) return cb({ error: 'Şu an ilan açamazsın' });
+    const oyun = clean(o.oyun, 40), mod = TAKIM_MOD.includes(o.mod) ? o.mod : 'normal', kisi = Math.max(2, Math.min(10, Math.round(+o.kisi) || 5));
+    if (!oyun) return cb({ error: 'Oyun seç' });
+    const acik = Object.values(takimlar()).find(t => t.by === me && takimAcik(t)); if (acik) return cb({ error: 'Zaten açık bir ilanın var. Önce onu kapat.', id: acik.id });
+    if (limited('ta|' + me, 8, 3600e3)) return cb({ error: 'Çok fazla ilan açtın, biraz bekle' });
+    const t = { id: id(), by: me, oyun, mod, rank: clean(o.rank, 24), kisi, mik: !!o.mik, not: noPing(clean(o.not, 80)), at: Date.now(), bitis: Date.now() + TAKIM_SURE, uyeler: [me], g: null };
+    takimlar()[t.id] = t; save(); takimYay(t); cb({ ok: true, takim: takimView(t, me) });
+  });
+  socket.on('takimKatil', (tid, cb = () => {}) => {
+    if (typeof cb !== 'function' || !me) return; const t = takimlar()[String(tid || '')];
+    if (!t || !takimAcik(t)) return cb({ error: t && t.uyeler.length >= t.kisi ? 'Takım doldu' : 'İlanın süresi doldu' });
+    if (t.uyeler.includes(me)) return cb({ ok: true, grup: t.g ? 'g:' + t.g : null });
+    if (limited('tk|' + me, 20, 600e3)) return cb({ error: 'Çok hızlı katılıyorsun, biraz bekle' });
+    const owner = db.users[t.by]; if (!owner) return cb({ error: 'İlan sahibi bulunamadı' });
+    if (t.uyeler.some(n => db.users[n]?.blocked?.includes(me) || db.users[me]?.blocked?.includes(n))) return cb({ error: 'Bu takıma katılamazsın' });
+    for (const n of t.uyeler) if (minorGate(me, n)) return cb({ error: '18 yaşından küçüklerin takımı sadece arkadaşlarıyla kurulabilir.' });
+    let g = t.g && db.groups?.[t.g];
+    if (!g) { db.groups ||= {}; g = { id: id(), name: clean(`🎯 ${t.oyun} takımı`, 40), members: [...t.uyeler], owner: t.by, created: Date.now(), takim: t.id }; db.groups[g.id] = g; t.g = g.id;
+      (db.messages['g:' + g.id] ||= []).push({ id: id(), kind: 'system', time: Date.now(), text: `${t.by} ${t.oyun} için takım arıyor${t.rank ? ` (${t.rank})` : ''}. Burası takımın sohbeti, sesli konuşmak için aramaya katılın.`, reactions: {} }); }
+    if (g.members.length >= 10) return cb({ error: 'Takım doldu' });
+    t.uyeler.push(me); if (!g.members.includes(me)) g.members.push(me);
+    const sys = { id: id(), kind: 'system', time: Date.now(), text: `${me} takıma katıldı (${t.uyeler.length}/${t.kisi})`, reactions: {} };
+    (db.messages['g:' + g.id] ||= []).push(sys); io.to('g:' + g.id).emit('message', { channelId: 'g:' + g.id, msg: sys });
+    save(); pushDms(g.members); takimYay(t);
+    notifyUser(t.by, { from: me, kind: 'takim', text: `🎯 ${me} ${t.oyun} takımına katıldı (${t.uyeler.length}/${t.kisi})`, channelId: 'g:' + g.id, where: `🎯 ${t.oyun} takımı`, dm: true });
+    cb({ ok: true, grup: 'g:' + g.id, dolu: t.uyeler.length >= t.kisi });
+  });
+  socket.on('takimKapat', (tid, cb = () => {}) => {
+    if (typeof cb !== 'function') return; const t = takimlar()[String(tid || '')];
+    if (!t || (t.by !== me && !siteAdmin(me))) return cb({ error: 'İlan bulunamadı' });
+    t.kapali = true; save(); takimYay(t); cb({ ok: true });
+  });
+  socket.on('takimUzat', (tid, cb = () => {}) => {
+    if (typeof cb !== 'function') return; const t = takimlar()[String(tid || '')];
+    if (!t || t.by !== me || t.kapali || t.uyeler.length >= t.kisi) return cb({ error: 'Uzatılamaz' });
+    t.bitis = Math.min(Date.now() + TAKIM_SURE, t.at + 3 * 3600e3); t.bitti = 0; save(); takimYay(t); cb({ ok: true, bitis: t.bitis });
+  });
   // Kanka Odası: konum, hareket, el hareketleri (sadece o sesli odadakiler), tanıtım ve bekleme listesi
   socket.on('odaDurum', cb => {
     if (typeof cb !== 'function') return; const f = izoOda(myVoice); if (!me || !f) return cb({ error: 'Odada değilsin' });
