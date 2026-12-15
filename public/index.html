@@ -18081,16 +18081,18 @@ function iceUygula(l) { for (const pc of Object.values(peers)) { try { pc.setCon
 function iceTazele(pc) { socket.emit('iceIste', l => { if (Array.isArray(l) && l.length) { ICE.iceServers = l; iceUygula(l); } else try { pc.restartIce?.(); } catch {} }); }
 // Kişi başına: 20 sn bağlanamazsa taze listeyle yeniden dener, 45 sn'de hâlâ yoksa kullanıcıya bir kez söyler ve ekibe bildirir.
 // Bağlıyken 9 sn hiç ses paketi gelmiyorsa (susturulmuşken de sessizlik paketi gelir) tek yönlü ses: yeni yol arar ve bildirir.
+// Sayaç kişiye bağlı (bağlantı nesnesine değil): karşı taraf odaya yeniden girip bağlantı yenilense de 45 sn dolsun.
+const sesIlk = {}, sesUyardi = new Set();
 function sesBekci(sid, pc, st) {
   if (sid.startsWith('~') || devirGizli) return;
-  const now = Date.now(), w = (pc._w ||= { down: now, pk: -1, pkAt: now });
-  if (pc.connectionState === 'connected') { if (w.down) { w.down = 0; w.taze = 0; w.bil = 0; w.pkAt = now; } }
-  else if (!w.down) w.down = now;
+  const now = Date.now(), w = (pc._w ||= { down: now, pk: -1, pkAt: now }), ad = peerNames[sid] || sid;
+  if (pc.connectionState === 'connected') { delete sesIlk[ad]; if (w.down) { w.down = 0; w.taze = 0; w.bil = 0; w.pkAt = now; } }
+  else { if (!w.down) w.down = now; sesIlk[ad] ||= w.down; }
   const bildir = tur => { const y = new Set(), u = new Set(); st.forEach(r => { if (r.type === 'local-candidate') y.add(r.candidateType); if (r.type === 'remote-candidate') u.add(r.candidateType); });
     socket.emit('sesSorun', { sid, tur, plat: SES_PLAT, yerel: [...y], uzak: [...u], turn: (ICE.iceServers || []).some(x => [].concat(x.urls).some(v => /^turns?:/.test(v))) }); };
   if (w.down) {
     if (now - w.down > 20e3 && !w.taze) { w.taze = 1; iceTazele(pc); }
-    if (now - w.down > 45e3 && !w.bil) { w.bil = 1; bildir('baglanamadi'); if (!w.uyari) { w.uyari = 1; toast(`🔇 ${esc(dn(peerNames[sid] || '?'))} ile ses bağlantısı kurulamıyor. Kendiliğinden düzeltmeye çalışıyoruz, ekibe de otomatik bildirildi.`); } }
+    if (now - sesIlk[ad] > 45e3 && !w.bil) { w.bil = 1; bildir('baglanamadi'); if (!sesUyardi.has(ad)) { sesUyardi.add(ad); toast(`🔇 ${esc(dn(peerNames[sid] || '?'))} ile ses bağlantısı kurulamıyor. Kendiliğinden düzeltmeye çalışıyoruz, ekibe de otomatik bildirildi.`); } }
     return;
   }
   const ister = pc.getTransceivers().some(t => t.receiver?.track?.kind === 'audio' && /recv/.test(t.currentDirection || ''));
