@@ -7775,6 +7775,14 @@ html.native input, html.native textarea, html.native [contenteditable], html.nat
   .adm-st b { font-size: 19px; font-weight: 900; color: var(--sc, var(--ink)); }
 
   .adm-split { display: grid; grid-template-columns: 1.32fr 1fr; gap: 14px; align-items: start; }
+  .adm-kl { display: grid; gap: 10px; }
+  .adm-kl-sat { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 14px; font-size: 13px; color: var(--muted); }
+  .adm-kl-sat > b:first-child { color: var(--ink); font-size: 13px; min-width: 120px; }
+  .adm-kl-sat .n { color: var(--ink); font-weight: 800; font-variant-numeric: tabular-nums; }
+  .adm-kl-sat .n.k { color: #ff6b81; } .adm-kl-sat .n.y { color: #3fcf8e; }
+  .adm-kl-tag { display: inline-flex; gap: 4px; padding: 2px 8px; border-radius: 99px; background: var(--hover, rgba(255,255,255,.06)); font: 600 12px/1.6 ui-monospace, SFMono-Regular, Menlo, monospace; color: var(--ink); }
+  .adm-kl-tag i { font-style: normal; color: var(--muted); }
+  .adm-kl-uyari { font-size: 12px; color: #ffc04d; }
   body:not(.light) .adm-page .adm-box { background: #13151b; border-color: rgba(255,255,255,.075); border-radius: 15px; }
   .adm-src2 { display: flex; flex-direction: column; gap: 11px; }
   .adm-srow { display: flex; flex-direction: column; gap: 5px; }
@@ -27240,6 +27248,20 @@ function admAnalytics(B, el) {
     anTip(B.querySelector('.an-root'));
   });
 }
+// Sunucu kalkanı: RDP/WinRM şifre denemeleri (Windows sunucuda) + web tarayıcı tuzağı (server.js kalkanOzet)
+function admKalkanHTML(k) {
+  if (!k) return '';
+  const N = x => (x || 0).toLocaleString('tr-TR'), w = k.web || {}, d = k.rdp;
+  const tag = (a, b) => `<span class="adm-kl-tag">${esc(a)}<i>${N(b)}</i></span>`;
+  const rdp = d ? `<div class="adm-kl-sat"><b>RDP / WinRM</b>${d.on ? `<span><span class="n ${d.deneme ? 'k' : ''}">${N(d.deneme)}</span> şifre denemesi</span><span><span class="n">${N(d.ip)}</span> IP</span><span><span class="n ${d.yasakli ? 'y' : ''}">${N(d.yasakli)}</span> IP şu an engelli</span>` : '<span>kapalı (KANKA_KALKAN=0)</span>'}</div>
+      ${d.adlar?.length ? `<div class="adm-kl-sat"><b>Denenen adlar</b>${d.adlar.map(x => tag(x.u, x.n)).join('')}</div>` : ''}
+      ${d.top?.length ? `<div class="adm-kl-sat"><b>En çok deneyen</b>${d.top.map(x => tag(x.ip, x.n)).join('')}</div>` : ''}
+      ${d.on && d.okundu && d.okundu.s === false && d.okundu.r === false ? '<div class="adm-kl-uyari">Olay günlükleri okunamadı: engelleme çalışmıyor.</div>' : ''}
+      ${d.hata ? `<div class="adm-kl-uyari">${esc(d.hata)}</div>` : ''}` : '';
+  const web = `<div class="adm-kl-sat"><b>Web tarayıcıları</b><span><span class="n">${N(w.istek)}</span> istek (.env, .git, wp-login…)</span><span><span class="n">${N(w.ip)}</span> IP</span><span><span class="n ${w.yasak ? 'y' : ''}">${N(w.yasak)}</span> IP 1 saat engellendi</span></div>
+      ${w.yol?.length ? `<div class="adm-kl-sat"><b>Aranan dosyalar</b>${w.yol.map(x => tag(x.y, x.n)).join('')}</div>` : ''}`;
+  return `<div class="adm-box"><h4>${ic('lock')}Sunucu kalkanı <small style="font-weight:600;opacity:.6">son 24 saat · botların kapı çalması</small></h4><div class="adm-kl">${rdp}${web}</div></div>`;
+}
 function admOverview(B, el) {
   B.innerHTML = '<p class="hint">Yükleniyor…</p>';
   socket.emit('adminStats', r => {
@@ -27270,6 +27292,7 @@ function admOverview(B, el) {
         <div class="adm-st" style="--sc:${r.warned ? '#ffc04d' : 'var(--ink)'}"><small>30g uyarılan</small><b>${r.warned.toLocaleString('tr-TR')}</b></div>
         <button class="adm-st click" id="adm-go-ban" style="--sc:${r.banned ? '#ff6b81' : 'var(--ink)'}"><small>Askıda / kapalı</small><b>${r.banned.toLocaleString('tr-TR')}</b></button>
       </div>
+      ${admKalkanHTML(r.kalkan)}
       <div class="adm-split">
         <div class="adm-box"><h4>${ic('activity')}Nereden geldiler <small style="font-weight:600;opacity:.6">son 30 gün · aktiflik oranı</small></h4>${srcRows ? `<div class="adm-src2">${srcRows}</div>` : '<p class="hint">Henüz kaynak bilgisi olan kayıt yok.</p>'}</div>
         <div class="adm-box"><h4>${ic('userplus')}Yeni katılanlar <small style="font-weight:600;opacity:.6;margin-left:auto">tıkla · incele</small></h4><div class="adm-newlist">${r.newest.map(u => `<div class="lrow adm-click adm-team" data-u="${esc(u.name)}"><span class="atm">${av(u.name)}<span class="t"><b>${esc(u.name)}</b><small>${ago(u.at)}${u.invitedBy ? ' · davet: ' + esc(u.invitedBy) : ''}</small></span></span>${ic('chevron')}</div>`).join('')}</div></div>

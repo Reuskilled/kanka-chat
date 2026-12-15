@@ -104,5 +104,7 @@ cat <<SON
    Gizli anahtar: $SECRET
  Bu anahtarı kimseyle paylaşma. Tekrar görmek için:
    sudo cat $SECRET_FILE
+ Sunucuyu botlara karşı kilitle (güvenlik duvarı, fail2ban, SSH):
+   curl -fsSL https://raw.githubusercontent.com/Reuskilled/kanka-chat/main/vds/ses-guvenlik.sh | sudo bash
 ============================================================
 SON
