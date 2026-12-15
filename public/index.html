@@ -8838,7 +8838,7 @@ function onAuth(res) {
   setPresence(res.online); S.vflags = res.voiceFlags || {}; S.rkOn = !!res.rkOn; S.at = res.at || null; setTimeout(rkBtnSync, 0); S.myStatus = res.myStatus || 'online'; S.myStatusUntil = res.myStatusUntil || null; S.customUntil = res.customUntil || null; S.servers = uyeTumBagla(res.servers || []); S.dms = (res.dms || []).filter(d => !d.req); S.dmReqs = (res.dms || []).filter(d => d.req); socket.emit('privCfgGet', {}, r => { if (r?.cfg) S.privCfg = r.cfg; }); savedLoad(); S.voice = res.voice; S.live = res.live || {}; S.dinle = res.dinle || {}; setVoiceAge(res.voiceAge);
   S.social = res.social || S.social; S.badgeInfo = res.badgeInfo || S.badgeInfo;
   if (res.ageGate) return showAgeGate(res.ageGate === 'u15' ? { u15: res.u15 } : res.ageGate === 'locked'); // doğum tarihi girilene kadar uygulama açılmaz
-  if (res.ice?.length) ICE.iceServers = res.ice;
+  if (res.ice?.length) { ICE.iceServers = res.ice; try { iceUygula(res.ice); } catch {} }
   S.gifHosts = res.gifHosts || S.gifHosts || []; E2E.boot(S.me); S.botDmOff = !!res.botDmOff; S.wrapOff = !!res.wrapOff; S.tagDefs = res.tagDefs || {}; S.tagCan = res.tagCan || []; S.tagCfg = res.tagCfg || null; setTimeout(tagIntro, 6000); S.arenaRooms = res.arenaRooms || {}; S.entrySound = res.entrySound || null; S.matchOff = !!res.matchOff;
   { const be = new URLSearchParams(location.search).get('botekle'); if (be) { const iz = new URLSearchParams(location.search).get('izin') || ''; history.replaceState(history.state, '', APP_PATH); setTimeout(() => showBotAuthorize(be, iz.split(',').filter(Boolean)), 900); } }
   if (window.kankaDesktop) socket.emit('presenceKey', {}, r => window.kankaDesktop.setPresenceKey(r.key));
@@ -18073,6 +18073,31 @@ async function joinVoiceNow0(chId, keep = null) {
 // ---- Ses bağlantı kalitesi ve otomatik toparlanma ----
 let vqT = null, vqPrev = {}, micRecovering = false;
 const vqHist = {}; // kişi başına son gecikme ölçümleri
+// ---- Ses sağlık bekçisi ----
+// Yeni ses sunucusu listesi açık bağlantılara da uygulanır (eskiden sadece yeni bağlantılar alıyordu: sunucu yedeğe geçse de
+// odadakiler çıkıp girene kadar bozuk listeyle kalıyordu). Bağlı olmayanlar hemen yeni yol arar.
+const SES_PLAT = window.kankaDesktop ? 'masaustu' : /Android/i.test(navigator.userAgent) ? 'android' : /iPhone|iPad/i.test(navigator.userAgent) ? 'ios' : 'web';
+function iceUygula(l) { for (const pc of Object.values(peers)) { try { pc.setConfiguration({ ...pc.getConfiguration(), iceServers: l }); if (pc.connectionState !== 'connected') pc.restartIce?.(); } catch {} } }
+function iceTazele(pc) { socket.emit('iceIste', l => { if (Array.isArray(l) && l.length) { ICE.iceServers = l; iceUygula(l); } else try { pc.restartIce?.(); } catch {} }); }
+// Kişi başına: 20 sn bağlanamazsa taze listeyle yeniden dener, 45 sn'de hâlâ yoksa kullanıcıya bir kez söyler ve ekibe bildirir.
+// Bağlıyken 9 sn hiç ses paketi gelmiyorsa (susturulmuşken de sessizlik paketi gelir) tek yönlü ses: yeni yol arar ve bildirir.
+function sesBekci(sid, pc, st) {
+  if (sid.startsWith('~') || devirGizli) return;
+  const now = Date.now(), w = (pc._w ||= { down: now, pk: -1, pkAt: now });
+  if (pc.connectionState === 'connected') { if (w.down) { w.down = 0; w.taze = 0; w.bil = 0; w.pkAt = now; } }
+  else if (!w.down) w.down = now;
+  const bildir = tur => { const y = new Set(), u = new Set(); st.forEach(r => { if (r.type === 'local-candidate') y.add(r.candidateType); if (r.type === 'remote-candidate') u.add(r.candidateType); });
+    socket.emit('sesSorun', { sid, tur, plat: SES_PLAT, yerel: [...y], uzak: [...u], turn: (ICE.iceServers || []).some(x => [].concat(x.urls).some(v => /^turns?:/.test(v))) }); };
+  if (w.down) {
+    if (now - w.down > 20e3 && !w.taze) { w.taze = 1; iceTazele(pc); }
+    if (now - w.down > 45e3 && !w.bil) { w.bil = 1; bildir('baglanamadi'); if (!w.uyari) { w.uyari = 1; toast(`🔇 ${esc(dn(peerNames[sid] || '?'))} ile ses bağlantısı kurulamıyor. Kendiliğinden düzeltmeye çalışıyoruz, ekibe de otomatik bildirildi.`); } }
+    return;
+  }
+  const ister = pc.getTransceivers().some(t => t.receiver?.track?.kind === 'audio' && /recv/.test(t.currentDirection || ''));
+  let pk = 0; st.forEach(r => { if (r.type === 'inbound-rtp' && r.kind === 'audio') pk += r.packetsReceived || 0; });
+  if (!ister || pk !== w.pk) { w.pk = pk; w.pkAt = now; return; }
+  if (now - w.pkAt > 9e3 && now - (w.tekAt || 0) > 60e3) { w.tekAt = now; try { pc.restartIce(); } catch {} if (!w.tekBil) { w.tekBil = 1; bildir('tek-yon'); } }
+}
 async function vqTick() {
   const el = $('#vq'); if (!el) return;
   if (!myVoice) { el.hidden = true; if (vqPopOpen) closeVqPop(); return; }
@@ -18083,6 +18108,7 @@ async function vqTick() {
     if (['failed', 'disconnected'].includes(pc.connectionState)) bad++;
     try {
       const st = await pc.getStats(); let rtt = null, pair = null, relay = false, jit = 0;
+      try { sesBekci(sid, pc, st); } catch {}
       st.forEach(r => {
         if (r.type === 'candidate-pair' && r.nominated && r.state === 'succeeded') { pair = r; if (r.currentRoundTripTime != null) rtt = r.currentRoundTripTime * 1000; }
         if (r.type === 'remote-inbound-rtp' && r.kind === 'audio' && r.roundTripTime != null && rtt == null) rtt = r.roundTripTime * 1000;
@@ -18636,7 +18662,7 @@ function arGameOf(ch) {
   const g = l.find(x => x.state === 'play') || l[0], info = AR_INFO[g.game] || [g.emoji || '🎮', g.ad || 'Oyun'];
   return { e: info[0], t: `${info[1]} ${g.state === 'play' ? 'oynanıyor' : 'lobisi açık'}${l.length > 1 ? ` · ${l.length} lobi` : ''}` };
 }
-socket.on('ice', l => { if (Array.isArray(l) && l.length) ICE.iceServers = l; });
+socket.on('ice', l => { if (Array.isArray(l) && l.length) { ICE.iceServers = l; iceUygula(l); } });
 socket.on('arenaRoom', ({ ch, g }) => {
   if (g?.length) S.arenaRooms[ch] = g; else delete S.arenaRooms[ch];
   if (S.view === 'server') renderSide(); if (myVoice === ch && vview()) { const b = $('#stage .vv-bar b'), gm = arGameOf(ch); if (b) b.innerHTML = `${gm ? `<span class="vv-game" title="${esc(gm.t)}">${gm.e}</span>` : ic('volume')}${esc($('#vname')?.textContent || 'Sesli oda')}`; }
@@ -26367,6 +26393,7 @@ function adminPanel(el, sub = 'overview') {
       <div class="rowb" style="justify-content:flex-start"><label class="btns2" style="cursor:pointer">${ic('upload')} Play hizmet hesabı JSON'u seç<input type="file" id="mp-play" accept=".json,application/json" hidden></label></div>
       <h5 class="ax-h" style="margin-top:18px">Ses sunucusu (ayrı VDS, coturn)</h5>
       ${r.turnExt ? `<p class="hint">Bağlı: <b>${esc(r.turnExt.host)}</b> · ${r.turnExt.ping?.ok ? `<span style="color:#3ddc97">ulaşılıyor (${r.turnExt.ping.ms} ms)</span>` : `<span style="color:#ff6b6b">ulaşılamıyor: ${esc(r.turnExt.ping?.error || '')}</span>`}${r.turnExt.role ? ` · röle ${r.turnExt.role.ok ? `<span style="color:#3ddc97">çalışıyor</span>` : `<span style="color:#ff6b6b">çalışmıyor: ${esc(r.turnExt.role.error || '')}</span>${r.turnExt.kullanimda ? '' : ' (yedek iç TURN veriliyor)'}`}` : ' · röle denetleniyor…'} <button class="btns2" id="mp-tex" style="margin-left:8px">Kaldır</button></p>` : `<p class="hint">Girilene kadar ses ana sunucudaki TURN'den gider.</p>`}
+      ${r.sesSorun ? `<p class="hint">Son 24 saat: ${r.sesSorun.baglanamadi || r.sesSorun.tekYon ? `<span style="color:#ff6b6b"><b>${r.sesSorun.baglanamadi}</b> çift bağlanamadı · <b>${r.sesSorun.tekYon}</b> çiftte tek yönlü ses</span>` : '<span style="color:#3ddc97">ses bağlantı sorunu bildirilmedi</span>'}${r.sesSorun.yedek ? ' · yedek röle de dağıtılıyor' : ''}</p>${r.sesSorun.son?.length ? `<div class="hint" style="font-size:12px;line-height:1.6">${r.sesSorun.son.map(x => `${new Date(x.at).toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' })} · ${esc(x.kim)} ↔ ${esc(x.ile)} · ${x.tur === 'tek-yon' ? 'tek yönlü' : 'bağlanamadı'} · ${esc(x.plat || '?')}${x.arama ? ' · arama' : ''} · cihaz: ${esc(x.yerel.join('/') || 'aday yok')}${x.yerel.includes('relay') ? '' : x.turn ? ' <span style="color:#ff6b6b">(röle alamadı)</span>' : ' (röle tanımsız)'}`).join('<br>')}</div>` : ''}` : ''}
       <ol class="steps"><li>Ses VDS'inde <b>vds/coturn-kur.sh</b> betiğini çalıştır; sonunda bir gizli anahtar yazar.</li><li>IP'yi ve o anahtarı buraya gir. Kaydederken ana sunucu ses sunucusuna ulaşabiliyor mu diye dener.</li></ol>
       <div class="rowb" style="justify-content:flex-start;gap:8px;flex-wrap:wrap"><input class="field" id="mp-teh" placeholder="IP (ör. 45.74.177.173)" style="max-width:200px" autocomplete="off"><input class="field" id="mp-tes" placeholder="Gizli anahtar" style="max-width:300px" autocomplete="off" type="password"><button class="primary" id="mp-tet" style="width:auto;padding:11px 20px">Kaydet ve dene</button></div>
       <h5 class="ax-h" style="margin-top:18px">Last.fm (telefonda dinlenen Spotify)</h5>
