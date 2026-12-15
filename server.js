@@ -1559,11 +1559,19 @@ const extIce = () => {
 // Dış ses sunucusu (coturn) sağlıklıyken iç TURN dağıtılmaz: iç TURN bu uygulama sunucusunun içinde çalışır, Kanka her
 // güncellendiğinde yeniden başlar ve üzerinden giden sesli bağlantılar (çoğu mobil veri) kopardı. Dış sunucu 2 kez üst üste
 // (2 dakikada bir denenir) cevap vermezse iç TURN yine yedek olarak verilir. Durum değişince bağlı herkese yeni liste gider.
-let extOk = null, extFail = 0;
+// Sadece STUN cevabı yetmez: coturn ayakta olup röle açamıyorsa (gizli anahtar uyuşmuyor, röle portları 50000-60000 kapalı)
+// doğrudan bağlanamayan çiftler (ikisi de mobil veri / sıkı modem) birbirini hiç duymaz, diğerleri sorunsuz. Bu yüzden 10 dakikada bir
+// gerçek röle denenir (turnRelayTest: kimlikli Allocate + izin + röle portundan geri dönen paket); olmazsa iç TURN yedek verilir.
+let extOk = null, extFail = 0, extRelay = null, extRelayAt = 0;
 async function extCheck() {
   let t; try { t = npCfg.turnExt; } catch { return; }
-  if (!t?.host || !t?.secret) { extOk = null; extFail = 0; return; }
-  const r = await stunPing(t.host).catch(() => ({ ok: false })), was = extOk;
+  if (!t?.host || !t?.secret) { extOk = null; extFail = 0; extRelay = null; return; }
+  const was = extOk; let r = await stunPing(t.host).catch(() => ({ ok: false }));
+  if (r.ok && (Date.now() - extRelayAt > 10 * 60e3 || extRelay?.ok === false)) {
+    extRelayAt = Date.now(); const u = Math.floor(Date.now() / 1000 + 600) + ':kanka-denetim';
+    extRelay = await turnRelayTest(t.host, u, crypto.createHmac('sha1', t.secret).update(u).digest('base64')).catch(e => ({ ok: false, error: e.message }));
+    extRelay.at = Date.now(); if (!extRelay.ok) { console.error('Dış ses sunucusu röle açamıyor:', extRelay.error); r = extRelay; }
+  } else if (r.ok && extRelay?.ok === false) r = extRelay;
   if (r.ok) { extFail = 0; extOk = true; } else if (++extFail >= 2) extOk = false;
   if (was !== extOk) { if (extOk === false) console.error('Dış ses sunucusu cevap vermiyor, iç TURN yedek olarak veriliyor'); try { io.emit('ice', iceServers()); } catch {} }
 }
@@ -1583,6 +1591,51 @@ function stunPing(host, ms = 3000) {
     sock.on('message', m => { if (m.length >= 20 && m.readUInt16BE(0) === 0x0101 && m.subarray(8, 20).equals(tid)) done({ ok: true, ms: Date.now() - t0 }); });
     const req = Buffer.alloc(20); req.writeUInt16BE(0x0001, 0); req.writeUInt16BE(0, 2); req.writeUInt32BE(0x2112A442, 4); tid.copy(req, 8);
     sock.send(req, 3478, host, e => { if (e) done({ ok: false, error: e.message }); });
+  });
+}
+
+// TURN rölesi gerçekten çalışıyor mu: kimlikli Allocate → kendi adresimize izin (CreatePermission) → ikinci soketten röle adresine
+// paket → aynı paket Data göstergesiyle geri gelmeli. Sonunda röle bırakılır (Refresh, ömür 0). { ok, ms } ya da { ok:false, error, adim }
+function turnRelayTest(host, user, pass, ms = 5000) {
+  return new Promise(res => {
+    const dgram = require('dgram'), s1 = dgram.createSocket('udp4'), s2 = dgram.createSocket('udp4'), t0 = Date.now(), MC = 0x2112A442;
+    let realm = null, nonce = null, key = null, relay = null, mapped = null, adim = 'baglanti', bitti = false;
+    const done = r => { if (bitti) return; bitti = true; clearTimeout(tm);
+      if (key && relay) try { s1.send(msg(0x0004, [[0x000D, u32(0)]], true), 3478, host); } catch {}
+      setTimeout(() => { try { s1.close(); } catch {} try { s2.close(); } catch {} }, 200); res(r); };
+    const tm = setTimeout(() => done({ ok: false, adim, error: { baglanti: 'Cevap yok', allocate: 'Röle açılamadı (cevap yok)', izin: 'İzin cevabı yok', role: 'Röle portundan paket geri gelmedi (50000-60000 kapalı olabilir)' }[adim] || 'Zaman aşımı' }), ms);
+    const u32 = v => { const b = Buffer.alloc(4); b.writeUInt32BE(v >>> 0); return b; };
+    const xaddr = (ip, port) => { const b = Buffer.alloc(8); b[1] = 1; b.writeUInt16BE(port ^ (MC >>> 16), 2); ip.split('.').forEach((x, i) => { b[4 + i] = (+x) ^ ((MC >>> (24 - 8 * i)) & 255); }); return b; };
+    const rdaddr = v => ({ port: v.readUInt16BE(2) ^ (MC >>> 16), ip: [0, 1, 2, 3].map(i => v[4 + i] ^ ((MC >>> (24 - 8 * i)) & 255)).join('.') });
+    function msg(type, attrs, auth) {
+      const tid = crypto.randomBytes(12), all = auth ? [[0x0006, Buffer.from(user)], [0x0014, Buffer.from(realm)], [0x0015, Buffer.from(nonce)], ...attrs] : attrs;
+      const body = Buffer.concat(all.map(([t, v]) => { const h = Buffer.alloc(4); h.writeUInt16BE(t); h.writeUInt16BE(v.length, 2); return Buffer.concat([h, v, Buffer.alloc((4 - v.length % 4) % 4)]); }));
+      const head = Buffer.alloc(20); head.writeUInt16BE(type); head.writeUInt32BE(MC, 4); tid.copy(head, 8);
+      if (!auth) { head.writeUInt16BE(body.length, 2); return Buffer.concat([head, body]); }
+      head.writeUInt16BE(body.length + 24, 2);
+      const mi = crypto.createHmac('sha1', key).update(Buffer.concat([head, body])).digest(), mh = Buffer.alloc(4); mh.writeUInt16BE(0x0008); mh.writeUInt16BE(20, 2);
+      return Buffer.concat([head, body, mh, mi]);
+    }
+    const attrs = m => { const o = {}; for (let i = 20; i + 4 <= m.length;) { const t = m.readUInt16BE(i), l = m.readUInt16BE(i + 2); o[t] = m.subarray(i + 4, i + 4 + l); i += 4 + l + (4 - l % 4) % 4; } return o; };
+    const TR = [[0x0019, Buffer.from([17, 0, 0, 0])]];
+    s1.on('error', e => done({ ok: false, adim, error: e.message })); s2.on('error', () => {});
+    s1.on('message', m => {
+      if (m.length < 20) return; const type = m.readUInt16BE(0), a = attrs(m);
+      if (type === 0x0113) { // Allocate hata
+        const code = a[0x0009] ? a[0x0009][2] * 100 + a[0x0009][3] : 0;
+        if ((code === 401 || code === 438) && a[0x0014] && a[0x0015] && (!key || code === 438)) { realm = a[0x0014].toString(); nonce = a[0x0015].toString(); key = crypto.createHash('md5').update(`${user}:${realm}:${pass}`).digest(); adim = 'allocate'; s1.send(msg(0x0003, TR, true), 3478, host); return; }
+        return done({ ok: false, adim: 'allocate', error: code === 401 ? 'Kimlik reddedildi (gizli anahtar uyuşmuyor)' : `Röle açılamadı (${code} ${a[0x0009] ? a[0x0009].subarray(4).toString() : ''})` });
+      }
+      if (type === 0x0103) { // Allocate başarılı
+        if (!a[0x0016] || !a[0x0020]) return done({ ok: false, adim: 'allocate', error: 'Röle adresi yok' });
+        relay = rdaddr(a[0x0016]); mapped = rdaddr(a[0x0020]); adim = 'izin';
+        return s1.send(msg(0x0008, [[0x0012, xaddr(mapped.ip, 0)]], true), 3478, host);
+      }
+      if (type === 0x0118) return done({ ok: false, adim: 'izin', error: 'İzin verilmedi' });
+      if (type === 0x0108) { adim = 'role'; const p = () => { if (!bitti) { s2.send(Buffer.from('kanka-role'), relay.port, relay.ip === '0.0.0.0' ? host : relay.ip); setTimeout(p, 400); } }; return p(); }
+      if (type === 0x0017 && a[0x0013]?.toString() === 'kanka-role') return done({ ok: true, ms: Date.now() - t0, role: relay.ip + ':' + relay.port });
+    });
+    s2.bind(0, () => s1.send(msg(0x0003, TR, false), 3478, host, e => { if (e) done({ ok: false, adim, error: e.message }); }));
   });
 }
 
@@ -8062,7 +8115,7 @@ io.on('connection', socket => {
       if (secret.length < 16) return cb({ error: 'Gizli anahtar en az 16 karakter olmalı (kurulum betiğinin verdiğini yapıştır)' });
       const p = await stunPing(host);
       if (!p.ok) return cb({ error: 'Ses sunucusuna ulaşılamadı: ' + p.error });
-      npCfg.turnExt = { host, secret, at: Date.now() }; extOk = true; extFail = 0;
+      npCfg.turnExt = { host, secret, at: Date.now() }; extOk = true; extFail = 0; extRelay = null; extRelayAt = 0; setTimeout(extCheck, 500);
     }
     if (clear === 'turnExt' || turnExt) setTimeout(() => { try { io.emit('ice', iceServers()); } catch {} }, 0);
     if (lastfm) { const k = String(lastfm).trim(); if (!/^[0-9a-f]{32}$/i.test(k)) return cb({ error: 'Last.fm API anahtarı 32 karakterlik bir koddur' }); npCfg.lastfm = { key: k }; }
@@ -8080,7 +8133,7 @@ io.on('connection', socket => {
     if (fcm || apns || play || lastfm || youtube || turnExt || clear) { try { fs.writeFileSync(NPUSH_FILE, JSON.stringify(npCfg), { mode: 0o600 }); } catch (e) { return cb({ error: 'Kaydedilemedi: ' + e.message }); } staffLog(me, 'Mobil bildirim ayarlarını değiştirdi', '-'); }
     const cihaz = Object.values(db.users).reduce((a, u) => { for (const d of u.npush || []) a[d.p] = (a[d.p] || 0) + 1; return a; }, {});
     if (turnExt || clear === 'turnExt') try { io.emit('ice', iceServers()); } catch {} // bağlı olanlar yeni sunucuyu hemen alsın
-    cb({ ok: true, turnExt: npCfg.turnExt ? { host: npCfg.turnExt.host, ping: (await stunPing(npCfg.turnExt.host)) } : null, lastfm: lfmKey() ? { env: !!process.env.LASTFM_KEY, bagli: Object.values(db.users).filter(u => u.conn?.lastfm).length } : null, youtube: ytKey() ? { env: !!process.env.YT_KEY, bugun: ytGun.gun === new Date().toISOString().slice(0, 10) ? ytGun.n : 0, onb: ytGun.gun === new Date().toISOString().slice(0, 10) ? ytGun.onb : 0, kota: Date.now() < ytKotaBitti } : null, fcm: npCfg.fcm ? { project: npCfg.fcm.project_id, email: npCfg.fcm.client_email } : null, apns: npCfg.apns ? { keyId: npCfg.apns.keyId, teamId: npCfg.apns.teamId, bundle: npCfg.apns.bundle, prod: npCfg.apns.prod } : null, cihaz, stats: npStats,
+    cb({ ok: true, turnExt: npCfg.turnExt ? { host: npCfg.turnExt.host, ping: (await stunPing(npCfg.turnExt.host)), role: extRelay, kullanimda: extOk !== false } : null, lastfm: lfmKey() ? { env: !!process.env.LASTFM_KEY, bagli: Object.values(db.users).filter(u => u.conn?.lastfm).length } : null, youtube: ytKey() ? { env: !!process.env.YT_KEY, bugun: ytGun.gun === new Date().toISOString().slice(0, 10) ? ytGun.n : 0, onb: ytGun.gun === new Date().toISOString().slice(0, 10) ? ytGun.onb : 0, kota: Date.now() < ytKotaBitti } : null, fcm: npCfg.fcm ? { project: npCfg.fcm.project_id, email: npCfg.fcm.client_email } : null, apns: npCfg.apns ? { keyId: npCfg.apns.keyId, teamId: npCfg.apns.teamId, bundle: npCfg.apns.bundle, prod: npCfg.apns.prod } : null, cihaz, stats: npStats,
       play: npCfg.play ? { email: npCfg.play.client_email, rtdn: `${baseUrl()}/play/rtdn?k=${npCfg.playRtdnKey}`, abone: Object.values(db.playSubs || {}).filter(r => PLAY_ON.includes(r.st) && r.exp > Date.now()).length } : null });
   });
   socket.on('logout', token => { if (typeof token === 'string') { const m = db.sessMeta[tokH(token)]; if (m?.prev) sessDelH(m.prev); if (m?.next) sessDelH(m.next); } sessDel(token); if (socket.data.npTok && db.users[me]?.npush) db.users[me].npush = db.users[me].npush.filter(d => d.t !== socket.data.npTok); save(); });
