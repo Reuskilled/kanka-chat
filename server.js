@@ -1933,7 +1933,7 @@ function addXp(name, n, why, srv, chId) {
   if (srv && !srv.public && srv.levels?.on !== false) srvXp(srv, name, n, chId);
   return a - b;
 }
-const XP_KAYNAK = ['mesaj', 'ses', 'seri', 'gorev', 'arena', 'davet', 'karsilama'];
+const XP_KAYNAK = ['mesaj', 'ses', 'seri', 'gorev', 'arena', 'davet', 'karsilama', 'baslangic'];
 // ---- Görevler: her gün 3 günlük, her hafta (pazartesi başlar) 2 haftalık görev; herkese aynı, gün/hafta anahtarından seçilir.
 // İlerleme u.gorev = { d, p, k (bugün yazılan odalar), b (bitenler), w, wp, wb }. Bitince XP kendiliğinden verilir (gorevBitti).
 const GOREV_GUN = [
@@ -1989,7 +1989,7 @@ function srvXp(s, name, n, chId) {
 }
 // Profil: çerçeveler (seviyeyle açılır) ve sosyal bağlantılar
 const isPisago = n => typeof n === 'string' && n.toLowerCase() === 'pisago';
-const FRAMES = { halka: 2, gokkusagi: 5, ates: 10, neon: 15, altin: 25, okyanus: 30, zumrut: 35, geceyarisi: 40, prizma: 45, elmas: 50, kuzey: 60, karadelik: 75, efsane: 100, kurucu: 0 }; // Sv 30-50 çerçeveleri seviye panelindeki ödül yolunu doldurur
+const FRAMES = { filiz: 0, halka: 2, gokkusagi: 5, ates: 10, neon: 15, altin: 25, okyanus: 30, zumrut: 35, geceyarisi: 40, prizma: 45, elmas: 50, kuzey: 60, karadelik: 75, efsane: 100, kurucu: 0 }; // Sv 30-50 çerçeveleri seviye panelindeki ödül yolunu doldurur
 const FRAMES_SOON = ['kitsune', 'sakuramoon', 'minikhayalet', 'kankaasit', 'ikizkoi', 'altinas', 'kozmik', 'korcelik', 'yinyang', 'gunesay', 'buzalev', 'isikgolge', 'zamancark']; // şimdilik sadece pisago'da aktif (yakında mağazada)
 const PEFFECTS = ['glitch', 'matrix', 'starry', 'embers', 'lightning', 'snow', 'rain', 'sakura', 'sparkles'];
 const PEFFECTS_OWNER = ['yin_yang', 'sun_moon', 'frost_flame', 'light_shadow', 'chrono_gear', 'acid_volt', 'koi_ripple', 'gold_ace', 'cosmic_orbit', 'ember_blade', 'ghost_wisp', 'sakura_moon', 'kitsune_cyber', 'dragon_crimson', 'dragon_jade', 'dragon_frost', 'vfx_inferno', 'vfx_volt', 'vfx_rift', 'vfx_blackhole', 'vfx_aurora'];
@@ -1998,7 +1998,7 @@ const NAME_BANNERS = ['cyberlime', 'embers', 'magma', 'frostbite', 'deepsea', 't
 const NAME_BANNERS_SOON = ['kitsune', 'sakuramoon', 'minikhayalet', 'kankaasit', 'ikizkoi', 'altinas', 'kozmik', 'korcelik', 'yinyang', 'gunesay', 'buzalev', 'isikgolge', 'zamancark']; // şimdilik sadece pisago'da aktif (yakında mağazada)
 const SOCIALS = ['instagram', 'tiktok', 'youtube', 'x', 'twitch', 'steam', 'spotify'];
 const kurucuOk = u => earlierCount(u.createdAt || 0) < 100;
-const frameOk = (u, f) => f === 'none' || (FRAMES_SOON.includes(f) ? isPisago(u.name) : (f in FRAMES && (f === 'kurucu' ? kurucuOk(u) : level(u.xp) >= FRAMES[f])));
+const frameOk = (u, f) => f === 'none' || (FRAMES_SOON.includes(f) ? isPisago(u.name) : (f in FRAMES && (f === 'kurucu' ? kurucuOk(u) : f === 'filiz' ? !!u.bh?.cer : level(u.xp) >= FRAMES[f]))); // filiz: başlangıç haftası ödülü
 const effectOk = (u, ef) => !ef || ef === 'none' || PEFFECTS.includes(ef) || (PEFFECTS_PISAGO.includes(ef) ? isPisago(u.name) : (PEFFECTS_OWNER.includes(ef) && staffRank(u.name) === 'owner'));
 const nameBannerOk = (u, nb) => !nb || nb === 'none' || NAME_BANNERS.includes(nb) || (NAME_BANNERS_SOON.includes(nb) && isPisago(u.name));
 const NS_FONTS = ['default', 'serif', 'cinzel', 'rounded', 'script', 'pixel', 'cyber', 'mono'];
@@ -2086,7 +2086,7 @@ const TAG = {
   push() { const d = TAG.defs(); io.emit('tagDefs', d); for (const [sid, n] of online) io.to(sid).emit('tagCan', TAG.canList(n)); pushUsers(); },
 };
 const MSG_FONTS = ['klasik', 'italik', 'kraliyet', 'yuvarlak', 'elyazisi', 'imza', 'kalem', 'retro', 'poster', 'cizgi', 'piksel', 'siber', 'daktilo', 'kucuk']; // kalıcı mesaj yazı tipi (Spark)
-const pubUser0 = u => ({ sp: sparkOn(u) ? u.spark.since : null, mf: u.msgFont && MSG_FONTS.includes(u.msgFont) && (sparkOn(u) || staffRank(u.name) === 'owner') ? u.msgFont : null, id: uidOf(u), displayName: u.displayName || '', pronouns: u.pronouns || '', theme: u.theme && (sparkOn(u) || staffRank(u.name) === 'owner') ? u.theme : null, intro: u.intro && (sparkOn(u) || staffRank(u.name) === 'owner') ? u.intro : null, bannerImg: u.bannerImg || null, frame: u.frame && (!FRAMES_SOON.includes(u.frame) || isPisago(u.name)) ? u.frame : null, effect: u.effect && (PEFFECTS_PISAGO.includes(u.effect) ? isPisago(u.name) : (!PEFFECTS_OWNER.includes(u.effect) || staffRank(u.name) === 'owner')) ? u.effect : null, nameBanner: u.nameBanner && (!NAME_BANNERS_SOON.includes(u.nameBanner) || isPisago(u.name)) ? u.nameBanner : null, nameStyle: staffRank(u.name) === 'owner' ? (u.nameStyle || null) : null, socials: u.socials || {}, kurucu: kurucuOk(u), name: u.name, color: u.color, xp: u.xp || 0, level: level(u.xp), avatar: u.avatar || null, status: u.status || '', bio: u.bio || '', banner: u.banner || null, createdAt: u.createdAt || null,
+const pubUser0 = u => ({ sp: sparkOn(u) ? u.spark.since : null, mf: u.msgFont && MSG_FONTS.includes(u.msgFont) && (sparkOn(u) || staffRank(u.name) === 'owner') ? u.msgFont : null, id: uidOf(u), displayName: u.displayName || '', pronouns: u.pronouns || '', theme: u.theme && (sparkOn(u) || staffRank(u.name) === 'owner') ? u.theme : null, intro: u.intro && (sparkOn(u) || staffRank(u.name) === 'owner') ? u.intro : null, bannerImg: u.bannerImg || null, frame: u.frame && (!FRAMES_SOON.includes(u.frame) || isPisago(u.name)) ? u.frame : null, effect: u.effect && (PEFFECTS_PISAGO.includes(u.effect) ? isPisago(u.name) : (!PEFFECTS_OWNER.includes(u.effect) || staffRank(u.name) === 'owner')) ? u.effect : null, nameBanner: u.nameBanner && (!NAME_BANNERS_SOON.includes(u.nameBanner) || isPisago(u.name)) ? u.nameBanner : null, nameStyle: staffRank(u.name) === 'owner' ? (u.nameStyle || null) : null, socials: u.socials || {}, kurucu: kurucuOk(u), bhCer: u.bh?.cer ? 1 : undefined, name: u.name, color: u.color, xp: u.xp || 0, level: level(u.xp), avatar: u.avatar || null, status: u.status || '', bio: u.bio || '', banner: u.banner || null, createdAt: u.createdAt || null,
   birthday: u.birthday || null, music: u.music || null, ...(u.bot ? { bot: { app: u.bot.app, dogrulandi: !!db.apps?.[u.bot.app]?.verified, sahip: db.apps?.[u.bot.app]?.owner || null } } : {}), activities: actFriendsOnly(u) ? null : activitiesOf(u), ...(actFriendsOnly(u) ? { aktArk: true } : {}), tg: u.bot ? null : TAG.of(u), badges: shownBadges(u), ach: u.bot ? undefined : achOf(u), betaNo: betaNoOf(u), streak: u.streak?.count || 0, friendCount: (u.friends || []).length });
 // 18 altı gizli hesap: kişisel profil alanları herkese gitmez; sadece kendisi ve arkadaşları 'privProfiles' ile alır
 const PRIV_KEYS = ['pronouns', 'socials', 'bio', 'birthday', 'music', 'activities', 'friendCount'];
@@ -3779,11 +3779,14 @@ setInterval(() => {
   let sesHQ = 0; for (const [ch, m] of voice) if (!ch.startsWith('call:') && findChannel(ch)?.s?.id === 's1') sesHQ += new Set(m.values()).size;
   const ilan = Object.values(takimlar()).filter(x => takimAcik(x) && !x.srv).length;
   let k = 0;
-  for (const u of usersWhere(u => !u.bot && !u.siteBan && (u.createdAt || 0) > now - 7 * 864e5 && (u.createdAt || 0) < now - 18 * 3600e3 && (u.push?.length || u.npush?.length))) {
-    if (k >= 200 || on.has(u.name) || (u.act || []).includes(t) || (u.geriCagir?.n || 0) >= 3 || now - (u.geriCagir?.at || 0) < 36 * 3600e3) continue;
+  for (const u of usersWhere(u => !u.bot && !u.siteBan && (u.createdAt || 0) > now - 14 * 864e5 && (u.createdAt || 0) < now - 18 * 3600e3 && (u.push?.length || u.npush?.length))) {
+    if (k >= 200 || on.has(u.name) || (u.act || []).includes(t) || (u.geriCagir?.n || 0) >= 4 || now - (u.geriCagir?.at || 0) < 36 * 3600e3) continue;
+    const ilkHafta = (u.createdAt || 0) > now - 7 * 864e5, bh = bhDurum(u), bhSira = bh && !bh.bitti && bh.kalan > 0 ? BH_ADIM.find(([n]) => n > bh.gun) : null;
     const okun = (u.inbox || []).filter(x => !x.r && x.at > (u.seen || 0) && x.from && x.from !== u.name), kisi = [...new Set(okun.map(x => x.from))];
     let title, body, ch = null;
     if (kisi.length) { title = kisi.length > 1 ? `${kisi.length} kişi sana yazdı 👋` : `${db.users[kisi[0]]?.displayName || kisi[0]} sana yazdı 👋`; body = u.karsilandi ? 'Kankalar seni karşıladı, cevap vermek için dokun' : 'Cevap vermek için dokun'; ch = okun[0].ch || null; }
+    else if (bhSira && bhSira[0] === bh.gun + 1) { title = `Bugün gelirsen ${bhSira[0]}. gün ödülün hazır 🎁`; body = `+${bhSira[1]} XP${bhSira[0] === 7 ? ' ve sadece yeni gelenlere verilen Yeni Kanka çerçevesi' : ''} · başlangıç haftan, ${bh.kalan} gün kaldı`; }
+    else if (!ilkHafta) continue;
     else if (sesHQ >= 3) { title = `Kanka HQ'da şu an ${sesHQ} kişi seste`; body = 'Gel takıl, sohbet başlamış 🎙️'; }
     else if (ilan >= 2) { title = `${ilan} takım ilanı açık 🎯`; body = 'Oyun arkadaşı arayanlar var, tek dokunuşla katıl'; }
     else continue;
@@ -4093,11 +4096,91 @@ const ymd = (d = new Date()) => new Date(+d + 3 * 3600e3).toISOString().slice(0,
 // Günlük seri: o gün Kanka'da bulunduysan sayılır. Eskiden sadece giriş yaparken bakılıyordu;
 // uygulama/sekme gece boyunca açık kalınca ertesi gün sayılmıyor, seri sıfırlanıyordu.
 function markActive(u, t = ymd()) { u.seen = Date.now(); const a = (u.act ||= []); if (a[a.length - 1] !== t) { a.push(t); if (a.length > 180) a.splice(0, a.length - 180); } }
+// ---- Başlangıç haftası (16 Aralık 2026): kayıttan sonraki 14 günde farklı gün gelme sayısına göre ödül merdiveni.
+// 1, 2, 3, 5, 7. gün XP; 7. günde "Yeni Kanka" çerçevesi (filiz). Yayından 7 gün önce açılmış hesaplar da dahil (gelinen günler sayılır).
+const BH_BAS = Date.parse('2026-12-09T21:00:00Z'), BH_PENCERE = 14;
+const BH_ADIM = [[1, 15], [2, 25], [3, 40], [5, 60], [7, 100]]; // [gün sayısı, XP]; 7. günde çerçeve de
+const gunEkle = (d, k) => new Date(Date.parse(d + 'T12:00:00Z') + k * 864e5).toISOString().slice(0, 10);
+const gunFark = (a, b) => Math.round((Date.parse(b + 'T12:00:00Z') - Date.parse(a + 'T12:00:00Z')) / 864e5);
+function bhDurum(u) {
+  if (!u || u.bot || !u.createdAt || u.createdAt < BH_BAS) return null;
+  const c = ymd(new Date(u.createdAt)), son = gunEkle(c, BH_PENCERE - 1), bugun = ymd();
+  const act = new Set((u.act || []).filter(d => d >= c && d <= son)), o = u.bh?.o || [];
+  return { gun: act.size, bugun: act.has(bugun), son, kalan: Math.max(0, gunFark(bugun, son) + 1), o, adim: BH_ADIM, cer: !!u.bh?.cer, bitti: bugun > son || o.includes(7) };
+}
+function bhDenet(u) {
+  const d = bhDurum(u); if (!d) return null;
+  const ver = new Set(d.o), yeni = [];
+  for (const [n, xp] of BH_ADIM) if (d.gun >= n && !ver.has(n)) { ver.add(n); yeni.push([n, xp]); addXp(u.name, xp, 'baslangic'); }
+  if (!yeni.length) return null;
+  u.bh = { ...(u.bh || {}), o: [...ver] }; const cer = ver.has(7) && !u.bh.cer; if (cer) u.bh.cer = Date.now();
+  save(); const ozet = bhDurum(u);
+  setTimeout(() => io.to('user:' + u.name).emit('baslangic', { yeni, durum: ozet, cer }), 2500);
+  if (yeni.some(x => x[0] === 1)) setTimeout(() => botDm(u.name, { title: '🌱 Başlangıç haftan başladı', tone: 'ok', text: `hoş geldin kanka! ilk 14 gününde farklı günlerde uğradıkça ödül kazanırsın: 1. gün +15 XP (aldın ✓), 2. gün +25, 3. gün +40, 5. gün +60 ve 7. gün +100 XP ile sadece yeni gelenlerin alabildiği **Yeni Kanka** çerçevesi. her gün bir kez girmen yeter.` }), 9000);
+  if (cer) { setTimeout(() => botDm(u.name, { title: '🌱 Yeni Kanka çerçeven açıldı', tone: 'ok', text: `7 farklı gün geldin, helal kanka! **Yeni Kanka** çerçevesi artık senin: Profil › Görünüm Stüdyosu › Çerçeve'den takabilirsin. bu çerçeve sadece başlangıç haftasını bitirenlere veriliyor.` }), 4000); pushUsers(true); }
+  return yeni;
+}
+// ---- Kanka'da neler değişti: geri dönenlere "sen yokken" penceresi ve geri çağırma kampanyası (en yeni üstte; t = yayın günü, m ≤ 120 karakter) ----
+const YENILIK_LOG = [
+  { t: '2026-12-16', ad: 'Takım Bul 2', m: 'Takım dolunca "Hazır mısın?" sorulur, herkes hazırsa arama kendiliğinden başlar. Takım alarmı ve ekipler geldi.' },
+  { t: '2026-12-15', ad: 'Takım Bul', m: 'Oyun arkadaşı bul, tek tıkla sesli takım kur.' },
+  { t: '2026-12-13', ad: 'Telefon uygulaması', m: 'Kanka Chat telefona geliyor. Android testine katıl: kankahq.com/android-test' },
+  { t: '2026-12-13', ad: 'Seviye sistemi', m: 'Günlük ve haftalık görevler, seviye 30-100 arası yeni çerçeveler.' },
+  { t: '2026-12-09', ad: 'Kaydet ve hatırlat', m: 'Mesajları kaydet, istediğin saatte sana hatırlatsın.' },
+  { t: '2026-12-06', ad: 'Birlikte dinle', m: 'Sesli odada herkes aynı anda YouTube dinlesin.' },
+  { t: '2026-12-05', ad: 'Mesaj istekleri', m: 'Tanımadıklarından gelen mesajlar ayrı kutuda; kimin yazabileceğini sen seçersin.' },
+];
+function geriBilgi(u, since) {
+  since ||= (u.act || []).at(-1) || (u.createdAt ? ymd(new Date(u.createdAt)) : '2026-01-01');
+  const bugun = ymd(), d7 = ymd(new Date(Date.now() - 7 * 864e5)), on = new Set(onlineNames());
+  const fr = (u.friends || []).filter(n => db.users[n] && !db.users[n].bot && !db.users[n].siteBan);
+  const ark = fr.filter(n => (db.users[n].act || []).some(d => d >= d7)).sort((a, b) => (db.users[b].seen || 0) - (db.users[a].seen || 0));
+  const okun = (u.inbox || []).filter(x => !x.r && x.at > (u.seen || 0) && x.from && x.from !== u.name).length;
+  let ilan = null; { const say = {}; for (const t of Object.values(takimlar())) if (takimAcik(t) && !t.srv) say[t.oyun] = (say[t.oyun] || 0) + 1;
+    const g = (u.gamesSeen || []).find(x => say[x]); if (g) ilan = { oyun: g, n: say[g] }; }
+  let sesHQ = 0; for (const [ch, m] of voice) if (!ch.startsWith('call:') && findChannel(ch)?.s?.id === 's1') sesHQ += new Set(m.values()).size;
+  return { since, gun: Math.max(0, gunFark(since, bugun)), yen: YENILIK_LOG.filter(x => x.t > since).slice(0, 4), ark: ark.slice(0, 5), arkN: ark.length, arkOn: fr.filter(n => on.has(n)).slice(0, 6), okun, ilan, sesHQ };
+}
+const tkAdi = n => db.users[n]?.displayName || n;
+function geriSatirlar(b) {
+  const a = b.ark.map(tkAdi), ark = !b.arkN ? '' : b.arkN === 1 ? `${a[0]} bu hafta Kanka'daydı.` : b.arkN === 2 ? `${a[0]} ve ${a[1]} bu hafta Kanka'daydı.` : `${a[0]}, ${a[1]} ve ${b.arkN - 2} arkadaşın daha bu hafta Kanka'daydı.`;
+  return [ark, b.okun ? `Sana yazılmış ${b.okun} mesaj bekliyor.` : '', b.ilan ? `${b.ilan.oyun} için şu an ${b.ilan.n} takım ilanı açık.` : ''].filter(Boolean);
+}
+function geriMesaj(u) {
+  const b = geriBilgi(u), sat = geriSatirlar(b), a = b.ark.map(tkAdi);
+  const pushBaslik = b.arkN ? (b.arkN === 1 ? `${a[0]} bu hafta Kanka'daydı` : `${a[0]} ve ${b.arkN - 1} arkadaşın bu hafta Kanka'daydı`) : b.okun ? `Sana yazılmış ${b.okun} mesaj var` : 'Kanka\'da neler değişti 👀';
+  const pushMetin = b.yen[0] ? `${b.yen[0].ad}: ${b.yen[0].m}` : 'Gel, bir selam ver 👋';
+  const dm = { title: '👋 Seni özledik kanka', tone: 'info', text: `${b.gun ? `${b.gun} gündür yoktun. ` : ''}${b.yen.length ? 'Sen yokken neler oldu, aşağıda.' : 'Uğra, bir selam ver.'}${sat.length ? '\n\n' + sat.join(' ') : ''}\n\nUğra, bir selam ver: kankahq.com/app (bu mesaj ayda en fazla bir kez gelir)`, fields: b.yen.map(x => [x.ad, x.m]) };
+  return { b, pushBaslik, pushMetin: pushMetin.slice(0, 160), dm };
+}
+// Kampanya: Yönetim › Geri çağırma'dan başlatılır (Kurucu/Yönetici). Son N gündür gelmeyen, en az 3 günlük, son 30 günde çağrılmamış hesaplara
+// Kanka Bot'tan "neler değişti" mesajı + bildirimi açıksa kişiye özel bildirim. 3 sn'de 5 kişi (sunucu ve dönüş seli olmasın); kalanlar db'de, yeniden başlatmada sürer.
+db.geriKamp ||= [];
+const geriHedef = gun => { const cut = ymd(new Date(Date.now() - gun * 864e5)), yas = Date.now() - 3 * 864e5, now = Date.now();
+  return usersWhere(u => !u.bot && !u.siteBan && !u.ageLock && u.name !== BOT_NAME && (u.createdAt || 0) < yas && ((u.act || []).at(-1) || '0') < cut && !(u.geriKamp && now - u.geriKamp.at < 30 * 864e5)); };
+const geriPushVar = u => !!(u.push?.length || u.npush?.length);
+function geriIsle() {
+  const k = db.geriKamp.find(x => x.kalan?.length); if (!k) return; let d = 0;
+  for (let i = 0; i < 5 && k.kalan.length; i++) {
+    const u = db.users[k.kalan.shift()]; if (!u || u.bot || (u.act || []).at(-1) >= k.gunTR) continue; // bu arada kendiliğinden geldiyse gönderme
+    const g = geriMesaj(u), chId = dmId(BOT_NAME, u.name);
+    const msg = botPost(chId, g.dm); io.to('user:' + u.name).emit('dms', dmsFor(u.name)); io.to('user:' + u.name).emit('message', { channelId: chId, msg });
+    k.dm++; if (geriPushVar(u)) { k.push++; sendPush(u.name, { title: g.pushBaslik, body: g.pushMetin, tag: 'geri', ch: chId, from: BOT_NAME, dm: true }); }
+    u.geriKamp = { id: k.id, at: Date.now() }; d++;
+  }
+  if (!k.kalan.length) { k.bitti = Date.now(); delete k.kalan; console.log('[geri çağırma] bitti', k.id, k.dm, 'kişi'); }
+  if (d || k.bitti) save();
+}
+setInterval(() => { try { geriIsle(); } catch (e) { console.error('geri çağırma', e.message); } }, +process.env.GERI_ISLE || 3000).unref?.();
+function geriKampOzet(k) {
+  const don = g => k.list.filter(n => (db.users[n]?.act || []).some(d => d >= k.gunTR && d <= gunEkle(k.gunTR, g))).length;
+  return { id: k.id, at: k.at, by: k.by, gun: k.gun, n: k.list.length, dm: k.dm, push: k.push, kalan: k.kalan?.length || 0, bitti: k.bitti || null, don1: don(1), don3: don(3), don7: don(7), donHep: k.list.filter(n => (db.users[n]?.act || []).some(d => d >= k.gunTR)).length };
+}
 function touchStreak(name) {
   const u = db.users[name]; if (!u) return null;
   const t = ymd(), y = ymd(new Date(Date.now() - 864e5)); markActive(u, t);
   if (u.streak?.last === t) return null;
-  gorevIlerle(name, 'gun');
+  gorevIlerle(name, 'gun'); try { bhDenet(u); } catch (e) { console.error('başlangıç haftası', e.message); }
   const count = u.streak?.last === y ? (u.streak.count || 0) + 1 : 1;
   const bonus = 5 + Math.min(count, 10) * 2;
   u.streak = { last: t, count, best: Math.max(count, u.streak?.best || 0) };
@@ -7703,7 +7786,10 @@ io.on('connection', socket => {
     pushPresence();
     { const ua = String(socket.handshake.headers['user-agent'] || ''), pf = /Electron\//.test(ua) ? 'app' : /iPhone|iPad|iPod/.test(ua) ? 'ios' : /Android/.test(ua) ? 'android' : /Mobi/.test(ua) ? 'mob' : 'web';
       const u0 = db.users[name]; if (u0) { (u0.plat ||= {})[pf] = (u0.plat[pf] || 0) + 1; u0.plat1 ||= pf; } }
+    const onceGun = db.users[name]?.act?.at(-1) || null;
     const reward = touchStreak(name);
+    let geriDondu = null;
+    { const u0 = db.users[name]; if (u0 && !u0.bot && onceGun && gunFark(onceGun, ymd()) >= 14) { try { geriDondu = geriBilgi(u0, onceGun); geriDondu.arkOn = geriDondu.arkOn.filter(n => n !== name); u0.geriDonus = { at: Date.now(), gun: geriDondu.gun, kamp: u0.geriKamp?.id || null }; } catch (e) { console.error('geri dönüş', e.message); } } }
     const carryH = sessCarry?.h && db.sessions[sessCarry.h] ? sessCarry.h : null;
     const meta = { id: sessCarry?.id || crypto.randomBytes(6).toString('hex'), at: sessCarry?.at || Date.now(), seen: Date.now(), ua: myUa.t, k: myUa.k, ip: maskIp(ip), ...(carryH ? { prev: carryH } : {}) }; sessCarry = null;
     socket.data.sid = meta.id;
@@ -7714,6 +7800,7 @@ io.on('connection', socket => {
       token, user: pubUser(db.users[name]), users: allUsersFast(), online: presenceList(), voiceFlags: seenBy(flagsState(), name), myStatus: db.users[name].presence || 'online', myStatusUntil: db.users[name].presenceUntil || null, customUntil: db.users[name].statusUntil || null,
       servers: serversFor(name).map(s => serverView(s, name, socket.data.uy === true)), dms: dmsFor(name), voice: seenBy(voiceState(), name), voiceAge: seenBy(voiceAges(), name), calls: callsFor(name), live: seenBy(liveState(), name), dinle: seenBy(dinleState(), name), lastMsg: lastMsgTimes(name), ments: pendingMents(name), prefs: db.users[name].prefs || null,
       onb: onbOf(db.users[name]), presets: PRESET_AV,
+      ...(geriDondu ? { geriDondu } : {}), ...((() => { const d = bhDurum(db.users[name]); return d && !d.bitti ? { bh: d } : {}; })()),
       ...(Date.now() - (db.users[name]?.createdAt || 0) < 864e5 ? { yeniHesap: true, ilkOda: (srvById('s1') && sysKanal(srvById('s1'))?.id) || null } : {}),
       needVeli: needVeli(db.users[name]), inboxUnseen: inboxUnseen(db.users[name]), minor: isMinor(db.users[name]), magaza: { play: playReady(), apple: appleReady() }, rkOn: RENKLI_YAZI, at: atPub(name), ytAra: !!ytKey(), ytKapali: privCfgOf(db.users[name]).youtube === false, myEmail: db.users[name].email || null, siteAdmin: siteAdmin(name), staff: staffRank(name), warns: (db.users[name].siteWarns || []).filter(w => !w.seen).map(w => ({ id: w.id, at: w.at, reason: w.reason })), reportCounts: reportCounts(name), beta: db.beta.on, tfa: !!db.users[name].tfa?.on, botDmOff: !!db.users[name].botDmOff, wrapOff: !!db.users[name].wrapOff, tagDefs: TAG.defs(), tagCan: TAG.canList(name), npReady: { fcm: !!npCfg.fcm, apns: !!npCfg.apns }, tagCfg: siteAdmin(name) ? TAG.cfg() : null, arenaRooms: arenaRoomsFor(name), entrySound: db.users[name].entrySound || null, matchOff: !!db.users[name].matchOff, ageGate: needAge(db.users[name]) ? (db.users[name].ageLock ? 'locked' : u15Closed(db.users[name]) ? 'u15' : 'need') : null, u15: under15(db.users[name]) && !u15Closed(db.users[name]) ? { son: '31 Mart 2027', acilis: u15OpenDate(db.users[name]) } : u15Closed(db.users[name]) ? { acilis: u15OpenDate(db.users[name]) } : null, gif: gifReady(), gifSrc: gifCfg?.provider === 'giphy' ? 'giphy' : 'klipy', gifHosts: [...gifHosts].slice(0, 40), gifFav: db.users[name].gifFav || []
     };
@@ -8358,6 +8445,23 @@ io.on('connection', socket => {
           r.n++; if ((u.msgs || 0) > 0 || Object.keys(u.vmin || {}).length) r.act++; m.set(k, r); }
         return [...m.values()].sort((a, b) => b.n - a.n).slice(0, 15); })() });
   });
+  // Geri çağırma kampanyası (Yönetim › Büyüme › Geri çağırma)
+  socket.on('geriOnizle', ({ gun = 14 } = {}, cb = () => {}) => {
+    if (!SA(cb)) return; const G = [14, 30, 60].includes(+gun) ? +gun : 14, h = geriHedef(G);
+    const ornek = h.length ? h[crypto.randomInt(h.length)] : null, g = ornek && geriMesaj(ornek);
+    const tumPasif = usersWhere(u => !u.bot && !u.siteBan && u.name !== BOT_NAME && ((u.act || []).at(-1) || '0') < ymd(new Date(Date.now() - G * 864e5))).length;
+    cb({ ok: true, gun: G, n: h.length, push: h.filter(geriPushVar).length, ark: h.filter(u => geriBilgi(u).arkN).length, tumPasif, sure: Math.ceil(h.length / 5) * 3,
+      ornek: g ? { ad: ornek.name, pushBaslik: g.pushBaslik, pushMetin: g.pushMetin, dm: g.dm, push: geriPushVar(ornek) } : null, calisan: !!db.geriKamp.find(x => x.kalan?.length) });
+  });
+  socket.on('geriGonder', ({ gun = 14 } = {}, cb = () => {}) => {
+    if (!SA(cb)) return; if (db.geriKamp.find(x => x.kalan?.length)) return cb({ error: 'Bir kampanya zaten gönderiliyor' });
+    if (limited('geriKamp', 3, 3600e3)) return cb({ error: 'Saatte en fazla 3 kampanya' });
+    const G = [14, 30, 60].includes(+gun) ? +gun : 14, list = geriHedef(G).map(u => u.name); if (!list.length) return cb({ error: 'Gönderilecek kimse yok' });
+    const k = { id: id(), at: Date.now(), gunTR: ymd(), by: me, gun: G, list, kalan: [...list], dm: 0, push: 0 };
+    db.geriKamp.unshift(k); db.geriKamp.length = Math.min(db.geriKamp.length, 12); save();
+    staffLog(me, 'Geri çağırma kampanyası', '', `${list.length} kişi, ${G}+ gündür gelmeyen`); cb({ ok: true, kamp: geriKampOzet(k) });
+  });
+  socket.on('geriListe', (cb = () => {}) => { if (!SA(cb)) return; cb({ ok: true, list: db.geriKamp.map(geriKampOzet), donen30: usersWhere(u => u.geriDonus && Date.now() - u.geriDonus.at < 30 * 864e5).length }); });
   socket.on('adminAnalytics', ({ days = 30, src: srcF = null } = {}, cb = () => {}) => {
     if (!SA(cb)) return;
     const N = [7, 30, 90, 365].includes(+days) ? +days : 30, now = Date.now(), today = ymd(), D = k => ymd(new Date(now - k * 864e5));
