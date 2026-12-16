@@ -1933,7 +1933,7 @@ function addXp(name, n, why, srv, chId) {
   if (srv && !srv.public && srv.levels?.on !== false) srvXp(srv, name, n, chId);
   return a - b;
 }
-const XP_KAYNAK = ['mesaj', 'ses', 'seri', 'gorev', 'arena', 'davet'];
+const XP_KAYNAK = ['mesaj', 'ses', 'seri', 'gorev', 'arena', 'davet', 'karsilama'];
 // ---- Görevler: her gün 3 günlük, her hafta (pazartesi başlar) 2 haftalık görev; herkese aynı, gün/hafta anahtarından seçilir.
 // İlerleme u.gorev = { d, p, k (bugün yazılan odalar), b (bitenler), w, wp, wb }. Bitince XP kendiliğinden verilir (gorevBitti).
 const GOREV_GUN = [
@@ -3753,6 +3753,45 @@ function sysJoin(s, name) {
     const ilk = list.slice(0, 3), more = list.length - ilk.length;
     sysPost(ch2.id, { list: ilk, more }, `${ilk.join(', ')}${more ? ` ve ${more} kişi daha` : ''} geldi.`); }, 10e3);
 }
+// ---- Karşılama (16 Aralık 2026, topluluk: "430 kişiden 17'si aktif, bakıp çıkıyorlar") ----
+// Yeni gelen kayıt olunca çevrimiçi, aktif kankalara (Sv 3+, son 14 günde 3+ gün gelmiş) "👋 Selam ver" bildirimi gider; dokununca
+// HQ'nun karşılama odasına "@ad 👋 hoş geldin!" yazılır, selam veren ilk 3 kişi +5 XP alır (günde en fazla 30). Yeni gelen ilk dakikalarda
+// etiketlenip karşılık görür. 18 yaş altı yeni gelen için duyuru yapılmaz (katılım satırı yine çıkar). Ayarlardan kapatılır (u.karsilamaKapali).
+const KARS_SURE = 2 * 864e5, karsSon = new Map(), karsYeni = new Map(); // selam veren -> son bildirim · yeni gelen -> { at, kim: [] }
+const karsAktifGun = (u, d14) => (u.act || []).reduce((a, d) => a + (d >= d14 ? 1 : 0), 0);
+function karsilamaDuyur(name) {
+  const yeni = db.users[name], hq = srvById('s1'); if (!yeni || !hq || yeni.bot || isMinor(yeni)) return 0;
+  const ch = sysKanal(hq); if (!ch) return 0;
+  const now = Date.now(), d14 = ymd(new Date(now - 14 * 864e5));
+  const aday = onlineNames().map(n => db.users[n]).filter(u => u && u.name !== name && !u.bot && !u.siteBan && !u.karsilamaKapali && level(u.xp) >= 3 && karsAktifGun(u, d14) >= 3
+    && now - (karsSon.get(u.name) || 0) > 3 * 60e3 && !u.blocked?.includes(name) && !yeni.blocked?.includes(u.name) && !timedOut(hq, u.name) && chPerm(hq, ch, u.name, 'send'))
+    .sort((a, b) => (b.seen || 0) - (a.seen || 0)).slice(0, 8);
+  if (!karsYeni.has(name)) karsYeni.set(name, { at: now, kim: [] });
+  for (const u of aday) { karsSon.set(u.name, now); io.to('user:' + u.name).emit('yeniKanka', { name, ch: ch.id }); }
+  return aday.length;
+}
+setInterval(() => { const now = Date.now(); for (const [n, k] of karsYeni) if (now - k.at > KARS_SURE) karsYeni.delete(n); for (const [n, t] of karsSon) if (now - t > 3600e3) karsSon.delete(n); }, 600e3).unref?.();
+// Geri çağırma: ilk haftasındaki, bugün hiç girmemiş ve bildirimi açık kişiye akşam (18-22) gerçek bir sebep varsa tek bildirim
+// (kendisine yazılanlar > HQ'da 3+ kişi seste > 2+ takım ilanı). Kişi başı 36 saatte bir, ilk haftada en fazla 3.
+setInterval(() => {
+  const h = new Date(Date.now() + 3 * 3600e3).getUTCHours(); if ((h < 18 || h > 21) && !process.env.GERI_HEP) return;
+  const now = Date.now(), t = ymd(), on = new Set(onlineNames());
+  let sesHQ = 0; for (const [ch, m] of voice) if (!ch.startsWith('call:') && findChannel(ch)?.s?.id === 's1') sesHQ += new Set(m.values()).size;
+  const ilan = Object.values(takimlar()).filter(x => takimAcik(x) && !x.srv).length;
+  let k = 0;
+  for (const u of usersWhere(u => !u.bot && !u.siteBan && (u.createdAt || 0) > now - 7 * 864e5 && (u.createdAt || 0) < now - 18 * 3600e3 && (u.push?.length || u.npush?.length))) {
+    if (k >= 200 || on.has(u.name) || (u.act || []).includes(t) || (u.geriCagir?.n || 0) >= 3 || now - (u.geriCagir?.at || 0) < 36 * 3600e3) continue;
+    const okun = (u.inbox || []).filter(x => !x.r && x.at > (u.seen || 0) && x.from && x.from !== u.name), kisi = [...new Set(okun.map(x => x.from))];
+    let title, body, ch = null;
+    if (kisi.length) { title = kisi.length > 1 ? `${kisi.length} kişi sana yazdı 👋` : `${db.users[kisi[0]]?.displayName || kisi[0]} sana yazdı 👋`; body = u.karsilandi ? 'Kankalar seni karşıladı, cevap vermek için dokun' : 'Cevap vermek için dokun'; ch = okun[0].ch || null; }
+    else if (sesHQ >= 3) { title = `Kanka HQ'da şu an ${sesHQ} kişi seste`; body = 'Gel takıl, sohbet başlamış 🎙️'; }
+    else if (ilan >= 2) { title = `${ilan} takım ilanı açık 🎯`; body = 'Oyun arkadaşı arayanlar var, tek dokunuşla katıl'; }
+    else continue;
+    u.geriCagir = { at: now, n: (u.geriCagir?.n || 0) + 1 }; k++;
+    sendPush(u.name, { title, body, tag: 'geri-cagir', ch, from: kisi[0] || BOT_NAME, dm: !!(ch && /^(dm|g):/.test(ch)) });
+  }
+  if (k) { save(); console.log('[geri çağırma]', k, 'kişi'); }
+}, +process.env.GERI_ARALIK || 30 * 60e3).unref?.();
 function sysApp(s, botName) {
   const c = sysCfg(s); if (!c.apps) return; const ch = sysKanal(s); if (!ch) return;
   sysPost(ch.id, { n: botName, app: true }, `${botName} uygulaması sunucuya eklendi.`);
@@ -7675,6 +7714,7 @@ io.on('connection', socket => {
       token, user: pubUser(db.users[name]), users: allUsersFast(), online: presenceList(), voiceFlags: seenBy(flagsState(), name), myStatus: db.users[name].presence || 'online', myStatusUntil: db.users[name].presenceUntil || null, customUntil: db.users[name].statusUntil || null,
       servers: serversFor(name).map(s => serverView(s, name, socket.data.uy === true)), dms: dmsFor(name), voice: seenBy(voiceState(), name), voiceAge: seenBy(voiceAges(), name), calls: callsFor(name), live: seenBy(liveState(), name), dinle: seenBy(dinleState(), name), lastMsg: lastMsgTimes(name), ments: pendingMents(name), prefs: db.users[name].prefs || null,
       onb: onbOf(db.users[name]), presets: PRESET_AV,
+      ...(Date.now() - (db.users[name]?.createdAt || 0) < 864e5 ? { yeniHesap: true, ilkOda: (srvById('s1') && sysKanal(srvById('s1'))?.id) || null } : {}),
       needVeli: needVeli(db.users[name]), inboxUnseen: inboxUnseen(db.users[name]), minor: isMinor(db.users[name]), magaza: { play: playReady(), apple: appleReady() }, rkOn: RENKLI_YAZI, at: atPub(name), ytAra: !!ytKey(), ytKapali: privCfgOf(db.users[name]).youtube === false, myEmail: db.users[name].email || null, siteAdmin: siteAdmin(name), staff: staffRank(name), warns: (db.users[name].siteWarns || []).filter(w => !w.seen).map(w => ({ id: w.id, at: w.at, reason: w.reason })), reportCounts: reportCounts(name), beta: db.beta.on, tfa: !!db.users[name].tfa?.on, botDmOff: !!db.users[name].botDmOff, wrapOff: !!db.users[name].wrapOff, tagDefs: TAG.defs(), tagCan: TAG.canList(name), npReady: { fcm: !!npCfg.fcm, apns: !!npCfg.apns }, tagCfg: siteAdmin(name) ? TAG.cfg() : null, arenaRooms: arenaRoomsFor(name), entrySound: db.users[name].entrySound || null, matchOff: !!db.users[name].matchOff, ageGate: needAge(db.users[name]) ? (db.users[name].ageLock ? 'locked' : u15Closed(db.users[name]) ? 'u15' : 'need') : null, u15: under15(db.users[name]) && !u15Closed(db.users[name]) ? { son: '31 Mart 2027', acilis: u15OpenDate(db.users[name]) } : u15Closed(db.users[name]) ? { acilis: u15OpenDate(db.users[name]) } : null, gif: gifReady(), gifSrc: gifCfg?.provider === 'giphy' ? 'giphy' : 'klipy', gifHosts: [...gifHosts].slice(0, 40), gifFav: db.users[name].gifFav || []
     };
   }
@@ -7712,6 +7752,7 @@ io.on('connection', socket => {
     pushServersEski(); // herkese açık sunucunun üye listesi değişti: sadece eski istemcilere, toplu (kayıt yağmurunda her kayıtta herkese liste gitmesin)
     cb(start(name));
     for (const sv of db.servers) if (sv.public) setTimeout(() => { botWelcome(sv, name); sysJoin(sv, name); }, 1500);
+    setTimeout(() => { try { karsilamaDuyur(name); } catch (e) { console.error('karşılama', e.message); } }, +process.env.KARS_BEKLE || 25e3);
   });
   socket.on('betaInfo', (cb = () => {}) => cb(betaInfo()));
   socket.on('checkCode', (code, cb = () => {}) => {
@@ -8326,7 +8367,7 @@ io.on('connection', socket => {
     const info = u => { const c = u.createdAt ? dayOf(u.createdAt) : null, act = new Set(u.act || []); const age = c ? Math.floor((new Date(today + 'T12:00:00Z') - new Date(c + 'T12:00:00Z')) / 864e5) : 0;
       const later = [...act].filter(d => c && d > c), wk = k => [...act].some(d => d >= addD(c, k * 7) && d < addD(c, k * 7 + 7));
       const srvs = db.servers.filter(x => !x.public && (x.owner === u.name || (x.members || []).includes(u.name))).length;
-      return { u, c, age, act, back1: c && act.has(addD(c, 1)), back7: later.some(d => d <= addD(c, 7)), days: act.size, wk, msg: !!(u.firstMsgAt || u.msgs > 0), voice: !!(u.firstVoiceAt || Object.keys(u.vmin || {}).length), srv: srvs > 0, srvs, src: S0(u) }; };
+      return { u, c, age, act, kars: !!u.karsilandi, back1: c && act.has(addD(c, 1)), back7: later.some(d => d <= addD(c, 7)), days: act.size, wk, msg: !!(u.firstMsgAt || u.msgs > 0), voice: !!(u.firstVoiceAt || Object.keys(u.vmin || {}).length), srv: srvs > 0, srvs, src: S0(u) }; };
     const cut = now - N * 864e5, recent = all.filter(u => (u.createdAt || 0) >= cut).map(info);
     const R = srcF ? recent.filter(x => x.src.k === srcF) : recent;
     const pct = (arr, f) => arr.length ? Math.round(arr.filter(f).length / arr.length * 100) : null;
@@ -8354,7 +8395,7 @@ io.on('connection', socket => {
     const dau = all.filter(u => (u.act || []).includes(today)).length, wau = all.filter(u => (u.act || []).some(d => d >= D(6))).length, mau = all.filter(u => (u.act || []).some(d => d >= D(29))).length;
     const prev = all.filter(u => (u.createdAt || 0) >= cut - N * 864e5 && (u.createdAt || 0) < cut).length;
     cb({ ok: true, days: N, src: srcF, total: all.length, kpi: { reg: R.length, regPrev: srcF ? null : prev, dau, wau, mau, online: onlineNames().length,
-      back1: pct(elig(1), x => x.back1), back1n: elig(1).length, back7: pct(elig(7), x => x.back7), back7n: elig(7).length, d3: pct(R, x => x.days >= 3), msg: pct(R, x => x.msg), voice: pct(R, x => x.voice) },
+      back1: pct(elig(1), x => x.back1), back1n: elig(1).length, karsN: R.filter(x => x.kars).length, karsK: pct(elig(1).filter(x => x.kars), x => x.back1), karsY: pct(elig(1).filter(x => !x.kars), x => x.back1), back7: pct(elig(7), x => x.back7), back7n: elig(7).length, d3: pct(R, x => x.days >= 3), msg: pct(R, x => x.msg), voice: pct(R, x => x.voice) },
       series, srcRows, funnel, cohorts, plat, hours, people, beta: { cap: db.beta.cap || 300, used: Math.min(betaCount(), db.beta.cap || 300), on: !!db.beta.on } });
   });
   socket.on('staffList', (cb = () => {}) => {
@@ -11372,6 +11413,23 @@ io.on('connection', socket => {
     if (limited('tkh|' + me, 4, 300e3)) return cb({ error: 'Biraz bekle' });
     tkHazirBaslat(t, me); cb({ ok: true });
   });
+  // Karşılama: yeni gelene selam (bildirimdeki düğme ya da katılım satırındaki 👋)
+  socket.on('karsila', ({ name } = {}, cb = () => {}) => {
+    if (typeof cb !== 'function') cb = () => {};
+    const u = db.users[me], yeni = db.users[String(name || '')]; if (!u || !yeni || yeni.name === me || yeni.bot) return cb({ error: 'Kişi bulunamadı' });
+    if (Date.now() - (yeni.createdAt || 0) > KARS_SURE) return cb({ error: 'eski', eski: true });
+    const hq = srvById('s1'), ch = hq && sysKanal(hq); if (!ch) return cb({ error: 'Oda bulunamadı' });
+    const k = karsYeni.get(yeni.name) || { at: yeni.createdAt || Date.now(), kim: [] }; if (k.kim.includes(me)) return cb({ ok: true, zaten: true, ch: ch.id });
+    if (limited('kars|' + me, 10, 600e3)) return cb({ error: 'Biraz bekle' });
+    if (timedOut(hq, me) || !chPerm(hq, ch, me, 'send')) return cb({ error: 'Bu odaya yazma iznin yok' });
+    if (yeni.blocked?.includes(me) || u.blocked?.includes(yeni.name)) return cb({ error: 'Selam veremezsin' });
+    { const fl = msgFlood(me, ch.id); if (fl) return cb({ error: fl }); }
+    const r = postMessage(me, ch.id, { kind: 'text', text: `@${yeni.name} 👋 hoş geldin!` }); if (r?.error) return cb(r);
+    k.kim.push(me); karsYeni.set(yeni.name, k); yeni.karsilandi ||= Date.now();
+    let xp = 0; if (k.kim.length <= 3) { const d = ymd(), kx = u.karsXp?.d === d ? u.karsXp : (u.karsXp = { d, n: 0 }); if (kx.n < 30) { xp = 5; kx.n += 5; addXp(me, 5, 'karsilama'); } }
+    save(); cb({ ok: true, xp, ch: ch.id, sira: k.kim.length });
+  });
+  socket.on('karsilaAyar', ({ kapali } = {}, cb = () => {}) => { const u = db.users[me]; if (!u) return; if (kapali) u.karsilamaKapali = true; else delete u.karsilamaKapali; save(); if (typeof cb === 'function') cb({ ok: true, kapali: !!u.karsilamaKapali }); });
   // Takım arkadaşı oyu: birlikte oynadıktan sonra (hazır kontrolü bitti, maç kartı geldi ya da 2+ kişi aramada kaldı) sadece olumlu oy.
   // Aynı kişi aynı kişiye 7 günde bir sayılır; 3 günden yeni hesapların oyu sayılmaz. Toplam profilde ve ilan kartında görünür.
   socket.on('takimOy', ({ id: tid, kime } = {}, cb = () => {}) => {
