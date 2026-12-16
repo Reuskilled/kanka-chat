@@ -8933,8 +8933,10 @@ function onAuth(res) {
   initReadState(res); S.calls = res.calls || {};
   pushSync(); setTimeout(pushNudge, 4000); setTimeout(wrNudge, 2500); setTimeout(() => pullBackup(), 15000);
   socket.emit('vis', document.visibilityState === 'visible');
+  // Bildirimden açıldı (?ac=): son sunucu önce açılıp sonra sohbete geçmesin, doğrudan o sohbet açılır (aşağıda, yönlendirmeden önce)
+  let acHedef = null;
   { const ac = new URLSearchParams(location.search).get('ac'), kim = new URLSearchParams(location.search).get('kim');
-    if (ac) { history.replaceState(history.state, '', APP_PATH); setTimeout(() => openFromNotif({ ch: ac === 'arkadaslar' ? null : ac, friend: ac === 'arkadaslar', from: kim, dm: /^(dm|g):/.test(ac) }), 300); } }
+    if (ac) { history.replaceState(history.state, '', APP_PATH); acHedef = { ch: ac === 'arkadaslar' ? null : ac, friend: ac === 'arkadaslar', from: kim, dm: /^(dm|g):/.test(ac) }; } }
   const odaQ = new URLSearchParams(location.search).get('oda');
   if (odaQ) { history.replaceState(history.state, '', APP_PATH); const f = roomFind(odaQ); if (f && voiceLike(f.c.type)) { selectServer(f.sv.id); setTimeout(() => joinVoice(odaQ), 400); return; } if (f) return selectServer(f.sv.id, odaQ); toast('Bu odayı göremiyorsun'); }
   if (authQ.kod) { authQ.kod = null; if (!QS.get('davet')) history.replaceState(history.state, '', APP_PATH); }
@@ -8943,6 +8945,7 @@ function onAuth(res) {
   const last = S.view === 'dm' ? null : S.server && S.servers.find(s => s.id === S.server.id);
   // Yeniden bağlanma (ör. sunucu güncellendi): açık sohbet silinip baştan yüklenmesin, yerinde tazelensin
   const reAuth = everAuthed === S.me; if (reAuth) softUntil = Date.now() + 3000; everAuthed = S.me;
+  if (acHedef) { const d = acHedef; try { openFromNotif(d); } catch (e) { console.warn('[bildirim]', e); } if (d.friend || (d.ch && S.channel?.id === d.ch)) return; } // açılamadıysa her zamanki yere
   if (!reAuth && !S.server && !S.channel && (routeOpen() || restoreView())) return;
   if (S.view === 'dm' && S.channel) openChat(S.channel.id, S.channel.with);
   else if (S.view === 'dm') showFriends(friendTab);
