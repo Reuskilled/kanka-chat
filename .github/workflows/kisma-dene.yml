@@ -1,0 +1,14 @@
+name: Kisma denemesi (Windows)
+on:
+  push:
+    branches: ['kisma-dene/**']
+jobs:
+  dene:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - name: Kisma
+        shell: pwsh
+        run: node .github/kisma/kisma-dene.js desktop/main.js
