@@ -23147,8 +23147,10 @@ const IZO = (() => {
         P(fx + 3, fy0, '#ffffff'); P(fx, fy0 - 1, '#dedde8'); P(fx - 1, fy0, '#c8c7d8');
         R(fx - 3, fy0 + 2, 8, 1, isFront ? '#ecebf5' : '#cac8d8'); P(fx - 2, fy0 + 2, '#9e9cb2'); P(fx + 1, fy0 + 2, '#9e9cb2'); P(fx + 3, fy0 + 2, '#9e9cb2');
       } else {
-        Ell(fx, fy0, 4.9, 2.6, body); R(fx - 3, fy0 + 1, 7, 1, '#343446'); R(fx - 3, fy0 + 2, 7, 1, '#e4e2f0');
-        if (tilt < 0) R(fx - 2, fy0 + 1, 5, 2, '#dcdbe8');
+        // NE (↗): SAĞ ayak yakın-alt (beyaz burun sağ kenardan hafifçe çıkar), SOL ayak uzak-üst (altında ince beyaz taban)
+        Ell(fx, fy0, 4.8, 2.5, body);
+        if (isFront) { Ell(fx + 3.4, fy0 - .6, 2.1, 1.8, '#f4f4fc'); P(fx + 4, fy0 - 1, '#ffffff'); R(fx - 2, fy0 + 2, 7, 1, '#dcdbe8'); }
+        else { R(fx - 2, fy0 + 2, 5, 1, '#e4e2f0'); if (tilt < 0) R(fx - 2, fy0 + 1, 5, 2, '#dcdbe8'); }
       }
     };
     // 1) Ayakkabı & bol sokak pantolonu (dururken cepli tek parça, yürürken ayrı dış hatlı V-adımı)
@@ -23157,7 +23159,8 @@ const IZO = (() => {
         if (bDir === 'S') { drawSneaker(g, cx - 5, fy - 1, true, 0); drawSneaker(g, cx + 5, fy - 1, true, 0); }
         else if (bDir === 'N') { drawSneaker(g, cx - 5, fy - 2, true, 0); drawSneaker(g, cx + 5, fy - 2, true, 0); }
         else if (bDir === 'E') { drawSneaker(g, cx + 1, fy - 2, false, 0); drawSneaker(g, cx, fy, true, 0); }
-        else { drawSneaker(g, cx + 5, fy - 3, false, 0); drawSneaker(g, cx - 4, fy - 1, true, 0); }
+        else if (bDir === 'SE') { drawSneaker(g, cx + 5, fy - 3, false, 0); drawSneaker(g, cx - 4, fy - 1, true, 0); }
+        else { drawSneaker(g, cx - 4, fy - 3, false, 0); drawSneaker(g, cx + 4, fy, true, 0); }
       });
       layer(({ R, P, SCyl, SEll }) => {
         const py = fy - 25;
@@ -23177,13 +23180,21 @@ const IZO = (() => {
         } else if (bDir === 'E') {
           SCyl(cx - 7, py, 14, 24, pnC, .56); SCyl(cx - 8, py + 14, 15, 10, pnC, .56); SEll(cx + 1, py + 13, 3.0, 6.2, [pnC[1], pnC[2]], .15, -.2);
           R(cx - 2, py + 2, 1, 21, pnC[4]); R(cx - 1, py + 3, 1, 19, pnC[1]); for (let i = 0; i < 4; i++) P(cx + 2 + i, py + 2 + i, pnC[4]); R(cx - 8, py + 22, 14, 2, pnC[4]);
-        } else {
+        } else if (bDir === 'SE') {
           for (let i = 0; i < 21; i++) { const sl = Math.round((i - 10) * -.24); R(cx - 10 + i, py + sl, 1, 22, i < 4 ? pnC[3] : i > 16 ? pnC[4] : i > 11 ? pnC[3] : pnC[2]); }
           SEll(cx - 5, py + 13, 3.2, 6.2, [pnC[1], pnC[2]], -.2, -.2); SEll(cx + 5, py + 11, 2.8, 5.2, [pnC[1], pnC[2], pnC[3]], -.15, -.2);
           R(cx - 11, py + 16, 11, 7, pnC[2]); R(cx - 11, py + 21, 11, 2, pnC[4]); R(cx + 1, py + 14, 10, 6, pnC[3]); R(cx + 1, py + 19, 10, 2, pnC[4]);
           R(cx, py + 9, 2, 13, out); R(cx - 1, py + 10, 1, 11, pnC[4]);
-          if (bDir === 'SE') { for (let i = 0; i < 4; i++) P(cx - 8 + i, py + 4 + i, pnC[4]); P(cx + 7, py + 1, pnC[4]); P(cx + 6, py + 2, pnC[4]); }
-          else { R(cx - 8, py + 4, 6, 5, pnC[3]); R(cx - 7, py + 4, 4, 1, pnC[1]); R(cx - 8, py + 9, 6, 1, pnC[4]); R(cx + 2, py + 2, 6, 5, pnC[4]); R(cx + 3, py + 2, 4, 1, pnC[2]); }
+          for (let i = 0; i < 4; i++) P(cx - 8 + i, py + 4 + i, pnC[4]); P(cx + 7, py + 1, pnC[4]); P(cx + 6, py + 2, pnC[4]);
+        } else {
+          // NE (↗) gerçek 3D arka-sağ pantolon: '\' bel eğimi + uzak sol paça (yukarıda/dar) + yakın sağ paça (aşağıda/geniş)!
+          for (let i = 0; i < 19; i++) { const sl = Math.round((i - 9) * .38); R(cx - 9 + i, py + sl, 1, 21, i < 4 ? pnC[4] : i < 9 ? pnC[3] : i > 15 ? pnC[3] : pnC[2]); }
+          SEll(cx - 5, py + 11, 2.4, 5.0, [pnC[2], pnC[3]], -.15, -.2); R(cx - 9, py + 13, 8, 7, pnC[3]); R(cx - 9, py + 18, 8, 2, pnC[4]);
+          SEll(cx + 4, py + 15, 3.4, 6.2, [pnC[1], pnC[2]], .2, -.2); R(cx - 1, py + 17, 11, 7, pnC[2]); R(cx, py + 22, 9, 2, pnC[4]);
+          R(cx - 2, py + 9, 2, 12, out); R(cx - 1, py + 10, 1, 11, pnC[4]);
+          R(cx - 8, py + 1, 5, 5, pnC[4]); R(cx - 7, py + 1, 3, 4, pnC[3]); R(cx - 7, py + 1, 3, 1, pnC[2]);
+          R(cx, py + 5, 7, 5, pnC[3]); R(cx + 1, py + 5, 5, 4, pnC[2]); R(cx + 1, py + 5, 5, 1, pnC[1]); R(cx, py + 10, 7, 1, pnC[4]);
+          R(cx - 2, py + 2, 1, 7, pnC[4]);
         }
       });
     } else {
@@ -23196,22 +23207,32 @@ const IZO = (() => {
         } else if (bDir === 'E') {
           for (let i = 0; i <= 18; i++) { const t = i / 18, lx = cx - 4 + Math.round(dx * t), ly = py + 2 + i + Math.round(dy * t); R(lx, ly, 9, 2, isFront ? pnC[2] : pnC[3]); if (isFront && i > 3 && i < 15) R(lx + 2, ly, 4, 1, pnC[1]); }
           drawSneaker(g, cx + dx, fy + dy, isFront, tilt);
-        } else {
+        } else if (bDir === 'SE') {
           const bx0 = (isFront ? cx - 9 : cx + 1) + hipShift;
           for (let i = 0; i <= 18; i++) { const t = i / 18, lx = bx0 + Math.round(dx * t), ly = py + (isFront ? 3 : 2) + i + Math.round(dy * t); R(lx, ly, 9, 2, isFront ? pnC[2] : pnC[3]); if (i > 3 && i < 14) R(lx + 2, ly, 3, 1, isFront ? pnC[1] : pnC[2]); }
           drawSneaker(g, bx0 + 4 + dx, (isFront ? fy - 1 : fy - 3) + dy, isFront, tilt);
+        } else {
+          // NE (↗) yürüyüş: isFront = yakın SAĞ bacak (cx+1), !isFront = uzak SOL bacak (cx-8)
+          const bx0 = (isFront ? cx + 1 : cx - 8) + hipShift;
+          for (let i = 0; i <= 18; i++) { const t = i / 18, lx = bx0 + Math.round(dx * t), ly = py + (isFront ? 4 : 1) + i + Math.round(dy * t); R(lx, ly, isFront ? 9 : 8, 2, isFront ? pnC[2] : pnC[3]); if (i > 3 && i < 14) R(lx + 2, ly, 3, 1, isFront ? pnC[1] : pnC[2]); }
+          drawSneaker(g, bx0 + 4 + dx, (isFront ? fy : fy - 3) + dy, isFront, tilt);
         }
       });
       if (bDir === 'S' || bDir === 'N') { layer(({ R }) => { R(cx - 10, fy - 25, 20, 8, pnC[2]); }); drawWalkLeg(false, 0, walk < 0 ? -1 : 1, 0); drawWalkLeg(true, 0, walk > 0 ? -1 : 1, 0); }
       else if (bDir === 'E') { layer(({ R }) => { R(cx - 7, fy - 25, 14, 8, pnC[2]); }); drawWalkLeg(false, -walk * 6, walk > 0 ? -1 : 0, -walk); drawWalkLeg(true, walk * 6, walk < 0 ? -1 : 0, walk); }
-      else {
+      else if (bDir === 'SE') {
         layer(({ R }) => { for (let i = 0; i < 21; i++) { const sl = Math.round((i - 10) * -.24); R(cx - 10 + i, fy - 25 + sl, 1, 8, pnC[2]); } });
         if (walk > 0) { drawWalkLeg(false, -10, -1, -1, -2); drawWalkLeg(true, 10, 0, 1, 2); }
         else { drawWalkLeg(true, -5, -1, -1, 0); drawWalkLeg(false, 5, 0, 1, 0); }
+      } else {
+        // NE (↗) geniş V-adımı (çakışmasız!)
+        layer(({ R }) => { for (let i = 0; i < 19; i++) { const sl = Math.round((i - 9) * .38); R(cx - 9 + i, fy - 25 + sl, 1, 8, pnC[2]); } });
+        if (walk > 0) { drawWalkLeg(false, -5, -1, -1, 0); drawWalkLeg(true, 5, 0, 1, 0); }
+        else { drawWalkLeg(true, -10, -1, -1, -2); drawWalkLeg(false, 10, 0, 1, 2); }
       }
     }
-    // 2) Arka kol (SE/SW/NE/NW'de omuzdan aşağı net görünen ikinci kol + bileklik + el!)
-    if (bDir === 'SE' || bDir === 'NE' || (bDir === 'E' && walk !== 0)) layer(({ R, P }) => {
+    // 2) Arka/uzak kol (SE'de sağ kenar, NE'de sol arka kenarda ince perspektif kol!)
+    if (bDir === 'SE' || (bDir === 'E' && walk !== 0)) layer(({ R, P }) => {
       const sw = bDir === 'E' ? walk * 6 : walk * 5, sx = bDir === 'E' ? cx : cx + 9, sy = fy - 45;
       for (let i = 0; i <= 18; i++) {
         const t = i / 18, lx = sx + Math.round(sw * t), ly = sy + 1 + i;
@@ -23219,10 +23240,15 @@ const IZO = (() => {
         else if (i < 15) { R(lx, ly, 3, 2, sk[2]); P(lx, ly, sk[1]); }
         else { R(lx, ly, 3, 3, sk[2]); R(lx, ly + 2, 3, 1, sk[3]); P(lx + 1, ly + 2, sk[4]); }
       }
-      if (cfg.wrist) {
-        const wx = sx + Math.round(sw * .76), wy = sy + 14;
-        R(wx, wy, 4, 3, '#101018'); P(wx + 1, wy + 1, '#f4f4fc'); P(wx + 3, wy + 1, '#ffffff');
+      if (cfg.wrist) { const wx = sx + Math.round(sw * .76), wy = sy + 14; R(wx, wy, 4, 3, '#101018'); P(wx + 1, wy + 1, '#f4f4fc'); P(wx + 3, wy + 1, '#ffffff'); }
+    });
+    else if (bDir === 'NE') layer(({ R, P }) => {
+      const sw = -walk * 5, sx = cx - 11, sy = fy - 47;
+      for (let i = 0; i <= 16; i++) {
+        const t = i / 16, lx = sx + Math.round(sw * t), ly = sy + 1 + i;
+        if (i < 8) R(lx, ly, 3, 2, shC[3]); else if (i < 13) R(lx, ly, 2, 2, sk[2]); else R(lx, ly, 2, 3, sk[2]);
       }
+      if (cfg.wrist) { const wx = sx + Math.round(sw * .72), wy = sy + 12; R(wx, wy, 2, 2, '#101018'); P(wx, wy, '#f4f4fc'); }
     });
     // 3) Gövde / tişört (tek parça omuz + yumuşak hacim)
     layer(({ R, P, SCyl, SEll }) => {
@@ -23241,13 +23267,19 @@ const IZO = (() => {
       } else if (bDir === 'E') {
         SCyl(cx - 7, ty + 1, 14, 22, shC, .62); R(cx - 5, ty, 10, 2, shC[2]); R(cx - 7, ty + 22, 14, 1, shC[4]);
         if (cfg.logo) R(cx + 4, ty + 10, 2, 4, cfg.logoCol || '#d4ff00');
-      } else {
+      } else if (bDir === 'SE') {
         for (let i = 0; i < 19; i++) { const sl = Math.round((i - 9) * -.24); R(cx - 9 + i, ty + 1 + sl, 1, 22, i < 3 ? shC[2] : i > 14 ? shC[4] : i > 10 ? shC[3] : shC[2]); }
         R(cx - 8, ty, 16, 3, shC[2]); SEll(cx - 1, ty + 9, 5.2, 5.2, [shC[1], shC[2]], -.2, -.3);
-        if (bDir === 'SE') { R(cx - 3, ty - 1, 7, 3, sk[3]); R(cx - 2, ty - 1, 5, 2, sk[1]); }
+        R(cx - 3, ty - 1, 7, 3, sk[3]); R(cx - 2, ty - 1, 5, 2, sk[1]);
+      } else {
+        // NE (↗) sırt gövdesi: '\' etek eğimi + SAĞ yakın kol gövdeyle tek parça omuz!
+        for (let i = 0; i < 19; i++) { const sl = Math.round((i - 9) * .38); R(cx - 9 + i, ty + 1 + sl, 1, 22, i < 4 ? shC[4] : i < 8 ? shC[3] : shC[2]); }
+        if (walk === 0) { SCyl(cx + 6, ty + 3, 6, 11, shC, .62); R(cx + 6, ty + 13, 6, 1, shC[4]); R(cx + 5, ty + 8, 1, 16, out); }
+        SEll(cx + 1, ty + 10, 4.8, 5.2, [shC[1], shC[2]], .25, -.2);
+        for (let i = 0; i < 19; i++) { const sl = Math.round((i - 9) * .38); P(cx - 9 + i, ty + 22 + sl, shC[4]); }
       }
     });
-    // 4) Ön kol + çivili bileklik + parmak detaylı eller
+    // 4) Ön/yakın kol + çivili bileklik + parmak detaylı eller
     layer(({ R, P }) => {
       const ay0 = fy - 45;
       if (bDir === 'S' || bDir === 'N') {
@@ -23270,9 +23302,9 @@ const IZO = (() => {
           else { R(lx, ly, 5, 4, sk[1]); R(lx, ly + 3, 5, 1, sk[3]); P(lx + 1, ly + 2, sk[4]); P(lx + 3, ly + 2, sk[4]); P(lx + 1, ly + 3, sk[4]); P(lx + 3, ly + 3, sk[4]); }
         }
         if (cfg.wrist) { const wx = cx - 3 + Math.round(sw * .76), wy = ay0 + 16; R(wx, wy, 6, 3, '#101018'); P(wx + 1, wy + 1, '#ffffff'); P(wx + 3, wy + 1, '#ffffff'); P(wx + 5, wy + 1, '#d8d8ec'); }
-      } else {
+      } else if (bDir === 'SE') {
         const ax = cx - 13, sw = -walk * 5;
-        if (wave && bDir === 'SE') { R(ax - 1, ay0 - 6, 5, 10, shC[2]); R(ax - 1, ay0 - 13, 4, 7, sk[1]); R(ax - 2, ay0 - 17, 5, 4, sk[0]); }
+        if (wave) { R(ax - 1, ay0 - 6, 5, 10, shC[2]); R(ax - 1, ay0 - 13, 4, 7, sk[1]); R(ax - 2, ay0 - 17, 5, 4, sk[0]); }
         else {
           for (let i = 0; i <= 19; i++) {
             const t = i / 19, lx = ax + Math.round(sw * t), ly = ay0 + 2 + i;
@@ -23282,6 +23314,21 @@ const IZO = (() => {
           }
           if (cfg.wrist) { const wx = ax + Math.round(sw * .76), wy = ay0 + 16; R(wx, wy, 6, 3, '#101018'); P(wx, wy + 1, '#f4f4fc'); P(wx + 2, wy + 1, '#ffffff'); P(wx + 4, wy + 1, '#ffffff'); }
         }
+      } else if (walk === 0) {
+        // NE (↗) duruşta yakın SAĞ ön kol + kalın 3 çivili bileklik + 4 parmak detaylı el!
+        const ax = cx + 7; R(ax, ay0 + 12, 4, 6, sk[1]); R(ax + 3, ay0 + 12, 1, 6, sk[2]);
+        if (cfg.wrist) { R(ax - 1, ay0 + 16, 6, 3, '#101018'); P(ax, ay0 + 17, '#ffffff'); P(ax + 2, ay0 + 17, '#ffffff'); P(ax + 4, ay0 + 17, '#f0f0fa'); P(ax + 5, ay0 + 17, '#ffffff'); }
+        R(ax - 1, ay0 + 19, 6, 4, sk[1]); R(ax - 1, ay0 + 22, 6, 1, sk[3]);
+        P(ax, ay0 + 21, sk[4]); P(ax + 2, ay0 + 21, sk[4]); P(ax + 4, ay0 + 21, sk[4]); P(ax, ay0 + 22, sk[4]); P(ax + 2, ay0 + 22, sk[4]); P(ax + 4, ay0 + 22, sk[4]);
+      } else {
+        const ax = cx + 6, sw = -walk * 5;
+        for (let i = 0; i <= 19; i++) {
+          const t = i / 19, lx = ax + Math.round(sw * t), ly = ay0 + 2 + i;
+          if (i < 10) { R(lx, ly, 6, 2, shC[2]); R(lx + 1, ly, 2, 1, shC[1]); if (i === 9) R(lx, ly + 1, 6, 1, shC[4]); }
+          else if (i < 16) { R(lx + 1, ly, 4, 2, sk[1]); P(lx + 4, ly, sk[2]); }
+          else { R(lx, ly, 6, 4, sk[1]); R(lx, ly + 3, 6, 1, sk[3]); P(lx + 1, ly + 2, sk[4]); P(lx + 3, ly + 2, sk[4]); P(lx + 1, ly + 3, sk[4]); P(lx + 3, ly + 3, sk[4]); }
+        }
+        if (cfg.wrist) { const wx = ax + Math.round(sw * .76), wy = ay0 + 16; R(wx, wy, 6, 3, '#101018'); P(wx + 1, wy + 1, '#ffffff'); P(wx + 3, wy + 1, '#ffffff'); P(wx + 5, wy + 1, '#f4f4fc'); }
       }
     });
     // 5) Arka saç katmanı
@@ -23301,44 +23348,58 @@ const IZO = (() => {
     // 6) Kafa, yüz & ense katmanlı saçları
     layer(({ R, P, SEll }) => {
       const hy = fy - 56;
-      R(cx - 4, hy + 8, 8, 5, sk[3]); R(cx - 3, hy + 9, 6, 3, sk[1]); R(cx - 3, hy + 8, 6, 1, sk[4]);
-      if (bDir === 'N' || bDir === 'NE') {
-        if (bDir === 'N') { R(cx - 5, hy + 7, 10, 4, sk[2]); R(cx - 4, hy + 8, 8, 2, sk[1]); }
+      if (bDir === 'N') {
+        R(cx - 4, hy + 8, 8, 5, sk[3]); R(cx - 3, hy + 9, 6, 3, sk[1]); R(cx - 3, hy + 8, 6, 1, sk[4]);
+        R(cx - 5, hy + 7, 10, 4, sk[2]); R(cx - 4, hy + 8, 8, 2, sk[1]);
         SEll(cx, hy - 1, 9.6, 8.6, hrC, -.2, -.35);
         for (let y = hy - 4; y <= hy + 6; y++) for (let x0 = cx - 9; x0 <= cx + 9; x0++) {
           const h = odaHashP(x0, y); if (h < 18) P(x0, y, hrC[0]); else if (h < 42) P(x0, y, hrC[2]); else if (h < 56) P(x0, y, hrC[3]);
         }
-        const tufts = bDir === 'N' ? [[-8, 7], [-6, 8], [-3, 9], [0, 8], [3, 9], [6, 8], [8, 7]] : [[-8, 8], [-5, 9], [-2, 8], [1, 7], [4, 7]];
-        for (const [tx, ty0] of tufts) { R(cx + tx - 1, hy + 3, 2, ty0 - 2, hrC[1]); P(cx + tx, hy + ty0, hrC[0]); P(cx + tx - 1, hy + ty0 - 1, hrC[3]); }
-        if (bDir === 'NE') { R(cx + 8, hy - 1, 3, 4, sk[1]); P(cx + 9, hy, sk[3]); }
-      } else if (bDir === 'S') {
-        SEll(cx, hy, 9.4, 9.4, sk, -.22, -.32); R(cx - 5, hy + 8, 10, 1, sk[3]);
-        R(cx - 10, hy - 1, 2, 4, sk[2]); P(cx - 10, hy, sk[3]); R(cx + 8, hy - 1, 2, 4, sk[2]); P(cx + 9, hy, sk[3]);
-        R(cx - 6, hy - 3, 4, 1, '#1c1414'); R(cx - 6, hy - 2, 4, 2, '#ffffff'); R(cx - 4, hy - 2, 2, 2, '#4e331e'); P(cx - 4, hy - 1, '#1a100c'); P(cx - 5, hy - 2, '#ffffff');
-        R(cx + 2, hy - 3, 4, 1, '#1c1414'); R(cx + 2, hy - 2, 4, 2, '#ffffff'); R(cx + 2, hy - 2, 2, 2, '#4e331e'); P(cx + 2, hy - 1, '#1a100c'); P(cx + 4, hy - 2, '#ffffff');
-        P(cx, hy + 1, sk[3]); R(cx - 1, hy + 2, 2, 1, sk[4]); R(cx - 2, hy + 5, 4, 1, '#3b221a'); R(cx - 1, hy + 6, 2, 1, sk[3]);
-        if (cfg.marks) { P(cx - 7, hy + 2, '#3a241c'); P(cx - 6, hy + 3, '#3a241c'); P(cx - 5, hy + 2, '#3a241c'); P(cx + 6, hy + 2, '#3a241c'); P(cx + 5, hy + 3, '#3a241c'); P(cx + 4, hy + 2, '#3a241c'); }
-        if (cfg.blush) { R(cx - 7, hy + 1, 2, 2, '#e88b9a'); R(cx + 5, hy + 1, 2, 2, '#e88b9a'); }
-      } else if (bDir === 'E') {
-        SEll(cx, hy, 8.8, 9.4, sk, .28, -.32); R(cx + 8, hy - 1, 2, 3, sk[1]); P(cx + 10, hy + 1, sk[0]); P(cx + 9, hy + 2, sk[3]);
-        R(cx + 5, hy + 5, 3, 1, '#3b221a'); R(cx + 4, hy - 3, 3, 1, '#1c1414'); R(cx + 4, hy - 2, 3, 2, '#ffffff'); R(cx + 5, hy - 2, 2, 2, '#4e331e'); P(cx + 6, hy - 1, '#1a100c');
-        R(cx - 4, hy - 1, 3, 4, sk[2]); P(cx - 3, hy, sk[3]);
-        if (cfg.marks) { P(cx + 1, hy + 2, '#3a241c'); P(cx + 2, hy + 3, '#3a241c'); P(cx + 3, hy + 2, '#3a241c'); P(cx + 4, hy + 3, '#3a241c'); }
+        for (const [tx, ty0] of [[-8, 7], [-6, 8], [-3, 9], [0, 8], [3, 9], [6, 8], [8, 7]]) { R(cx + tx - 1, hy + 3, 2, ty0 - 2, hrC[1]); P(cx + tx, hy + ty0, hrC[0]); P(cx + tx - 1, hy + ty0 - 1, hrC[3]); }
+      } else if (bDir === 'NE') {
+        // NE (↗) 45° sağa dönük arka kafa: sağ kenarda yanak/kulak profili + sol-arkada zengin saç dökümü!
+        R(cx - 2, hy + 7, 8, 5, sk[2]); R(cx - 1, hy + 8, 6, 3, sk[1]);
+        SEll(cx + 1, hy, 8.8, 9.0, sk, .22, -.3);
+        R(cx + 5, hy - 1, 3, 5, sk[1]); P(cx + 6, hy, sk[3]);
+        SEll(cx - 2, hy - 1, 8.2, 8.2, hrC, -.3, -.35);
+        for (let y = hy - 5; y <= hy + 6; y++) for (let x0 = cx - 10; x0 <= cx + 5; x0++) {
+          if (((x0 - (cx - 2)) / 8.5) ** 2 + ((y - (hy - 1)) / 8.4) ** 2 > 1) continue;
+          const h = odaHashP(x0, y); if (h < 18) P(x0, y, hrC[0]); else if (h < 42) P(x0, y, hrC[2]); else if (h < 56) P(x0, y, hrC[3]);
+        }
+        P(cx - 11, hy + 4, hrC[1]); P(cx - 10, hy + 5, hrC[0]);
+        for (const [tx, ty0] of [[-9, 6], [-7, 8], [-4, 9], [-1, 8], [2, 7], [5, 5]]) { R(cx + tx - 1, hy + 2, 2, ty0 - 1, hrC[1]); P(cx + tx, hy + ty0, hrC[0]); P(cx + tx - 1, hy + ty0 - 1, hrC[3]); }
+        R(cx + 6, hy - 4, 2, 4, hrC[2]);
       } else {
-        SEll(cx, hy, 9.4, 9.5, sk, .15, -.32); R(cx - 3, hy + 8, 7, 1, sk[3]);
-        P(cx + 5, hy, sk[3]); R(cx + 4, hy + 1, 2, 1, sk[4]); P(cx + 5, hy - 1, sk[0]);
-        R(cx - 2, hy - 3, 4, 1, '#1c1414'); R(cx - 2, hy - 2, 4, 2, '#ffffff'); R(cx, hy - 2, 2, 2, '#4e331e'); P(cx, hy - 1, '#1a100c'); P(cx - 1, hy - 2, '#ffffff');
-        R(cx + 5, hy - 3, 3, 1, '#1c1414'); R(cx + 5, hy - 2, 3, 2, '#ffffff'); R(cx + 6, hy - 2, 2, 2, '#4e331e'); P(cx + 6, hy - 1, '#1a100c');
-        R(cx + 2, hy + 5, 4, 1, '#3b221a'); R(cx + 3, hy + 6, 2, 1, sk[3]); R(cx - 9, hy - 1, 3, 4, sk[1]); P(cx - 8, hy, sk[3]);
-        if (cfg.marks) { P(cx - 3, hy + 2, '#3a241c'); P(cx - 2, hy + 3, '#3a241c'); P(cx - 1, hy + 2, '#3a241c'); P(cx, hy + 3, '#3a241c'); P(cx + 7, hy + 2, '#3a241c'); }
-        if (cfg.blush) { R(cx - 3, hy + 1, 2, 2, '#e88b9a'); R(cx + 6, hy + 1, 2, 2, '#e88b9a'); }
+        R(cx - 4, hy + 8, 8, 5, sk[3]); R(cx - 3, hy + 9, 6, 3, sk[1]); R(cx - 3, hy + 8, 6, 1, sk[4]);
+        if (bDir === 'S') {
+          SEll(cx, hy, 9.4, 9.4, sk, -.22, -.32); R(cx - 5, hy + 8, 10, 1, sk[3]);
+          R(cx - 10, hy - 1, 2, 4, sk[2]); P(cx - 10, hy, sk[3]); R(cx + 8, hy - 1, 2, 4, sk[2]); P(cx + 9, hy, sk[3]);
+          R(cx - 6, hy - 3, 4, 1, '#1c1414'); R(cx - 6, hy - 2, 4, 2, '#ffffff'); R(cx - 4, hy - 2, 2, 2, '#4e331e'); P(cx - 4, hy - 1, '#1a100c'); P(cx - 5, hy - 2, '#ffffff');
+          R(cx + 2, hy - 3, 4, 1, '#1c1414'); R(cx + 2, hy - 2, 4, 2, '#ffffff'); R(cx + 2, hy - 2, 2, 2, '#4e331e'); P(cx + 2, hy - 1, '#1a100c'); P(cx + 4, hy - 2, '#ffffff');
+          P(cx, hy + 1, sk[3]); R(cx - 1, hy + 2, 2, 1, sk[4]); R(cx - 2, hy + 5, 4, 1, '#3b221a'); R(cx - 1, hy + 6, 2, 1, sk[3]);
+          if (cfg.marks) { P(cx - 7, hy + 2, '#3a241c'); P(cx - 6, hy + 3, '#3a241c'); P(cx - 5, hy + 2, '#3a241c'); P(cx + 6, hy + 2, '#3a241c'); P(cx + 5, hy + 3, '#3a241c'); P(cx + 4, hy + 2, '#3a241c'); }
+          if (cfg.blush) { R(cx - 7, hy + 1, 2, 2, '#e88b9a'); R(cx + 5, hy + 1, 2, 2, '#e88b9a'); }
+        } else if (bDir === 'E') {
+          SEll(cx, hy, 8.8, 9.4, sk, .28, -.32); R(cx + 8, hy - 1, 2, 3, sk[1]); P(cx + 10, hy + 1, sk[0]); P(cx + 9, hy + 2, sk[3]);
+          R(cx + 5, hy + 5, 3, 1, '#3b221a'); R(cx + 4, hy - 3, 3, 1, '#1c1414'); R(cx + 4, hy - 2, 3, 2, '#ffffff'); R(cx + 5, hy - 2, 2, 2, '#4e331e'); P(cx + 6, hy - 1, '#1a100c');
+          R(cx - 4, hy - 1, 3, 4, sk[2]); P(cx - 3, hy, sk[3]);
+          if (cfg.marks) { P(cx + 1, hy + 2, '#3a241c'); P(cx + 2, hy + 3, '#3a241c'); P(cx + 3, hy + 2, '#3a241c'); P(cx + 4, hy + 3, '#3a241c'); }
+        } else {
+          SEll(cx, hy, 9.4, 9.5, sk, .15, -.32); R(cx - 3, hy + 8, 7, 1, sk[3]);
+          P(cx + 5, hy, sk[3]); R(cx + 4, hy + 1, 2, 1, sk[4]); P(cx + 5, hy - 1, sk[0]);
+          R(cx - 2, hy - 3, 4, 1, '#1c1414'); R(cx - 2, hy - 2, 4, 2, '#ffffff'); R(cx, hy - 2, 2, 2, '#4e331e'); P(cx, hy - 1, '#1a100c'); P(cx - 1, hy - 2, '#ffffff');
+          R(cx + 5, hy - 3, 3, 1, '#1c1414'); R(cx + 5, hy - 2, 3, 2, '#ffffff'); R(cx + 6, hy - 2, 2, 2, '#4e331e'); P(cx + 6, hy - 1, '#1a100c');
+          R(cx + 2, hy + 5, 4, 1, '#3b221a'); R(cx + 3, hy + 6, 2, 1, sk[3]); R(cx - 9, hy - 1, 3, 4, sk[1]); P(cx - 8, hy, sk[3]);
+          if (cfg.marks) { P(cx - 3, hy + 2, '#3a241c'); P(cx - 2, hy + 3, '#3a241c'); P(cx - 1, hy + 2, '#3a241c'); P(cx, hy + 3, '#3a241c'); P(cx + 7, hy + 2, '#3a241c'); }
+          if (cfg.blush) { R(cx - 3, hy + 1, 2, 2, '#e88b9a'); R(cx + 6, hy + 1, 2, 2, '#e88b9a'); }
+        }
       }
     });
     // 7) Sallanan yıldız küpe & gözlük
     if (cfg.earring) layer(({ R, P }) => {
       const ey = fy - 53, st = (ex, y0) => { R(ex, y0, 2, 2, '#b9a6e8'); R(ex, y0 + 2, 2, 3, '#e4dcff'); R(ex - 1, y0 + 3, 4, 1, '#e4dcff'); P(ex, y0 + 3, '#ffffff'); };
       if (bDir === 'S' || bDir === 'N') { st(cx - 11, ey); st(cx + 9, ey); }
-      else if (bDir === 'SE') st(cx - 9, ey); else if (bDir === 'E') st(cx - 4, ey); else st(cx + 9, ey);
+      else if (bDir === 'SE') st(cx - 9, ey); else if (bDir === 'E') st(cx - 4, ey); else st(cx + 5, ey + 1);
     });
     if (cfg.glasses && bDir !== 'N' && bDir !== 'NE') layer(({ R, P }) => {
       const gy = fy - 59;
@@ -23383,7 +23444,8 @@ const IZO = (() => {
         const hc = cfg.hatCol || '#d4ff00', hHi = pxHex(hc, 1.25), hSh = pxHex(hc, .65);
         R(cx - 10, hy - 5, 20, 3, '#1a1a26'); R(cx - 8, hy - 6, 16, 2, hc); R(cx - 5, hy - 6, 10, 1, hHi);
         if (bDir === 'S' || bDir === 'N') { R(cx - 13, hy + 6, 4, 8, '#161622'); R(cx - 12, hy + 7, 2, 6, hc); P(cx - 12, hy + 7, hHi); R(cx + 9, hy + 6, 4, 8, '#161622'); R(cx + 10, hy + 7, 2, 6, hc); P(cx + 10, hy + 7, hHi); }
-        else if (bDir === 'SE' || bDir === 'NE') { R(cx - 11, hy + 6, 5, 8, '#161622'); R(cx - 10, hy + 7, 3, 6, hc); R(cx - 9, hy + 8, 1, 4, hSh); P(cx - 10, hy + 7, hHi); R(cx + 8, hy + 6, 3, 7, '#161622'); R(cx + 9, hy + 7, 2, 5, hc); }
+        else if (bDir === 'SE') { R(cx - 11, hy + 6, 5, 8, '#161622'); R(cx - 10, hy + 7, 3, 6, hc); R(cx - 9, hy + 8, 1, 4, hSh); P(cx - 10, hy + 7, hHi); R(cx + 8, hy + 6, 3, 7, '#161622'); R(cx + 9, hy + 7, 2, 5, hc); }
+        else if (bDir === 'NE') { R(cx + 5, hy + 6, 5, 8, '#161622'); R(cx + 6, hy + 7, 3, 6, hc); R(cx + 7, hy + 8, 1, 4, hSh); P(cx + 6, hy + 7, hHi); R(cx - 11, hy + 6, 3, 7, '#161622'); R(cx - 10, hy + 7, 2, 5, hc); }
         else { R(cx - 4, hy + 6, 6, 8, '#161622'); R(cx - 3, hy + 7, 4, 6, hc); R(cx - 2, hy + 8, 2, 4, '#1e1e2c'); P(cx - 2, hy + 7, hHi); }
       } else if (cfg.hat === 'crown') {
         R(cx - 8, hy - 2, 16, 5, '#d97706'); R(cx - 7, hy - 1, 14, 3, '#f59e0b');
