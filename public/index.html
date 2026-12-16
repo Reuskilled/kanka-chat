@@ -9275,7 +9275,7 @@ function showSettings(tab) {
     ses: () => `<div class="st-page"><h3>Ses ve görüntü</h3><div class="st-field"><label>Ses cihazları</label><div class="devbox" id="st-dev"></div><button class="btns2" id="st-mic" style="margin-top:10px">${ic('mic')} Mikrofonu test et</button></div><div class="st-field"><label>Gürültü engelleme (mikrofon)</label>
         ${[['gt', 'Yapay zekâ (önerilen)', 'Alkış, klavye, köpek, fan, kapı gibi sesleri bastırır, sadece konuşman gider.'], ['rnn', 'Hafif', 'Sadece fan ve uğultu gibi sabit gürültüleri azaltır. Eski bilgisayarlar için.'], ['std', 'Standart', 'Tarayıcının kendi hafif gürültü azaltması.'], ['off', 'Kapalı', 'Mikrofon sesi olduğu gibi gider (stüdyo mikrofonu için).']]
           .map(([k, t, d]) => `<label class="chk"><input type="radio" name="ns" value="${k}" ${nsMode() === k ? 'checked' : ''}><span>${t}<small>${d}</small></span></label>`).join('')}</div><div class="st-field"><label>Bas-konuş</label><label class="switch">Bas-konuş (sesli odada tuşa basılı tutunca konuşursun)<input type="checkbox" id="p-ptt" ${store.get('kanka-ptt') === 'on' ? 'checked' : ''}></label>
-      <div class="st-row" style="display:flex;align-items:center;gap:10px;margin-top:6px"><span>Bas-konuş tuşu</span><button class="btns2" id="p-pttkey">${esc(pttKeyName())}</button><small class="muted">${window.kankaDesktop ? 'Uygulama arka plandayken (oyunda) da çalışır' : 'Tarayıcıda sadece Kanka sekmesi açıkken çalışır'}</small></div></div><div class="st-field"><label>Mesaj bildirim sesi</label><div class="seg" id="st-bil">${Object.entries(BILDIRIM).map(([k, z]) => `<button data-bil="${k}" class="${bildirim() === z ? 'on' : ''}">${z.ad}</button>`).join('')}</div>
+      <div class="st-row" style="display:flex;align-items:center;gap:10px;margin-top:6px"><span>Bas-konuş tuşu</span><button class="btns2" id="p-pttkey">${esc(pttKeyName())}</button><small class="muted">${window.kankaDesktop ? 'Uygulama arka plandayken (oyunda) da çalışır' : 'Tarayıcıda sadece Kanka sekmesi açıkken çalışır'}</small></div></div>${KISMA_WIN ? `<div class="st-field"><label>Seste oyun sesi kısılıyor mu?</label><p class="hint" style="margin:0 0 8px">Windows, sesli sohbet başlayınca diğer sesleri (oyun, müzik) kendiliğinden kısar; varsayılanı %80. Kanka'dayken oyun sesin azalıyorsa sebep bu ayar.</p><div id="st-kisma"></div></div>` : ''}<div class="st-field"><label>Mesaj bildirim sesi</label><div class="seg" id="st-bil">${Object.entries(BILDIRIM).map(([k, z]) => `<button data-bil="${k}" class="${bildirim() === z ? 'on' : ''}">${z.ad}</button>`).join('')}</div>
       <div class="st-row" style="display:flex;align-items:center;gap:12px;margin-top:10px"><span style="white-space:nowrap">Ses seviyesi</span><input type="range" class="krange" id="st-bses" min="0" max="150" step="5" value="${bSes()}" aria-label="Bildirim ses seviyesi"><b id="st-bsesv" style="min-width:44px;text-align:right">%${bSes()}</b></div>
       <p class="hint" style="margin-top:6px">Seçince çalar. Mesaj gelince kısa sesi, biri seni etiketleyince ya da özel mesaj atınca daha belirgin sesi duyarsın. Seviye sadece bu sesleri etkiler.</p><button class="btns2" id="st-bment" style="margin-top:4px">${ic('bell')} Etiket sesini dinle</button></div><div class="st-field"><label>Zil sesi</label><div class="seg" id="st-zil">${Object.entries(ZIL).map(([k, z]) => `<button data-zil="${k}" class="${zil() === z ? 'on' : ''}">${z.ad}</button>`).join('')}</div><p class="hint" style="margin-top:6px">Seçince çalar. Gelen aramada bu melodi çalar, ararken karşı taraf açana kadar da buna uygun bekleme sesi duyarsın.</p><button class="btns2" id="st-zilout" style="margin-top:4px">${ic('phoneCall')} Bekleme sesini dinle</button></div><div class="st-field"><label>Sesli oda giriş/çıkış sesi</label><div class="seg" id="st-giris">${Object.entries(GIRIS).map(([k, z]) => `<button data-giris="${k}" class="${giris() === z ? 'on' : ''}">${z.ad}</button>`).join('')}</div><p class="hint" style="margin-top:6px">Seçince çalar. Bulunduğun sesli odaya biri girince ya da çıkınca bu ses çalar. Herkesin duyacağı kendi giriş sesini Ses panelinde bir sese sağ tıklayıp "Giriş sesim olsun" ile seçebilirsin.</p></div></div>`,
     kisayol: () => `<div class="st-page"><h3>Tuş atamaları</h3><p class="hint">Sık yaptığın işlere kendi tuşunu ata. Bas-konuş tuşu <a href="#" data-gotab="ses">Ses ve görüntü</a> sayfasında.</p>
@@ -9548,6 +9548,7 @@ function showSettings(tab) {
     }
     if (t === 'ses') { devPanel($('#st-dev'), ['in', 'out']);
       $('#st-zil')?.querySelectorAll('[data-zil]').forEach(b => b.onclick = () => { store.set('kanka-zil', b.dataset.zil === 'kanka' ? null : b.dataset.zil); $('#st-zil').querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b)); if (!soundOn()) return toast('Bildirim sesleri kapalı (Görünüm › Bildirim sesleri)'); playSound('ring'); });
+      kismaCiz();
       $('#st-bil')?.querySelectorAll('[data-bil]').forEach(b => b.onclick = () => { store.set('kanka-bildirim', b.dataset.bil === 'kanka' ? null : b.dataset.bil); $('#st-bil').querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b)); if (!soundOn()) return toast('Bildirim sesleri kapalı (Görünüm › Bildirim sesleri)'); playSound('msg'); });
       if ($('#st-bses')) { let tT = 0; $('#st-bses').oninput = e => { const v = +e.target.value; store.set('kanka-bses', v === 100 ? null : String(v)); $('#st-bsesv').textContent = '%' + v; clearTimeout(tT); tT = setTimeout(() => soundOn() && playSound('msg'), 140); }; }
       if ($('#st-bment')) $('#st-bment').onclick = () => { if (!soundOn()) return toast('Bildirim sesleri kapalı (Görünüm › Bildirim sesleri)'); playSound('mention'); };
@@ -9597,7 +9598,7 @@ function showSettings(tab) {
   }
   { let moT = 0; new MutationObserver(() => { clearTimeout(moT); moT = setTimeout(() => { if ($('#st-main')) stSubs(); }, 250); }).observe($('#st-main'), { childList: true, subtree: true }); } // sonradan yüklenen sayfalar
   // Ayarlarda ara: sayfa adı ya da içindeki ayarlar
-  const ST_ARA = { profile: 'profil avatar banner hakkımda biyografi renk tema çerçeve efekt isim afişi stil doğum günü müzik zamir sosyal bağlantı rozet görünen ad botlar özel mesaj', account: 'hesap şifre parola e-posta mail oturum cihaz iki adım kullanıcı adı hesabı sil veri indir', priv: 'gizlilik güvenlik dm özel mesaj istek arkadaşlık engel bulanık resim grup arama kim', act: 'etkinlik oyun oynuyor müzik dinliyor gizle durum spotify süre', look: 'görünüm tema karanlık açık koyu yazı boyutu yoğun kompakt renk animasyon hareket bildirim sesleri dil', ses: 'ses görüntü mikrofon hoparlör kulaklık cihaz gürültü engelleme bas-konuş tuşu zil giriş sesi kamera test bildirim sesi mesaj sesi etiket sesi ses seviyesi', kisayol: 'tuş atama kısayol klavye ctrl shift alt mikrofon kulaklık sustur ayrıl', notif: 'bildirim uygulama masaüstü başlangıç otomatik başlat rehber telefon push', dev: 'bot geliştirici api anahtar token uygulama komut webhook', admin: 'yönetim panel site' };
+  const ST_ARA = { profile: 'profil avatar banner hakkımda biyografi renk tema çerçeve efekt isim afişi stil doğum günü müzik zamir sosyal bağlantı rozet görünen ad botlar özel mesaj', account: 'hesap şifre parola e-posta mail oturum cihaz iki adım kullanıcı adı hesabı sil veri indir', priv: 'gizlilik güvenlik dm özel mesaj istek arkadaşlık engel bulanık resim grup arama kim', act: 'etkinlik oyun oynuyor müzik dinliyor gizle durum spotify süre', look: 'görünüm tema karanlık açık koyu yazı boyutu yoğun kompakt renk animasyon hareket bildirim sesleri dil', ses: 'ses görüntü mikrofon hoparlör kulaklık cihaz gürültü engelleme bas-konuş tuşu zil giriş sesi kamera test bildirim sesi mesaj sesi etiket sesi ses seviyesi oyun sesi kısılıyor azalıyor düşük kısma iletişim windows', kisayol: 'tuş atama kısayol klavye ctrl shift alt mikrofon kulaklık sustur ayrıl', notif: 'bildirim uygulama masaüstü başlangıç otomatik başlat rehber telefon push', dev: 'bot geliştirici api anahtar token uygulama komut webhook', admin: 'yönetim panel site' };
   const trn = x => x.toLocaleLowerCase('tr').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/ı/g, 'i');
   $('#st-q').oninput = () => { const q = trn($('#st-q').value.trim());
     const nav = document.querySelector('.st-nav'); nav.classList.toggle('araniyor', !!q);
@@ -18248,6 +18249,36 @@ function joinVoiceNow(chId, keep = null) {
   vJoin = me;
   return me.p;
 }
+// ---- Windows'un sesli sohbette diğer sesleri kısması (iletişim etkinliği, varsayılan %80): "Kanka'dayken oyun sesi çok az" ----
+// Masaüstünde tek tıkla kapatılır (desktop main.js kismaIslem, HQ kullanıcı ayarı); tarayıcıda adımlar gösterilir.
+const KISMA_WIN = /Windows/i.test(navigator.userAgent);
+const KISMA_AD = { 0: 'diğer sesleri tamamen susturuyor', 1: 'diğer sesleri %80 kısıyor', 2: 'diğer sesleri %50 kısıyor', 3: 'kapalı: oyun sesi kısılmıyor' };
+const KISMA_ADIM = 'Win + R → <b>mmsys.cpl</b> → <b>İletişim</b> sekmesi → <b>Hiçbir şey yapma</b> → Tamam. Windows 11\'de ayrıca: Ayarlar › Sistem › Ses › <b>Uyarlanabilir iletişim ses seviyeleri</b> → Hiçbir şey yapma.';
+async function kismaCiz() {
+  const el = $('#st-kisma'); if (!el) return;
+  if (!window.kankaDesktop?.kisma) { el.innerHTML = `<p class="hint" style="margin:0">Kapatmak için: ${KISMA_ADIM}${window.kankaDesktop ? '<br>Masaüstü uygulamasını güncelleyince buradan tek tıkla kapatabilirsin.' : ''}</p>`; return; }
+  const r = await window.kankaDesktop.kisma('oku').catch(() => null); if (!$('#st-kisma')) return;
+  const d = r?.deger, acik = d !== 3 && d != null;
+  el.innerHTML = `<div class="st-row" style="display:flex;align-items:center;gap:10px;flex-wrap:wrap"><span>Şu an Windows: <b style="color:${acik ? '#ffc04d' : '#3fcf8e'}">${esc(KISMA_AD[d] ?? 'okunamadı')}</b></span>
+    ${acik ? `<button class="primary" id="kisma-kapat" style="width:auto;padding:8px 14px">Kısmayı kapat</button>` : `<button class="btns2" id="kisma-ac">Eski haline getir (%80)</button>`}<button class="btns2" id="kisma-pencere">Windows ses ayarını aç</button></div>
+    <p class="hint" style="margin:6px 0 0">Kapattıktan sonra hâlâ kısılıyorsa sesli odadan çıkıp tekrar gir. Olmazsa: ${KISMA_ADIM}</p>`;
+  $('#kisma-kapat')?.addEventListener('click', () => kismaKapat(true));
+  $('#kisma-ac')?.addEventListener('click', async () => { await window.kankaDesktop.kisma('ac'); toast('Windows ayarı eski haline döndü (%80 kısma)'); kismaCiz(); });
+  $('#kisma-pencere')?.addEventListener('click', () => window.kankaDesktop.kisma('pencere'));
+}
+async function kismaKapat(ciz) {
+  const r = await window.kankaDesktop?.kisma?.('kapat').catch(() => null);
+  if (r?.deger === 3) toast('Tamam, Windows artık sesli sohbette oyun sesini kısmayacak 🎮', null, false, { type: 'ok' });
+  else toast('Ayar yazılamadı. Windows ses ayarından kapatabilirsin: İletişim › Hiçbir şey yapma');
+  if (ciz) kismaCiz();
+}
+// Masaüstünde sese ilk girişte, Windows kısma açıksa bir kez sor (dokununca kapatır)
+async function kismaSor() {
+  if (!window.kankaDesktop?.kisma || store.get('kanka-kisma-soruldu')) return;
+  const r = await window.kankaDesktop.kisma('oku').catch(() => null); if (r?.deger == null || r.deger === 3) return;
+  store.set('kanka-kisma-soruldu', '1');
+  toast(`<b>🎮 Seste oyun sesin kısılıyor olabilir</b><br>Windows sesli sohbet sırasında diğer sesleri ${r.deger === 0 ? 'tamamen susturuyor' : r.deger === 2 ? '%50' : '%80'} kısıyor.<small>Kapatmak için dokun · Ayarlar › Ses ve görüntü</small>`, () => kismaKapat(false), true);
+}
 async function joinVoiceNow0(chId, keep = null) {
   if (myVoice === chId) return true;
   if (!navigator.mediaDevices?.getUserMedia) return toast('Tarayıcın mikrofon erişimini desteklemiyor (localhost ya da https gerekli).');
@@ -18274,7 +18305,7 @@ async function joinVoiceNow0(chId, keep = null) {
       sbStopAll();
       srvMutedNow = false; srvDeafNow = false; cleanupVoice(); bgRaw = false;
     }
-    myVoice = chId; myVoiceAt = Date.now(); tickVoiceTimes(); try { dnKatildi(); } catch {}
+    myVoice = chId; myVoiceAt = Date.now(); tickVoiceTimes(); try { dnKatildi(); } catch {} setTimeout(() => { try { kismaSor(); } catch {} }, 2500);
     if (kept) { muted = kept.muted || kept.deaf; deaf = kept.deaf; deafWasMuted = kept.deafWasMuted; applyDeaf(); } else muted = false;
     if (r.stage) stageSt[chId] = r.stage;
     { const f = vch(); if (f?.c.type === 'stage' && f.c.canManage && !r.stage?.speakers?.includes(S.me)) socket.emit('stageSpeaker', { name: S.me, on: true }, () => {});
