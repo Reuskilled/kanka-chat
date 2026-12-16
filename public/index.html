@@ -23333,8 +23333,9 @@ const IZO = (() => {
   function figurCiz(n, k, t) {
     const [cx, cy0] = iso(k.x + .5, k.y + .5), yuru = k.yol?.length, dans = k.hal === 'dans' && t - k.halAt < 30000 && !yuru;
     const wave = (k.hal === 'selam' && t - k.halAt < 2800 && !yuru) || (dans && Math.floor(t / 340) % 2 === 0);
-    const walk = yuru ? [1, 0, -1, 0][Math.floor(t / 120) % 4] : dans ? (Math.floor(t / 170) % 2 ? 1 : -1) : 0;
-    const bob = yuru ? (walk === 0 ? 3 : 0) : dans ? (Math.floor(t / 170) % 2 ? 4 : 0) : 0, cy = cy0 - bob;
+    // Yürürken kafa/gövde yüksekliği %100 sabit kalır (bob yok), adım kareleri yürüyüş mesafesine kilitli akar!
+    const walk = yuru ? [1, 0, -1, 0][Math.floor((k.wDist || 0) * 4) % 4] : dans ? (Math.floor(t / 170) % 2 ? 1 : -1) : 0;
+    const bob = dans ? (Math.floor(t / 170) % 2 ? 4 : 0) : 0, cy = cy0 - bob;
     const kon = !demo && speaking.has(n);
     const dir = dans ? (Math.floor(t / 340) % 2 ? 'SE' : 'SW') : (k.dir || 'SE');
     // Zemin gölgesi + konuşma / hover piksel halkası
@@ -23344,10 +23345,10 @@ const IZO = (() => {
       poly([[cx, cy0 - 11], [cx + 22, cy0], [cx, cy0 + 11], [cx - 22, cy0]], `rgba(61,220,132,${(.16 + .1 * p).toFixed(2)})`, '#3ddc84');
     }
     if (hover === n) poly([[cx, cy0 - 12], [cx + 24, cy0], [cx, cy0 + 12], [cx - 24, cy0]], null, '#d4ff00');
-    // 8-yönlü yüksek detaylı piksel karakter sprite'ı (1× keskin piksel)
+    // 8-yönlü yüksek detaylı piksel karakter sprite'ı (sub-pixel akıcı kayma, dikey sıçrama yok)
     const sp = makeCharSprite(odaAvOf(n, k), dir, walk, wave);
     x.imageSmoothingEnabled = false;
-    x.drawImage(sp, Math.round(cx - 24), Math.round(cy - 76), 48, 84);
+    x.drawImage(sp, cx - 24, cy - 76, 48, 84);
     // Mikrofon kapalı / sağır piksel rozeti
     const f = demo ? {} : n === S.me ? { m: muted, d: deaf } : (S.vflags?.[myVoice]?.[n] || {});
     if (f.m || f.d || f.sm || f.sd) {
@@ -23434,10 +23435,18 @@ const IZO = (() => {
   }
   function adim(dt) {
     for (const k of kisi.values()) {
-      if (k.yol?.length) { const [tx, ty] = k.yol[0], dx = tx - k.x, dy = ty - k.y, d = Math.hypot(dx, dy), v = 2.85 * dt / 1000;
-        if (d > .02) k.dir = dirFromVec(dx, dy);
-        if (d <= v) { k.x = tx; k.y = ty; k.yol.shift(); } else { k.x += dx / d * v; k.y += dy / d * v; } }
-      else if (demo && Math.random() < .004) { const hx = Math.floor(Math.random() * W), hy = Math.floor(Math.random() * H); k.yol = yol(Math.round(k.x), Math.round(k.y), hx, hy); }
+      if (k.yol?.length) {
+        let rem = 2.85 * dt / 1000;
+        while (rem > 0 && k.yol.length) {
+          const [tx, ty] = k.yol[0], dx = tx - k.x, dy = ty - k.y, d = Math.hypot(dx, dy);
+          if (d > .001) k.dir = dirFromVec(dx, dy);
+          if (d <= rem) { k.x = tx; k.y = ty; k.yol.shift(); rem -= d; k.wDist = (k.wDist || 0) + d; }
+          else { k.x += dx / d * rem; k.y += dy / d * rem; k.wDist = (k.wDist || 0) + rem; rem = 0; }
+        }
+      } else {
+        k.wDist = 0;
+        if (demo && Math.random() < .004) { const hx = Math.floor(Math.random() * W), hy = Math.floor(Math.random() * H); k.yol = yol(Math.round(k.x), Math.round(k.y), hx, hy); }
+      }
       if (demo && Math.random() < .0015) { k.hal = ['selam', 'dans', 'kahkaha', 'ates', 'kalp'][Math.floor(Math.random() * 5)]; k.halAt = performance.now(); }
     }
   }
@@ -23449,8 +23458,7 @@ const IZO = (() => {
   }
   function kare(t) {
     raf = requestAnimationFrame(kare); if (!cv || !cv.isConnected) return dur();
-    if (t - sonCiz < 30) return; // ~30 kare/sn yeter, işlemciyi yormasın
-    const dt = Math.min(80, t - (sonCiz || t)); sonCiz = t; if (!demo) esitle(); adim(dt);
+    const dt = Math.min(50, sonCiz ? t - sonCiz : 16); sonCiz = t; if (!demo) esitle(); adim(dt);
     if (t - sesT > 150) { sesT = t; yakinlik(); }
     x.setTransform(1, 0, 0, 1, 0, 0); x.clearRect(0, 0, cv.width, cv.height);
     const bg = x.createRadialGradient(cv.width / 2, cv.height / 2, 10, cv.width / 2, cv.height / 2, Math.max(cv.width, cv.height) * .7); bg.addColorStop(0, '#1a1530'); bg.addColorStop(1, '#0b0a12'); x.fillStyle = bg; x.fillRect(0, 0, cv.width, cv.height);
