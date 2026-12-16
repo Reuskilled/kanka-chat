@@ -2599,10 +2599,17 @@ const canStaff = (n, act) => (STAFF_CAN[act] || []).includes(staffRank(n));
 const staffList = () => [...new Set([srvById('s1')?.owner, ...coOwnerNames(), ...Object.keys(db.staff || {}), ...(db.siteAdmins || [])])].filter(n => n && db.users[n] && staffRank(n));
 function staffLog(by, action, target, detail) { (db.staffLog ||= []).unshift({ at: Date.now(), by, action, target: target || null, detail: String(detail || '').slice(0, 200) }); if (db.staffLog.length > 1500) db.staffLog.length = 1500; }
 const isBanned = u => { if (!u?.siteBan) return false; if (u.siteBan.until && u.siteBan.until < Date.now()) { delete u.siteBan; save(); return false; } return true; };
-// Yıldız: kademelerin sonu (şartlı başvuru). Partner: ekibin elle seçtiği iş birlikleri (şartsız). Partner, Yıldız'ın tüm ayrıcalıklarını da alır.
+// Yıldız: kademelerin sonu (şartlı başvuru). Partner: ekibin elle seçtiği iş birlikleri (şartsız). Partner, Yıldız'ın tüm ayrıcalıklarını da alır
+// (isStar) ama Yıldız rozeti ve HQ'daki Yıldız Sunucu rolü sadece gerçekten Yıldız olanlarda (badges.yildiz).
 const isStar = s => !!(s?.badges?.yildiz || s?.badges?.partner);
-setTimeout(() => { try { // eski partnerler Yıldız da olsun, bekleyen partner başvuruları Yıldız başvurusuna dönsün
-  let ch = false; for (const x of db.servers) if (x.badges?.partner && !x.badges.yildiz) { x.badges.yildiz = { ...x.badges.partner }; ch = true; }
+// 20 Kasım 2026'da Yıldız kademesi gelince o günkü partnerlere Yıldız rozeti de verilmişti; o kod her açılışta çalıştığı için sonradan partner
+// yapılan sunucular da (ve kampanya rozeti) Yıldız rozeti + sahibine Yıldız Sunucu rolü alıyordu (16 Aralık 2026). Artık Partner ayrı rozet:
+// Yıldız ayrıcalıklarını (isStar: emoji, özel link, Keşfet, Haftanın sunucusu) kullanır ama Yıldız rozeti/rolü almaz. Partnerden kopyalanmış
+// (aynı veren + aynı an) ve 20 Kasım'dan sonraki Yıldız rozetleri silinir; elle ya da başvuruyla verilen Yıldız'a dokunulmaz.
+const YILDIZ_GOC = Date.parse('2026-11-20T07:40:00Z');
+setTimeout(() => { try {
+  let ch = false; for (const x of db.servers) { const p = x.badges?.partner, y = x.badges?.yildiz;
+    if (p && y && y.time === p.time && y.by === p.by && p.time > YILDIZ_GOC) { delete x.badges.yildiz; ch = true; console.log('[yildiz] partnerden kopyalanan Yıldız rozeti silindi:', x.name); } }
   for (const A of Object.values(db.srvApps || {})) if (A.partner && !A.yildiz) { A.yildiz = A.partner; delete A.partner; ch = true; }
   if (ch) save(); partnerPerks(); } catch (e) { console.error('[yildiz]', e.message); } }, 4000);
 // Yıldız ve Partner sahiplerine Kanka HQ'da rol ve sadece onların gördüğü yildiz-salonu odası
@@ -2847,7 +2854,7 @@ function srvBadges(s) {
   for (const id of ['dogrulanmis', 'partner', 'yildiz']) if (s.badges?.[id]) b.push({ id, by: s.badges[id].by, since: s.badges[id].time });
   const age = Date.now() - (s.createdAt || 0);
   if (s.id !== 's1' && membersOf(s).length >= 15 && (!s.createdAt || age > 7 * 864e5)) b.push({ id: 'topluluk' });
-  if (s.id !== 's1' && !isStar(s) && membersOf(s).length >= PT.yukselen.members && meets(srvStats(s), PT.yukselen)) b.push({ id: 'yukselen' });
+  if (s.id !== 's1' && !s.badges?.yildiz && membersOf(s).length >= PT.yukselen.members && meets(srvStats(s), PT.yukselen)) b.push({ id: 'yukselen' });
   return b;
 }
 // Aynı kimlikli oda / kategori / rol tekrarlarını yerinde temizler (4 Aralık hatasından kalanlar; görünüm her hazırlandığında ucuz kontrol)
@@ -9676,13 +9683,13 @@ io.on('connection', socket => {
     const A = (db.srvApps ||= {})[serverId] ||= {};
     A.code ||= 'kanka-' + crypto.randomBytes(3).toString('hex'); save();
     const view = t => A[t] ? { status: A[t].status, at: A[t].at, link: A[t].link, about: A[t].about, note: A[t].status === 'rejected' ? A[t].note || '' : '' } : null;
-    const tier = isStar(s) ? 'yildiz' : srvBadges(s).some(b => b.id === 'yukselen') ? 'yukselen' : srvBadges(s).some(b => b.id === 'topluluk') ? 'topluluk' : null;
+    const tier = s.badges?.yildiz ? 'yildiz' : srvBadges(s).some(b => b.id === 'yukselen') ? 'yukselen' : srvBadges(s).some(b => b.id === 'topluluk') ? 'topluluk' : null;
     cb({ code: A.code, info: sbInfo(s), req: SB_REQ, tiers: PT, tier, vanity: s.vanity || null, emoji: { used: Object.keys(s.emojis || {}).length, max: emojiLimit(s) }, partner: !!s.badges?.partner, has: { dogrulanmis: !!s.badges?.dogrulanmis, yildiz: isStar(s) }, apps: { dogrulanmis: view('dogrulanmis'), yildiz: view('yildiz') } });
   });
   socket.on('srvBadgeApply', ({ serverId, type, link, about } = {}, cb = () => {}) => {
     const s = srvById(serverId); if (!s || s.owner !== me) return cb({ error: 'Rozete sadece sunucu sahibi başvurabilir' });
     if (!SB_REQ[type]) return cb({ error: 'Geçersiz' });
-    if (s.badges?.[type] || (type === 'yildiz' && isStar(s))) return cb({ error: 'Sunucunda bu rozet zaten var' });
+    if (s.badges?.[type]) return cb({ error: 'Sunucunda bu rozet zaten var' });
     if (limited('sb|' + me, 4, 3600e3)) return cb({ error: 'Biraz bekleyip tekrar dene' });
     const A = (db.srvApps ||= {})[serverId] ||= {}; if (A[type]?.status === 'pending') return cb({ error: 'Başvurun zaten değerlendiriliyor' });
     const i = sbInfo(s), r = SB_REQ[type];
@@ -9772,7 +9779,7 @@ io.on('connection', socket => {
     const num = (v, a, b, d) => { const x = Math.round(Number(v)); return Number.isFinite(x) ? Math.min(b, Math.max(a, x)) : d; };
     const start = Date.parse(camp?.start), end = Date.parse(camp?.end);
     if (!Number.isFinite(start) || !Number.isFinite(end) || end <= start || end - start > 366 * 864e5) return cb({ error: 'Başlangıç ve bitiş tarihini kontrol et' });
-    if (camp.badge && !s.badges?.partner) { (s.badges ||= {}).partner = { by: me, time: Date.now() }; if (!s.badges.yildiz) s.badges.yildiz = { ...s.badges.partner }; setTimeout(partnerPerks, 0); }
+    if (camp.badge && !s.badges?.partner) { (s.badges ||= {}).partner = { by: me, time: Date.now() }; setTimeout(partnerPerks, 0); }
     s.partnerCamp = { start, end, rate: num(camp.rate, 0, 100000, 40), bonusAt: num(camp.bonusAt, 1, 100000, 50), bonus: num(camp.bonus, 0, 1000000, 700), minDays: num(camp.minDays, 1, 60, 3), onlyNew: camp.onlyNew !== false, by: me, at: Date.now() };
     audit(s, me, 'Partner kampanyasını ayarladı', `${new Date(start).toLocaleDateString('tr-TR')} – ${new Date(end).toLocaleDateString('tr-TR')}`);
     save(); pushServers(membersOf(s)); cb({ ok: true });
