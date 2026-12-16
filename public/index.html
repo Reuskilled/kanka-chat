@@ -7776,6 +7776,7 @@ html.native input, html.native textarea, html.native [contenteditable], html.nat
 
   .adm-split { display: grid; grid-template-columns: 1.32fr 1fr; gap: 14px; align-items: start; }
   .adm-kl { display: grid; gap: 10px; }
+  #members > .mem-devam { height: 24px; }
   .adm-kl-sat { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 14px; font-size: 13px; color: var(--muted); }
   .adm-kl-sat > b:first-child { color: var(--ink); font-size: 13px; min-width: 120px; }
   .adm-kl-sat .n { color: var(--ink); font-weight: 800; font-variant-numeric: tabular-nums; }
@@ -10855,7 +10856,11 @@ function askBan(srv, n, after) {
 const isTouch = matchMedia('(pointer: coarse)').matches || 'ontouchstart' in window;
 const narrow = () => innerWidth <= 760 || (matchMedia('(pointer: coarse)').matches && (innerHeight <= 520 || innerWidth <= 900));
 // Yer tutucu yazı kutuya sığmıyorsa (dar pencere/ekran) kısa hâli: eskiden sadece telefonda kısalıyordu, 800-1000 px masaüstü penceresinde iki satıra kırılıyordu
-const phSigar = p => { const i = $('#input'); if (!i || !i.clientWidth) return true; const cs = getComputedStyle(i), c = phSigar.c ||= document.createElement('canvas').getContext('2d'); c.font = `${cs.fontWeight} ${cs.fontSize} ${cs.fontFamily}`; return c.measureText(p).width <= i.clientWidth - (parseFloat(cs.paddingLeft) || 0) - (parseFloat(cs.paddingRight) || 0) - 6; };
+// Yer tutucu sığıyor mu: yazma kutusunun genişliği ResizeObserver'dan (önbellek). Eskiden her oda değişiminde clientWidth +
+// getComputedStyle okunuyordu: sayfa daha boyanmadan bütün düzen yeniden hesaplanıyordu (yavaş bilgisayarda geçiş başına ~15 ms)
+const phOlc = { w: 0, font: '' };
+try { const i0 = $('#input'); if (i0) new ResizeObserver(e => { phOlc.w = e[0]?.contentRect.width || 0; if (phOlc.w) { const cs = getComputedStyle(i0); phOlc.font = `${cs.fontWeight} ${cs.fontSize} ${cs.fontFamily}`; if (i0.dataset.ph) { const k = shortPh(i0.dataset.ph); if (i0.placeholder !== k) i0.placeholder = k; } } }).observe(i0); } catch {}
+const phSigar = p => { if (!phOlc.w || !phOlc.font) return true; const c = phSigar.c ||= document.createElement('canvas').getContext('2d'); c.font = phOlc.font; return c.measureText(p).width <= phOlc.w - 6; };
 const shortPh = p => {
   if (!narrow() && phSigar(p)) return p;
   if (!narrow()) { const k = p.replace(/\s*\(@ ile etiketle\)/, ''); if (phSigar(k)) return k; }
@@ -10910,6 +10915,8 @@ function ovClosed(name) {
   ovBackT = setTimeout(ovFlush, 0);
 }
 if (mobileNav) { history.replaceState({ kbase: 1, d: -1 }, ''); history.pushState({ kapp: 1, d: 0 }, ''); }
+// Geri tuşu tarayıcının o kayıttaki eski adresini geri getirir (ör. /kanal/@me) ama görünüm değişmeyebilir: adres hemen görünümle eşitlensin
+addEventListener('popstate', () => setTimeout(() => { try { urlSync(); } catch {} }, 0));
 addEventListener('popstate', () => {
   if (!mobileNav) return;
   if (ovGoing) { ovGoing = false; clearTimeout(ovGoT); ovAfter(); return; } // programla yaptığımız geri gidiş
@@ -13861,13 +13868,15 @@ function memSet(html, rest) {
   const key = S.view === 'server' && S.server ? 's:' + S.server.id : 'd:' + (S.channel?.id || '');
   // Yuva sıralaması, DM profil paneli, Spark gibi paneller #members'ı doğrudan yazar: o arada ilk satır bizim bıraktığımız değilse
   // "aynı sohbet, değişiklik yok" kısayolu eski paneli yerinde bırakıyordu (grup → Yuva → aynı grup: sağda Yuva sıralaması kalıyordu)
+  // Kalabalık listede (HQ) ilk 80 satırdan sonrası, liste sonuna kaydırılınca çizilir (.mem-devam görününce). Eskiden her geçişte
+  // ilk boyamadan hemen sonra ~300 satır daha ekleniyordu: hiç bakılmayan satırlar için HTML + yerleşim + emoji taraması.
+  if (M._memKey !== key) M._memAcik = null;
+  const tum = rest ? (M._memAcik === key ? html + rest() : html + MEM_DEVAM) : html;
   if (!old.length || M._memKey !== key || old[0] !== M._memIlk) {
-    tpl.innerHTML = html; M._memKey = key; M._memSon = rest ? null : html; M.replaceChildren(...tpl.content.children); if (w) M.prepend(w);
-    M._memIlk = [...M.children].find(x => x !== w) || null;
-    if (rest) requestAnimationFrame(() => setTimeout(() => { if (M._memSeq !== seq) return; const r = rest(); M.insertAdjacentHTML('beforeend', r); M._memSon = html + r; memBind(); }, 0));
+    tpl.innerHTML = tum; M._memKey = key; M._memSon = tum; M.replaceChildren(...tpl.content.children); if (w) M.prepend(w);
+    M._memIlk = [...M.children].find(x => x !== w) || null; memDevamIzle(M);
     return;
   }
-  const tum = rest ? html + rest() : html;
   if (tum === M._memSon) return; // görünen hiçbir şey değişmedi (ör. listede gösterilmeyen birinin durumu): DOM'a dokunma
   M._memSon = tum; tpl.innerHTML = tum;
   const fresh = [...tpl.content.children];
@@ -13881,7 +13890,13 @@ function memSet(html, rest) {
     if (node === at) at = at.nextSibling; else M.insertBefore(node, at);
   }
   for (const rest of pool.values()) for (const n of rest) n.remove();
-  M._memIlk = [...M.children].find(x => x !== w) || null;
+  M._memIlk = [...M.children].find(x => x !== w) || null; memDevamIzle(M);
+}
+const MEM_DEVAM = '<div class="mem-devam" aria-hidden="true"></div>';
+function memDevamIzle(M) {
+  const d = M.querySelector(':scope > .mem-devam'); M._memIO?.disconnect(); if (!d) return;
+  M._memIO ||= new IntersectionObserver(es => { if (!es.some(e => e.isIntersecting) || !M._memKey) return; M._memIO.disconnect(); M._memAcik = M._memKey; clearTimeout(rmT); rmT = null; rmSon = performance.now(); renderMembersNow(); }, { rootMargin: '300px 0px' });
+  M._memIO.observe(d);
 }
 // Üye satırlarının tıklamaları (sonradan eklenen satırlar için de)
 function memBind() {
@@ -15758,7 +15773,7 @@ function renderMembersNow() {
   else names = S.server?.members || [];
   const srv = S.view === 'server' ? S.server : null;
   const chNow = srv && S.channel && srv.channels.find(c => c.id === S.channel.id);
-  if (chNow?.viewers) names = names.filter(n => chNow.viewers.includes(n)); // gizli oda: sadece görebilenler
+  if (chNow?.viewers) { const gor = new Set(chNow.viewers); names = names.filter(n => gor.has(n)); } // gizli oda: sadece görebilenler
   // Bot ayrı bir bölümde değil, atandığı rollerle birlikte üye listesinde gruplanır
   if (srv?.bot?.added && !names.includes(BOT_NAME)) names = [...names, BOT_NAME];
   const isOn = n => n === BOT_NAME ? true : S.online.has(n); // geliştirici botları gerçekten bağlıyken çevrimiçi
@@ -15771,13 +15786,19 @@ function renderMembersNow() {
     const rc = roleColor(srv, n), nb = nbOf(u);
     return `<div class="mem ${o ? '' : 'off'}${nb ? ' has-nb nb-' + nb : ''}" data-n="${esc(n)}">${nb ? nbLayers(nb) : ''}${av(n, o)}<div class="info"><span class="${r !== 'member' ? 'role-' + r : ''}" ${rc ? `style="color:${rc}"` : ''}><span class="mem-nm">${roleNameHTML(srv, n, dn(n))}</span><span class="mem-ic">${srvTag(n)}${srv?.owner === n ? ownerCrown() : ''}${timedOutLeft(srv, n) ? ic('hourglass', 'lockic') : ''}${topBadge(u) && !u?.bot ? `<span class="mchip memb" data-badge="${topBadge(u)}" data-pn="${esc(n)}">${medal(topBadge(u), 16)}</span>` : ''}${u?.bot ? botTag(n) : u ? lvTag(u.level, n) : ''}</span></span>${actLine(n) || (u?.status ? `<span class="st">${esc(u.status)}</span>` : '')}<span class="mtyp"><span class="typing-dots"><i></i><i></i><i></i></span>yazıyor</span></div></div>`;
   };
-  const hoist = (srv?.customRoles || []).filter(r => r.hoist);
-  const topHoist = n => roleOf(srv, n) === 'admin' ? null : hoist.find(r => (srv.memberRoles?.[n] || []).includes(r.id));
   // Botlar ayrı bir bölümde değil: diğer üyeler gibi rolüne ve çevrimiçi durumuna göre listelenir (adının yanında BOT etiketi)
-  const groups = [['Yönetici', n => roleOf(srv, n) === 'admin' && isOn(n)], ...hoist.map(r => [r.name, n => isOn(n) && topHoist(n) === r, r.icon]),
-    ['Moderatörler', n => roleOf(srv, n) === 'mod' && !topHoist(n) && isOn(n)],
-    ['Çevrimiçi', n => roleOf(srv, n) === 'member' && !topHoist(n) && isOn(n)], ['Çevrimdışı', n => !isOn(n)]];
-  const onl = names.filter(isOn).length;
+  // Gruplara tek geçişte ayrılır: eskiden her grup için bütün liste ayrı ayrı süzülüyordu (HQ: 10 bin kişi × grup sayısı × öne çıkan rol sayısı;
+  // yavaş bilgisayarda HQ'ya her geçişte ~150 ms). Sıra ve kurallar aynı: yönetici → öne çıkan roller (listedeki ilk rolü) → moderatör → çevrimiçi → çevrimdışı.
+  const hoist = (srv?.customRoles || []).filter(r => r.hoist), hoistSira = new Map(hoist.map((r, i) => [r.id, i])), mr = srv?.memberRoles || {};
+  const kova = { y: [], h: hoist.map(() => []), m: [], c: [], d: [] }; let onl = 0;
+  for (const n of names) {
+    if (!isOn(n)) { kova.d.push(n); continue; }
+    onl++; const r = roleOf(srv, n);
+    if (r === 'admin') { kova.y.push(n); continue; }
+    let hi = -1; if (hoist.length) for (const id of mr[n] || []) { const i = hoistSira.get(id); if (i !== undefined && (hi < 0 || i < hi)) hi = i; }
+    if (hi >= 0) kova.h[hi].push(n); else if (r === 'mod') kova.m.push(n); else if (r === 'member') kova.c.push(n);
+  }
+  const groups = [['Yönetici', kova.y], ...hoist.map((r, i) => [r.name, kova.h[i], r.icon]), ['Moderatörler', kova.m], ['Çevrimiçi', kova.c], ['Çevrimdışı', kova.d]];
   const mb = $('#mem-btn'); mb.classList.toggle('show', !!(srv && S.channel) || !!S.channel?.group); mb.querySelector('.mb-n').textContent = onl ? (onl > 99 ? '99+' : onl) : '';
   const mdrH = `<div class="mdr-h"><span style="flex:1"><b>Üyeler</b><small>${S.channel ? (srv ? '#' + esc(S.channel.name) + ' · ' : '') : ''}${onl} çevrimiçi · ${names.length} kişi</small></span><button id="mdr-x" aria-label="Kapat">${ic('x')}</button></div>`;
   if (S.view === 'dm' && !S.channel) return homeSidePanel(item, mdrH);
@@ -15788,7 +15809,7 @@ function renderMembersNow() {
   // Kalabalık sunucuda (HQ: 10 bin kişi) bütün satırları çizmek her çevrimiçi değişiminde ~250 ms ve 130 bin DOM düğümü demekti:
   // grup başına sınırlı sayıda satır çizilir, gerisi "+N kişi daha" ile istenince eklenir (çevrimdışı listesi büyük sunucuda kısa).
   const rows = [], limAna = (S.server?.id || S.channel?.id || '') + '|';
-  for (const [t, f, icn] of groups) { const g = names.filter(f); if (!g.length) continue;
+  for (const [t, g, icn] of groups) { if (!g.length) continue;
     rows.push(() => `<div class="label" style="padding:14px 8px 6px"><span class="lbl-in">${icn ? roleIconValHTML(srv, icn) : ''}${esc(t)} — ${g.length}</span></div>`);
     const lk = limAna + t, lim = memLimit.get(lk) ?? (t === 'Çevrimdışı' ? (names.length > 1000 ? 50 : 200) : 300);
     for (const n of g.slice(0, lim)) rows.push(() => item(n, botStatus));
