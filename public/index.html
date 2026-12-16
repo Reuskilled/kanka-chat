@@ -23107,92 +23107,88 @@ const IZO = (() => {
       }
       c.drawImage(t, 0, 0);
     }
-    // 1) Ayakkabılar (4 karelik belirgin Habbo adım & topuk kalkışı)
-    layer(({ R, P, Ell }) => {
-      if (bDir === 'S' || bDir === 'N') {
-        const lLift = walk > 0 ? -3 : walk < 0 ? 1 : 0, rLift = walk < 0 ? -3 : walk > 0 ? 1 : 0;
-        for (const [sx, lift] of [[-5, lLift], [4, rLift]]) {
-          const sy = fy - 1 + lift;
-          Ell(cx + sx, sy, 4.2, 2.8, lift < 0 ? pxHex(shoe, 1.15) : shoe);
-          if (bDir === 'S') { Ell(cx + sx, sy + 1, 3.6, 2, '#f0eff7'); R(cx + sx - 2, sy + 2, 5, 1, '#c8c6d6'); P(cx + sx - 1, sy - 1, '#d8d6e6'); P(cx + sx + 1, sy - 1, '#d8d6e6'); }
-          else R(cx + sx - 3, sy + 2, 6, 1, '#e4e2f0');
-        }
-      } else if (bDir === 'E') {
-        const bx = cx + 1 - walk * 4, by = fy - 2 + (walk < 0 ? -2 : 0);
-        const fx = cx + walk * 4, fy0 = fy + (walk > 0 ? -2 : 0);
-        Ell(bx, by, 5.4, 2.5, pxHex(shoe, .78)); Ell(bx + 3, by, 2.5, 1.8, '#dcdbe8'); R(bx - 4, by + 2, 9, 1, '#cfcce0');
-        Ell(fx, fy0, 6.0, 2.7, shoe); Ell(fx + 4, fy0, 2.8, 1.9, '#f4f3fa'); R(fx - 5, fy0 + 2, 11, 1, '#e6e5f0');
-      } else {
-        const f1x = cx - 4 + walk * 3, f1y = fy - 1 + (walk > 0 ? -2 : walk < 0 ? 1 : 0);
-        const f2x = cx + 4 - walk * 3, f2y = fy - 3 + (walk < 0 ? -2 : walk > 0 ? 1 : 0);
-        Ell(f2x, f2y, 4.6, 2.6, pxHex(shoe, .85)); if (bDir === 'SE') { Ell(f2x + 2, f2y, 2.4, 1.8, '#e8e7f2'); R(f2x - 2, f2y + 2, 6, 1, '#d2d0e0'); } else R(f2x - 2, f2y + 2, 6, 1, '#c8c6d8');
-        Ell(f1x, f1y, 5, 2.8, shoe); if (bDir === 'SE') { Ell(f1x + 2, f1y + .5, 2.8, 1.9, '#f6f5fc'); R(f1x - 3, f1y + 2, 7, 1, '#e4e3ee'); P(f1x, f1y - 1, '#d8d7e6'); } else R(f1x - 3, f1y + 2, 7, 1, '#d6d4e4');
-      }
-    });
-    // 2) Bol sokak pantolonu (yürürken iki paça ayrılıp gerçekten adım atar!)
-    layer(({ R, P }) => {
+    // 1+2) Ayrı dış hatlı arka bacak ve ön bacak (gerçek Habbo geniş V-adımı + topuk kalkışı!)
+    const drawLeg = (isFront, dx, dy, tilt, hipShift = 0) => layer(({ R, P, Ell }) => {
       const py = fy - 22;
       if (bDir === 'S' || bDir === 'N') {
-        const lL = walk > 0 ? -3 : walk < 0 ? 1 : 0, rL = walk < 0 ? -3 : walk > 0 ? 1 : 0;
-        R(cx - 9, py, 18, 8, pants); // bel kısmı sabit
-        // Sol paça
-        R(cx - 10, py + 6, 9, 14 + lL, lL < 0 ? pants : pantsSh);
-        R(cx - 8, py + 7, 4, 8 + Math.min(0, lL), pantsHi);
-        R(cx - 10, py + 17 + lL, 9, 2, pantsSh);
-        // Sağ paça
-        R(cx + 1, py + 6, 9, 14 + rL, rL < 0 ? pants : pantsSh);
-        R(cx + 3, py + 7, 4, 8 + Math.min(0, rL), pantsHi);
-        R(cx + 1, py + 17 + rL, 9, 2, pantsSh);
-        R(cx - 1, py + 6, 2, 13, out); // paça ayrımı
+        const sx = isFront ? -5 : 4, lift = dy;
+        // Pantolon paçası (belden paçaya)
+        R(cx + sx - 4, py + 2, 9, 17 + lift, isFront ? pants : pantsSh);
+        R(cx + sx - 2, py + 4, 4, 9 + Math.min(0, lift), pantsHi);
+        R(cx + sx - 4, py + 16 + lift, 9, 2, pantsSh);
+        // Spor ayakkabı
+        const sy = fy - 1 + lift;
+        Ell(cx + sx, sy, 4.2, 2.7, lift < 0 ? pxHex(shoe, 1.15) : shoe);
+        if (bDir === 'S') { Ell(cx + sx, sy + 1, 3.6, 2, '#f2f1fa'); R(cx + sx - 2, sy + 2, 5, 1, '#c8c6d6'); P(cx + sx - 1, sy - 1, '#dcdbe8'); P(cx + sx + 1, sy - 1, '#dcdbe8'); }
+        else R(cx + sx - 3, sy + 2, 6, 1, '#e4e2f0');
       } else if (bDir === 'E') {
-        R(cx - 6, py, 12, 8, pants);
-        if (walk === 0) {
-          R(cx - 6, py + 7, 12, 13, pants); R(cx - 7, py + 13, 13, 7, pants);
-          R(cx - 2, py + 4, 4, 12, pantsHi); R(cx - 6, py + 2, 2, 17, pantsSh); R(cx - 1, py + 3, 1, 16, pxHex(pants, 1.2));
-        } else {
-          // Arka adım paçası
-          for (let y0 = 0; y0 < 14; y0++) {
-            const dx = Math.round((-walk * 4.2) * (y0 / 13));
-            R(cx - 4 + dx, py + 6 + y0, 7, 1, pantsSh);
-          }
-          // Ön adım paçası (belirgin makas adımı!)
-          for (let y0 = 0; y0 < 14; y0++) {
-            const dx = Math.round((walk * 4.4) * (y0 / 13));
-            R(cx - 3 + dx, py + 6 + y0, 8, 1, pants);
-            if (y0 > 2 && y0 < 11) R(cx - 1 + dx, py + 6 + y0, 3, 1, pantsHi);
-          }
+        // Geniş V-makas yan adımı: her bacak kalçadan ayak bileğine çapraz uzanır!
+        const col = isFront ? pants : pantsSh;
+        for (let i = 0; i <= 17; i++) {
+          const t = i / 17, lx = cx - 4 + Math.round(dx * t), ly = py + 2 + i + Math.round(dy * t);
+          R(lx, ly, 8, 2, col);
+          if (isFront && i > 2 && i < 14) R(lx + 2, ly, 3, 1, pantsHi);
         }
+        const fx = cx + dx, fy0 = fy + dy;
+        Ell(fx, fy0, 5.8, 2.6, isFront ? shoe : pxHex(shoe, .8));
+        Ell(fx + 3, fy0 - (tilt < 0 ? 1 : 0), 2.8, 1.8, isFront ? '#f6f5fc' : '#dcdbe8');
+        R(fx - 4, fy0 + 2, 9, 1, isFront ? '#e8e7f2' : '#c8c6d8');
       } else {
-        // SE / NE izometrik 3/4 bol paçalar
-        for (let i = 0; i < 19; i++) { const sl = Math.round((i - 9) * -.25); R(cx - 9 + i, py + sl, 1, 9, pants); }
-        if (walk === 0) {
-          for (let i = 0; i < 19; i++) { const sl = Math.round((i - 9) * -.25); R(cx - 9 + i, py + sl + 7, 1, 13, pants); }
-          R(cx - 10, py + 15, 11, 5, pants); R(cx + 1, py + 13, 9, 5, pantsSh);
-          R(cx - 7, py + 6, 4, 8, pantsHi); R(cx + 2, py + 5, 4, 7, pxHex(pants, 1.25));
-          for (let k = 0; k < 14; k++) P(cx, py + 4 + k, pantsSh);
-        } else {
-          // Arka bacak (sağ taraf)
-          for (let y0 = 0; y0 < 13; y0++) {
-            const dx = Math.round((-walk * 3.2) * (y0 / 12)), dy = Math.round((walk < 0 ? -1.5 : .8) * (y0 / 12));
-            R(cx + 1 + dx, py + 6 + y0 + dy, 8, 1, pantsSh);
-            if (y0 > 1 && y0 < 9) R(cx + 3 + dx, py + 6 + y0 + dy, 3, 1, pxHex(pants, 1.18));
-          }
-          // Ön bacak (sol taraf)
-          for (let y0 = 0; y0 < 14; y0++) {
-            const dx = Math.round((walk * 3.4) * (y0 / 13)), dy = Math.round((walk > 0 ? -1.5 : .8) * (y0 / 13));
-            R(cx - 9 + dx, py + 7 + y0 + dy, 9, 1, pants);
-            if (y0 > 1 && y0 < 10) R(cx - 7 + dx, py + 7 + y0 + dy, 4, 1, pantsHi);
-          }
+        // SE / NE 3/4 gerçek Habbo V-adımı (iki bacak arasında net boşluk + kalkan arka topuk!)
+        const bx0 = (isFront ? cx - 8 : cx + 1) + hipShift, col = isFront ? pants : pantsSh;
+        for (let i = 0; i <= 17; i++) {
+          const t = i / 17, lx = bx0 + Math.round(dx * t), ly = py + (isFront ? 3 : 2) + i + Math.round(dy * t);
+          R(lx, ly, 8, 2, col);
+          if (i > 3 && i < 13) R(lx + 2, ly, 3, 1, isFront ? pantsHi : pxHex(pants, 1.18));
         }
-        if (bDir === 'SE') { P(cx - 7, py + 4, pantsHi); P(cx - 6, py + 5, pantsHi); }
+        const fx = bx0 + 4 + dx, fy0 = (isFront ? fy - 1 : fy - 3) + dy;
+        Ell(fx, fy0, 4.9, 2.7, isFront ? shoe : pxHex(shoe, .82));
+        if (bDir === 'SE') {
+          Ell(fx + 2, fy0 + (tilt < 0 ? -.5 : .4), 2.7, 1.8, isFront ? '#f6f5fc' : '#e4e3f0');
+          R(fx - 3, fy0 + 2, 7, 1, isFront ? '#e6e5f0' : '#cccad8');
+          if (isFront) P(fx, fy0 - 1, '#dcdbe8');
+        } else {
+          // Arka görünümde (NE/NW) adım atan topuk altının beyaz tabanı görünür!
+          R(fx - 3, fy0 + 2, 7, 1, '#e2e0ee');
+          if (dy < 0) R(fx - 2, fy0 + 1, 5, 2, '#d4d2e4');
+        }
       }
     });
-    // 3) Arka kol (bacaklara ters yönde sallanır!)
+    // Kalça birleştirici (bacakların arkasında, paça çizgisini kesmez) + ayrı dış hatlı bacaklar
+    if (bDir === 'S' || bDir === 'N') {
+      layer(({ R }) => { R(cx - 9, fy - 22, 18, 7, pants); });
+      const lL = walk > 0 ? -3 : walk < 0 ? 1 : 0, rL = walk < 0 ? -3 : walk > 0 ? 1 : 0;
+      drawLeg(false, 0, rL, 0); drawLeg(true, 0, lL, 0);
+    } else if (bDir === 'E') {
+      layer(({ R }) => { R(cx - 6, fy - 22, 12, 7, pants); });
+      drawLeg(false, -walk * 6, walk < 0 ? -2 : 0, -walk);
+      drawLeg(true, walk * 6, walk > 0 ? -2 : 0, walk);
+    } else {
+      layer(({ R }) => {
+        for (let i = 0; i < 19; i++) { const sl = Math.round((i - 9) * -.25); R(cx - 9 + i, fy - 22 + sl, 1, 7, pants); }
+      });
+      if (walk > 0) {
+        // Ön bacak sağ-ileri, arka bacak sol-geri → geniş açık makas V-adımı (çakışma yok!)
+        drawLeg(false, -10, -2, -1, -2);
+        drawLeg(true, 10, -1, 1, 2);
+      } else if (walk < 0) {
+        // Ön bacak sol-geri, arka bacak sağ-ileri → geniş ters makas V-adımı!
+        drawLeg(true, -5, -2, -1, 0);
+        drawLeg(false, 5, -1, 1, 0);
+      } else {
+        drawLeg(false, 0, 0, 0, 0);
+        drawLeg(true, 0, 0, 0, 0);
+      }
+    }
+    // 3) Arka kol (omuzdan dışarı doğru gerçek çapraz kol salınımı!)
     if (bDir === 'SE' || bDir === 'NE' || (bDir === 'E' && walk !== 0)) layer(({ R, P }) => {
-      const sw = bDir === 'E' ? walk * 4 : walk * 3;
-      const ax = (bDir === 'E' ? cx + 1 : cx + 8) + sw, ay = fy - 38 - Math.abs(walk);
-      R(ax - Math.round(sw * .4), ay, 4, 8, shirtSh); R(ax + 1, ay + 8, 3, 6, skinSh);
-      if (cfg.wrist) { R(ax + 1, ay + 10, 3, 2, '#181820'); P(ax + 2, ay + 10, '#e8e8f2'); }
+      const sw = bDir === 'E' ? walk * 6 : walk * 5;
+      const sx = bDir === 'E' ? cx : cx + 7, sy = fy - 39;
+      for (let i = 0; i <= 13; i++) {
+        const t = i / 13, lx = sx + Math.round(sw * t), ly = sy + i - Math.round(Math.abs(walk) * t * 1.5);
+        R(lx, ly, i < 7 ? 4 : 3, 2, i < 7 ? shirtSh : skinSh);
+      }
+      if (cfg.wrist) { const wx = sx + Math.round(sw * .72), wy = sy + 9; R(wx, wy, 3, 2, '#181820'); P(wx + 1, wy, '#e8e8f2'); }
     });
     // 4) Üst / tişört
     layer(({ R }) => {
@@ -23207,7 +23203,7 @@ const IZO = (() => {
         if (bDir === 'SE') { R(cx - 3, ty - 1, 7, 3, skinSh); R(cx - 2, ty - 1, 5, 2, skin); }
       }
     });
-    // 5) Ön kol + bileklik + parmak detayı (bacaklara ters doğal kol salınımı!)
+    // 5) Ön kol + bileklik + parmak detayı (omuzdan gerçek diyagonal salınım!)
     layer(({ R, P }) => {
       const ay0 = fy - 40;
       if (bDir === 'S' || bDir === 'N') {
@@ -23222,19 +23218,25 @@ const IZO = (() => {
           }
         }
       } else if (bDir === 'E') {
-        const sw = -walk * 4, swU = -walk * 2, lift = -Math.abs(walk);
-        R(cx - 3 + Math.round(swU * .5), ay0 + 1, 6, 10, shirt); R(cx - 2 + Math.round(swU * .5), ay0 + 2, 2, 8, shirtHi);
-        R(cx - 2 + swU, ay0 + 11 + lift, 4, 6, skin);
-        R(cx - 3 + sw, ay0 + 17 + lift, 5, 4, skin); P(cx - 2 + sw, ay0 + 20 + lift, skinDp); P(cx + sw, ay0 + 20 + lift, skinDp);
-        if (cfg.wrist) { R(cx - 3 + sw, ay0 + 14 + lift, 6, 2, '#14141c'); P(cx - 2 + sw, ay0 + 14 + lift, '#e8e8f5'); P(cx + sw, ay0 + 14 + lift, '#e8e8f5'); P(cx + 2 + sw, ay0 + 14 + lift, '#e8e8f5'); }
+        const sw = -walk * 6;
+        for (let i = 0; i <= 18; i++) {
+          const t = i / 18, lx = cx - 3 + Math.round(sw * t), ly = ay0 + 1 + i - Math.round(Math.abs(walk) * t * 2);
+          if (i < 10) { R(lx, ly, 6, 2, shirt); R(lx + 1, ly, 2, 1, shirtHi); }
+          else if (i < 16) R(lx + 1, ly, 4, 2, skin);
+          else { R(lx, ly, 5, 3, skin); P(lx + 1, ly + 2, skinDp); P(lx + 3, ly + 2, skinDp); }
+        }
+        if (cfg.wrist) { const wx = cx - 3 + Math.round(sw * .76), wy = ay0 + 14 - Math.abs(walk); R(wx, wy, 6, 2, '#14141c'); P(wx + 1, wy, '#e8e8f5'); P(wx + 3, wy, '#e8e8f5'); P(wx + 5, wy, '#e8e8f5'); }
       } else {
-        const ax = cx - 12, sw = -walk * 3, swU = -walk * 1.5, lift = -Math.abs(walk);
+        const ax = cx - 12, sw = -walk * 5;
         if (wave && bDir === 'SE') { R(ax - 1, ay0 - 6, 5, 9, shirt); R(ax - 1, ay0 - 13, 4, 7, skin); R(ax - 2, ay0 - 16, 5, 4, skinHi); }
         else {
-          R(ax + Math.round(swU * .5), ay0 + 1, 6, 10, shirt); R(ax + 1 + Math.round(swU * .5), ay0 + 2, 2, 8, shirtHi);
-          R(ax + 1 + Math.round(swU), ay0 + 11 + lift, 4, 6, skin);
-          R(ax + 1 + sw, ay0 + 17 + lift, 5, 4, skin); P(ax + 2 + sw, ay0 + 20 + lift, skinDp); P(ax + 4 + sw, ay0 + 20 + lift, skinDp);
-          if (cfg.wrist) { R(ax + sw, ay0 + 14 + lift, 6, 2, '#14141c'); P(ax + 1 + sw, ay0 + 14 + lift, '#f0f0fa'); P(ax + 3 + sw, ay0 + 14 + lift, '#f0f0fa'); P(ax + 5 + sw, ay0 + 14 + lift, '#f0f0fa'); }
+          for (let i = 0; i <= 18; i++) {
+            const t = i / 18, lx = ax + Math.round(sw * t), ly = ay0 + 1 + i - Math.round(Math.abs(walk) * t * 2);
+            if (i < 10) { R(lx, ly, 6, 2, shirt); R(lx + 1, ly, 2, 1, shirtHi); }
+            else if (i < 16) R(lx + 1, ly, 4, 2, skin);
+            else { R(lx + 1, ly, 5, 3, skin); P(lx + 2, ly + 2, skinDp); P(lx + 4, ly + 2, skinDp); }
+          }
+          if (cfg.wrist) { const wx = ax + Math.round(sw * .76), wy = ay0 + 14 - Math.abs(walk); R(wx, wy, 6, 2, '#14141c'); P(wx + 1, wy, '#f0f0fa'); P(wx + 3, wy, '#f0f0fa'); P(wx + 5, wy, '#f0f0fa'); }
         }
       }
     });
@@ -23432,7 +23434,7 @@ const IZO = (() => {
   }
   function adim(dt) {
     for (const k of kisi.values()) {
-      if (k.yol?.length) { const [tx, ty] = k.yol[0], dx = tx - k.x, dy = ty - k.y, d = Math.hypot(dx, dy), v = 4.2 * dt / 1000;
+      if (k.yol?.length) { const [tx, ty] = k.yol[0], dx = tx - k.x, dy = ty - k.y, d = Math.hypot(dx, dy), v = 2.85 * dt / 1000;
         if (d > .02) k.dir = dirFromVec(dx, dy);
         if (d <= v) { k.x = tx; k.y = ty; k.yol.shift(); } else { k.x += dx / d * v; k.y += dy / d * v; } }
       else if (demo && Math.random() < .004) { const hx = Math.floor(Math.random() * W), hy = Math.floor(Math.random() * H); k.yol = yol(Math.round(k.x), Math.round(k.y), hx, hy); }
@@ -23454,7 +23456,18 @@ const IZO = (() => {
     const bg = x.createRadialGradient(cv.width / 2, cv.height / 2, 10, cv.width / 2, cv.height / 2, Math.max(cv.width, cv.height) * .7); bg.addColorStop(0, '#1a1530'); bg.addColorStop(1, '#0b0a12'); x.fillStyle = bg; x.fillRect(0, 0, cv.width, cv.height);
     x.setTransform(kam.s, 0, 0, kam.s, kam.ox, kam.oy);
     zemin(t);
-    if (hoverKare && !demo) { const [a, b] = hoverKare; if (yurunur(a, b)) poly([iso(a, b), iso(a + 1, b), iso(a + 1, b + 1), iso(a, b + 1)], 'rgba(212,255,0,.15)', '#d4ff00'); }
+    if (hoverKare && !demo) {
+      const [a, b] = hoverKare;
+      if (yurunur(a, b)) {
+        const p0 = iso(a + .04, b + .04), p1 = iso(a + .96, b + .04), p2 = iso(a + .96, b + .96), p3 = iso(a + .04, b + .96);
+        const q0 = iso(a + .14, b + .14), q1 = iso(a + .86, b + .14), q2 = iso(a + .86, b + .86), q3 = iso(a + .14, b + .86);
+        // Habbo tarzı kalın 3D beyaz/lime piksel karo seçicisi
+        poly([p0, p1, p2, p3], 'rgba(212,255,0,.12)');
+        x.strokeStyle = 'rgba(0,0,0,.55)'; x.lineWidth = 6; x.beginPath(); x.moveTo(...p0); x.lineTo(...p1); x.lineTo(...p2); x.lineTo(...p3); x.closePath(); x.stroke();
+        x.strokeStyle = '#f4f4fc'; x.lineWidth = 3.5; x.beginPath(); x.moveTo(p0[0], p0[1] - 1.5); x.lineTo(p1[0], p1[1] - 1.5); x.lineTo(p2[0], p2[1] - 1.5); x.lineTo(p3[0], p3[1] - 1.5); x.closePath(); x.stroke();
+        x.strokeStyle = 'rgba(212,255,0,.85)'; x.lineWidth = 1.5; x.beginPath(); x.moveTo(...q0); x.lineTo(...q1); x.lineTo(...q2); x.lineTo(...q3); x.closePath(); x.stroke();
+      }
+    }
     const ciz = [...ESYA.slice(1).map(e => ({ d: e.x + e.w - 1 + e.y + e.h - 1 + .1, f: () => esyaCiz(e, t) })), ...[...kisi].map(([n, k]) => ({ d: k.x + k.y + .5, f: () => { x.imageSmoothingEnabled = true; figurCiz(n, k, t); } }))];
     ciz.sort((a, b) => a.d - b.d).forEach(o => o.f());
   }
