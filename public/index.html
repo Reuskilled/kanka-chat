@@ -13856,8 +13856,11 @@ function memSet(html, rest) {
   // Başka sunucuya/sohbete geçildiyse karşılaştırmak boşuna (satırların hepsi farklı): doğrudan değiştir.
   // Kalabalık listede ilk ekran hemen çizilir, gerisi ilk boyamadan sonra eklenir.
   const key = S.view === 'server' && S.server ? 's:' + S.server.id : 'd:' + (S.channel?.id || '');
-  if (!old.length || M._memKey !== key) {
+  // Yuva sıralaması, DM profil paneli, Spark gibi paneller #members'ı doğrudan yazar: o arada ilk satır bizim bıraktığımız değilse
+  // "aynı sohbet, değişiklik yok" kısayolu eski paneli yerinde bırakıyordu (grup → Yuva → aynı grup: sağda Yuva sıralaması kalıyordu)
+  if (!old.length || M._memKey !== key || old[0] !== M._memIlk) {
     tpl.innerHTML = html; M._memKey = key; M._memSon = rest ? null : html; M.replaceChildren(...tpl.content.children); if (w) M.prepend(w);
+    M._memIlk = [...M.children].find(x => x !== w) || null;
     if (rest) requestAnimationFrame(() => setTimeout(() => { if (M._memSeq !== seq) return; const r = rest(); M.insertAdjacentHTML('beforeend', r); M._memSon = html + r; memBind(); }, 0));
     return;
   }
@@ -13875,6 +13878,7 @@ function memSet(html, rest) {
     if (node === at) at = at.nextSibling; else M.insertBefore(node, at);
   }
   for (const rest of pool.values()) for (const n of rest) n.remove();
+  M._memIlk = [...M.children].find(x => x !== w) || null;
 }
 // Üye satırlarının tıklamaları (sonradan eklenen satırlar için de)
 function memBind() {
@@ -15789,7 +15793,7 @@ function renderMembersNow() {
   const ILK = 80, hepsi = (a, b) => rows.slice(a, b).map(r => r()).join('');
   memSet(mdrH + hepsi(0, ILK), rows.length > ILK ? () => hepsi(ILK) : null);
   memBind();
-  $('#mdr-x').onclick = e => { e.stopPropagation(); closeMembers(); };
+  const mx = $('#mdr-x'); if (mx) mx.onclick = e => { e.stopPropagation(); closeMembers(); };
   window.kLayoutSync?.();
 }
 const dmpMutCache = new Map();
