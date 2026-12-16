@@ -1,5 +1,5 @@
 // Kanka Chat service worker: uygulama dosyalarını ve resimleri önbellekte tutar; sunucuya ulaşılamazsa bekleme sayfası gösterir
-const CACHE = 'kanka-v462';
+const CACHE = 'kanka-v463';
 const SHELL = ['/app', '/manifest.json', '/icon-192.png', '/icon-512.png', '/favicon.png'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL)).then(() => self.skipWaiting())); });
 self.addEventListener('activate', e => {
@@ -69,7 +69,9 @@ self.addEventListener('notificationclick', e => {
   const d = e.notification.data || {}, q = d.friend ? '?ac=arkadaslar' : d.ch ? `?ac=${encodeURIComponent(d.ch)}${d.from ? '&kim=' + encodeURIComponent(d.from) : ''}` : '';
   // Açık Kanka sekmesi varsa yenisini açma: o sekmeyi öne getir ve sohbeti orada aç
   e.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(async cs => {
-    cs = cs.filter(c => { const u = new URL(c.url); return u.origin === self.location.origin && u.pathname === '/app'; }); // tanıtım sayfası sekmesi sohbet açamaz
+    // Uygulama sekmesi: /app ya da gezinirken aldığı /kanal/... adresi (tanıtım sayfası sekmesi sohbet açamaz). Eskiden sadece /app aranıyordu;
+    // adres /kanal/... olunca açık pencere bulunamıyor, uygulama baştan yükleniyordu (önce son sunucu görünüyordu, DM'e sonradan geçiyordu)
+    cs = cs.filter(c => { const u = new URL(c.url); return u.origin === self.location.origin && (u.pathname === '/app' || u.pathname === '/kanal' || u.pathname.startsWith('/kanal/')); });
     const c = cs.find(c => c.focused) || cs.find(c => c.visibilityState === 'visible') || cs[0];
     if (!c) return self.clients.openWindow('/app' + q);
     c.postMessage({ kankaOpen: d });
