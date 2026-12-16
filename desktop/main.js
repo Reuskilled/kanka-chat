@@ -738,6 +738,20 @@ ipcMain.handle('kanka:notify', (e, n) => {
   return true;
 });
 ipcMain.on('kanka:show', () => showWindow());
+// Windows "iletişim etkinliği" kısması: sesli sohbet başlayınca Windows diğer sesleri (oyun, müzik) kendiliğinden kısar (varsayılan %80).
+// Kanka'dayken oyun sesi azalıyorsa sebep bu. Ayar kullanıcıya ait (HKCU, yönetici gerekmez): 0 sessize al, 1 %80, 2 %50, 3 hiçbir şey yapma.
+// Windows 11'in "Uyarlanabilir iletişim ses seviyeleri" ayarı ayrıca Communications altında tutulur: ikisi birlikte yazılır.
+const KISMA_KEYS = [['HKCU\\Software\\Microsoft\\Multimedia\\Audio', 'UserDuckingPreference'], ['HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Communications', 'SmartVolume.UserDuckingPreference']];
+const regRun = args => new Promise(r => execFile('reg', args, { windowsHide: true, timeout: 8000 }, (err, out) => r({ err, out: String(out || '') })));
+async function kismaIslem(islem) {
+  if (process.platform !== 'win32') return { yok: true };
+  if (islem === 'kapat' || islem === 'ac') for (const [k, v] of KISMA_KEYS) await regRun(['add', k, '/v', v, '/t', 'REG_DWORD', '/d', islem === 'kapat' ? '3' : '1', '/f']);
+  if (islem === 'pencere') { execFile('control', ['mmsys.cpl,,3'], { windowsHide: false }, () => {}); return { ok: true }; } // Ses › İletişim sekmesi
+  const r = await regRun(['query', KISMA_KEYS[0][0], '/v', KISMA_KEYS[0][1]]);
+  const m = /UserDuckingPreference\s+REG_DWORD\s+0x([0-9a-f]+)/i.exec(r.out);
+  return { deger: m ? parseInt(m[1], 16) : 1 }; // kayıt yoksa Windows varsayılanı: %80
+}
+ipcMain.handle('kanka:kisma', (e, islem) => kismaIslem(String(islem || 'oku')).catch(() => ({ deger: null })));
 ipcMain.handle('kanka:idle', () => { try { return screenLocked ? -1 : powerMonitor.getSystemIdleTime(); } catch { return null; } });
 app.whenReady().then(() => { try { powerMonitor.on('lock-screen', () => { screenLocked = true; }); powerMonitor.on('unlock-screen', () => { screenLocked = false; }); powerMonitor.on('suspend', () => { screenLocked = true; }); powerMonitor.on('resume', () => { screenLocked = false; }); } catch {} });
 ipcMain.on('kanka:badge', (e, n) => { if (win && process.platform === 'win32') win.setOverlayIcon(n ? nativeImage.createFromPath(path.join(__dirname, 'dot.png')) : null, n ? `${n} okunmamış` : ''); win?.flashFrame(!!n && !win.isFocused()); });
