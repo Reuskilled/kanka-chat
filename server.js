@@ -2086,7 +2086,7 @@ const TAG = {
   push() { const d = TAG.defs(); io.emit('tagDefs', d); for (const [sid, n] of online) io.to(sid).emit('tagCan', TAG.canList(n)); pushUsers(); },
 };
 const MSG_FONTS = ['klasik', 'italik', 'kraliyet', 'yuvarlak', 'elyazisi', 'imza', 'kalem', 'retro', 'poster', 'cizgi', 'piksel', 'siber', 'daktilo', 'kucuk']; // kalıcı mesaj yazı tipi (Spark)
-const pubUser0 = u => ({ sp: sparkOn(u) ? u.spark.since : null, mf: u.msgFont && MSG_FONTS.includes(u.msgFont) && (sparkOn(u) || staffRank(u.name) === 'owner') ? u.msgFont : null, id: uidOf(u), displayName: u.displayName || '', pronouns: u.pronouns || '', theme: u.theme && (sparkOn(u) || staffRank(u.name) === 'owner') ? u.theme : null, intro: u.intro && (sparkOn(u) || staffRank(u.name) === 'owner') ? u.intro : null, bannerImg: u.bannerImg || null, frame: u.frame && (!FRAMES_SOON.includes(u.frame) || isPisago(u.name)) ? u.frame : null, effect: u.effect && (PEFFECTS_PISAGO.includes(u.effect) ? isPisago(u.name) : (!PEFFECTS_OWNER.includes(u.effect) || staffRank(u.name) === 'owner')) ? u.effect : null, nameBanner: u.nameBanner && (!NAME_BANNERS_SOON.includes(u.nameBanner) || isPisago(u.name)) ? u.nameBanner : null, nameStyle: staffRank(u.name) === 'owner' ? (u.nameStyle || null) : null, socials: u.socials || {}, kurucu: kurucuOk(u), bhCer: u.bh?.cer ? 1 : undefined, name: u.name, color: u.color, xp: u.xp || 0, level: level(u.xp), avatar: u.avatar || null, status: u.status || '', bio: u.bio || '', banner: u.banner || null, createdAt: u.createdAt || null,
+const pubUser0 = u => ({ sp: sparkOn(u) ? u.spark.since : null, mf: u.msgFont && MSG_FONTS.includes(u.msgFont) && (sparkOn(u) || staffRank(u.name) === 'owner') ? u.msgFont : null, id: uidOf(u), displayName: u.displayName || '', pronouns: u.pronouns || '', theme: u.theme && (sparkOn(u) || staffRank(u.name) === 'owner') ? u.theme : null, intro: u.intro && (sparkOn(u) || staffRank(u.name) === 'owner') ? u.intro : null, bannerImg: u.bannerImg || null, frame: u.frame && (!FRAMES_SOON.includes(u.frame) || isPisago(u.name)) ? u.frame : null, effect: u.effect && (PEFFECTS_PISAGO.includes(u.effect) ? isPisago(u.name) : (!PEFFECTS_OWNER.includes(u.effect) || staffRank(u.name) === 'owner')) ? u.effect : null, nameBanner: u.nameBanner && (!NAME_BANNERS_SOON.includes(u.nameBanner) || isPisago(u.name)) ? u.nameBanner : null, nameStyle: staffRank(u.name) === 'owner' ? (u.nameStyle || null) : null, odaAv: u.odaAv || null, socials: u.socials || {}, kurucu: kurucuOk(u), bhCer: u.bh?.cer ? 1 : undefined, name: u.name, color: u.color, xp: u.xp || 0, level: level(u.xp), avatar: u.avatar || null, status: u.status || '', bio: u.bio || '', banner: u.banner || null, createdAt: u.createdAt || null,
   birthday: u.birthday || null, music: u.music || null, ...(u.bot ? { bot: { app: u.bot.app, dogrulandi: !!db.apps?.[u.bot.app]?.verified, sahip: db.apps?.[u.bot.app]?.owner || null } } : {}), activities: actFriendsOnly(u) ? null : activitiesOf(u), ...(actFriendsOnly(u) ? { aktArk: true } : {}), tg: u.bot ? null : TAG.of(u), badges: shownBadges(u), ach: u.bot ? undefined : achOf(u), betaNo: betaNoOf(u), streak: u.streak?.count || 0, friendCount: (u.friends || []).length });
 // 18 altı gizli hesap: kişisel profil alanları herkese gitmez; sadece kendisi ve arkadaşları 'privProfiles' ile alır
 const PRIV_KEYS = ['pronouns', 'socials', 'bio', 'birthday', 'music', 'activities', 'friendCount'];
@@ -11614,6 +11614,22 @@ io.on('connection', socket => {
     if (typeof cb !== 'function' || !me || !kovaAl('ob|' + me, 5, 1 / 10)) return;
     const l = (db.odaBekleyen ||= []), i = l.indexOf(me); if (i >= 0) l.splice(i, 1); else if (l.length < 100000) l.push(me);
     save(); cb({ bekleyen: l.length, ben: l.includes(me) });
+  });
+  socket.on('odaAv', (o, cb = () => {}) => {
+    if (!me || !o || typeof o !== 'object' || !kovaAl('oa|' + me, 10, 1)) return cb({ error: 'Biraz bekle' });
+    const u = db.users[me]; if (!u) return cb({ error: 'Giriş yap' });
+    const hex = (v, d) => typeof v === 'string' && /^#[0-9a-f]{6}$/i.test(v) ? v.toLowerCase() : d;
+    const pick = (v, arr, d) => arr.includes(v) ? v : d;
+    u.odaAv = {
+      skin: hex(o.skin, '#e3b191'), hair: hex(o.hair, '#252036'),
+      hairStyle: pick(o.hairStyle, ['messy', 'spiky', 'long', 'short'], 'messy'),
+      hat: pick(o.hat, ['none', 'fur', 'beanie', 'headphones', 'crown'], 'headphones'),
+      hatCol: hex(o.hatCol, '#d4ff00'), shirt: hex(o.shirt, '#16161c'),
+      pants: hex(o.pants, '#171b26'), logo: pick(o.logo, ['', 'k', 'kanka', 'gg', 'noob'], 'k'),
+      logoCol: hex(o.logoCol, '#d4ff00'),
+      glasses: !!o.glasses, earring: !!o.earring, wrist: !!o.wrist, marks: !!o.marks, blush: !!o.blush,
+    };
+    save(); pushUsers(true); cb({ ok: true, odaAv: u.odaAv });
   });
   // Ses sağlık bekçisi (istemci 45 sn bağlanamayınca ya da bağlıyken 9 sn hiç ses paketi gelmeyince bildirir) ve taze ICE listesi
   socket.on('sesSorun', (o = {}) => {

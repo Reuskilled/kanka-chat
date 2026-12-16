@@ -1592,6 +1592,27 @@
   .izo-tan-tx .rowb { margin-top: auto; display: flex; gap: 8px; flex-wrap: wrap; }
   @media (max-width: 640px) { .izo-tan { grid-template-columns: 1fr; } .izo-tan-cv { min-height: 250px; } }
   @media (prefers-reduced-motion: reduce) { .izo-tag { animation: none; } }
+  /* Kanka Odası: Karakterim gardırop penceresi */
+  #modal-box.izo-gmod { width: min(740px, 95vw); max-width: none; padding: 0; overflow: hidden; background: #100e1c; border: 2px solid #352e59; border-radius: 14px; }
+  .izg { display: grid; grid-template-columns: 230px 1fr; max-height: 84vh; }
+  .izg-pv { background: radial-gradient(circle at 50% 45%, #1c1736, #0b0a14); border-right: 2px solid #262040; padding: 18px 14px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; }
+  .izg-pv canvas { width: 168px; height: 224px; image-rendering: pixelated; image-rendering: crisp-edges; display: block; }
+  .izg-rot { display: flex; align-items: center; gap: 6px; }
+  .izg-rot button { padding: 5px 10px; border-radius: 6px; background: #1c1833; border: 1.5px solid #3a3260; color: #eee; font-size: 12px; font-weight: 800; cursor: pointer; }
+  .izg-rot button:hover { border-color: #d4ff00; color: #d4ff00; }
+  .izg-rot span { font: 800 11px/1 Consolas, monospace; color: #a79ec8; min-width: 58px; text-align: center; }
+  .izg-ed { padding: 16px 18px; overflow-y: auto; display: flex; flex-direction: column; gap: 11px; }
+  .izg-ed h3 { margin: 0; font-size: 16px; display: flex; align-items: center; gap: 8px; }
+  .izg-row label { display: block; font: 800 10.5px/1 Inter, system-ui, sans-serif; letter-spacing: .07em; text-transform: uppercase; color: #9c94be; margin-bottom: 6px; }
+  .izg-chips { display: flex; flex-wrap: wrap; gap: 5px; }
+  .izg-chips button { padding: 5px 9px; border-radius: 6px; background: #1a162e; border: 1.5px solid #312a52; color: #ddd8f2; font-size: 12px; font-weight: 700; cursor: pointer; }
+  .izg-chips button:hover { border-color: #5b4f94; }
+  .izg-chips button.on { background: rgba(212,255,0,.15); border-color: #d4ff00; color: #d4ff00; }
+  .izg-sw { display: flex; flex-wrap: wrap; gap: 6px; }
+  .izg-sw button { width: 24px; height: 24px; border-radius: 6px; border: 2px solid rgba(255,255,255,.14); cursor: pointer; padding: 0; }
+  .izg-sw button.on { border-color: #d4ff00; box-shadow: 0 0 0 2px rgba(212,255,0,.35); transform: scale(1.08); }
+  .izg-foot { display: flex; align-items: center; gap: 8px; padding-top: 8px; border-top: 1px solid #262040; margin-top: auto; }
+  @media (max-width: 680px) { .izg { grid-template-columns: 1fr; } .izg-pv { border-right: 0; border-bottom: 2px solid #262040; padding: 12px; } .izg-pv canvas { width: 132px; height: 176px; } }
   /* ---- Sesli oda görünümü (Discord gibi): üye listesi gizli, altta kontrol çubuğu, sağda oda sohbeti ---- */
   .vv-ctl { display: none; }
   @media (min-width: 761px) {
@@ -23011,45 +23032,329 @@ const IZO = (() => {
       return;
     }
   }
-  // ---- karakter ----
+  // ---- 8-yönlü yüksek detaylı katmanlı piksel karakter motoru ----
   const HAL = { selam: '👋', dans: '💃', kahkaha: '😂', kalp: '❤️', alkis: '👏', ates: '🔥' };
+  const ODA_DIRS = ['SE', 'S', 'SW', 'W', 'NW', 'N', 'NE', 'E'];
+  const ODA_PAL = {
+    skin: ['#f5d0b5', '#e3b191', '#d19874', '#b57852', '#8c5535', '#5c3622'],
+    hair: ['#1c1826', '#4a3222', '#8c5a32', '#e0d0a2', '#b83260', '#7c4dff', '#2ee6d6', '#e4e4f0'],
+    hatCol: ['#d4ff00', '#6d28d9', '#ff5c7a', '#2ee6d6', '#38bdf8', '#f59e0b'],
+    shirt: ['#16161c', '#1a2410', '#3a2878', '#b83260', '#266b52', '#2b4fa8', '#b85c28', '#e2e0ec'],
+    pants: ['#171b26', '#242b3d', '#2b2438', '#332d26', '#162624'],
+    logoCol: ['#d4ff00', '#ffffff', '#2ee6d6', '#fde047', '#ff5c7a'],
+  };
+  const pxHex = (hex, f) => {
+    const n = parseInt(String(hex || '#888888').slice(1), 16) || 0;
+    const cl = v => Math.min(255, Math.max(0, Math.round(v * f)));
+    return '#' + ((1 << 24) + (cl((n >> 16) & 255) << 16) + (cl((n >> 8) & 255) << 8) + cl(n & 255)).toString(16).slice(1);
+  };
+  function odaAvDefault(n) {
+    let h = 0; for (const ch of String(n || 'k')) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
+    const pk = a => a[(h = (h * 1103515245 + 12345) >>> 0) % a.length];
+    return {
+      skin: pk(ODA_PAL.skin.slice(0, 4)), hair: pk(ODA_PAL.hair),
+      hairStyle: pk(['messy', 'spiky', 'long', 'short']), hat: pk(['none', 'fur', 'beanie', 'headphones', 'beanie']),
+      hatCol: pk(ODA_PAL.hatCol), shirt: pk(ODA_PAL.shirt.slice(0, 7)), pants: pk(ODA_PAL.pants),
+      logo: pk(['', 'k', 'gg', 'noob']), logoCol: pk(ODA_PAL.logoCol),
+      glasses: (h % 5) === 0, earring: (h % 4) === 0, wrist: (h % 3) === 0, marks: (h % 7) === 0, blush: false,
+    };
+  }
+  const odaAvOf = (n, k) => (!demo && S.users?.[n]?.odaAv) ? S.users[n].odaAv : (k?._av || (k && (k._av = odaAvDefault(n))) || odaAvDefault(n));
+  const dirFromVec = (dx, dy) => {
+    const sx = dx - dy, sy = dx + dy;
+    if (Math.abs(sx) < .15) return sy >= 0 ? 'S' : 'N';
+    if (Math.abs(sy) < .15) return sx >= 0 ? 'E' : 'W';
+    return (sy >= 0 ? 'S' : 'N') + (sx >= 0 ? 'E' : 'W');
+  };
+  const ML_GLYPH = { k: ['101', '110', '101'], n: ['111', '101', '101'], o: ['111', '101', '111'], b: ['100', '111', '111'], g: ['111', '101', '011'], a: ['010', '111', '101'] };
+  function drawChestLogo(fc, cx, cy, txt, col, slope) {
+    const s = String(txt || '').toLowerCase(); if (!s) return;
+    let x0 = cx - Math.floor((s.length * 4 - 1) / 2);
+    fc.fillStyle = col;
+    for (let i = 0; i < s.length; i++) {
+      const g = ML_GLYPH[s[i]]; if (!g) { x0 += 3; continue; }
+      const dy = Math.round((i - s.length / 2) * slope * 3);
+      for (let r = 0; r < g.length; r++) for (let k = 0; k < g[r].length; k++) if (g[r][k] === '1') fc.fillRect(x0 + k, cy + r + dy, 1, 1);
+      x0 += 4;
+    }
+  }
+  const charCache = new Map();
+  function makeCharSprite(cfg, dir, walk = 0, wave = false) {
+    const key = [cfg.skin, cfg.hair, cfg.hairStyle, cfg.hat, cfg.hatCol, cfg.shirt, cfg.pants, cfg.logo, cfg.logoCol, cfg.glasses ? 1 : 0, cfg.earring ? 1 : 0, cfg.wrist ? 1 : 0, cfg.marks ? 1 : 0, cfg.blush ? 1 : 0, dir, walk, wave ? 1 : 0].join('|');
+    const hit = charCache.get(key); if (hit) return hit;
+    if (charCache.size > 260) charCache.delete(charCache.keys().next().value);
+    const mirror = dir === 'SW' || dir === 'W' || dir === 'NW';
+    const bDir = dir === 'SW' ? 'SE' : dir === 'W' ? 'E' : dir === 'NW' ? 'NE' : dir;
+    const SW = 48, SH = 84, cx = 24, fy = 76, out = '#0b0812';
+    const cv2 = document.createElement('canvas'); cv2.width = SW; cv2.height = SH;
+    const c = cv2.getContext('2d'); c.imageSmoothingEnabled = false;
+    const skin = cfg.skin || '#e3b191', skinHi = pxHex(skin, 1.09), skinSh = pxHex(skin, .84), skinDp = pxHex(skin, .7);
+    const shirt = cfg.shirt || '#16161c', shirtHi = pxHex(shirt, 1.38), shirtSh = pxHex(shirt, .72);
+    const pants = cfg.pants || '#171b26', pantsHi = pxHex(pants, 1.45), pantsSh = pxHex(pants, .68);
+    const hair = cfg.hair || '#d9c698', hairHi = pxHex(hair, 1.15), hairSh = pxHex(hair, .72);
+    const shoe = '#1a1a22';
+    function layer(fn) {
+      const t = document.createElement('canvas'); t.width = SW; t.height = SH;
+      const tc = t.getContext('2d'); tc.imageSmoothingEnabled = false;
+      const R = (a, b, w, h, col) => { tc.fillStyle = col; tc.fillRect(Math.round(a), Math.round(b), Math.round(w), Math.round(h)); };
+      const P = (a, b, col) => R(a, b, 1, 1, col);
+      const Ell = (mx, my, rx, ry, col) => { tc.fillStyle = col; for (let dy = -Math.ceil(ry); dy <= Math.ceil(ry); dy++) for (let dx = -Math.ceil(rx); dx <= Math.ceil(rx); dx++) if ((dx * dx) / (rx * rx) + (dy * dy) / (ry * ry) <= 1) tc.fillRect(Math.round(mx + dx), Math.round(my + dy), 1, 1); };
+      fn({ R, P, Ell });
+      const d = tc.getImageData(0, 0, SW, SH).data; c.fillStyle = out;
+      for (let y = 1; y < SH - 1; y++) for (let x0 = 1; x0 < SW - 1; x0++) {
+        if (d[(y * SW + x0) * 4 + 3] > 0) continue;
+        if (d[((y - 1) * SW + x0) * 4 + 3] || d[((y + 1) * SW + x0) * 4 + 3] || d[(y * SW + x0 - 1) * 4 + 3] || d[(y * SW + x0 + 1) * 4 + 3]) c.fillRect(x0, y, 1, 1);
+      }
+      c.drawImage(t, 0, 0);
+    }
+    // 1) Ayakkabılar
+    layer(({ R, P, Ell }) => {
+      if (bDir === 'S' || bDir === 'N') {
+        for (const [i, sx] of [[-5, walk], [4, -walk]].entries()) {
+          const sy = fy - 1 + sx[1];
+          Ell(cx + sx[0], sy, 4.2, 2.8, shoe);
+          if (bDir === 'S') { Ell(cx + sx[0], sy + 1, 3.6, 2, '#f0eff7'); R(cx + sx[0] - 2, sy + 2, 5, 1, '#c8c6d6'); P(cx + sx[0] - 1, sy - 1, '#d8d6e6'); P(cx + sx[0] + 1, sy - 1, '#d8d6e6'); }
+          else R(cx + sx[0] - 3, sy + 2, 6, 1, '#e4e2f0');
+        }
+      } else if (bDir === 'E') {
+        Ell(cx + 1 - walk * 2, fy - 2, 5.5, 2.5, pxHex(shoe, .8)); Ell(cx + 4 - walk * 2, fy - 2, 2.6, 1.8, '#dcdbe8');
+        Ell(cx + walk * 2, fy, 6.2, 2.7, shoe); Ell(cx + 4 + walk * 2, fy, 2.8, 1.9, '#f4f3fa'); R(cx - 5 + walk * 2, fy + 2, 11, 1, '#e6e5f0');
+      } else {
+        const f1x = cx - 4 + walk * 2, f1y = fy - 1, f2x = cx + 4 - walk * 2, f2y = fy - 3;
+        Ell(f2x, f2y, 4.6, 2.6, pxHex(shoe, .85)); if (bDir === 'SE') { Ell(f2x + 2, f2y, 2.4, 1.8, '#e8e7f2'); R(f2x - 2, f2y + 2, 6, 1, '#d2d0e0'); }
+        Ell(f1x, f1y, 5, 2.8, shoe); if (bDir === 'SE') { Ell(f1x + 2, f1y + .5, 2.8, 1.9, '#f6f5fc'); R(f1x - 3, f1y + 2, 7, 1, '#e4e3ee'); P(f1x, f1y - 1, '#d8d7e6'); } else R(f1x - 3, f1y + 2, 7, 1, '#d6d4e4');
+      }
+    });
+    // 2) Bol sokak pantolonu
+    layer(({ R, P }) => {
+      const py = fy - 22;
+      if (bDir === 'S' || bDir === 'N') { R(cx - 9, py, 18, 20, pants); R(cx - 10, py + 14, 20, 6, pants); R(cx - 1, py + 5, 2, 15, pantsSh); R(cx - 7, py + 6, 4, 9, pantsHi); R(cx + 3, py + 6, 4, 9, pantsHi); R(cx - 9, py + 17, 18, 2, pantsSh); }
+      else if (bDir === 'E') { R(cx - 6, py, 12, 20, pants); R(cx - 7, py + 13, 13, 7, pants); R(cx - 2, py + 4, 4, 12, pantsHi); R(cx - 6, py + 2, 2, 17, pantsSh); R(cx - 1, py + 3, 1, 16, pxHex(pants, 1.2)); }
+      else {
+        for (let i = 0; i < 19; i++) { const sl = Math.round((i - 9) * -.25); R(cx - 9 + i, py + sl, 1, 20, pants); }
+        R(cx - 10, py + 15, 11, 5, pants); R(cx + 1, py + 13, 9, 5, pantsSh); R(cx - 7, py + 6, 4, 8, pantsHi); R(cx + 2, py + 5, 4, 7, pxHex(pants, 1.25));
+        for (let k = 0; k < 14; k++) P(cx, py + 4 + k, pantsSh); if (bDir === 'SE') { P(cx - 7, py + 4, pantsHi); P(cx - 6, py + 5, pantsHi); }
+      }
+    });
+    // 3) Arka kol
+    if (bDir === 'SE' || bDir === 'NE') layer(({ R, P }) => { const ax = cx + 8, ay = fy - 38 - walk; R(ax, ay, 4, 8, shirtSh); R(ax + 1, ay + 8, 3, 6, skinSh); if (cfg.wrist) { R(ax + 1, ay + 10, 3, 2, '#181820'); P(ax + 2, ay + 10, '#e8e8f2'); } });
+    // 4) Üst / tişört
+    layer(({ R }) => {
+      const ty = fy - 43;
+      if (bDir === 'S' || bDir === 'N') {
+        R(cx - 11, ty + 2, 22, 21, shirt); R(cx - 9, ty, 18, 23, shirt); R(cx - 9, ty + 1, 18, 2, shirtHi); R(cx - 11, ty + 4, 3, 12, shirtSh); R(cx + 8, ty + 4, 3, 12, shirtSh); R(cx - 8, ty + 8, 1, 11, out); R(cx + 7, ty + 8, 1, 11, out);
+        if (bDir === 'S') { R(cx - 4, ty, 8, 3, skinSh); R(cx - 3, ty, 6, 2, skin); }
+      } else if (bDir === 'E') { R(cx - 7, ty + 1, 14, 22, shirt); R(cx - 5, ty, 10, 23, shirt); R(cx + 3, ty + 2, 4, 19, shirtHi); R(cx - 7, ty + 3, 3, 19, shirtSh); if (cfg.logo) R(cx + 4, ty + 10, 2, 4, cfg.logoCol || '#d4ff00'); }
+      else {
+        for (let i = 0; i < 20; i++) { const sl = Math.round((i - 9) * -.26); R(cx - 10 + i, ty + 1 + sl, 1, 21, i > 13 ? shirtSh : shirt); }
+        R(cx - 9, ty, 17, 4, shirt); R(cx - 7, ty, 11, 2, shirtHi); R(cx - 4, ty + 5, 9, 11, pxHex(shirt, 1.15));
+        if (bDir === 'SE') { R(cx - 3, ty - 1, 7, 3, skinSh); R(cx - 2, ty - 1, 5, 2, skin); }
+      }
+    });
+    // 5) Ön kol + bileklik + parmak detayı
+    layer(({ R, P }) => {
+      const ay = fy - 40 + walk;
+      if (bDir === 'S' || bDir === 'N') {
+        for (const side of [-1, 1]) {
+          const ax = side < 0 ? cx - 12 : cx + 8;
+          if (wave && side > 0 && bDir === 'S') { R(ax, ay - 8, 4, 9, shirt); R(ax + 1, ay - 15, 3, 7, skin); R(ax, ay - 18, 4, 4, skinHi); }
+          else { R(ax, ay + 1, 4, 10, side > 0 ? shirtSh : shirt); R(ax + (side < 0 ? 1 : 0), ay + 11, 3, 9, skin); R(ax + (side < 0 ? 1 : 0), ay + 18, 3, 3, skinSh);
+            if (cfg.wrist) { R(ax + (side < 0 ? 1 : 0), ay + 15, 3, 2, '#14141c'); P(ax + (side < 0 ? 1 : 0), ay + 15, '#e8e8f5'); P(ax + (side < 0 ? 3 : 2), ay + 15, '#e8e8f5'); } }
+        }
+      } else if (bDir === 'E') {
+        R(cx - 3, ay + 1, 6, 11, shirt); R(cx - 2, ay + 2, 2, 9, shirtHi); R(cx - 2, ay + 12, 4, 7, skin); R(cx - 3, ay + 18, 5, 4, skin); P(cx - 2, ay + 21, skinDp); P(cx, ay + 21, skinDp);
+        if (cfg.wrist) { R(cx - 3, ay + 15, 6, 2, '#14141c'); P(cx - 2, ay + 15, '#e8e8f5'); P(cx, ay + 15, '#e8e8f5'); P(cx + 2, ay + 15, '#e8e8f5'); }
+      } else {
+        const ax = cx - 12;
+        if (wave && bDir === 'SE') { R(ax - 1, ay - 6, 5, 9, shirt); R(ax - 1, ay - 13, 4, 7, skin); R(ax - 2, ay - 16, 5, 4, skinHi); }
+        else { R(ax, ay + 1, 6, 11, shirt); R(ax + 1, ay + 2, 2, 8, shirtHi); R(ax + 1, ay + 12, 4, 6, skin); R(ax + 1, ay + 18, 5, 4, skin); P(ax + 2, ay + 21, skinDp); P(ax + 4, ay + 21, skinDp);
+          if (cfg.wrist) { R(ax, ay + 15, 6, 2, '#14141c'); P(ax + 1, ay + 15, '#f0f0fa'); P(ax + 3, ay + 15, '#f0f0fa'); P(ax + 5, ay + 15, '#f0f0fa'); } }
+      }
+    });
+    // 6) Arka saç katmanı
+    if (cfg.hairStyle === 'messy' || cfg.hairStyle === 'long') layer(({ R, P }) => {
+      const hy = fy - 60;
+      if (bDir === 'SE' || bDir === 'E') { const hx = bDir === 'E' ? cx - 10 : cx - 11; R(hx, hy + 4, 6, cfg.hairStyle === 'long' ? 14 : 9, hair); R(hx + 1, hy + 5, 2, 7, hairHi); P(hx - 1, hy + 11, hair); P(hx + 1, hy + 13, hairSh); }
+      else if (bDir === 'S') { R(cx - 10, hy + 3, 3, cfg.hairStyle === 'long' ? 13 : 7, hair); R(cx + 7, hy + 3, 3, cfg.hairStyle === 'long' ? 13 : 7, hair); }
+    });
+    // 7) Kafa & yüz detayları
+    layer(({ R, P, Ell }) => {
+      const hy = fy - 52;
+      R(cx - 4, hy + 7, 8, 5, skinSh); R(cx - 3, hy + 8, 6, 3, skin);
+      if (bDir === 'S') {
+        Ell(cx, hy, 9.2, 9.6, skin); Ell(cx, hy + 7, 6.2, 2.8, skinSh); R(cx - 8, hy + 1, 2, 5, skinSh); R(cx + 6, hy + 1, 2, 5, skinSh);
+        R(cx - 10, hy - 1, 2, 4, skinSh); R(cx + 8, hy - 1, 2, 4, skinSh);
+        R(cx - 6, hy - 3, 4, 1, '#1c1518'); R(cx - 5, hy - 2, 3, 2, '#fff'); R(cx - 4, hy - 2, 2, 2, '#4a321d'); P(cx - 5, hy - 2, '#fff');
+        R(cx + 2, hy - 3, 4, 1, '#1c1518'); R(cx + 2, hy - 2, 3, 2, '#fff'); R(cx + 2, hy - 2, 2, 2, '#4a321d'); P(cx + 4, hy - 2, '#fff');
+        R(cx - 1, hy + 1, 2, 1, skinDp); R(cx - 2, hy + 4, 4, 1, '#3b241d');
+        if (cfg.marks) { P(cx - 6, hy + 2, '#2a1b18'); P(cx - 5, hy + 3, '#2a1b18'); P(cx - 7, hy + 3, '#2a1b18'); P(cx + 5, hy + 2, '#2a1b18'); P(cx + 4, hy + 3, '#2a1b18'); P(cx + 6, hy + 3, '#2a1b18'); }
+        else if (cfg.blush) { R(cx - 7, hy + 1, 2, 1, '#e88b98'); R(cx + 5, hy + 1, 2, 1, '#e88b98'); }
+      } else if (bDir === 'N') { Ell(cx, hy, 9.2, 9.6, skinSh); R(cx - 10, hy - 1, 2, 4, skinDp); R(cx + 8, hy - 1, 2, 4, skinDp); }
+      else if (bDir === 'E') {
+        Ell(cx, hy, 8.8, 9.5, skin); R(cx - 8, hy - 2, 3, 9, skinSh); R(cx + 8, hy - 1, 2, 3, skin); P(cx + 10, hy + 1, skinHi); P(cx + 9, hy + 2, skinDp);
+        R(cx + 5, hy + 4, 3, 1, '#3b241d'); R(cx + 4, hy - 3, 3, 1, '#1c1518'); R(cx + 5, hy - 2, 2, 2, '#4a321d'); P(cx + 6, hy - 2, '#fff');
+        R(cx - 3, hy - 1, 3, 4, skinSh); P(cx - 2, hy, skinDp);
+        if (cfg.marks) { P(cx + 2, hy + 1, '#2a1b18'); P(cx + 3, hy + 2, '#2a1b18'); P(cx + 1, hy + 3, '#2a1b18'); P(cx + 2, hy + 4, '#2a1b18'); }
+      } else if (bDir === 'SE') {
+        Ell(cx, hy, 9.2, 9.6, skin); R(cx - 8, hy, 3, 7, skinSh); Ell(cx + 1, hy + 7, 5.5, 2.4, skinSh);
+        P(cx + 4, hy - 1, skinDp); P(cx + 5, hy, skinDp); R(cx + 4, hy + 1, 2, 1, skinDp); P(cx + 4, hy, skinHi);
+        R(cx - 2, hy - 3, 4, 1, '#1c1518'); R(cx - 1, hy - 2, 3, 2, '#fff'); R(cx, hy - 2, 2, 2, '#4a321d'); P(cx - 1, hy - 2, '#fff');
+        R(cx + 5, hy - 3, 3, 1, '#1c1518'); R(cx + 5, hy - 2, 2, 2, '#4a321d'); P(cx + 6, hy - 2, '#fff');
+        R(cx + 2, hy + 4, 4, 1, '#3b241d'); R(cx - 8, hy - 1, 3, 4, skin); P(cx - 7, hy, skinDp);
+        if (cfg.marks) { P(cx - 1, hy + 2, '#2a1b18'); P(cx, hy + 3, '#2a1b18'); P(cx - 2, hy + 4, '#2a1b18'); P(cx - 1, hy + 5, '#2a1b18'); P(cx + 6, hy + 2, '#2a1b18'); P(cx + 7, hy + 3, '#2a1b18'); }
+        else if (cfg.blush) { R(cx - 2, hy + 1, 2, 1, '#e88b98'); R(cx + 6, hy + 1, 2, 1, '#e88b98'); }
+      } else { Ell(cx, hy, 9.2, 9.6, skinSh); R(cx + 6, hy - 1, 3, 4, skin); }
+    });
+    // 8) Küpe & gözlük
+    if (cfg.earring && bDir !== 'N' && bDir !== 'NE') layer(({ R, P }) => {
+      const hy = fy - 49;
+      if (bDir === 'SE') { P(cx - 7, hy, '#d8b4fe'); R(cx - 8, hy + 1, 3, 3, '#c084fc'); P(cx - 7, hy + 2, '#fff'); }
+      else if (bDir === 'E') { P(cx - 2, hy, '#d8b4fe'); R(cx - 3, hy + 1, 3, 3, '#c084fc'); P(cx - 2, hy + 2, '#fff'); }
+      else if (bDir === 'S') { R(cx - 10, hy + 1, 3, 3, '#c084fc'); P(cx - 9, hy + 2, '#fff'); R(cx + 7, hy + 1, 3, 3, '#c084fc'); P(cx + 8, hy + 2, '#fff'); }
+    });
+    if (cfg.glasses && (bDir === 'SE' || bDir === 'S' || bDir === 'E')) layer(({ R, P }) => {
+      const gy = fy - 55;
+      if (bDir === 'SE') { R(cx - 2, gy, 5, 4, '#111118'); R(cx + 4, gy, 4, 4, '#111118'); R(cx + 3, gy + 1, 1, 1, '#d4ff00'); P(cx - 1, gy + 1, '#67e8f9'); P(cx + 5, gy + 1, '#67e8f9'); }
+      else if (bDir === 'S') { R(cx - 7, gy, 6, 4, '#111118'); R(cx + 1, gy, 6, 4, '#111118'); R(cx - 1, gy + 1, 2, 1, '#d4ff00'); P(cx - 5, gy + 1, '#67e8f9'); P(cx + 3, gy + 1, '#67e8f9'); }
+      else { R(cx + 4, gy, 5, 4, '#111118'); R(cx - 2, gy + 1, 6, 1, '#111118'); P(cx + 6, gy + 1, '#67e8f9'); }
+    });
+    // 9) Ön / tam arka saç
+    layer(({ R, P, Ell }) => {
+      const hy = fy - 61;
+      if (bDir === 'N' || bDir === 'NE') { Ell(cx, hy + 6, 10, 9.5, hair); R(cx - 9, hy + 6, 18, 9, hair); R(cx - 6, hy + 2, 10, 3, hairHi); R(cx - 9, hy + 13, 18, 3, hairSh); }
+      else {
+        Ell(cx, hy + 1, 9.8, 4.4, hair); R(cx - 8, hy, 16, 3, hair); R(cx - 5, hy - 2, 9, 2, hairHi);
+        if (cfg.hairStyle === 'spiky') { R(cx - 7, hy - 5, 4, 5, hair); R(cx - 2, hy - 7, 5, 7, hairHi); R(cx + 4, hy - 5, 4, 5, hair); }
+        else if (cfg.hairStyle === 'messy') { R(cx - 10, hy + 2, 4, 6, hair); P(cx - 11, hy + 7, hairHi); R(cx + 7, hy + 2, 3, 4, hair); P(cx + 9, hy + 4, hairHi); P(cx - 4, hy + 3, hairSh); P(cx + 2, hy + 3, hairHi); }
+        else if (cfg.hairStyle === 'long') { R(cx - 10, hy + 2, 3, 12, hair); R(cx + 7, hy + 2, 3, 11, hair); R(cx - 9, hy + 4, 1, 7, hairHi); }
+      }
+    });
+    // 10) Şapka / kalpak / bere / kulaklık / taç
+    if (cfg.hat && cfg.hat !== 'none') layer(({ R, P, Ell }) => {
+      const hy = fy - 64;
+      if (cfg.hat === 'fur') {
+        Ell(cx, hy + 1, 11.2, 5.8, '#15151c'); R(cx - 11, hy - 4, 22, 9, '#15151c'); Ell(cx, hy - 4, 10.6, 3.6, '#1e1e28');
+        for (let y = hy - 6; y <= hy + 4; y++) for (let x0 = cx - 10; x0 <= cx + 10; x0++) { if (((x0 * 7 + y * 13) & 3) === 0 && y > hy - 4) P(x0, y, '#4e4e60'); else if (((x0 * 5 + y * 3) & 5) === 0) P(x0, y, '#30303f'); }
+        const ex = bDir === 'S' ? cx : bDir === 'SE' ? cx + 4 : bDir === 'E' ? cx + 9 : null;
+        if (ex !== null) { R(ex - 1, hy, 3, 3, '#e4e4f0'); P(ex, hy + 1, '#15151c'); }
+      } else if (cfg.hat === 'beanie') {
+        const bc = cfg.hatCol || '#6d28d9'; Ell(cx, hy, 10.4, 5.8, bc); R(cx - 10, hy - 1, 20, 5, bc); R(cx - 7, hy - 4, 11, 2, pxHex(bc, 1.3)); R(cx - 11, hy + 2, 22, 3, pxHex(bc, .72));
+        for (let x0 = cx - 9; x0 <= cx + 9; x0 += 3) R(x0, hy + 2, 1, 3, pxHex(bc, 1.15));
+      } else if (cfg.hat === 'headphones') {
+        const hc = cfg.hatCol || '#d4ff00'; R(cx - 9, hy - 3, 18, 2, '#1e1e28'); R(cx - 7, hy - 4, 14, 2, hc);
+        if (bDir === 'S' || bDir === 'N') { R(cx - 12, hy + 7, 3, 7, '#1b1b26'); R(cx - 11, hy + 8, 2, 5, hc); R(cx + 9, hy + 7, 3, 7, '#1b1b26'); R(cx + 9, hy + 8, 2, 5, hc); }
+        else if (bDir === 'SE' || bDir === 'NE') { R(cx - 10, hy + 7, 4, 7, '#1b1b26'); R(cx - 9, hy + 8, 3, 5, hc); R(cx + 8, hy + 7, 2, 6, hc); }
+        else { R(cx - 4, hy + 7, 5, 7, '#1b1b26'); R(cx - 3, hy + 8, 3, 5, hc); }
+      } else if (cfg.hat === 'crown') {
+        R(cx - 7, hy, 14, 5, '#f59e0b'); R(cx - 7, hy - 3, 3, 4, '#fde047'); R(cx - 2, hy - 5, 4, 6, '#fde047'); R(cx + 4, hy - 3, 3, 4, '#fde047');
+        P(cx, hy + 2, '#ff5c7a'); P(cx - 5, hy + 2, '#38bdf8'); P(cx + 5, hy + 2, '#38bdf8');
+      }
+    });
+    let resCv = cv2;
+    if (mirror) {
+      const outCv = document.createElement('canvas'); outCv.width = SW; outCv.height = SH;
+      const oc = outCv.getContext('2d'); oc.imageSmoothingEnabled = false; oc.translate(SW, 0); oc.scale(-1, 1); oc.drawImage(cv2, 0, 0); oc.setTransform(1, 0, 0, 1, 0, 0); resCv = outCv;
+    }
+    if (cfg.logo && (dir === 'S' || dir === 'SE' || dir === 'SW')) {
+      const fc = resCv.getContext('2d'); fc.imageSmoothingEnabled = false;
+      drawChestLogo(fc, dir === 'SE' ? cx + 1 : dir === 'SW' ? cx - 1 : cx, fy - 33, cfg.logo, cfg.logoCol || '#d4ff00', dir === 'SE' ? -.32 : dir === 'SW' ? .32 : 0);
+    }
+    charCache.set(key, resCv); return resCv;
+  }
   function figurCiz(n, k, t) {
     const [cx, cy0] = iso(k.x + .5, k.y + .5), yuru = k.yol?.length, dans = k.hal === 'dans' && t - k.halAt < 30000 && !yuru;
-    const bob = yuru ? Math.abs(Math.sin(t / 90)) * 3 : dans ? Math.abs(Math.sin(t / 160)) * 5 : Math.sin(t / 700 + cx) * .8, cy = cy0 - bob, egik = dans ? Math.sin(t / 160) * .18 : 0;
-    const kon = !demo && speaking.has(n), r0 = k.renk || userColor(n), renk = /^#[0-9a-f]{6}$/i.test(r0) ? r0 : '#8a7362';
-    x.fillStyle = 'rgba(0,0,0,.35)'; x.beginPath(); x.ellipse(cx, cy0, 15, 7, 0, 0, 7); x.fill();
-    if (hover === n) { x.strokeStyle = 'rgba(212,255,0,.8)'; x.lineWidth = 2; x.beginPath(); x.ellipse(cx, cy0, 17, 8.5, 0, 0, 7); x.stroke(); }
-    x.save(); x.translate(cx, cy); x.rotate(egik);
-    // ayaklar
-    const adim = yuru ? Math.sin(t / 90) * 3 : 0; x.fillStyle = koyu(renk, .45); x.beginPath(); x.ellipse(-5 + adim, -2, 4.5, 3, 0, 0, 7); x.fill(); x.beginPath(); x.ellipse(5 - adim, -2, 4.5, 3, 0, 0, 7); x.fill();
-    // gövde (yuvarlak kapsül) ve kollar
-    const g = x.createLinearGradient(0, -30, 0, 0); g.addColorStop(0, renk); g.addColorStop(1, koyu(renk, .7)); x.fillStyle = g; x.beginPath(); x.roundRect(-11, -30, 22, 27, 10); x.fill();
-    const kol = dans ? Math.sin(t / 160) * 8 : k.hal === 'selam' && t - k.halAt < 2500 ? -14 + Math.sin(t / 80) * 4 : 0;
-    x.fillStyle = koyu(renk, .85); x.beginPath(); x.ellipse(-12, -18 + (dans ? kol : 0), 3.5, 7, .25, 0, 7); x.fill(); x.beginPath(); x.ellipse(12, -18 + kol, 3.5, 7, -.25 - (kol ? .5 : 0), 0, 7); x.fill();
-    // kafa: profil fotoğrafı
-    const hy = -44, r = 14;
-    if (kon) { x.strokeStyle = '#3ddc84'; x.lineWidth = 3; x.beginPath(); x.arc(0, hy, r + 3, 0, 7); x.stroke(); x.globalAlpha = .5 + .5 * Math.sin(t / 120); x.beginPath(); x.arc(0, hy, r + 7, -.6, .6); x.stroke(); x.beginPath(); x.arc(0, hy, r + 7, Math.PI - .6, Math.PI + .6); x.stroke(); x.globalAlpha = 1; }
-    x.save(); x.beginPath(); x.arc(0, hy, r, 0, 7); x.clip(); const im = demo ? null : res(n);
-    if (im) x.drawImage(im, -r, hy - r, r * 2, r * 2); else { x.fillStyle = koyu(renk, 1.15); x.fillRect(-r, hy - r, r * 2, r * 2); x.fillStyle = '#fff'; x.font = '900 14px Inter, system-ui, sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(demo ? '?' : (n[0] || '?').toUpperCase(), 0, hy + 1); }
-    x.restore(); x.strokeStyle = 'rgba(0,0,0,.35)'; x.lineWidth = 1.5; x.beginPath(); x.arc(0, hy, r, 0, 7); x.stroke();
-    const f = demo ? {} : n === S.me ? { m: muted, d: deaf } : (S.vflags?.[myVoice]?.[n] || {});
-    if (f.m || f.d || f.sm || f.sd) { x.fillStyle = f.sd || f.sm ? '#ff5c6c' : '#3a3358'; x.beginPath(); x.arc(11, hy + 10, 6, 0, 7); x.fill(); x.strokeStyle = '#fff'; x.lineWidth = 1.5; x.beginPath(); x.moveTo(8, hy + 7); x.lineTo(14, hy + 13); x.stroke(); }
-    x.restore();
-    if (dans && Math.floor(t / 400) % 2) { x.fillStyle = '#d4ff00'; x.font = '14px system-ui'; x.fillText('♪', cx + 16, cy - 58 - (t / 30 % 10)); }
-    // ad etiketi
-    const ad = demo ? k.ad : dn(n); x.font = '800 11px Inter, system-ui, sans-serif'; const tw = x.measureText(ad).width + 12;
-    x.fillStyle = n === benAd() ? 'rgba(212,255,0,.92)' : 'rgba(12,10,20,.78)'; x.beginPath(); x.roundRect(cx - tw / 2, cy0 + 8, tw, 17, 8); x.fill();
-    x.fillStyle = n === benAd() ? '#0d0b16' : '#fff'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(ad, cx, cy0 + 17);
-    // baloncuk (oda sohbeti) ya da el hareketi
-    const em = k.hal && t - k.halAt < 2600 && k.hal !== 'dans' ? HAL[k.hal] : null;
-    if (em) { x.font = '26px system-ui'; x.textAlign = 'center'; x.fillText(em, cx, cy - 72 - Math.min(10, (t - k.halAt) / 60)); }
-    else if (k.balon && t - k.balonAt < 7000) {
-      const a = Math.min(1, (7000 - (t - k.balonAt)) / 600); x.globalAlpha = a; x.font = '600 12px Inter, system-ui, sans-serif';
-      const sat = []; let s = ''; for (const w of k.balon.split(' ')) { if (x.measureText(s + ' ' + w).width > 160 && s) { sat.push(s); s = w; } else s = s ? s + ' ' + w : w; } sat.push(s); const L = sat.slice(0, 3);
-      const bw = Math.max(...L.map(l => x.measureText(l).width)) + 18, bh = L.length * 15 + 10, by = cy - 70 - bh;
-      x.fillStyle = '#fff'; x.beginPath(); x.roundRect(cx - bw / 2, by, bw, bh, 9); x.fill(); poly([[cx - 6, by + bh], [cx + 6, by + bh], [cx, by + bh + 7]], '#fff');
-      x.fillStyle = '#15121f'; x.textBaseline = 'top'; L.forEach((l, i) => x.fillText(l, cx, by + 6 + i * 15)); x.globalAlpha = 1;
+    const wave = k.hal === 'selam' && t - k.halAt < 2800 && !yuru;
+    const bob = yuru ? Math.abs(Math.sin(t / 100)) * 2 : dans ? Math.abs(Math.sin(t / 160)) * 4 : 0, cy = cy0 - bob;
+    const kon = !demo && speaking.has(n);
+    const dir = dans ? (Math.floor(t / 340) % 2 ? 'SE' : 'SW') : (k.dir || 'SE');
+    const walk = yuru ? [-1, 0, 1, 0][Math.floor(t / 110) % 4] : 0;
+    // Zemin gölgesi + konuşma / hover piksel halkası
+    poly([[cx, cy0 - 6], [cx + 15, cy0], [cx, cy0 + 6], [cx - 15, cy0]], 'rgba(0,0,0,.38)');
+    if (kon) {
+      const p = .55 + .45 * Math.sin(t / 130);
+      poly([[cx, cy0 - 11], [cx + 22, cy0], [cx, cy0 + 11], [cx - 22, cy0]], `rgba(61,220,132,${(.16 + .1 * p).toFixed(2)})`, '#3ddc84');
     }
+    if (hover === n) poly([[cx, cy0 - 12], [cx + 24, cy0], [cx, cy0 + 12], [cx - 24, cy0]], null, '#d4ff00');
+    // 8-yönlü yüksek detaylı piksel karakter sprite'ı (1× keskin piksel)
+    const sp = makeCharSprite(odaAvOf(n, k), dir, walk, wave);
+    x.imageSmoothingEnabled = false;
+    x.drawImage(sp, Math.round(cx - 24), Math.round(cy - 76), 48, 84);
+    // Mikrofon kapalı / sağır piksel rozeti
+    const f = demo ? {} : n === S.me ? { m: muted, d: deaf } : (S.vflags?.[myVoice]?.[n] || {});
+    if (f.m || f.d || f.sm || f.sd) {
+      const mx = Math.round(cx + 12), my = Math.round(cy - 44);
+      x.fillStyle = '#0b0812'; x.fillRect(mx - 1, my - 1, 14, 14);
+      x.fillStyle = f.sd || f.sm ? '#ff5c6c' : '#3a3358'; x.fillRect(mx, my, 12, 12);
+      x.strokeStyle = '#fff'; x.lineWidth = 2; x.beginPath(); x.moveTo(mx + 3, my + 3); x.lineTo(mx + 9, my + 9); x.moveTo(mx + 9, my + 3); x.lineTo(mx + 3, my + 9); x.stroke();
+    }
+    x.imageSmoothingEnabled = true;
+    if (dans && Math.floor(t / 400) % 2) { x.fillStyle = '#d4ff00'; x.font = 'bold 14px system-ui'; x.textAlign = 'center'; x.fillText('♪', cx + 18, cy - 68 - (t / 30 % 10)); }
+    // Ad etiketi (Habbo piksel kutu)
+    const ad = demo ? k.ad : dn(n); x.font = '800 11px Consolas, "Courier New", monospace'; const tw = x.measureText(ad).width + (kon ? 22 : 14);
+    const mine = n === benAd();
+    x.fillStyle = '#09080f'; x.fillRect(Math.round(cx - tw / 2 - 1), Math.round(cy0 + 8), Math.round(tw + 2), 18);
+    x.fillStyle = mine ? '#d4ff00' : 'rgba(16,14,28,.92)'; x.fillRect(Math.round(cx - tw / 2), Math.round(cy0 + 9), Math.round(tw), 16);
+    if (kon) { x.fillStyle = mine ? '#15803d' : '#3ddc84'; x.fillRect(Math.round(cx - tw / 2 + 5), Math.round(cy0 + 14), 5, 5); }
+    x.fillStyle = mine ? '#0b0a12' : '#f4f2fc'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(ad, cx + (kon ? 4 : 0), cy0 + 17);
+    // El hareketi ya da Habbo sohbet baloncuğu
+    const em = k.hal && t - k.halAt < 2600 && k.hal !== 'dans' ? HAL[k.hal] : null;
+    if (em) { x.font = '24px system-ui'; x.textAlign = 'center'; x.fillText(em, cx, cy - 82 - Math.min(10, (t - k.halAt) / 60)); }
+    else if (k.balon && t - k.balonAt < 7000) {
+      const a = Math.min(1, (7000 - (t - k.balonAt)) / 600); x.globalAlpha = a; x.font = '700 12px Inter, system-ui, sans-serif';
+      const sat = []; let s = ''; for (const w of k.balon.split(' ')) { if (x.measureText(s + ' ' + w).width > 165 && s) { sat.push(s); s = w; } else s = s ? s + ' ' + w : w; } sat.push(s); const L = sat.slice(0, 3);
+      const bw = Math.max(...L.map(l => x.measureText(l).width)) + 20, bh = L.length * 15 + 12, by = cy - 82 - bh;
+      x.fillStyle = mine ? '#ecff96' : '#f8f7fc'; x.strokeStyle = '#141122'; x.lineWidth = 2;
+      x.beginPath(); x.roundRect(cx - bw / 2, by, bw, bh, 6); x.fill(); x.stroke();
+      poly([[cx - 5, by + bh], [cx + 5, by + bh], [cx, by + bh + 6]], mine ? '#ecff96' : '#f8f7fc', '#141122');
+      x.fillStyle = '#141122'; x.textAlign = 'center'; x.textBaseline = 'top'; L.forEach((l, i) => x.fillText(l, cx, by + 6 + i * 15)); x.globalAlpha = 1;
+    }
+  }
+  function odaGardirop() {
+    if (!S.me) return;
+    const d = { ...odaAvOf(S.me, kisi.get(S.me)) };
+    let dirI = 0;
+    const sw = (arr, cur, k) => arr.map(col => `<button type="button" data-k="${k}" data-v="${col}" class="${cur === col ? 'on' : ''}" style="background:${col}" aria-label="${col}"></button>`).join('');
+    const ch = (arr, cur, k) => arr.map(([v, l]) => `<button type="button" data-k="${k}" data-v="${v}" class="${cur === v ? 'on' : ''}">${l}</button>`).join('');
+    const draw = () => {
+      modal(`<div class="izg">
+        <div class="izg-pv">
+          <canvas id="izg-cv" width="56" height="84"></canvas>
+          <div class="izg-rot"><button type="button" id="izg-l">◀</button><span id="izg-dir">${ODA_DIRS[dirI]}</span><button type="button" id="izg-r">▶</button></div>
+          <button type="button" class="btns2" id="izg-rnd" style="width:100%">🎲 Rastgele</button>
+        </div>
+        <div class="izg-ed">
+          <h3>👕 Karakterim <span class="izo-rozet">8-YÖNLÜ</span></h3>
+          <div class="izg-row"><label>Ten rengi</label><div class="izg-sw">${sw(ODA_PAL.skin, d.skin, 'skin')}</div></div>
+          <div class="izg-row"><label>Saç stili</label><div class="izg-chips">${ch([['messy', 'Dağınık'], ['spiky', 'Dikenli'], ['long', 'Uzun'], ['short', 'Kısa']], d.hairStyle, 'hairStyle')}</div></div>
+          <div class="izg-row"><label>Saç rengi</label><div class="izg-sw">${sw(ODA_PAL.hair, d.hair, 'hair')}</div></div>
+          <div class="izg-row"><label>Şapka &amp; başlık</label><div class="izg-chips">${ch([['none', 'Yok'], ['fur', 'Kalpak'], ['beanie', 'Bere'], ['headphones', 'Kulaklık'], ['crown', 'Taç']], d.hat, 'hat')}</div></div>
+          ${d.hat === 'beanie' || d.hat === 'headphones' ? `<div class="izg-row"><label>Aksesuar rengi</label><div class="izg-sw">${sw(ODA_PAL.hatCol, d.hatCol, 'hatCol')}</div></div>` : ''}
+          <div class="izg-row"><label>Üst &amp; pantolon rengi</label><div class="izg-sw">${sw(ODA_PAL.shirt, d.shirt, 'shirt')}<span style="width:8px"></span>${sw(ODA_PAL.pants, d.pants, 'pants')}</div></div>
+          <div class="izg-row"><label>Göğüs baskısı</label><div class="izg-chips">${ch([['', 'Yok'], ['k', 'K'], ['kanka', 'kanka'], ['gg', 'gg'], ['noob', 'noob']], d.logo, 'logo')}</div></div>
+          <div class="izg-row"><label>Detaylar</label><div class="izg-chips">${[['glasses', '🕶️ Gözlük'], ['earring', '💎 Küpe'], ['wrist', '⛓️ Bileklik'], ['marks', '✨ Yüz izi'], ['blush', '🌸 Allık']].map(([k, l]) => `<button type="button" data-t="${k}" class="${d[k] ? 'on' : ''}">${l}</button>`).join('')}</div></div>
+          <div class="izg-foot"><button type="button" class="btns2" id="izg-x">Vazgeç</button><button type="button" class="btnp" id="izg-ok" style="margin-left:auto">${ic('check')} Kaydet</button></div>
+        </div></div>`, 'izo-gmod');
+      const pv = () => {
+        const c2 = $('#izg-cv')?.getContext('2d'); if (!c2) return;
+        c2.imageSmoothingEnabled = false; c2.clearRect(0, 0, 56, 84);
+        c2.fillStyle = 'rgba(0,0,0,.35)'; c2.beginPath(); c2.ellipse(28, 76, 14, 5, 0, 0, 7); c2.fill();
+        c2.drawImage(makeCharSprite(d, ODA_DIRS[dirI], 0, false), 4, 0);
+        const dl = $('#izg-dir'); if (dl) dl.textContent = ODA_DIRS[dirI];
+      };
+      pv();
+      $('#izg-l').onclick = () => { dirI = (dirI + ODA_DIRS.length - 1) % ODA_DIRS.length; pv(); };
+      $('#izg-r').onclick = () => { dirI = (dirI + 1) % ODA_DIRS.length; pv(); };
+      $('#izg-rnd').onclick = () => { Object.assign(d, odaAvDefault(Math.random().toString(36))); draw(); };
+      $('#modal-box').querySelectorAll('[data-k]').forEach(b => b.onclick = () => { d[b.dataset.k] = b.dataset.v; draw(); });
+      $('#modal-box').querySelectorAll('[data-t]').forEach(b => b.onclick = () => { d[b.dataset.t] = !d[b.dataset.t]; draw(); });
+      $('#izg-x').onclick = closeModal;
+      $('#izg-ok').onclick = () => socket.emit('odaAv', d, r => {
+        if (r?.error) return toast(r.error);
+        if (S.users[S.me]) S.users[S.me].odaAv = r.odaAv;
+        closeModal(); toast('👕 Karakterin güncellendi!');
+      });
+    };
+    draw();
   }
   // ---- döngü ----
   function boyut() {
@@ -23061,6 +23366,7 @@ const IZO = (() => {
   function adim(dt) {
     for (const k of kisi.values()) {
       if (k.yol?.length) { const [tx, ty] = k.yol[0], dx = tx - k.x, dy = ty - k.y, d = Math.hypot(dx, dy), v = 4.2 * dt / 1000;
+        if (d > .02) k.dir = dirFromVec(dx, dy);
         if (d <= v) { k.x = tx; k.y = ty; k.yol.shift(); } else { k.x += dx / d * v; k.y += dy / d * v; } }
       else if (demo && Math.random() < .004) { const hx = Math.floor(Math.random() * W), hy = Math.floor(Math.random() * H); k.yol = yol(Math.round(k.x), Math.round(k.y), hx, hy); }
       if (demo && Math.random() < .0015) { k.hal = ['selam', 'dans', 'kahkaha', 'ates', 'kalp'][Math.floor(Math.random() * 5)]; k.halAt = performance.now(); }
@@ -23099,7 +23405,7 @@ const IZO = (() => {
   function kur(el, demoKisiler) {
     demo = demoKisiler || null; kisi.clear();
     el.innerHTML = `<canvas class="izo-cv${demo ? ' pfx-cv' : ''}"></canvas>${demo ? '' : `<div class="izo-ust"><span class="izo-rozet">DENEME</span><b>Kanka Odası</b><small>Tıkla, yürü · yanına gittiğini daha net duyarsın</small></div>
-      <div class="izo-arac">${Object.entries(HAL).map(([k, e]) => `<button type="button" data-izh="${k}" title="${({ selam: 'Selam ver', dans: 'Dans et', kahkaha: 'Gül', kalp: 'Kalp', alkis: 'Alkışla', ates: 'Ateş' })[k]}">${e}</button>`).join('')}<i></i><button type="button" data-izy class="${store.get('kanka-izo-yakin') === '0' ? '' : 'on'}" title="Yakınlık sesi: uzaktakini daha kısık duy">📡</button><button type="button" data-izk title="Klasik görünüme geç">${ic('users')}</button></div>`}`;
+      <div class="izo-arac"><button type="button" data-izg title="Karakterimi düzenle (Gardırop)">👕</button><i></i>${Object.entries(HAL).map(([k, e]) => `<button type="button" data-izh="${k}" title="${({ selam: 'Selam ver', dans: 'Dans et', kahkaha: 'Gül', kalp: 'Kalp', alkis: 'Alkışla', ates: 'Ateş' })[k]}">${e}</button>`).join('')}<i></i><button type="button" data-izy class="${store.get('kanka-izo-yakin') === '0' ? '' : 'on'}" title="Yakınlık sesi: uzaktakini daha kısık duy">📡</button><button type="button" data-izk title="Klasik görünüme geç">${ic('users')}</button></div>`}`;
     cv = el.querySelector('canvas'); x = cv.getContext('2d'); wrap = el;
     if (demo) demo.forEach((d, i) => kisi.set('demo' + i, { x: d[0], y: d[1], renk: d[2], ad: d[3] }));
     boyut(); new ResizeObserver(boyut).observe(cv);
@@ -23111,6 +23417,7 @@ const IZO = (() => {
         const ben = kisi.get(S.me); if (!ben) return; const hx = Math.floor(gx), hy = Math.floor(gy); if (hx < 0 || hy < 0 || hx >= W || hy >= H) return;
         const p = yol(Math.round(ben.x), Math.round(ben.y), hx, hy); if (!p.length) return; ben.yol = p; ben.hal = null; const son = p[p.length - 1]; socket.emit('odaGit', { x: son[0], y: son[1] }); };
       el.querySelector('.izo-arac').onclick = ev => { const b = ev.target.closest('button'); if (!b) return;
+        if (b.hasAttribute('data-izg')) return odaGardirop();
         if (b.dataset.izh) return socket.emit('odaHal', { e: b.dataset.izh });
         if (b.hasAttribute('data-izy')) { const on = store.get('kanka-izo-yakin') === '0'; store.set('kanka-izo-yakin', on ? null : '0'); b.classList.toggle('on', on); if (!on) applyPeerAudio(); toast(on ? '📡 Yakınlık sesi açık: uzaktakini daha kısık duyarsın' : 'Yakınlık sesi kapalı: herkesi aynı seviyede duyarsın'); return; }
         if (b.hasAttribute('data-izk')) { store.set('kanka-izo-kapat', '1'); renderStage(); toast('Klasik görünüm. Odaya dönmek için üstteki 🏠 düğmesine bas.'); } };
