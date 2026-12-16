@@ -23210,11 +23210,19 @@ const IZO = (() => {
         else { drawWalkLeg(true, -5, -1, -1, 0); drawWalkLeg(false, 5, 0, 1, 0); }
       }
     }
-    // 2) Arka kol
+    // 2) Arka kol (SE/SW/NE/NW'de omuzdan aşağı net görünen ikinci kol + bileklik + el!)
     if (bDir === 'SE' || bDir === 'NE' || (bDir === 'E' && walk !== 0)) layer(({ R, P }) => {
-      const sw = bDir === 'E' ? walk * 6 : walk * 5, sx = bDir === 'E' ? cx : cx + 8, sy = fy - 42;
-      for (let i = 0; i <= 15; i++) { const t = i / 15; R(sx + Math.round(sw * t), sy + i, i < 8 ? 4 : 3, 2, i < 8 ? shC[3] : sk[2]); }
-      if (cfg.wrist) { const wx = sx + Math.round(sw * .74), wy = sy + 11; R(wx, wy, 4, 2, '#101018'); P(wx + 1, wy, '#f2f2fa'); P(wx + 3, wy + 1, '#d8d8ec'); }
+      const sw = bDir === 'E' ? walk * 6 : walk * 5, sx = bDir === 'E' ? cx : cx + 9, sy = fy - 45;
+      for (let i = 0; i <= 18; i++) {
+        const t = i / 18, lx = sx + Math.round(sw * t), ly = sy + 1 + i;
+        if (i < 10) { R(lx, ly, 4, 2, shC[3]); if (i < 9) P(lx + 1, ly, shC[2]); if (i === 9) R(lx, ly + 1, 4, 1, shC[4]); }
+        else if (i < 15) { R(lx, ly, 3, 2, sk[2]); P(lx, ly, sk[1]); }
+        else { R(lx, ly, 3, 3, sk[2]); R(lx, ly + 2, 3, 1, sk[3]); P(lx + 1, ly + 2, sk[4]); }
+      }
+      if (cfg.wrist) {
+        const wx = sx + Math.round(sw * .76), wy = sy + 14;
+        R(wx, wy, 4, 3, '#101018'); P(wx + 1, wy + 1, '#f4f4fc'); P(wx + 3, wy + 1, '#ffffff');
+      }
     });
     // 3) Gövde / tişört (tek parça omuz + yumuşak hacim)
     layer(({ R, P, SCyl, SEll }) => {
@@ -23234,7 +23242,7 @@ const IZO = (() => {
         SCyl(cx - 7, ty + 1, 14, 22, shC, .62); R(cx - 5, ty, 10, 2, shC[2]); R(cx - 7, ty + 22, 14, 1, shC[4]);
         if (cfg.logo) R(cx + 4, ty + 10, 2, 4, cfg.logoCol || '#d4ff00');
       } else {
-        for (let i = 0; i < 21; i++) { const sl = Math.round((i - 10) * -.24); R(cx - 10 + i, ty + 1 + sl, 1, 22, i < 3 ? shC[2] : i > 15 ? shC[4] : i > 11 ? shC[3] : shC[2]); }
+        for (let i = 0; i < 19; i++) { const sl = Math.round((i - 9) * -.24); R(cx - 9 + i, ty + 1 + sl, 1, 22, i < 3 ? shC[2] : i > 14 ? shC[4] : i > 10 ? shC[3] : shC[2]); }
         R(cx - 8, ty, 16, 3, shC[2]); SEll(cx - 1, ty + 9, 5.2, 5.2, [shC[1], shC[2]], -.2, -.3);
         if (bDir === 'SE') { R(cx - 3, ty - 1, 7, 3, sk[3]); R(cx - 2, ty - 1, 5, 2, sk[1]); }
       }
