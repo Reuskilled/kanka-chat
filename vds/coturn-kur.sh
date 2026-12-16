@@ -44,9 +44,10 @@ fingerprint
 # Ses röle portları
 min-port=50000
 max-port=60000
-# Kötüye kullanım sınırları: kişi başı 12, toplam 1200 röle; kişi başı ~1,5 Mbit/sn
-user-quota=12
-total-quota=1200
+# Kötüye kullanım sınırları. Kanka her bağlantıya ayrı kullanıcı adı verir; kota o ad başına sayılır. Sesli odada herkes herkese
+# bağlandığı için (15 kişilik odada 14 bağlantı × UDP+TCP) kişi başı 64, toplam 4000 röle (röle portu 10.000); ~1,5 Mbit/sn
+user-quota=64
+total-quota=4000
 max-bps=200000
 stale-nonce=600
 # İç ağlara ve kendine röle yapma (sunucunun içine sızmak için kullanılmasın)

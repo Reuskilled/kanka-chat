@@ -1681,7 +1681,7 @@ async function startTurn(attempt = 1) {
     server.start();
     turnInfo = { urls: [`turn:${ip}:3478?transport=udp`], username: cfg.user, credential: cfg.pass };
     console.log('TURN sunucusu çalışıyor:', ip + ':3478');
-    if (attempt > 1) try { io.emit('ice', iceServers()); } catch {} // geç açıldıysa bağlı olanlara da bildir
+    if (attempt > 1) try { iceHerkese(); } catch {} // geç açıldıysa bağlı olanlara da bildir
   } catch (e) {
     console.error('TURN başlatılamadı:', e.message);
     // farklı ağlardaki kişiler birbirini duyamaz; birkaç kez yeniden dene (bilgisayar yeni açıldıysa internet geç gelebilir)
@@ -1696,7 +1696,10 @@ startTurn();
 const extIce = () => {
   let t; try { t = npCfg.turnExt; } catch { return null; }
   if (!t?.host || !t?.secret) return null;
-  const username = Math.floor(Date.now() / 1000 + 2 * 86400) + ':kanka';
+  // Kullanıcı adı her verişte ayrı: coturn kotası (user-quota) kullanıcı adı başına sayılır. Eskiden herkes aynı saniyede aynı adı
+  // alıyordu; özellikle güncelleme sonrası io.emit('ice') herkese TEK ad dağıtıyordu → bütün Kanka'da toplam 12 röle,
+  // yenisi açılamıyor, röleye mecbur çiftler birbirini duymuyordu (16 Aralık 2026, "3 farklı çift bağlanamadı").
+  const username = Math.floor(Date.now() / 1000 + 2 * 86400) + ':k' + crypto.randomBytes(5).toString('hex');
   const credential = crypto.createHmac('sha1', t.secret).update(username).digest('base64');
   return [{ urls: [`stun:${t.host}:3478`] }, { urls: [`turn:${t.host}:3478?transport=udp`, `turn:${t.host}:3478?transport=tcp`], username, credential }];
 };
@@ -1717,7 +1720,7 @@ async function extCheck() {
     extRelay.at = Date.now(); if (!extRelay.ok) { console.error('Dış ses sunucusu röle açamıyor:', extRelay.error); r = extRelay; }
   } else if (r.ok && extRelay?.ok === false) r = extRelay;
   if (r.ok) { extFail = 0; extOk = true; } else if (++extFail >= 2) extOk = false;
-  if (was !== extOk) { if (extOk === false) console.error('Dış ses sunucusu cevap vermiyor, iç TURN yedek olarak veriliyor'); try { io.emit('ice', iceServers()); } catch {} }
+  if (was !== extOk) { if (extOk === false) console.error('Dış ses sunucusu cevap vermiyor, iç TURN yedek olarak veriliyor'); try { iceHerkese(); } catch {} }
 }
 setTimeout(extCheck, 5e3).unref?.(); setInterval(extCheck, 2 * 60e3).unref?.();
 // Ses sağlık bekçisi: istemciler bağlanamayan (45 sn) ya da bağlı ama hiç ses paketi gelmeyen (tek yönlü) bağlantıları bildirir.
@@ -1729,7 +1732,7 @@ function sesSorunEkle(o) {
   sesSorunlar.push(o); while (sesSorunlar.length > 300) sesSorunlar.shift();
   const now = Date.now(), son = sesSorunlar.filter(x => x.tur === 'baglanamadi' && now - x.at < 30 * 60e3), cift = new Set(son.map(x => [x.kim, x.ile].sort().join('|')));
   if (cift.size < 3) return;
-  if (turnInfo && extIce() && now - iceYedekAt > 2 * 3600e3) { iceYedekAt = now; console.error('Ses: ' + cift.size + ' çift bağlanamadı, iç TURN 2 saat yedek veriliyor'); try { io.emit('ice', iceServers()); } catch {} }
+  if (turnInfo && extIce() && now - iceYedekAt > 2 * 3600e3) { iceYedekAt = now; console.error('Ses: ' + cift.size + ' çift bağlanamadı, iç TURN 2 saat yedek veriliyor'); try { iceHerkese(); } catch {} }
   if (now - sesAlarmAt < 6 * 3600e3) return; sesAlarmAt = now;
   const roleYok = son.filter(x => !x.yerel.includes('relay')).length;
   const txt = `Son 30 dakikada **${cift.size} farklı çift** sesli odada birbirine bağlanamadı (birbirini duymuyorlar, başkalarını duyuyorlar).\n\n` +
@@ -1746,7 +1749,9 @@ const iceServers = () => {
   const e = extIce(); if (e) return turnInfo && (extOk !== true || Date.now() - iceYedekAt < 2 * 3600e3) ? [...e, turnInfo] : e;
   return turnInfo ? [{ urls: [turnInfo.urls[0].replace(/^turn:/, 'stun:').replace(/\?transport=udp$/, '')] }, turnInfo] : [{ urls: ['stun:stun.l.google.com:19302', 'stun:stun1.l.google.com:19302'] }];
 };
-setInterval(() => { if (extIce()) try { io.emit('ice', iceServers()); } catch {} }, 12 * 3600e3).unref(); // 2 günlük şifreler eskimeden yenilensin
+setInterval(() => { if (extIce()) try { iceHerkese(); } catch {} }, 12 * 3600e3).unref(); // 2 günlük şifreler eskimeden yenilensin
+// Bağlı herkese ses sunucusu listesi: her bağlantıya kendi kimliği (tek io.emit herkese aynı coturn kullanıcı adını veriyordu)
+function iceHerkese() { for (const so of io.of('/').sockets.values()) try { so.emit('ice', iceServers()); } catch {} }
 // Dış ses sunucusu ayakta mı: STUN bağlanma isteği gönderip cevap bekler (UDP 3478)
 function stunPing(host, ms = 3000) {
   return new Promise(res => {
@@ -8339,7 +8344,7 @@ io.on('connection', socket => {
       if (!p.ok) return cb({ error: 'Ses sunucusuna ulaşılamadı: ' + p.error });
       npCfg.turnExt = { host, secret, at: Date.now() }; extOk = true; extFail = 0; extRelay = null; extRelayAt = 0; setTimeout(extCheck, 500);
     }
-    if (clear === 'turnExt' || turnExt) setTimeout(() => { try { io.emit('ice', iceServers()); } catch {} }, 0);
+    if (clear === 'turnExt' || turnExt) setTimeout(() => { try { iceHerkese(); } catch {} }, 0);
     if (lastfm) { const k = String(lastfm).trim(); if (!/^[0-9a-f]{32}$/i.test(k)) return cb({ error: 'Last.fm API anahtarı 32 karakterlik bir koddur' }); npCfg.lastfm = { key: k }; }
     if (play) { let j; try { j = typeof play === 'string' ? JSON.parse(play) : play; } catch { return cb({ error: 'Google Play hizmet hesabı JSON dosyası okunamadı' }); }
       if (j.type !== 'service_account' || !j.client_email || !/BEGIN PRIVATE KEY/.test(j.private_key || '')) return cb({ error: 'Bu bir Google Cloud hizmet hesabı anahtarı değil (client_email, private_key olmalı)' });
@@ -8354,7 +8359,7 @@ io.on('connection', socket => {
       npCfg.apns = a; apnsJwt = null; }
     if (fcm || apns || play || lastfm || youtube || turnExt || clear) { try { fs.writeFileSync(NPUSH_FILE, JSON.stringify(npCfg), { mode: 0o600 }); } catch (e) { return cb({ error: 'Kaydedilemedi: ' + e.message }); } staffLog(me, 'Mobil bildirim ayarlarını değiştirdi', '-'); }
     const cihaz = Object.values(db.users).reduce((a, u) => { for (const d of u.npush || []) a[d.p] = (a[d.p] || 0) + 1; return a; }, {});
-    if (turnExt || clear === 'turnExt') try { io.emit('ice', iceServers()); } catch {} // bağlı olanlar yeni sunucuyu hemen alsın
+    if (turnExt || clear === 'turnExt') try { iceHerkese(); } catch {} // bağlı olanlar yeni sunucuyu hemen alsın
     cb({ ok: true, turnExt: npCfg.turnExt ? { host: npCfg.turnExt.host, ping: (await stunPing(npCfg.turnExt.host)), role: extRelay, kullanimda: extOk !== false } : null, sesSorun: sesSorunOzet(), lastfm: lfmKey() ? { env: !!process.env.LASTFM_KEY, bagli: Object.values(db.users).filter(u => u.conn?.lastfm).length } : null, youtube: ytKey() ? { env: !!process.env.YT_KEY, bugun: ytGun.gun === new Date().toISOString().slice(0, 10) ? ytGun.n : 0, onb: ytGun.gun === new Date().toISOString().slice(0, 10) ? ytGun.onb : 0, kota: Date.now() < ytKotaBitti } : null, fcm: npCfg.fcm ? { project: npCfg.fcm.project_id, email: npCfg.fcm.client_email } : null, apns: npCfg.apns ? { keyId: npCfg.apns.keyId, teamId: npCfg.apns.teamId, bundle: npCfg.apns.bundle, prod: npCfg.apns.prod } : null, cihaz, stats: npStats,
       play: npCfg.play ? { email: npCfg.play.client_email, rtdn: `${baseUrl()}/play/rtdn?k=${npCfg.playRtdnKey}`, abone: Object.values(db.playSubs || {}).filter(r => PLAY_ON.includes(r.st) && r.exp > Date.now()).length } : null });
   });
