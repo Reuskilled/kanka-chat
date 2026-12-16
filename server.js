@@ -512,7 +512,7 @@ app.get('/guvenli', (req, res) => res.sendFile(path.join(__dirname, 'public', 'g
 // Takım ilanı paylaşım bağlantısı: önizleme (og) + uygulamada ilanı açar
 app.get('/takim/:id', (req, res) => {
   const e = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-  const tid = /^[a-z0-9]{6,24}$/i.test(req.params.id) ? req.params.id : '', t = tid && db.takimlar?.[tid];
+  const tid = /^[a-z0-9]{6,24}$/i.test(req.params.id) ? req.params.id : '', t0 = tid && db.takimlar?.[tid], t = t0 && !t0.srv ? t0 : null; // sunucu içi ilanın ayrıntısı önizlemede görünmez
   const bas = t ? `🎯 ${t.oyun} için takım aranıyor` : '🎯 Kanka Takım Bul', ac = t ? `${t.uyeler.length}/${t.kisi} kişi${t.rank ? ' · ' + t.rank : ''}${t.mik ? ' · mikrofon şart' : ''}${t.not ? ' · ' + t.not : ''}. Kanka'da tek tıkla katıl.` : 'Oyun arkadaşı bul, tek tıkla sesli takım kur.';
   res.set('Content-Type', 'text/html; charset=utf-8').send(`<!doctype html><html lang="tr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="dark"><title>${e(bas)}</title>
 <meta property="og:title" content="${e(bas)}"><meta property="og:description" content="${e(ac)}"><meta property="og:image" content="https://kankahq.com/icon-512.png"><meta property="og:site_name" content="Kanka"><meta name="twitter:card" content="summary">
@@ -839,6 +839,7 @@ function matchTarget(u) {
   return (list.find(c => /oyun|ma[çc]|game|gaming|valo|lol|cs|rank/i.test(c.name)) || list[0])?.id || null;
 }
 function deliverMatch(u, m) {
+  try { tkMacKart(u, m); } catch (e) { console.error('takım maç kartı', e.message); }
   const player = { n: u.name, champ: m.champ || null, img: m.img || null, kda: m.kda || null, extra: m.extra || [], rank: m.rank || null };
   (u.matches ||= []).unshift({ game: m.game, result: m.result, mode: m.mode || null, map: m.map || null, champ: m.champ || null, img: m.img || null, kda: m.kda || null, score: m.score || null, rank: m.rank || null, time: Date.now() });
   u.matches.length = Math.min(u.matches.length, 10);
@@ -1957,7 +1958,9 @@ function gorevDurum(u) {
   if (g.w !== w) { g.w = w; g.wp = {}; g.wb = []; }
   return g;
 }
-const gorevListe = g => [...secGorev(GOREV_GUN, g.d, 3).map(x => [false, x]), ...secGorev(GOREV_HAFTA, g.w, 2).map(x => [true, x])];
+// Her hafta sabit bir takım görevi de var (rastgele seçilenlerin yanında; havuza eklenseydi bu haftanın seçimi değişirdi)
+const GOREV_TAKIM = { id: 'takim30', ad: 'Takım Bul\'dan bir takımla 30 dakika seste kal', tip: 'takimses', hedef: 30, xp: 60 };
+const gorevListe = g => [...secGorev(GOREV_GUN, g.d, 3).map(x => [false, x]), ...secGorev(GOREV_HAFTA, g.w, 2).map(x => [true, x]), [true, GOREV_TAKIM]];
 function gorevler(u) { const g = gorevDurum(u); return gorevListe(g).map(([hafta, x]) => ({ id: x.id, ad: x.ad, hedef: x.hedef, xp: x.xp, hafta, n: Math.min(x.hedef, (hafta ? g.wp : g.p)[x.id] || 0), bitti: (hafta ? g.wb : g.b).includes(x.id) })); }
 function gorevIlerle(name, tip, n = 1, oda) {
   const u = db.users[name]; if (!u || u.bot) return; const g = gorevDurum(u);
@@ -2675,18 +2678,165 @@ const TAKIM_MOD = ['rekabetci', 'normal', 'eglence', 'turnuva'], TAKIM_SURE = 30
 const takimlar = () => (db.takimlar ||= {});
 const takimAcik = t => t && !t.kapali && t.bitis > Date.now() && t.uyeler.length < t.kisi;
 function takimView(t, n) {
+  const g = t.g && db.groups?.[t.g], ben = !!n && t.uyeler.includes(n), oy = {};
+  for (const x of t.uyeler) { const k = db.users[x]?.tkOy?.n; if (k) oy[x] = k; }
   return { id: t.id, by: t.by, oyun: t.oyun, mod: t.mod, rank: t.rank || '', kisi: t.kisi, mik: !!t.mik, not: t.not || '', at: t.at, bitis: t.bitis,
-    uyeler: t.uyeler, acik: takimAcik(t), ben: !!n && t.uyeler.includes(n), grup: n && t.uyeler.includes(n) && t.g ? 'g:' + t.g : null, ses: t.g ? (voice.get('call:g:' + t.g)?.size || 0) : 0 };
+    uyeler: t.uyeler, acik: takimAcik(t), ben, grup: ben && t.g ? 'g:' + t.g : null, ses: t.g ? (voice.get('call:g:' + t.g)?.size || 0) : 0,
+    son: tkSonMac(t.by, t.oyun), oy, srv: t.srv || null, srvAd: t.srv ? srvById(t.srv)?.name || '' : undefined,
+    ekip: g?.ekip ? { emoji: g.ekip.emoji || '🎯', ad: g.name || '' } : null, skor: g?.skor || null,
+    hazir: t.hazir && !t.hazir.tamam ? { bitis: t.hazir.bitis, ok: t.hazir.ok } : null,
+    oyAc: ben && !!t.oynandi, oyVerdim: ben ? t.oy?.[n] || [] : undefined };
 }
-function takimOzet() { const o = {}; let n = 0; for (const t of Object.values(takimlar())) if (takimAcik(t)) { o[t.oyun] = (o[t.oyun] || 0) + 1; n++; } return { toplam: n, oyunlar: o }; }
+// takım ilanını görebilir mi: herkese açık ilan herkese, sunucu ilanı sadece o sunucunun üyelerine
+const tkGorur = (t, n) => !t.srv || (isMember(srvById(t.srv), n) && !srvById(t.srv)?.bans?.[n]);
+function takimOzet() { const o = {}; let n = 0; for (const t of Object.values(takimlar())) if (takimAcik(t) && !t.srv) { o[t.oyun] = (o[t.oyun] || 0) + 1; n++; } return { toplam: n, oyunlar: o }; }
 let takimYayT = null;
-function takimYay(t) { // panoyu açık olanlara ilan değişikliği; herkese sadece sayı (300 ms toplu)
-  if (t) io.to('takimpano').emit('takimDegisti', takimView(t)), t.uyeler.forEach(n => io.to('user:' + n).emit('takimDegisti', takimView(t, n)));
+function takimYay(t) { // panoyu açık olanlara ilan değişikliği; herkese sadece sayı (300 ms toplu). Sunucu ilanı: o sunucunun çevrimiçi üyelerine
+  if (t) { const v = takimView(t);
+    if (!t.srv) io.to('takimpano').emit('takimDegisti', v);
+    else { const sv = srvById(t.srv), mem = sv && !sv.public ? sv.members : []; if (mem.length <= 3000) for (const n of mem) if (!t.uyeler.includes(n)) io.to('user:' + n).emit('takimDegisti', v); }
+    t.uyeler.forEach(n => io.to('user:' + n).emit('takimDegisti', takimView(t, n))); }
   clearTimeout(takimYayT); takimYayT = setTimeout(() => io.emit('takimSay', takimOzet()), 300);
+}
+// ---- Takım Bul 2 ----
+// Hazır kontrolü: takım dolunca (ya da bir üye başlatınca) TK_HAZIR_SN saniye. "Hazırım" düğmesi, takım sohbetine yazmak ya da grubun
+// aramasına girmek hazır sayılır (eski telefon uygulamaları da bu yolla hazır olur). Herkes hazırsa 'takimBasla': yeni istemciler aramaya
+// kendiliğinden girer, giremeyenlere arama çalar. Süre dolunca hazır olmayanlar (ilan sahibi hariç) takımdan çıkar, ilan yeniden açılır.
+const TK_HAZIR_SN = +process.env.TK_HAZIR_SN || 45, tkHazirT = new Map(), TK_MOD_TR = { rekabetci: 'Rekabetçi', normal: 'Normal', eglence: 'Eğlence', turnuva: 'Turnuva' };
+const tkAd = n => db.users[n]?.displayName || n;
+const tkSeste = g => new Set(voice.get('call:g:' + g.id)?.values() || []);
+function tkSis(t, text) { if (!t.g || !db.groups?.[t.g]) return; const chId = 'g:' + t.g, m = { id: id(), kind: 'system', time: Date.now(), text, reactions: {} };
+  const l = (db.messages[chId] ||= []); l.push(m); if (l.length > 2000) l.shift(); io.to(chId).emit('message', { channelId: chId, msg: m }); }
+function tkSonMac(n, oyun) { // ilan kartında son 5 maç (profildeki maç kartlarından; etkinliği kapalı ya da oyunu gizliyse yok)
+  const u = db.users[n]; if (!u?.matches?.length) return null; const c = actCfgOf(u); if (!c.on || !c.game || c.kim !== 'herkes' || c.gizli?.includes(oyun)) return null;
+  const l = u.matches.filter(m => m.game === oyun).slice(0, 5).map(m => m.result === 'win' ? 'w' : m.result === 'loss' ? 'l' : 'd'); return l.length ? l : null;
+}
+function tkCikar(t, n, neden) {
+  t.uyeler = t.uyeler.filter(x => x !== n); const g = db.groups?.[t.g];
+  if (g) { g.members = g.members.filter(x => x !== n); if (g.owner === n) g.owner = g.members[0] || null; io.to('user:' + n).emit('dms', dmsFor(n)); g.members.forEach(x => io.to('user:' + x).emit('dms', dmsFor(x))); }
+  tkSis(t, neden ? `${n} ${neden} takımdan çıktı (${t.uyeler.length}/${t.kisi})` : `${n} takımdan ayrıldı (${t.uyeler.length}/${t.kisi})`);
+  io.to('user:' + n).emit('takimDegisti', takimView(t, n));
+}
+function tkHazirYay(t) { for (const n of t.uyeler) io.to('user:' + n).emit('takimHazir', takimView(t, n)); }
+function tkHazirBaslat(t, kim) {
+  const g = t.g && db.groups?.[t.g]; if (!g || t.uyeler.length < 2) return false;
+  const now = Date.now(), seste = tkSeste(g);
+  t.hazir = { bas: now, bitis: now + TK_HAZIR_SN * 1000, ok: t.uyeler.filter(n => seste.has(n) || n === kim) };
+  tkSis(t, kim ? `${kim} hazır kontrolü başlattı: ${TK_HAZIR_SN} saniye içinde "Hazırım" de, buraya yaz ya da aramaya gir.` : `Takım tamam (${t.uyeler.length}/${t.kisi})! ${TK_HAZIR_SN} saniye içinde "Hazırım" de, buraya yaz ya da aramaya gir. Herkes hazır olunca arama başlar.`);
+  tkHazirYay(t);
+  for (const n of t.uyeler) if (!t.hazir.ok.includes(n)) sendPush(n, { title: `🎯 ${t.oyun} takımı hazır mı?`, body: `${TK_HAZIR_SN} saniye içinde hazır ol: dokun, takım sohbetine yaz ya da aramaya gir`, tag: 'tkh-' + t.id, ch: 'g:' + g.id, from: t.by, dm: true, tk: t.id });
+  clearTimeout(tkHazirT.get(t.id)); tkHazirT.set(t.id, setTimeout(() => tkHazirBit(t.id), TK_HAZIR_SN * 1000 + 300));
+  save(); takimYay(t); tkHazirDenet(t); return true;
+}
+function tkHazirOl(t, n) {
+  if (!t?.hazir || t.hazir.tamam || !t.uyeler.includes(n) || t.hazir.ok.includes(n)) return false;
+  t.hazir.ok.push(n); save(); tkHazirYay(t); tkHazirDenet(t); return true;
+}
+function tkHazirDenet(t) { if (t.hazir && !t.hazir.tamam && t.uyeler.every(n => t.hazir.ok.includes(n))) tkBasla(t, [...t.uyeler]); }
+function tkBasla(t, kimler) {
+  clearTimeout(tkHazirT.get(t.id)); tkHazirT.delete(t.id);
+  const g = db.groups?.[t.g]; if (!g) { t.hazir = null; return; }
+  t.hazir.tamam = Date.now(); t.oynandi ||= Date.now();
+  tkSis(t, `✅ ${kimler.length === t.uyeler.length ? 'Herkes hazır' : 'Hazır olanlar başlıyor'}! Arama başlıyor, iyi oyunlar.`);
+  for (const n of t.uyeler) io.to('user:' + n).emit('takimBasla', { id: t.id, grup: 'g:' + g.id, kimler });
+  setTimeout(() => { // 4 sn sonra hâlâ aramada olmayan hazırlara arama çal (eski telefon uygulaması, başka odada olan)
+    if (!db.groups?.[g.id]) return; const seste = tkSeste(g), chId = 'g:' + g.id, kimden = [...seste][0] || t.by, title = groupTitle(g);
+    const cs = callSessOf(chId); cs.rangAt = Date.now(); if (!cs.by) cs.by = kimden;
+    for (const n of kimler) if (!seste.has(n) && n !== kimden) { io.to('user:' + n).emit('ring', { from: kimden, chatId: chId, callId: 'call:' + chId, video: false, title });
+      sendPush(n, { title: `${kimden} · ${title}`, body: '📞 Takım hazır, arama başladı… Dokun, katıl', tag: 'call-' + chId, ch: chId, from: kimden, dm: true, call: true, callTitle: title }); }
+  }, 4000);
+  save(); takimYay(t);
+}
+function tkHazirBit(tid) {
+  const t = takimlar()[tid]; tkHazirT.delete(tid); if (!t?.hazir || t.hazir.tamam) return;
+  const g = db.groups?.[t.g], seste = g ? tkSeste(g) : new Set();
+  for (const n of t.uyeler) if (seste.has(n) && !t.hazir.ok.includes(n)) t.hazir.ok.push(n);
+  if (t.uyeler.every(n => t.hazir.ok.includes(n))) return tkBasla(t, [...t.uyeler]);
+  const hazir = t.uyeler.filter(n => t.hazir.ok.includes(n));
+  if (!hazir.includes(t.by)) { // ilan sahibi hazır değil: kimse çıkarılmaz
+    t.hazir = null; tkSis(t, `${t.by} hazır değildi. Hazır olunca takım kartından "Hazır kontrolü"nü yeniden başlatın.`);
+    for (const n of t.uyeler) io.to('user:' + n).emit('takimHazirBitti', { id: t.id, cikan: [], sahip: true });
+    save(); takimYay(t); return;
+  }
+  const gelmeyen = t.uyeler.filter(n => !hazir.includes(n));
+  for (const n of gelmeyen) tkCikar(t, n, 'hazır olmadığı için');
+  t.bitis = Math.max(t.bitis, Date.now() + 15 * 60e3); t.kapali = false; t.bitti = 0;
+  for (const n of [...t.uyeler, ...gelmeyen]) io.to('user:' + n).emit('takimHazirBitti', { id: t.id, cikan: gelmeyen });
+  if (hazir.length >= 2) tkBasla(t, hazir); else t.hazir = null;
+  if (gelmeyen.length) tkSis(t, `Boşalan ${gelmeyen.length} yer için ilan 15 dakika daha açık.`);
+  save(); takimYay(t); tkAlarmCal(t);
+}
+// hazır sayılma yolları: takım sohbetine yazmak, grubun aramasına girmek
+function tkGrupHazir(chId, n) { const g = groupOf(chId), t = g?.takim && takimlar()[g.takim]; if (t?.hazir && !t.hazir.tamam) tkHazirOl(t, n); }
+// Takım alarmı: u.tkAlarm = [{ oyun, mod ('' = hepsi), rank: [] (boş = hepsi) }], en fazla 5. Uygun ilan açılınca bildirim (kişi başı günde 8, oyun başına 10 dk'da 1).
+const TK_ALARM_MAX = 5, tkAlarmSon = new Map(); let tkAlarmIx = null;
+function tkAlarmIndex() {
+  if (tkAlarmIx) return tkAlarmIx; tkAlarmIx = new Map();
+  for (const u of usersWhere(u => u.tkAlarm?.length)) for (const a of u.tkAlarm) { const k = String(a.oyun).toLowerCase(); if (!tkAlarmIx.has(k)) tkAlarmIx.set(k, new Set()); tkAlarmIx.get(k).add(u.name); }
+  return tkAlarmIx;
+}
+function tkAlarmCal(t) {
+  if (!takimAcik(t)) return 0; const k0 = t.oyun.toLowerCase(), set = tkAlarmIndex().get(k0); if (!set) return 0;
+  const now = Date.now(), sv = t.srv && srvById(t.srv), sahip = db.users[t.by]; let k = 0; t.alarmlar ||= [];
+  for (const n of set) {
+    if (n === t.by || t.uyeler.includes(n) || t.alarmlar.includes(n)) continue; const u = db.users[n]; if (!u || u.siteBan) continue;
+    const a = (u.tkAlarm || []).find(x => String(x.oyun).toLowerCase() === k0); if (!a) continue;
+    if (a.mod && a.mod !== t.mod) continue; if (a.rank?.length && t.rank && !a.rank.includes(t.rank)) continue;
+    if (sv && (!isMember(sv, n) || sv.bans?.[n])) continue;
+    if (u.blocked?.includes(t.by) || sahip?.blocked?.includes(n) || minorGate(n, t.by)) continue;
+    const h = (tkAlarmSon.get(n) || []).filter(x => now - x.at < 864e5); if (h.length >= 8 || h.some(x => x.oyun === k0 && now - x.at < 10 * 60e3)) continue;
+    h.push({ at: now, oyun: k0 }); tkAlarmSon.set(n, h); t.alarmlar.push(n); k++;
+    io.to('user:' + n).emit('tkAlarm', takimView(t, n));
+    sendPush(n, { title: `🎯 Takım alarmı · ${t.oyun}`, body: `${tkAd(t.by)} takım arıyor: ${[TK_MOD_TR[t.mod], t.rank, `${t.uyeler.length}/${t.kisi}`].filter(Boolean).join(' · ')}${t.mik ? ' · mikrofon şart' : ''}${sv ? ` · ${sv.name}` : ''}\nDokun, katıl`, tag: 'tk-' + t.id, tk: t.id, from: t.by });
+  }
+  if (t.alarmlar.length > 500) t.alarmlar = t.alarmlar.slice(-500);
+  return k;
+}
+setInterval(() => { const now = Date.now(); for (const [n, h] of tkAlarmSon) if (!h.some(x => now - x.at < 864e5)) tkAlarmSon.delete(n); }, 3600e3).unref?.();
+// Maç kartı takımın sohbetine: maç bittiğinde kişi bir takım grubunun aramasındaysa (ya da son 12 saatte o oyun için kurulmuş takımdaysa)
+// kart o gruba da düşer; aynı maçtaki takım arkadaşları tek kartta toplanır, grubun skoru tutulur (g.skor = { w, l, d }).
+function tkMacKart(u, m) {
+  const c = actCfgOf(u); if (!c.on || !c.game || c.gizli?.includes(m.game)) return;
+  const now = Date.now(), hedef = [];
+  for (const g of Object.values(db.groups || {})) {
+    if (!g.members.includes(u.name) || !(g.takim || g.ekip)) continue;
+    const t = g.takim && takimlar()[g.takim], seste = tkSeste(g).has(u.name);
+    if (seste || (t && t.oyun === m.game && t.uyeler.includes(u.name) && now - t.at < 12 * 3600e3)) hedef.push([g, t]);
+  }
+  for (const [g, t] of hedef.slice(0, 2)) {
+    const chId = 'g:' + g.id, list = (db.messages[chId] ||= []), player = { n: u.name, champ: m.champ || null, img: m.img || null, kda: m.kda || null, extra: m.extra || [], rank: m.rank || null };
+    const same = list.slice(-40).reverse().find(x => x.kind === 'match' && now - x.time < 15 * 60e3 && x.match.game === m.game && x.match.result === m.result && (x.match.key === m.key || (m.score && x.match.score && x.match.map === m.map && x.match.score.join('-') === m.score.join('-'))));
+    if (same) { if (!same.match.players.some(p => p.n === u.name)) { same.match.players.push(player); io.to(chId).emit('update', { channelId: chId, msg: same }); } continue; }
+    const { champ, img, kda, extra, rank, ...card } = m;
+    const msg = { id: id(), author: u.name, color: u.color, time: now, kind: 'match', reactions: {}, match: { ...card, players: [player], takim: true } };
+    list.push(msg); if (list.length > 2000) list.shift(); io.to(chId).emit('message', { channelId: chId, msg });
+    const sk = (g.skor ||= { w: 0, l: 0, d: 0 }); sk[m.result === 'win' ? 'w' : m.result === 'loss' ? 'l' : 'd']++;
+    if (t) { t.oynandi ||= now; takimYay(t); }
+    g.members.forEach(x => io.to('user:' + x).emit('dms', dmsFor(x)));
+  }
+}
+// Ekip: aynı takım grubu 3 ayrı seferde (6 saat arayla) en az 10 dakika birlikte seste kaldıysa ekip olur: ad + emoji logo,
+// Takım Bul'da "Ekiplerin" altında; eksik kişi için tek tıkla ilan (katılanlar ekip grubuna girer).
+function tkEkipOl(g) {
+  const t = g.takim && takimlar()[g.takim];
+  g.ekip = { at: Date.now(), emoji: '🎯', oyun: t?.oyun || null };
+  const chId = 'g:' + g.id, m = { id: id(), kind: 'system', time: Date.now(), text: '🎉 3 kez birlikte oynadınız, artık bir ekipsiniz! Takım Bul › Ekiplerin bölümünden ekibe ad ve logo verin; eksik kişi için tek tıkla ilan açabilirsiniz.', reactions: {} };
+  (db.messages[chId] ||= []).push(m); io.to(chId).emit('message', { channelId: chId, msg: m });
+  g.members.forEach(x => io.to('user:' + x).emit('dms', dmsFor(x)));
+}
+const TK_EKIP_DK = +process.env.TK_EKIP_DK || 10, TK_EKIP_ARA = (process.env.TK_EKIP_ARA_SAAT != null ? +process.env.TK_EKIP_ARA_SAAT : 6) * 3600e3; // denemede kısaltılır
+function tkSesDakika(ch, names) { // ses döngüsünden dakikada bir: takım/ekip grubunun aramasında 2+ kişi
+  const g = db.groups?.[ch.slice(7)]; if (!g || !(g.takim || g.ekip) || names.length < 2) return;
+  for (const n of names) gorevIlerle(n, 'takimses');
+  const t = g.takim && takimlar()[g.takim]; if (t && !t.oynandi) { t.oynandi = Date.now(); takimYay(t); }
+  const now = Date.now(); if (now - (g.tkDkAt || 0) > 30 * 60e3) g.tkDk = 0; // yarım saat ara = yeni oturum
+  g.tkDk = (g.tkDk || 0) + 1; g.tkDkAt = now;
+  if (g.tkDk >= TK_EKIP_DK && now - (g.seansSon || 0) > TK_EKIP_ARA) { g.seans = (g.seans || 0) + 1; g.seansSon = now; if (g.seans >= 3 && !g.ekip) tkEkipOl(g); }
 }
 setInterval(() => { const now = Date.now(); let d = false;
   for (const [k, t] of Object.entries(takimlar())) if (t.bitis < now - 6 * 3600e3 || (t.g && !db.groups?.[t.g] && t.bitis < now)) { delete takimlar()[k]; d = true; } // eski ilanlar silinir (grup kalır)
   for (const t of Object.values(takimlar())) if (!t.bitti && !takimAcik(t)) { t.bitti = 1; takimYay(t); d = true; }
+  for (const t of Object.values(takimlar())) if (t.hazir && !t.hazir.tamam && t.hazir.bitis < now - 2000 && !tkHazirT.has(t.id)) tkHazirBit(t.id); // yeniden başlatmadan kalan
   if (d) save(); }, 30e3).unref?.();
 
 // ================= Uçtan uca şifreleme (DM ve grup DM) =================
@@ -2883,7 +3033,7 @@ const serverView = (s, viewer, lite) => (dedupeSrv(s), s.customRoles ||= [], s.m
   customRoles: s.customRoles, memberRoles: s.memberRoles, timeouts: Object.fromEntries(Object.entries(s.timeouts || {}).filter(([, t]) => t > Date.now())),
   bans: viewer && (s.owner === viewer || can(s, viewer, 'ban')) ? s.bans : {}, myPerms: viewer ? [...permsOf(s, viewer)] : [],
   badges: srvBadges(s), createdAt: s.createdAt || null, siteAdmin: siteAdmin(viewer), partnerCamp: !!s.partnerCamp && (s.owner === viewer || siteAdmin(viewer)), lockChannels: !!s.lockChannels,
-  discoverable: !!s.discoverable, description: s.description || '', category: s.category || null,
+  discoverable: !!s.discoverable, description: s.description || '', category: s.category || null, takimOn: !!s.takimOn,
   setup: viewer && s.owner === viewer ? setupOf(s) : null,
   afk: s.afk || null, sys: sysCfg(s),
   tplUndo: viewer && (s.owner === viewer || can(s, viewer, 'administrator')) && s.tplUndo && Date.now() - s.tplUndo.t < TPL_UNDO_MS ? { t: s.tplUndo.t, channels: s.tplUndo.added.channels.length, categories: s.tplUndo.added.categories.length, roles: s.tplUndo.added.roles.length } : null,
@@ -2928,7 +3078,7 @@ function dmsFor(name) {
       return { id: k, with: w, last, prev: dmPrev(msgRaw[k].at(-1)), ...(req ? { req: true } : {}), ...(dmReqFor(w, k) ? { bekliyor: true } : {}), sil: req && (db.users[name]?.dmSil?.[k] || 0) >= last }; })
     .filter(d => !d.sil).map(({ sil, ...d }) => d);
   const groups = Object.values(db.groups || {}).filter(g => g.members.includes(name))
-    .map(g => ({ id: 'g:' + g.id, group: true, name: g.name, members: g.members, owner: g.owner, last: msgRaw['g:' + g.id]?.at(-1)?.time || g.created, prev: dmPrev(msgRaw['g:' + g.id]?.at(-1)) }));
+    .map(g => ({ id: 'g:' + g.id, group: true, name: g.name, members: g.members, owner: g.owner, ...(g.ekip ? { ekip: { emoji: g.ekip.emoji || '🎯', oyun: g.ekip.oyun || null, skor: g.skor || null } } : g.takim ? { takim: g.takim } : {}), last: msgRaw['g:' + g.id]?.at(-1)?.time || g.created, prev: dmPrev(msgRaw['g:' + g.id]?.at(-1)) }));
   return [...dms, ...groups].sort((a, b) => b.last - a.last);
 }
 // Her odanın, kullanıcı dışındaki biri tarafından yazılmış son mesajının zamanı (okunmamış noktaları için)
@@ -4183,7 +4333,7 @@ async function fcmAccess() {
   const j = await r.json(); if (!j.access_token) throw new Error('FCM giriş: ' + (j.error_description || j.error || r.status));
   fcmTok = { t: j.access_token, exp: Date.now() + (j.expires_in || 3600) * 1000 }; return fcmTok.t;
 }
-const npData = p => { const d = { ch: p.ch || '', from: p.from || '', dm: p.dm ? '1' : '', friend: p.friend ? '1' : '', tag: p.tag || 'kanka', call: p.call ? '1' : '', mid: p.mid || '', acct: p.acct || '' }; for (const k in d) if (!d[k]) delete d[k]; return d; };
+const npData = p => { const d = { ch: p.ch || '', from: p.from || '', dm: p.dm ? '1' : '', friend: p.friend ? '1' : '', tag: p.tag || 'kanka', call: p.call ? '1' : '', mid: p.mid || '', acct: p.acct || '', tk: p.tk || '' }; for (const k in d) if (!d[k]) delete d[k]; return d; };
 async function fcmSend(token, p) {
   const at = await fcmAccess(), chan = p.call ? 'aramalar' : p.friend ? 'sosyal' : 'mesajlar';
   const r = await fetch(`https://fcm.googleapis.com/v1/projects/${npCfg.fcm.project_id}/messages:send`, { method: 'POST', headers: { Authorization: 'Bearer ' + at, 'Content-Type': 'application/json' },
@@ -4439,6 +4589,7 @@ setInterval(() => {
       if (names.length >= 2) { const acik = new Set(); for (const [sid, n] of m) { const fl = voiceFlags.get(sid); if (fl && fl.m === false && fl.d === false) acik.add(n); } /* istemci mikrofon durumunu bildirmediyse sayılmaz */ for (const n of acik) partnerVoiceMin(f.s, n); } }
   }
   for (const n of who) { const u = db.users[n]; if (!u) continue; u.firstVoiceAt ||= Date.now(); u.vtot = (u.vtot || 0) + 1; const v = (u.vmin ||= {}); v[d] = (v[d] || 0) + 1; for (const k of Object.keys(v)) if (k < cut) delete v[k]; }
+  for (const [ch, m] of voice) if (ch.startsWith('call:g:') && m.size >= 2) try { tkSesDakika(ch, [...new Set(m.values())]); } catch (e) { console.error('takım ses', e.message); }
   for (const [ch, m] of voice) { // sesli XP
     if (m.size < 2) continue; const f = ch.startsWith('call:') ? null : findChannel(ch); if (f && (f.s.afk?.ch || f.s.afk) === ch) continue;
     const odadakiler = [...new Set(m.values())], sayildi = new Set();
@@ -8607,6 +8758,7 @@ io.on('connection', socket => {
     }
     if (cur.startsWith('dm:') || cur.startsWith('g:')) { const e = chatMinorBlock(me, cur); if (e) return cb({ error: e, minor: true }); }
     { const e = dmGate(me, cur); if (e) return cb({ error: e, dmKapali: true }); }
+    if (cur.startsWith('g:')) try { tkGrupHazir(cur, me); } catch {} // takım sohbetine yazmak hazır sayılır
     const srv = serverOf(cur);
     if (srv?.welcome?.enabled && srv.owner !== me && !srv.accepted?.[me]) return cb({ error: srv.applications?.[me]?.st === 'bekliyor' ? 'Katılım başvurun yetkililerin onayını bekliyor' : 'Önce sunucu kurallarını kabul etmelisin', needRules: srv.id });
     { const sb = srv && secBlock(srv, me); if (sb) return cb({ error: sb, needSec: srv.id }); }
@@ -9300,7 +9452,7 @@ io.on('connection', socket => {
     const servers = rawServers().filter(s => s && (s.public || (isMember(s, me) && isMember(s, n)))).map(s => srvWrap(s, s)).sort((a, b) => (b.id === 's1') - (a.id === 's1')).map(s => ({ id: s.id, name: s.name, icon: s.icon, iconImg: s.iconImg || null, joined: s.joinedAt?.[n] || null }));
     const hide = isMinor(o) && n !== me && !areFriends(me, n); // 18 altı: arkadaş listesi ve eşleşmeler sadece arkadaşlara
     const mine = new Set(db.users[me].friends || []), friends = n === me || hide ? [] : (o.friends || []).filter(x => mine.has(x));
-    cb({ matches: hide ? [] : (o.matches || []).slice(0, 8), servers: n === me ? [] : servers, friends, joined: Object.fromEntries(rawServers().filter(s => s && unwrap(s.joinedAt)?.[n] && isMember(s, n)).map(s => [s.id, s.joinedAt[n]])) });
+    cb({ tkOy: o.tkOy?.n || 0, matches: hide ? [] : (o.matches || []).slice(0, 8), servers: n === me ? [] : servers, friends, joined: Object.fromEntries(rawServers().filter(s => s && unwrap(s.joinedAt)?.[n] && isMember(s, n)).map(s => [s.id, s.joinedAt[n]])) });
   });
   // Eski hesaplar için bir kereye mahsus doğum tarihi
   socket.on('veliOnay', (_ = {}, cb = () => {}) => { const u = db.users[me]; if (!u) return cb({ error: 'Giriş yap' }); if (isMinor(u) && !u.guardian) { u.guardian = { at: Date.now(), v: 1, where: 'sonradan' }; save(); } cb({ ok: true }); });
@@ -10803,6 +10955,7 @@ io.on('connection', socket => {
       callAloneWatch(c);
     }
     if (!old) onbFlag(me, 'voice');
+    if (!old && chId.startsWith('call:g:')) try { tkGrupHazir(chId.slice(5), me); } catch {}
     socket.to('v:' + chId).emit(old ? 'voiceRekey' : 'voiceJoined', { sid: socket.id, name: me, old });
     myVoice = chId; socket.join('v:' + chId);
     pushVoice();
@@ -11154,23 +11307,32 @@ io.on('connection', socket => {
   socket.on('takimListe', ({ izle } = {}, cb) => {
     if (typeof cb !== 'function' || !me || limited('tl|' + me, 40, 60e3)) return;
     if (izle) socket.join('takimpano'); else socket.leave('takimpano');
-    const l = Object.values(takimlar()).filter(t => takimAcik(t) || t.uyeler.includes(me) && t.bitis > Date.now() - 3600e3).sort((a, b) => b.at - a.at).slice(0, 200);
-    cb({ list: l.map(t => takimView(t, me)), ozet: takimOzet() });
+    const l = Object.values(takimlar()).filter(t => (takimAcik(t) && tkGorur(t, me)) || t.uyeler.includes(me) && (t.bitis > Date.now() - 3600e3 || (t.hazir && !t.hazir.tamam))).sort((a, b) => b.at - a.at).slice(0, 200);
+    cb({ list: l.map(t => takimView(t, me)), ozet: takimOzet(), alarm: db.users[me]?.tkAlarm || [] });
   });
-  socket.on('takimGetir', (tid, cb) => { if (typeof cb !== 'function' || !me) return; const t = takimlar()[String(tid || '')]; cb(t ? { takim: takimView(t, me) } : { error: 'İlan bulunamadı ya da süresi doldu' }); });
+  socket.on('takimGetir', (tid, cb) => { if (typeof cb !== 'function' || !me) return; const t = takimlar()[String(tid || '')]; cb(t && tkGorur(t, me) ? { takim: takimView(t, me) } : { error: 'İlan bulunamadı ya da süresi doldu' }); });
   socket.on('takimAc', (o = {}, cb = () => {}) => {
     if (typeof cb !== 'function' || !me || !o || typeof o !== 'object') return;
     if (db.users[me]?.siteBan) return cb({ error: 'Şu an ilan açamazsın' });
     const oyun = clean(o.oyun, 40), mod = TAKIM_MOD.includes(o.mod) ? o.mod : 'normal', kisi = Math.max(2, Math.min(10, Math.round(+o.kisi) || 5));
     if (!oyun) return cb({ error: 'Oyun seç' });
     const acik = Object.values(takimlar()).find(t => t.by === me && takimAcik(t)); if (acik) return cb({ error: 'Zaten açık bir ilanın var. Önce onu kapat.', id: acik.id });
+    // sunucu içi ilan: sunucu Takım Bul'u açmış ve kişi üyeyse, ilanı sadece o sunucunun üyeleri görür
+    let srv = null; if (o.srv) { const sv = srvById(String(o.srv)); if (!sv || !sv.takimOn || !isMember(sv, me) || sv.bans?.[me]) return cb({ error: 'Bu sunucuda Takım Bul kapalı' }); srv = sv.id; }
+    // ekipten ilan: çevrimiçi ekip arkadaşları baştan takımda, katılanlar ekip grubuna girer
+    let eg = null, uyeler = [me];
+    if (o.ekip) { eg = groupOf(String(o.ekip)); if (!eg?.ekip || !eg.members.includes(me)) return cb({ error: 'Ekip bulunamadı' });
+      const on = new Set(onlineNames()); uyeler = [me, ...eg.members.filter(n => n !== me && on.has(n))].slice(0, 9);
+      if (uyeler.length >= kisi) return cb({ error: `Ekipten ${uyeler.length} kişi zaten çevrimiçi; takım ${kisi} kişilik. Kişi sayısını artır.` });
+      if (eg.members.length + (kisi - uyeler.length) > 10) return cb({ error: 'Ekip grubu en fazla 10 kişi olabilir: kişi sayısını azalt' }); }
     if (limited('ta|' + me, 8, 3600e3)) return cb({ error: 'Çok fazla ilan açtın, biraz bekle' });
-    const t = { id: id(), by: me, oyun, mod, rank: clean(o.rank, 24), kisi, mik: !!o.mik, not: noPing(clean(o.not, 80)), at: Date.now(), bitis: Date.now() + TAKIM_SURE, uyeler: [me], g: null };
-    takimlar()[t.id] = t; save(); takimYay(t); cb({ ok: true, takim: takimView(t, me) });
+    const t = { id: id(), by: me, oyun, mod, rank: clean(o.rank, 24), kisi, mik: !!o.mik, not: noPing(clean(o.not, 80)), at: Date.now(), bitis: Date.now() + TAKIM_SURE, uyeler, g: eg ? eg.id : null, ...(srv ? { srv } : {}) };
+    takimlar()[t.id] = t; if (eg) { eg.takim = t.id; if (oyun) eg.ekip.oyun = oyun; tkSis(t, `${me} ${oyun} için ${kisi - uyeler.length} kişi arıyor. Katılanlar bu sohbete eklenecek.`); }
+    save(); takimYay(t); const alarm = tkAlarmCal(t); cb({ ok: true, takim: takimView(t, me), alarm });
   });
   socket.on('takimKatil', (tid, cb = () => {}) => {
     if (typeof cb !== 'function' || !me) return; const t = takimlar()[String(tid || '')];
-    if (!t || !takimAcik(t)) return cb({ error: t && t.uyeler.length >= t.kisi ? 'Takım doldu' : 'İlanın süresi doldu' });
+    if (!t || !tkGorur(t, me) || !takimAcik(t)) return cb({ error: t && t.uyeler.length >= t.kisi ? 'Takım doldu' : 'İlanın süresi doldu' });
     if (t.uyeler.includes(me)) return cb({ ok: true, grup: t.g ? 'g:' + t.g : null });
     if (limited('tk|' + me, 20, 600e3)) return cb({ error: 'Çok hızlı katılıyorsun, biraz bekle' });
     const owner = db.users[t.by]; if (!owner) return cb({ error: 'İlan sahibi bulunamadı' });
@@ -11185,7 +11347,74 @@ io.on('connection', socket => {
     (db.messages['g:' + g.id] ||= []).push(sys); io.to('g:' + g.id).emit('message', { channelId: 'g:' + g.id, msg: sys });
     save(); pushDms(g.members); takimYay(t);
     notifyUser(t.by, { from: me, kind: 'takim', text: `🎯 ${me} ${t.oyun} takımına katıldı (${t.uyeler.length}/${t.kisi})`, channelId: 'g:' + g.id, where: `🎯 ${t.oyun} takımı`, dm: true });
-    cb({ ok: true, grup: 'g:' + g.id, dolu: t.uyeler.length >= t.kisi });
+    const dolu = t.uyeler.length >= t.kisi;
+    cb({ ok: true, grup: 'g:' + g.id, dolu });
+    if (dolu) setTimeout(() => { if (takimlar()[t.id] && t.uyeler.length >= t.kisi && !(t.hazir && !t.hazir.tamam)) tkHazirBaslat(t, null); }, 600);
+  });
+  socket.on('takimAyril', (tid, cb = () => {}) => {
+    if (typeof cb !== 'function') return; const t = takimlar()[String(tid || '')];
+    if (!t || !t.uyeler.includes(me)) return cb({ error: 'Bu takımda değilsin' });
+    if (t.by === me) return cb({ error: 'İlan sahibi ayrılamaz: ilanı kapat ya da takım sohbetinden ayrıl' });
+    tkCikar(t, me, null); if (t.hazir && !t.hazir.tamam) { tkHazirYay(t); tkHazirDenet(t); }
+    if (!t.kapali && t.bitis > Date.now()) t.bitti = 0;
+    save(); takimYay(t); cb({ ok: true });
+  });
+  socket.on('takimHazirim', (tid, cb = () => {}) => {
+    if (typeof cb !== 'function') return; const t = takimlar()[String(tid || '')];
+    if (!t || !t.uyeler.includes(me) || !t.hazir || t.hazir.tamam) return cb({ error: 'Hazır kontrolü yok' });
+    tkHazirOl(t, me); cb({ ok: true });
+  });
+  socket.on('takimHazirBaslat', (tid, cb = () => {}) => {
+    if (typeof cb !== 'function') return; const t = takimlar()[String(tid || '')];
+    if (!t || !t.uyeler.includes(me)) return cb({ error: 'Bu takımda değilsin' });
+    if (t.uyeler.length < 2 || !t.g) return cb({ error: 'Hazır kontrolü için en az 2 kişi gerekli' });
+    if (t.hazir && !t.hazir.tamam && t.hazir.bitis > Date.now()) return cb({ error: 'Hazır kontrolü zaten sürüyor' });
+    if (limited('tkh|' + me, 4, 300e3)) return cb({ error: 'Biraz bekle' });
+    tkHazirBaslat(t, me); cb({ ok: true });
+  });
+  // Takım arkadaşı oyu: birlikte oynadıktan sonra (hazır kontrolü bitti, maç kartı geldi ya da 2+ kişi aramada kaldı) sadece olumlu oy.
+  // Aynı kişi aynı kişiye 7 günde bir sayılır; 3 günden yeni hesapların oyu sayılmaz. Toplam profilde ve ilan kartında görünür.
+  socket.on('takimOy', ({ id: tid, kime } = {}, cb = () => {}) => {
+    if (typeof cb !== 'function') return; const t = takimlar()[String(tid || '')];
+    if (!t || !t.uyeler.includes(me)) return cb({ error: 'Bu takımda değilsin' });
+    if (!t.oynandi) return cb({ error: 'Önce birlikte oynayın' });
+    const l = [...new Set((Array.isArray(kime) ? kime : [kime]).filter(n => typeof n === 'string' && n !== me && t.uyeler.includes(n)))];
+    if (!l.length) return cb({ error: 'Kimse seçilmedi' });
+    if (limited('tko|' + me, 30, 3600e3)) return cb({ error: 'Biraz bekle' });
+    t.oy ||= {}; const ver = new Set(t.oy[me] || []), now = Date.now(), sayilir = now - (db.users[me]?.createdAt || now) > 3 * 864e5; let yeni = 0;
+    for (const n of l) {
+      if (ver.has(n)) continue; ver.add(n); const o = db.users[n]; if (!o) continue;
+      const v = (o.tkOy ||= { n: 0, son: {} });
+      if (sayilir && now - (v.son[me] || 0) > 7 * 864e5) { v.n++; v.son[me] = now; yeni++;
+        for (const [k, at] of Object.entries(v.son)) if (now - at > 30 * 864e5) delete v.son[k];
+        io.to('user:' + n).emit('tkOyAldin', { from: me, oyun: t.oyun, n: v.n }); }
+    }
+    t.oy[me] = [...ver]; save(); takimYay(t); cb({ ok: true, yeni });
+  });
+  socket.on('tkAlarmGet', cb => { if (typeof cb === 'function' && me) cb({ list: db.users[me]?.tkAlarm || [] }); });
+  socket.on('tkAlarmSet', (list, cb = () => {}) => {
+    if (typeof cb !== 'function' || !me || !Array.isArray(list)) return; const u = db.users[me];
+    if (limited('tka|' + me, 30, 600e3)) return cb({ error: 'Biraz bekle' });
+    const out = [];
+    for (const a of list.slice(0, TK_ALARM_MAX)) { const oyun = clean(a?.oyun, 40); if (!oyun || out.some(x => x.oyun.toLowerCase() === oyun.toLowerCase())) continue;
+      out.push({ oyun, mod: TAKIM_MOD.includes(a.mod) ? a.mod : '', rank: (Array.isArray(a.rank) ? a.rank : []).map(r => clean(r, 24)).filter(Boolean).slice(0, 12) }); }
+    if (out.length) u.tkAlarm = out; else delete u.tkAlarm; tkAlarmIx = null; save(); cb({ ok: true, list: out });
+  });
+  socket.on('ekipAyar', ({ id: gid, emoji, ad } = {}, cb = () => {}) => {
+    if (typeof cb !== 'function') return; const g = groupOf(String(gid || ''));
+    if (!g?.ekip || !g.members.includes(me)) return cb({ error: 'Ekip bulunamadı' });
+    if (limited('eka|' + me, 10, 600e3)) return cb({ error: 'Biraz bekle' });
+    const notes = [];
+    if (typeof emoji === 'string') { const e = emoji.trim(); if (!e || e.length > 16 || !/\p{Extended_Pictographic}/u.test(e) || /[\p{L}\p{N}]/u.test(e.replace(/[\u{1F1E6}-\u{1F1FF}]/gu, ''))) return cb({ error: 'Logo bir emoji olmalı' }); g.ekip.emoji = e; notes.push(`${me} ekip logosunu ${e} yaptı`); }
+    if (typeof ad === 'string') { g.name = clean(ad, 40); notes.push(`${me} ekibin adını "${g.name || 'adsız'}" yaptı`); }
+    for (const t of notes) { const m = { id: id(), kind: 'system', time: Date.now(), text: t, reactions: {} }; (db.messages['g:' + g.id] ||= []).push(m); io.to('g:' + g.id).emit('message', { channelId: 'g:' + g.id, msg: m }); }
+    save(); g.members.forEach(x => io.to('user:' + x).emit('dms', dmsFor(x))); cb({ ok: true });
+  });
+  socket.on('srvTakim', ({ serverId, on } = {}, cb = () => {}) => {
+    if (typeof cb !== 'function') return; const sv = permServer(serverId, 'manageServer'); if (!sv) return cb({ error: 'Sunucuyu yönetme yetkin yok' });
+    if (sv.public) return cb({ error: 'Herkese açık sunucuda ilanlar zaten Takım Bul\'da' });
+    sv.takimOn = !!on; if (!on) for (const t of Object.values(takimlar())) if (t.srv === sv.id && takimAcik(t)) { t.kapali = true; takimYay(t); }
+    save(); pushServersSoon(membersOf(sv)); cb({ ok: true, on: !!on });
   });
   socket.on('takimKapat', (tid, cb = () => {}) => {
     if (typeof cb !== 'function') return; const t = takimlar()[String(tid || '')];

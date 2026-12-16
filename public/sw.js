@@ -1,5 +1,5 @@
 // Kanka Chat service worker: uygulama dosyalarını ve resimleri önbellekte tutar; sunucuya ulaşılamazsa bekleme sayfası gösterir
-const CACHE = 'kanka-v465';
+const CACHE = 'kanka-v466';
 const SHELL = ['/app', '/manifest.json', '/icon-192.png', '/icon-512.png', '/favicon.png'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL)).then(() => self.skipWaiting())); });
 self.addEventListener('activate', e => {
@@ -61,12 +61,12 @@ self.addEventListener('push', e => {
     if (d.e?.enc && d.ch) d.body = await e2ePeek(d) || d.body;
     return self.registration.showNotification(d.title || 'Kanka Chat', {
       body: d.body || '', icon: '/icon-192.png', badge: '/icon-192.png', tag: d.tag || 'kanka', renotify: true,
-      data: { ch: d.ch || null, from: d.from || null, dm: !!d.dm, friend: !!d.friend }, vibrate: [80, 40, 80] });
+      data: { ch: d.ch || null, from: d.from || null, dm: !!d.dm, friend: !!d.friend, tk: d.tk || null }, vibrate: [80, 40, 80] });
   }));
 });
 self.addEventListener('notificationclick', e => {
   e.notification.close();
-  const d = e.notification.data || {}, q = d.friend ? '?ac=arkadaslar' : d.ch ? `?ac=${encodeURIComponent(d.ch)}${d.from ? '&kim=' + encodeURIComponent(d.from) : ''}` : '';
+  const d = e.notification.data || {}, q = d.friend ? '?ac=arkadaslar' : d.tk && !d.ch ? `?takim=${encodeURIComponent(d.tk)}` : d.ch ? `?ac=${encodeURIComponent(d.ch)}${d.from ? '&kim=' + encodeURIComponent(d.from) : ''}` : '';
   // Açık Kanka sekmesi varsa yenisini açma: o sekmeyi öne getir ve sohbeti orada aç
   e.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(async cs => {
     // Uygulama sekmesi: /app ya da gezinirken aldığı /kanal/... adresi (tanıtım sayfası sekmesi sohbet açamaz). Eskiden sadece /app aranıyordu;
