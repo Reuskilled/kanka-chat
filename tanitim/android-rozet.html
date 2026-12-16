@@ -1,0 +1,150 @@
+<!DOCTYPE html>
+<html lang="tr"><head><meta charset="utf-8">
+<!-- "Android Öncüsü rozeti" Shorts (20 sn, 1080×1920). Android testine çağrı, rozet önde.
+     Bu rozet henüz kimsede yok → gerçek rozet penceresi (Efsanevi) + üye listesinde adın yanında → nasıl alınır (Android, link + Gmail, 14 gün)
+     → 14. gün rozet otomatik gelir → kankahq.com/android-test.
+     Ekranlar k/android/ (yerel test sunucusu, 432×768 @2.5, Android tarayıcı kimliği). Rakip adı yok, Play puanı/yorumu karşılığı ödül yok. -->
+<style>
+@font-face{font-family:'Luckiest';src:url(fonts/luckiest-guy-latin-400-normal.woff2)}@font-face{font-family:'Luckiest';src:url(fonts/luckiest-guy-latin-ext-400-normal.woff2);unicode-range:U+0100-024F}
+*{margin:0;padding:0}html,body{width:1080px;height:1920px;overflow:hidden;background:#070709}canvas{position:absolute;left:0;top:0}
+</style></head><body>
+<canvas id="c" width="1080" height="1920"></canvas>
+<script>
+document.fonts.load("100px 'Luckiest'"); document.fonts.load("100px 'Luckiest'", 'ĞİŞÜÖÇ'); document.fonts.load("900 40px 'Inter Display'");
+const TOT = 20, cv = document.getElementById('c'), x = cv.getContext('2d');
+const cl = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)), eo = v => 1 - Math.pow(1 - cl(v), 3), eio = v => { v = cl(v); return v < .5 ? 4 * v * v * v : 1 - Math.pow(-2 * v + 2, 3) / 2 };
+const back = v => { v = cl(v); const c = 1.7; return 1 + (c + 1) * Math.pow(v - 1, 3) + c * Math.pow(v - 1, 2) };
+const hash = i => { const s = Math.sin(i * 127.1 + 311.7) * 43758.5453; return s - Math.floor(s) };
+const img = s => { const i = new Image(); i.src = s; return i };
+const LOGO = img('k/logo.png'), MAD = img('k/android/madalya.svg'), PANEL = img('k/android/rozet-panel.jpg'), UYE = img('k/android/uyeler.jpg');
+const LIME = '#D4FF00', YESIL = '#3ddc84', KOYU = '#091410', ALTIN = '#f5c542';
+const RENK = [LIME, YESIL, '#2ee6d6', '#ff5c7a', '#a66bff', '#ffb347'];
+// sahne başları (120 BPM, 0,5 sn vuruş)
+const V = { vur: .5, s2: 3.0, uye: 4.75, s3: 6.5, a2: 8.5, a3: 10.5, s4: 13.0, boom: 14.5, s5: 16.5 };
+const F = (w, s) => `${w} ${s}px 'Inter Display', 'Inter', system-ui, sans-serif`;
+const rr = (X, Y, W, H, r) => { x.beginPath(); x.roundRect(X, Y, W, H, r) };
+function yaz(s, X, Y, size, col, o = {}) {
+  const a = o.a ?? 1; if (a <= 0) return; x.save(); x.globalAlpha = a; x.translate(X, Y); if (o.sc) x.scale(o.sc, o.sc); if (o.rot) x.rotate(o.rot);
+  x.font = o.L ? `${size}px 'Luckiest'` : F(o.w || 900, size); x.textAlign = o.al || 'center'; x.textBaseline = 'middle';
+  if (o.st) { x.lineJoin = 'round'; x.lineWidth = o.st; x.strokeStyle = '#000'; x.strokeText(s, 0, 0) } x.fillStyle = col; x.fillText(s, 0, 0); x.restore()
+}
+function arka(t) {
+  x.fillStyle = '#070709'; x.fillRect(0, 0, 1080, 1920);
+  const g = x.createRadialGradient(540, 620, 40, 540, 620, 950); g.addColorStop(0, 'rgba(61,220,132,.16)'); g.addColorStop(1, 'transparent'); x.fillStyle = g; x.fillRect(0, 0, 1080, 1920);
+  const g2 = x.createRadialGradient(880, 1500, 20, 880, 1500, 700); g2.addColorStop(0, 'rgba(212,255,0,.09)'); g2.addColorStop(1, 'transparent'); x.fillStyle = g2; x.fillRect(0, 0, 1080, 1920);
+  x.strokeStyle = 'rgba(255,255,255,.045)'; x.lineWidth = 2; const off = (t * 30) % 72;
+  for (let X = -72 + off; X < 1080; X += 72) { x.beginPath(); x.moveTo(X, 0); x.lineTo(X, 1920); x.stroke() }
+  for (let Y = -72 + off; Y < 1920; Y += 72) { x.beginPath(); x.moveTo(0, Y); x.lineTo(1080, Y); x.stroke() }
+}
+// madalya + ışınlar + parıltı
+function madalya(X, Y, R, t, a = 1, isin = 1) { if (a <= 0) return; x.save(); x.globalAlpha = a; x.translate(X, Y);
+  const gl = x.createRadialGradient(0, 0, R * .1, 0, 0, R * 1.7); gl.addColorStop(0, 'rgba(212,255,0,.38)'); gl.addColorStop(1, 'transparent'); x.fillStyle = gl; x.fillRect(-R * 1.8, -R * 1.8, R * 3.6, R * 3.6);
+  if (isin > 0) for (let i = 0; i < 14; i++) { x.save(); x.rotate(i / 14 * 6.283 + t * .35); x.globalAlpha = a * isin; x.fillStyle = 'rgba(212,255,0,.06)'; x.beginPath(); x.moveTo(0, 0); x.lineTo(-R * .26, -R * 2.6); x.lineTo(R * .26, -R * 2.6); x.fill(); x.restore() }
+  if (MAD.complete) x.drawImage(MAD, -R, -R, R * 2, R * 2);
+  // gezen parıltı
+  const p = (t * .6) % 1; x.globalAlpha = a * Math.sin(p * Math.PI); x.fillStyle = '#fff'; const sx = R * .42, sy = -R * .5, s = R * .09 * (1 + Math.sin(t * 9) * .3);
+  x.beginPath(); x.moveTo(sx, sy - s * 2); x.lineTo(sx + s * .5, sy - s * .5); x.lineTo(sx + s * 2, sy); x.lineTo(sx + s * .5, sy + s * .5); x.lineTo(sx, sy + s * 2); x.lineTo(sx - s * .5, sy + s * .5); x.lineTo(sx - s * 2, sy); x.lineTo(sx - s * .5, sy - s * .5); x.fill();
+  x.restore() }
+function patla(X, Y, u, n = 20, a = 1) { if (u < 0 || u > 1.3) return; for (let i = 0; i < n; i++) { const an = i / n * 6.283 + hash(i) * .3, d = 120 + eo(u / 1.3) * (380 + hash(i + 9) * 160);
+  x.save(); x.globalAlpha = (1 - cl(u / 1.3)) * a; x.fillStyle = RENK[i % 6]; x.translate(X + Math.cos(an) * d, Y + Math.sin(an) * d + u * u * 120); x.rotate(u * 6 + i); rr(-9, -5, 18, 10, 3); x.fill(); x.restore() } }
+function av(X, Y, r, col, a = 1) { if (a <= 0) return; x.save(); x.globalAlpha = a; x.fillStyle = col; x.beginPath(); x.arc(X, Y, r, 0, 7); x.fill();
+  x.fillStyle = '#0b0b10'; x.beginPath(); x.arc(X - r * .32, Y - r * .08, r * .13, 0, 7); x.arc(X + r * .32, Y - r * .08, r * .13, 0, 7); x.fill();
+  x.strokeStyle = '#0b0b10'; x.lineWidth = r * .1; x.lineCap = 'round'; x.beginPath(); x.arc(X, Y + r * .12, r * .3, .35, Math.PI - .35); x.stroke(); x.restore() }
+// görüntü kartı (yuvarlak köşe + kenar)
+function kart(I, X, Y, W, a, kenar = 'rgba(255,255,255,.12)') { if (a <= 0 || !I.complete) return 0; const H = W * I.height / I.width; x.save(); x.globalAlpha = a;
+  x.shadowColor = 'rgba(0,0,0,.6)'; x.shadowBlur = 50; x.fillStyle = '#000'; rr(X, Y, W, H, 40); x.fill(); x.shadowBlur = 0;
+  x.save(); rr(X, Y, W, H, 40); x.clip(); x.drawImage(I, X, Y, W, H); x.restore(); x.strokeStyle = kenar; x.lineWidth = 4; rr(X, Y, W, H, 40); x.stroke(); x.restore(); return H }
+
+function sahne1(t) { // BU ROZET HENÜZ KİMSEDE YOK
+  const out = 1 - cl((t - V.s2 + .3) / .3); if (out <= 0) return;
+  const s = back((t - V.vur + .15) / .45), sars = Math.sin(t * 60) * 10 * (1 - cl((t - V.vur) / .35)) * (t > V.vur ? 1 : 0);
+  yaz('BU ROZET', 540, 330, 150, '#fff', { L: 1, st: 18, sc: back((t - 1.0) / .4), a: cl((t - .95) / .1) * out });
+  madalya(540 + sars, 800, 300 * Math.max(.01, s), t, cl((t - .2) / .2) * out, cl((t - V.vur) / .4));
+  patla(540, 800, t - V.vur, 24, out);
+  yaz('HENÜZ', 540, 1240, 120, '#fff', { L: 1, st: 16, sc: back((t - 1.5) / .4), a: cl((t - 1.45) / .1) * out });
+  yaz('KİMSEDE YOK', 540, 1385, 150, LIME, { L: 1, st: 20, sc: back((t - 2.0) / .4), a: cl((t - 1.95) / .1) * out });
+}
+function sahne2(t) { // gerçek uygulama: rozet penceresi → üye listesinde adının yanında
+  const u = t - V.s2, out = 1 - cl((t - V.s3 + .3) / .3); if (u < 0 || out <= 0) return;
+  const ust = 1 - cl((t - V.uye) / .2);
+  yaz('ANDROİD', 540, 200, 130, '#fff', { L: 1, st: 16, sc: back(u / .4), a: cl(u / .1) * out * ust });
+  yaz('ÖNCÜSÜ', 540, 335, 140, LIME, { L: 1, st: 18, sc: back((u - .25) / .4), a: cl((u - .2) / .1) * out * ust });
+  // rozet penceresi (gerçek ekran)
+  const g1 = eo(u / .5), c1 = 1 - eio((t - V.uye + .15) / .45);
+  if (c1 > 0) { const W = 960, X = 60, Y = 470 + (1 - g1) * 500 - (1 - c1) * 200; const H = kart(PANEL, X, Y, W, out * g1 * c1, 'rgba(245,197,66,.45)');
+    // Efsanevi + Henüz kimsede yok vurgusu
+    const k = W / 1080, nb = .5 + .5 * Math.sin(t * 8), v1 = cl((u - .9) / .3), v2 = cl((u - 1.3) / .3);
+    x.save(); x.globalAlpha = out * c1; x.lineWidth = 7; x.strokeStyle = `rgba(245,197,66,${(.55 + .45 * nb) * v1})`; rr(X + 425 * k, Y + 470 * k, 230 * k, 70 * k, 35 * k); x.stroke();
+    x.strokeStyle = `rgba(212,255,0,${(.55 + .45 * nb) * v2})`; rr(X + 44 * k, Y + 696 * k, 992 * k, 162 * k, 26 * k); x.stroke(); x.restore();
+    yaz('EFSANEVİ', 540, Y + H + 90, 84, ALTIN, { L: 1, st: 14, sc: back((u - .9) / .4), a: v1 * out * c1 }) }
+  // üye listesi (gerçek ekran), Mert'in adının yanındaki rozete yaklaşır
+  const g2 = eio((t - V.uye) / .45); if (g2 > 0) { const kz = eio((t - V.uye - .7) / .7), z = 1 + .6 * kz, W = 640 * 1.45, bx = 248 * 1.45, by = 64 * 1.45;
+    const X0 = 540 - W / 2, Y0 = 470 + (1 - g2) * 400, px = X0 + bx, py = Y0 + by, tx = px + (540 - px) * kz, ty = py + (760 - py) * kz;
+    x.save(); x.beginPath(); x.rect(0, 440, 1080, 1140); x.clip(); x.globalAlpha = out * g2; x.translate(tx, ty); x.scale(z, z); x.translate(-px, -py);
+    kart(UYE, X0, Y0, W, 1);
+    const nb = .5 + .5 * Math.sin(t * 8); x.strokeStyle = `rgba(212,255,0,${.6 + .4 * nb})`; x.lineWidth = 7 / z; x.beginPath(); x.arc(px, py, 44, 0, 7); x.stroke();
+    x.restore();
+    yaz('ADININ YANINDA', 540, 200, 116, '#fff', { L: 1, st: 16, sc: back((t - V.uye) / .4), a: cl((t - V.uye) / .1) * out });
+    yaz('PARLAR', 540, 335, 140, LIME, { L: 1, st: 18, sc: back((t - V.uye - .3) / .4), a: cl((t - V.uye - .25) / .1) * out }) }
+}
+// nasıl alınır: 3 adım
+function simge(tur, X, Y, a) { x.save(); x.globalAlpha = a; x.translate(X, Y); x.strokeStyle = KOYU; x.fillStyle = KOYU; x.lineWidth = 9; x.lineCap = 'round'; x.lineJoin = 'round';
+  if (tur === 1) { rr(-26, -44, 52, 88, 12); x.stroke(); x.beginPath(); x.moveTo(-8, 30); x.lineTo(8, 30); x.stroke() }
+  else if (tur === 2) { x.save(); x.rotate(-.785); rr(-40, -14, 44, 28, 14); x.stroke(); rr(-4, -14, 44, 28, 14); x.stroke(); x.restore() }
+  else { x.beginPath(); x.arc(0, 4, 38, 0, 7); x.stroke(); x.beginPath(); x.moveTo(0, -14); x.lineTo(0, 6); x.lineTo(14, 18); x.stroke(); x.beginPath(); x.moveTo(-14, -42); x.lineTo(14, -42); x.stroke() }
+  x.restore() }
+function adim(i, Y, bas, t, out, baslik, alt) { const u = t - bas; if (u < 0) return; const e = eo(u / .45), s = back(u / .45);
+  x.save(); x.globalAlpha = out * cl(u / .12); x.translate(540, Y); x.scale(.9 + .1 * s, .9 + .1 * s); x.translate(-540, -Y); x.translate((1 - e) * 220, 0);
+  x.fillStyle = '#13131a'; rr(70, Y - 130, 940, 260, 48); x.fill(); x.strokeStyle = 'rgba(61,220,132,.45)'; x.lineWidth = 4; x.stroke();
+  x.fillStyle = i === 2 ? LIME : YESIL; x.beginPath(); x.arc(205, Y, 82, 0, 7); x.fill(); simge(i + 1, 205, Y, 1);
+  x.fillStyle = '#6b6b7a'; x.font = F(900, 34); x.textAlign = 'left'; x.textBaseline = 'middle'; x.fillText(`${i + 1}. ADIM`, 330, Y - 62);
+  x.fillStyle = '#fff'; x.font = F(900, 56); x.fillText(baslik, 330, Y + 2); x.fillStyle = '#b9b9c6'; x.font = F(700, 38); x.fillText(alt, 330, Y + 62);
+  x.restore() }
+function sahne3(t) {
+  const u = t - V.s3, out = 1 - cl((t - V.s4 + .3) / .3); if (u < 0 || out <= 0) return;
+  yaz('NASIL', 540, 250, 140, '#fff', { L: 1, st: 18, sc: back(u / .4), a: cl(u / .1) * out });
+  yaz('ALINIR?', 540, 395, 160, LIME, { L: 1, st: 20, sc: back((u - .3) / .4), a: cl((u - .25) / .1) * out });
+  adim(0, 680, V.s3 + .8, t, out, 'Android telefon', 'Kanka Chat uygulaması için');
+  adim(1, 990, V.a2, t, out, 'Teste katıl', 'kankahq.com/android-test');
+  adim(2, 1300, V.a3, t, out, '14 gün kullan', 'Testten çıkma, arada mesaj at');
+  // 14 kutucuk 3. kartın altında dolar
+  const v = t - V.a3 - .5; if (v > 0) for (let i = 0; i < 14; i++) { const X = 112 + i * 61.5, Y = 1495, k = cl((v - i * .12) / .15);
+    x.save(); x.globalAlpha = out; x.fillStyle = k > 0 ? YESIL : '#1c1c25'; rr(X, Y, 48, 48, 12); x.fill();
+    if (k > 0) { x.translate(X + 24, Y + 24); x.scale(back(k), back(k)); x.strokeStyle = KOYU; x.lineWidth = 6; x.lineCap = 'round'; x.lineJoin = 'round'; x.beginPath(); x.moveTo(-10, 0); x.lineTo(-3, 8); x.lineTo(11, -8); x.stroke() }
+    x.restore() }
+}
+function sahne4(t) { // 14. GÜN → ROZET SENİN
+  const u = t - V.s4, out = 1 - cl((t - V.s5 + .3) / .3); if (u < 0 || out <= 0) return;
+  const sayac = Math.min(14, 1 + Math.floor(eio(u / 1.4) * 13.999)), b = t - V.boom;
+  // sayaç: madalya patlayınca küçülüp yukarı gider
+  const k = eio(b / .5), sy = 560 - k * 260, ss = 1 - k * .55;
+  yaz(`${sayac}.`, 540, sy - 20 * ss, 360 * ss, sayac === 14 ? LIME : '#fff', { L: 1, st: 26 * ss, sc: 1 + (sayac === 14 ? .12 * Math.max(0, 1 - Math.abs(u - 1.45) / .25) : 0), a: cl(u / .1) * out });
+  yaz('GÜN', 540, sy + 230 * ss, 140 * ss, '#fff', { L: 1, st: 18 * ss, a: cl(u / .1) * out });
+  if (b > 0) {
+    madalya(540, 820, 230 * Math.max(.01, back(b / .5)), t, out, 1); patla(540, 820, b, 26, out);
+    yaz('ROZET SENİN', 540, 1170, 140, LIME, { L: 1, st: 18, sc: back((b - .3) / .4), a: cl((b - .25) / .1) * out });
+    // profil önizlemesi
+    const p = eo((b - .7) / .45); if (p > 0) { x.save(); x.globalAlpha = p * out; x.translate(0, (1 - p) * 60);
+      x.fillStyle = '#13131a'; rr(170, 1290, 740, 128, 64); x.fill(); x.strokeStyle = 'rgba(255,255,255,.1)'; x.lineWidth = 2; x.stroke();
+      av(240, 1354, 44, '#ffb347'); x.textAlign = 'left'; x.textBaseline = 'middle'; x.fillStyle = '#fff'; x.font = F(900, 46); x.fillText('sen', 302, 1354);
+      x.fillStyle = 'rgba(61,220,132,.16)'; rr(412, 1316, 470, 76, 38); x.fill(); x.strokeStyle = 'rgba(61,220,132,.55)'; x.stroke();
+      if (MAD.complete) x.drawImage(MAD, 430, 1325, 58, 58); x.fillStyle = LIME; x.font = F(900, 40); x.fillText('Android Öncüsü', 498, 1356); x.restore() }
+    yaz('14. gün otomatik gelir · kalıcı', 540, 1490, 42, '#cfcde8', { w: 800, a: eo((b - 1.0) / .4) * out });
+  }
+}
+function sahne5(t) { // çağrı
+  const u = t - V.s5; if (u < 0) return;
+  madalya(540, 470, 175 * Math.max(.01, back(u / .5)), t, cl(u / .15), .7);
+  yaz('KONTENJAN DOLMADAN', 540, 790, 92, '#fff', { L: 1, st: 14, sc: back((u - .2) / .45), a: cl((u - .15) / .12) });
+  yaz('KATIL', 540, 935, 180, YESIL, { L: 1, st: 22, sc: back((u - .45) / .45), a: cl((u - .4) / .12) });
+  const b = eo((u - .8) / .4); if (b > 0) { x.save(); x.globalAlpha = b; x.translate(0, (1 - b) * 40); x.fillStyle = LIME; rr(110, 1060, 860, 140, 70); x.fill(); x.fillStyle = '#09090b'; x.font = F(900, 54); x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText('kankahq.com/android-test', 540, 1132); x.restore() }
+  yaz('Ücretsiz · 25 kişilik test ekibi · Sadece Android', 540, 1270, 38, '#cfcde8', { w: 700, a: eo((u - 1.2) / .4) });
+  const l = eo((u - 1.5) / .4); if (l > 0 && LOGO.complete) { x.save(); x.globalAlpha = l; x.drawImage(LOGO, 490, 1340, 100, 100); x.restore() }
+}
+const CAP = [[0, 2.9, 'Yeni efsanevi rozet: Android Öncüsü'], [3.0, 6.4, 'Profilinde ve adının yanında görünür'], [6.5, 12.9, 'Play Store testine katıl, 14 gün kullan'], [13.0, 16.4, 'Kanka Chat\'i Play Store\'a birlikte çıkaralım'], [16.5, 20, '']];
+function alt(t) { const c = CAP.find(([a, b]) => t >= a && t < b); if (!c || !c[2]) return; const a = cl((t - c[0]) / .2) * (1 - cl((t - c[1] + .2) / .2)); x.font = F(900, 50); const w = x.measureText(c[2]).width + 70;
+  x.save(); x.globalAlpha = a * .72; x.fillStyle = '#070709'; rr(540 - w / 2, 1616, w, 88, 44); x.fill(); x.restore(); yaz(c[2], 540, 1660, 50, '#fff', { st: 12, a }) }
+function setT(t) { t = cl(t, 0, TOT - 1e-6); arka(t); sahne1(t); sahne2(t); sahne3(t); sahne4(t); sahne5(t); alt(t) }
+const MARKS = [{ t: 0, k: 'acilis' }, ...Object.entries(V).map(([k, t]) => ({ t, k }))];
+setT(0);
+</script></body></html>
