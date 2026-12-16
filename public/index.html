@@ -23154,27 +23154,27 @@ const IZO = (() => {
         }
       }
     });
-    // Kalça birleştirici (bacakların arkasında, paça çizgisini kesmez) + ayrı dış hatlı bacaklar
+    // Kalça birleştirici (bacakların arkasında, paça çizgisini kesmez) + ayrı dış hatlı bacaklar (basan ayak zemine %100 sabit!)
     if (bDir === 'S' || bDir === 'N') {
       layer(({ R }) => { R(cx - 9, fy - 22, 18, 7, pants); });
-      const lL = walk > 0 ? -3 : walk < 0 ? 1 : 0, rL = walk < 0 ? -3 : walk > 0 ? 1 : 0;
+      const lL = walk > 0 ? -1 : walk < 0 ? 1 : 0, rL = walk < 0 ? -1 : walk > 0 ? 1 : 0;
       drawLeg(false, 0, rL, 0); drawLeg(true, 0, lL, 0);
     } else if (bDir === 'E') {
       layer(({ R }) => { R(cx - 6, fy - 22, 12, 7, pants); });
-      drawLeg(false, -walk * 6, walk < 0 ? -2 : 0, -walk);
-      drawLeg(true, walk * 6, walk > 0 ? -2 : 0, walk);
+      drawLeg(false, -walk * 6, walk > 0 ? -1 : 0, -walk);
+      drawLeg(true, walk * 6, walk < 0 ? -1 : 0, walk);
     } else {
       layer(({ R }) => {
         for (let i = 0; i < 19; i++) { const sl = Math.round((i - 9) * -.25); R(cx - 9 + i, fy - 22 + sl, 1, 7, pants); }
       });
       if (walk > 0) {
-        // Ön bacak sağ-ileri, arka bacak sol-geri → geniş açık makas V-adımı (çakışma yok!)
-        drawLeg(false, -10, -2, -1, -2);
-        drawLeg(true, 10, -1, 1, 2);
+        // Ön bacak sağ-ileri (zeminde sabit dy=0), arka bacak sol-geri (hafif topuk kalkışı dy=-1)
+        drawLeg(false, -10, -1, -1, -2);
+        drawLeg(true, 10, 0, 1, 2);
       } else if (walk < 0) {
-        // Ön bacak sol-geri, arka bacak sağ-ileri → geniş ters makas V-adımı!
-        drawLeg(true, -5, -2, -1, 0);
-        drawLeg(false, 5, -1, 1, 0);
+        // Ön bacak sol-geri (hafif topuk kalkışı dy=-1), arka bacak sağ-ileri (zeminde sabit dy=0)
+        drawLeg(true, -5, -1, -1, 0);
+        drawLeg(false, 5, 0, 1, 0);
       } else {
         drawLeg(false, 0, 0, 0, 0);
         drawLeg(true, 0, 0, 0, 0);
@@ -23333,8 +23333,8 @@ const IZO = (() => {
   function figurCiz(n, k, t) {
     const [cx, cy0] = iso(k.x + .5, k.y + .5), yuru = k.yol?.length, dans = k.hal === 'dans' && t - k.halAt < 30000 && !yuru;
     const wave = (k.hal === 'selam' && t - k.halAt < 2800 && !yuru) || (dans && Math.floor(t / 340) % 2 === 0);
-    // Yürürken kafa/gövde yüksekliği %100 sabit kalır (bob yok), adım kareleri yürüyüş mesafesine kilitli akar!
-    const walk = yuru ? [1, 0, -1, 0][Math.floor((k.wDist || 0) * 4) % 4] : dans ? (Math.floor(t / 170) % 2 ? 1 : -1) : 0;
+    // Gerçek Habbo 4-kare yürüme döngüsü: 1 karo = 480 ms (4 × 120 ms), dikey sıçrama %0!
+    const walk = yuru ? [1, 0, -1, 0][Math.floor((k.stepT || 0) * 4) % 4] : dans ? (Math.floor(t / 170) % 2 ? 1 : -1) : 0;
     const bob = dans ? (Math.floor(t / 170) % 2 ? 4 : 0) : 0, cy = cy0 - bob;
     const kon = !demo && speaking.has(n);
     const dir = dans ? (Math.floor(t / 340) % 2 ? 'SE' : 'SW') : (k.dir || 'SE');
@@ -23345,10 +23345,13 @@ const IZO = (() => {
       poly([[cx, cy0 - 11], [cx + 22, cy0], [cx, cy0 + 11], [cx - 22, cy0]], `rgba(61,220,132,${(.16 + .1 * p).toFixed(2)})`, '#3ddc84');
     }
     if (hover === n) poly([[cx, cy0 - 12], [cx + 24, cy0], [cx, cy0 + 12], [cx - 24, cy0]], null, '#d4ff00');
-    // 8-yönlü yüksek detaylı piksel karakter sprite'ı (sub-pixel akıcı kayma, dikey sıçrama yok)
+    // Ekran pikselinde sabit boyut + tam sayı yerleşim (kesirli ölçekte 1px titreşim/kayma sıfır!)
     const sp = makeCharSprite(odaAvOf(n, k), dir, walk, wave);
+    x.save();
+    x.setTransform(1, 0, 0, 1, 0, 0);
     x.imageSmoothingEnabled = false;
-    x.drawImage(sp, cx - 24, cy - 76, 48, 84);
+    x.drawImage(sp, Math.round(kam.ox + (cx - 24) * kam.s), Math.round(kam.oy + (cy - 76) * kam.s), Math.round(48 * kam.s), Math.round(84 * kam.s));
+    x.restore();
     // Mikrofon kapalı / sağır piksel rozeti
     const f = demo ? {} : n === S.me ? { m: muted, d: deaf } : (S.vflags?.[myVoice]?.[n] || {});
     if (f.m || f.d || f.sm || f.sd) {
@@ -23433,18 +23436,30 @@ const IZO = (() => {
     const odaW = (W + H) * TW / 2, odaH = (W + H) * TH / 2 + DUVAR + 40, s = Math.min(r.width / (odaW + 40), r.height / (odaH + 30), 1.6);
     kam = { s: s * dpr, ox: r.width * dpr / 2 + (H - W) * TW / 4 * s * dpr, oy: (r.height - odaH * s) / 2 * dpr + (DUVAR + 30) * s * dpr };
   }
+  const STEP_MS = 480; // Klasik Habbo ritmi: her karo 480 ms (4 adım karesi × 120 ms)
   function adim(dt) {
     for (const k of kisi.values()) {
       if (k.yol?.length) {
-        let rem = 2.85 * dt / 1000;
+        let rem = dt;
         while (rem > 0 && k.yol.length) {
-          const [tx, ty] = k.yol[0], dx = tx - k.x, dy = ty - k.y, d = Math.hypot(dx, dy);
-          if (d > .001) k.dir = dirFromVec(dx, dy);
-          if (d <= rem) { k.x = tx; k.y = ty; k.yol.shift(); rem -= d; k.wDist = (k.wDist || 0) + d; }
-          else { k.x += dx / d * rem; k.y += dy / d * rem; k.wDist = (k.wDist || 0) + rem; rem = 0; }
+          const [tx, ty] = k.yol[0];
+          if (k.sx == null) { k.sx = k.x; k.sy = k.y; k.stepT = 0; }
+          const dx = tx - k.sx, dy = ty - k.sy;
+          if (Math.abs(dx) > .001 || Math.abs(dy) > .001) k.dir = dirFromVec(dx, dy);
+          const left = STEP_MS * (1 - k.stepT);
+          if (rem >= left) {
+            rem -= left; k.x = tx; k.y = ty; k.yol.shift();
+            if (k.yol.length) { k.sx = tx; k.sy = ty; k.stepT = 0; }
+            else { k.sx = null; k.sy = null; k.stepT = 0; }
+          } else {
+            k.stepT += rem / STEP_MS;
+            k.x = k.sx + dx * k.stepT;
+            k.y = k.sy + dy * k.stepT;
+            rem = 0;
+          }
         }
       } else {
-        k.wDist = 0;
+        k.sx = null; k.sy = null; k.stepT = 0;
         if (demo && Math.random() < .004) { const hx = Math.floor(Math.random() * W), hy = Math.floor(Math.random() * H); k.yol = yol(Math.round(k.x), Math.round(k.y), hx, hy); }
       }
       if (demo && Math.random() < .0015) { k.hal = ['selam', 'dans', 'kahkaha', 'ates', 'kalp'][Math.floor(Math.random() * 5)]; k.halAt = performance.now(); }
@@ -23503,7 +23518,22 @@ const IZO = (() => {
       cv.onclick = ev => { const { gx, gy, px, py } = ekrandanKare(ev), n = kimde(px, py);
         if (n && n !== S.me) return userMenu(n, ev.clientX, ev.clientY);
         const ben = kisi.get(S.me); if (!ben) return; const hx = Math.floor(gx), hy = Math.floor(gy); if (hx < 0 || hy < 0 || hx >= W || hy >= H) return;
-        const p = yol(Math.round(ben.x), Math.round(ben.y), hx, hy); if (!p.length) return; ben.yol = p; ben.hal = null; const son = p[p.length - 1]; socket.emit('odaGit', { x: son[0], y: son[1] }); };
+        // Shift + tık: olduğu yerde o yöne dön (Habbo 8-yönlü dönme!)
+        if (ev.shiftKey) { const dx = hx - Math.round(ben.x), dy = hy - Math.round(ben.y); if (dx || dy) ben.dir = dirFromVec(dx, dy); return; }
+        // Yürürken yeni hedefe tıklanınca mevcut karoyu temiz bitirip oradan devam eder (ızgaradan sapma yok!)
+        if (ben.yol?.length) {
+          const cur = ben.yol[0], rest = yol(cur[0], cur[1], hx, hy);
+          ben.yol = [cur, ...rest];
+        } else {
+          const p = yol(Math.round(ben.x), Math.round(ben.y), hx, hy);
+          if (!p.length) { const dx = hx - Math.round(ben.x), dy = hy - Math.round(ben.y); if (dx || dy) ben.dir = dirFromVec(dx, dy); return; }
+          ben.yol = p;
+        }
+        ben.hal = null; const son = ben.yol[ben.yol.length - 1]; socket.emit('odaGit', { x: son[0], y: son[1] }); };
+      cv.oncontextmenu = ev => { ev.preventDefault(); const { gx, gy, px, py } = ekrandanKare(ev), n = kimde(px, py);
+        if (n && n !== S.me) return userMenu(n, ev.clientX, ev.clientY);
+        const ben = kisi.get(S.me); if (!ben) return; const hx = Math.floor(gx), hy = Math.floor(gy);
+        const dx = hx - Math.round(ben.x), dy = hy - Math.round(ben.y); if (dx || dy) ben.dir = dirFromVec(dx, dy); };
       el.querySelector('.izo-arac').onclick = ev => { const b = ev.target.closest('button'); if (!b) return;
         if (b.hasAttribute('data-izg')) return odaGardirop();
         if (b.dataset.izh) return socket.emit('odaHal', { e: b.dataset.izh });
@@ -23513,7 +23543,12 @@ const IZO = (() => {
     }
     if (!raf) raf = requestAnimationFrame(kare);
   }
-  socket.on('odaPoz', ({ ch, ad, x: px, y: py, yeni } = {}) => { if (ch !== myVoice || !cv) return; const k = kisi.get(ad); if (!k || yeni) kisi.set(ad, { ...(k || {}), x: px, y: py, yol: [] }); else k.yol = yol(Math.round(k.x), Math.round(k.y), px, py); });
+  socket.on('odaPoz', ({ ch, ad, x: px, y: py, yeni } = {}) => {
+    if (ch !== myVoice || !cv) return; const k = kisi.get(ad);
+    if (!k || yeni) kisi.set(ad, { ...(k || {}), x: px, y: py, yol: [] });
+    else if (k.yol?.length) { const cur = k.yol[0]; k.yol = [cur, ...yol(cur[0], cur[1], px, py)]; }
+    else k.yol = yol(Math.round(k.x), Math.round(k.y), px, py);
+  });
   socket.on('odaHal', ({ ch, ad, e } = {}) => { if (ch !== myVoice) return; const k = kisi.get(ad); if (k) { k.hal = e; k.halAt = performance.now(); } });
   // oda sohbeti baloncuğu: sohbeti açık olana 'message', sahnede duran herkese 'chanActivity' (önizleme) gelir
   socket.on('chanActivity', ({ channelId, from, p } = {}) => { if (!cv || demo || channelId !== myVoice || !from || !p) return; const k = kisi.get(from); if (k) { k.balon = String(p).slice(0, 90); k.balonAt = performance.now(); } });
