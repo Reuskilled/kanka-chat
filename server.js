@@ -9476,7 +9476,12 @@ io.on('connection', socket => {
       for (const d of dmsFor(me)) if (d.req) u.dmSil[d.id] = now;
       save(); io.to('user:' + me).emit('dms', dmsFor(me)); return cb({ ok: true });
     }
-    if (typeof chId !== 'string' || !dmReqFor(me, chId)) return cb({ error: 'İstek bulunamadı' });
+    if (typeof chId !== 'string' || !chId.startsWith('dm:')) return cb({ error: 'İstek bulunamadı' });
+    if (!dmReqFor(me, chId)) {
+      // Ekrandaki şerit eski (ör. önce arkadaşlık isteği kabul edildi): kabul/sil için hata gösterme, listeyi tazele
+      const p = dmPeers(chId); if (p.length !== 2 || !p.includes(me)) return cb({ error: 'İstek bulunamadı' });
+      if (act === 'kabul' || act === 'sil') { io.to('user:' + me).emit('dms', dmsFor(me)); return cb({ ok: true, eski: true }); }
+    }
     const o = dmPeers(chId).find(n => n !== me);
     if (act === 'kabul') {
       u.dmKabul = [...new Set([...(u.dmKabul || []), o])].slice(-3000);
@@ -10483,7 +10488,7 @@ io.on('connection', socket => {
     if (!a.reqIn.includes(name) && !b.reqIn.includes(me)) { const e = frGate(me, name); if (e) return cb({ error: e }); }
     if (a.reqIn.includes(name)) { // karşı taraf zaten istek göndermişse kabul et
       pull(a.reqIn, name); pull(b.reqOut, me); a.friends.push(name); b.friends.push(me);
-      save(); pushSocial(me, name); pushUsers();
+      save(); pushSocial(me, name); pushUsers(); pushDms([me, name]); // mesaj isteği arkadaşlıkla kalkar: istek şeridi tazelensin
       io.to('user:' + name).emit('toast', `${me} arkadaşlık isteğini kabul etti`);
     sendPush(name, { title: me, body: 'arkadaşlık isteğini kabul etti 🎉', tag: 'friends', friend: true, from: me });
       return cb({ ok: true, accepted: true });
@@ -10497,14 +10502,14 @@ io.on('connection', socket => {
     const a = U(me), b = U(name);
     if (!a || !b || !a.reqIn.includes(name)) return cb({ error: 'İstek bulunamadı' });
     pull(a.reqIn, name); pull(b.reqOut, me); a.friends.push(name); b.friends.push(me);
-    save(); pushSocial(me, name); pushUsers();
+    save(); pushSocial(me, name); pushUsers(); pushDms([me, name]); // mesaj isteği arkadaşlıkla kalkar: istek şeridi tazelensin
     io.to('user:' + name).emit('toast', `${me} arkadaşlık isteğini kabul etti`);
     onbFlag(me, 'invite'); onbFlag(name, 'invite'); cb({ ok: true });
   });
   socket.on('friendRemove', (name, cb = () => {}) => { // arkadaşlıktan çıkar / isteği reddet / isteği geri çek
     const a = U(me), b = U(name); if (!a || !b) return cb({ error: 'Kullanıcı bulunamadı' });
     pull(a.friends, name); pull(b.friends, me); pull(a.reqIn, name); pull(a.reqOut, name); pull(b.reqIn, me); pull(b.reqOut, me);
-    save(); pushSocial(me, name); pushUsers(); cb({ ok: true });
+    save(); pushSocial(me, name); pushUsers(); pushDms([me, name]); cb({ ok: true });
   });
   socket.on('block', ({ name, on } = {}, cb = () => {}) => {
     const a = U(me), b = U(name); if (!a || !b || name === me) return cb({ error: 'Kullanıcı bulunamadı' });

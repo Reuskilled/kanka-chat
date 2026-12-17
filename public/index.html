@@ -28436,6 +28436,7 @@ function rqBarClear() { $('#rq-bar')?.remove(); $('#compose')?.classList.remove(
 function rqAct(id, act, done) {
   socket.emit('dmReqAct', { chId: id, act }, r => {
     if (r?.error) return toast(r.error, null, false, { type: 'err' });
+    if (r?.eski) return toast('Artık arkadaşsınız, sohbet zaten açık', null, false, { type: 'ok' }); // şerit eskiydi (önce arkadaşlık kabul edildi)
     toast({ kabul: 'İstek kabul edildi, artık mesajlaşabilirsiniz', sil: 'İstek silindi', engelle: 'Kişi engellendi, istek silindi', hepsiniSil: 'Bütün istekler silindi' }[act], null, false, { type: 'ok' });
     done?.();
   });
