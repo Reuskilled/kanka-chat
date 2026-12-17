@@ -23307,17 +23307,49 @@ const IZO = (() => {
     }
   }
   const charCache = new Map();
-  function makeCharSprite(cfg, dir, walk = 0, wave = false, sit = false) {
-    const key = [cfg.skin, cfg.hair, cfg.hairStyle, cfg.hat, cfg.hatCol, cfg.shirt, cfg.pants, cfg.logo, cfg.logoCol, cfg.glasses ? 1 : 0, cfg.earring ? 1 : 0, cfg.wrist ? 1 : 0, cfg.marks ? 1 : 0, cfg.blush ? 1 : 0, dir, walk, wave ? 1 : 0, sit ? 1 : 0].join('|');
+  // 16 vuruşluk akıcı kulüp/Habbo dans koreografisi + 3 fazlı el sallama yardımcıları
+  function odaDansKare(t, t0, sit, baseDir) {
+    const b = Math.floor(Math.max(0, t - t0) / 215) % 16;
+    if (sit) {
+      const seq = [1, 2, 3, 4, 5, 6, 5, 6, 1, 2, 5, 6, 3, 4, 5, 6];
+      return { dir: baseDir || 'SE', dance: seq[b], bob: (b & 1) ? 1 : 0, beat: b };
+    }
+    const DIRS = ['SE', 'SE', 'S', 'S', 'SW', 'SW', 'S', 'S', 'SE', 'S', 'SW', 'S', 'E', 'SE', 'W', 'S'];
+    const POSE = [1, 2, 3, 4, 1, 2, 5, 6, 5, 6, 5, 4, 2, 5, 2, 6];
+    const BOB  = [0, 3, 0, 3, 0, 3, 1, 4, 2, 0, 2, 3, 2, 4, 2, 4];
+    return { dir: DIRS[b], dance: POSE[b], bob: BOB[b], beat: b };
+  }
+  const odaSelamKare = (t, t0) => [1, 2, 3, 2][Math.floor(Math.max(0, t - t0) / 110) % 4];
+  function makeCharSprite(cfg, dir, walk = 0, wave = 0, sit = false, dance = 0) {
+    const wSt = wave === true ? 2 : (wave ? (+wave || 0) : 0), dSt = +dance || 0;
+    const key = [cfg.skin, cfg.hair, cfg.hairStyle, cfg.hat, cfg.hatCol, cfg.shirt, cfg.pants, cfg.logo, cfg.logoCol, cfg.glasses ? 1 : 0, cfg.earring ? 1 : 0, cfg.wrist ? 1 : 0, cfg.marks ? 1 : 0, cfg.blush ? 1 : 0, dir, walk, wSt, sit ? 1 : 0, dSt].join('|');
     const hit = charCache.get(key); if (hit) return hit;
-    if (charCache.size > 460) charCache.delete(charCache.keys().next().value);
+    if (charCache.size > 720) charCache.delete(charCache.keys().next().value);
     const mirror = dir === 'SW' || dir === 'W' || dir === 'NW';
     const bDir = dir === 'SW' ? 'SE' : dir === 'W' ? 'E' : dir === 'NW' ? 'NE' : dir;
     const SW = 52, SH = 88, cx = 26, fy = 80, out = '#09070e';
-    const uDy = sit ? 10 : 0, uDx = sit ? (bDir === 'E' ? -3 : bDir === 'SE' ? -2 : 0) : 0;
+    // Dans ritminde gövde hafif diz kırıp yana salınır (ayaklar yere sağlam basarken gerçek groove!)
+    const dGrooveY = dSt === 1 || dSt === 3 ? 2 : dSt === 5 ? 1 : 0;
+    const dGrooveX = dSt === 1 || dSt === 5 ? -1 : dSt === 3 || dSt === 6 ? 1 : 0;
+    const uDy = (sit ? 10 : 0) + dGrooveY, uDx = (sit ? (bDir === 'E' ? -3 : bDir === 'SE' ? -2 : 0) : 0) + dGrooveX;
     const bcx = cx + uDx, bfy = fy + uDy;
     const cv2 = document.createElement('canvas'); cv2.width = SW; cv2.height = SH;
     const c = cv2.getContext('2d'); c.imageSmoothingEnabled = false;
+    const waveFx = [];
+    // Hangi kol hangi dans/selam pozunda olacak? (L = sol/yakın kol, R = sağ/uzak kol)
+    const wPose = wSt ? ('wave' + wSt) : null;
+    let armL = null, armR = null;
+    if (dSt) {
+      if (dSt === 1) { armL = 'pumpLo'; armR = 'hip'; }
+      else if (dSt === 2) { armL = 'pumpHi'; armR = 'hip'; }
+      else if (dSt === 3) { armL = 'hip'; armR = 'pumpLo'; }
+      else if (dSt === 4) { armL = 'hip'; armR = 'pumpHi'; }
+      else if (dSt === 5) { armL = 'vL'; armR = 'vL'; }
+      else if (dSt === 6) { armL = 'vR'; armR = 'vR'; }
+    } else if (wPose) {
+      if (bDir === 'SE') armL = wPose;
+      else armR = wPose;
+    }
     // 5-tonlu zengin renk rampaları (dither hacimli gölgelendirme)
     const skin = cfg.skin || '#dda886', sk = [pxHex(skin, 1.10), skin, pxHex(skin, .91), pxHex(skin, .79), pxHex(skin, .64)];
     const shirt = cfg.shirt || '#1a1a22', shC = [pxHex(shirt, 1.32), pxHex(shirt, 1.14), shirt, pxHex(shirt, .82), pxHex(shirt, .60)];
@@ -23378,6 +23410,70 @@ const IZO = (() => {
         else { R(fx - 2, fy0 + 2, 5, 1, '#e4e2f0'); if (tilt < 0) R(fx - 2, fy0 + 1, 5, 2, '#dcdbe8'); }
       }
     };
+    // Yüksek detaylı el sallama (3 fazlı açık avuç + bileklik) ve dans (pump / V-parti / ritimli dirsek) kol çizicisi
+    const drawPoseArm = ({ R, P }, shX, shY, side, kind, far = false) => {
+      const slBase = far ? shC[3] : shC[2], slHi = far ? shC[2] : shC[1], slSh = shC[4];
+      const skMid = far ? sk[2] : sk[1], skHi = far ? sk[1] : sk[0], skSh = sk[3];
+      const seg = (x0, y0, x1, y1, w, h, col, hi, sh) => {
+        const steps = Math.max(Math.abs(x1 - x0), Math.abs(y1 - y0), 1);
+        for (let i = 0; i <= steps; i++) {
+          const t = i / steps, px = Math.round(x0 + (x1 - x0) * t), py = Math.round(y0 + (y1 - y0) * t);
+          R(px, py, w, h, col);
+          if (hi) P(px + (side < 0 ? 0 : w - 1), py, hi);
+          if (sh && i === steps) R(px, py + h - 1, w, 1, sh);
+        }
+      };
+      if (kind === 'hip') {
+        const elX = shX + side * 5, elY = shY + 5, hx = elX - side * 3, hy = elY + 5;
+        seg(shX, shY, elX, elY, 4, 3, slBase, slHi, slSh);
+        seg(elX + (side < 0 ? 1 : 0), elY + 2, hx, hy, 3, 2, skMid, null, null);
+        if (cfg.wrist) { R(hx - 1, hy - 1, 4, 2, '#101018'); P(hx, hy - 1, '#ffffff'); P(hx + 2, hy - 1, '#e4e4f4'); }
+        R(hx - 1, hy + 1, 4, 3, skMid); R(hx - 1, hy + 3, 4, 1, skSh); P(hx + 1, hy + 2, sk[4]);
+        return;
+      }
+      const isWave = kind.startsWith('wave'), isV = kind === 'vL' || kind === 'vR';
+      const tilt = kind === 'wave1' ? -2 : kind === 'wave3' ? 2 : kind === 'vL' ? -2 : kind === 'vR' ? 2 : 0;
+      let elX, elY, wrX, wrY;
+      if (isWave) {
+        elX = shX + side * 6; elY = shY - 2;
+        wrX = elX + side * 2 + tilt; wrY = elY - 9;
+      } else if (kind === 'pumpLo') {
+        elX = shX + side * 6; elY = shY + 2;
+        wrX = elX + side * 1; wrY = elY - 7;
+      } else if (kind === 'pumpHi') {
+        elX = shX + side * 5; elY = shY - 5;
+        wrX = elX + side * 2; wrY = elY - 10;
+      } else { // vL / vR (iki kol havada parti V-pozu)
+        elX = shX + side * 5 + Math.round(tilt * .5); elY = shY - 4;
+        wrX = elX + side * 3 + tilt; wrY = elY - 10;
+      }
+      // Tişört kolu (omuz -> dirsek)
+      seg(shX - (side < 0 ? 1 : 0), shY, elX - (side < 0 ? 1 : 0), elY, 4, 3, slBase, slHi, slSh);
+      // Önkol (dirsek -> bilek)
+      seg(elX, elY, wrX, wrY, 3, 2, skMid, skHi, null);
+      // Çivili bileklik (bilekte gerçekten durur)
+      if (cfg.wrist) {
+        R(wrX - 1, wrY - 1, 5, 3, '#101018');
+        P(wrX - 1, wrY, '#e4e4f4'); P(wrX + 1, wrY, '#ffffff'); P(wrX + 3, wrY, '#ffffff');
+      }
+      if (isWave || isV) {
+        // Açık 5-parmaklı el (avuç içi + başparmak + parmak araları)
+        const hx = wrX - 1 + Math.round(tilt * .35), hy = wrY - 5;
+        R(hx, hy + 1, 5, 4, skMid); R(hx + 1, hy + 1, 3, 2, skHi); R(hx, hy + 4, 5, 1, skSh);
+        // Parmak uçları + koyu parmak araları
+        P(hx, hy, skHi); P(hx + 2, hy, skHi); P(hx + 4, hy, skMid);
+        P(hx + 1, hy + 1, sk[4]); P(hx + 3, hy + 1, sk[4]);
+        // Başparmak iç tarafta çıkıntılı
+        const thx = side > 0 ? hx - 1 : hx + 5;
+        R(thx, hy + 2, 1, 2, skHi); P(thx, hy + 3, skMid);
+        if (isWave && tilt !== 0) waveFx.push([hx + (tilt > 0 ? 6 : -2), hy + 1, tilt > 0 ? 1 : -1]);
+      } else {
+        // Enerjik kapalı dans yumruğu (pumpHi / pumpLo)
+        const fx = wrX - 1, fy1 = wrY - 4;
+        R(fx, fy1, 5, 4, skMid); R(fx + 1, fy1, 3, 2, skHi); R(fx, fy1 + 3, 5, 1, skSh);
+        P(fx + 1, fy1 + 2, sk[4]); P(fx + 3, fy1 + 2, sk[4]);
+      }
+    };
     // 1) Ayakkabı & bol sokak pantolonu (otururken 8-yönlü oturma pozu + minder temas gölgesi, dururken cepli tek parça, yürürken V-adımı)
     if (sit) {
       const py = fy - 16;
@@ -23425,11 +23521,13 @@ const IZO = (() => {
       }
     } else if (walk === 0) {
       layer(g => {
-        if (bDir === 'S') { drawSneaker(g, cx - 5, fy - 1, true, 0); drawSneaker(g, cx + 5, fy - 1, true, 0); }
-        else if (bDir === 'N') { drawSneaker(g, cx - 5, fy - 2, true, 0); drawSneaker(g, cx + 5, fy - 2, true, 0); }
-        else if (bDir === 'E') { drawSneaker(g, cx + 1, fy - 2, false, 0); drawSneaker(g, cx, fy, true, 0); }
-        else if (bDir === 'SE') { drawSneaker(g, cx + 5, fy - 3, false, 0); drawSneaker(g, cx - 4, fy - 1, true, 0); }
-        else { drawSneaker(g, cx - 4, fy - 3, false, 0); drawSneaker(g, cx + 4, fy, true, 0); }
+        const dtL = dSt ? ((dSt & 1) ? -2 : 0) : 0, dtR = dSt ? ((dSt & 1) ? 0 : 2) : 0;
+        const dyL = dSt ? ((dSt & 1) ? -1 : 0) : 0, dyR = dSt ? ((dSt & 1) ? 0 : -1) : 0;
+        if (bDir === 'S') { drawSneaker(g, cx - 5 + dtL, fy - 1 + dyL, true, 0); drawSneaker(g, cx + 5 + dtR, fy - 1 + dyR, true, 0); }
+        else if (bDir === 'N') { drawSneaker(g, cx - 5 + dtL, fy - 2 + dyL, true, 0); drawSneaker(g, cx + 5 + dtR, fy - 2 + dyR, true, 0); }
+        else if (bDir === 'E') { drawSneaker(g, cx + 1 - dtL, fy - 2 + dyR, false, 0); drawSneaker(g, cx + dtR, fy + dyL, true, 0); }
+        else if (bDir === 'SE') { drawSneaker(g, cx + 5 + dtR, fy - 3 + dyR, false, 0); drawSneaker(g, cx - 4 + dtL, fy - 1 + dyL, true, 0); }
+        else { drawSneaker(g, cx - 4 + dtL, fy - 3 + dyL, false, 0); drawSneaker(g, cx + 4 + dtR, fy + dyR, true, 0); }
       });
       layer(({ R, P, SCyl, SEll }) => {
         const py = fy - 25;
@@ -23500,8 +23598,11 @@ const IZO = (() => {
         else { drawWalkLeg(true, -10, -1, -1, -2); drawWalkLeg(false, 10, 0, 1, 2); }
       }
     }
-    // 2) Arka/uzak kol (SE'de sağ kenar, NE'de sol arka kenarda ince perspektif kol!)
-    if (bDir === 'SE' || (bDir === 'E' && walk !== 0 && !sit)) layer(({ R, P }) => {
+    // 2) Arka/uzak kol (SE'de sağ kenar, NE'de sol arka kenarda ince perspektif kol + dans/selam pozu!)
+    if (bDir === 'SE' || (bDir === 'E' && (walk !== 0 || armR) && !sit)) layer(g => {
+      const { R, P } = g;
+      if (bDir === 'SE' && armR) { drawPoseArm(g, bcx + 8, bfy - 45, 1, armR, true); return; }
+      if (bDir === 'E' && armR && dSt >= 5) { drawPoseArm(g, bcx + 5, bfy - 46, 1, armR, true); return; }
       const sw = sit ? 2 : (bDir === 'E' ? walk * 6 : walk * 5), sx = bDir === 'E' ? bcx : bcx + 9, sy = bfy - 45, mx = sit ? 16 : 18;
       for (let i = 0; i <= mx; i++) {
         const t = i / mx, lx = sx + Math.round(sw * t), ly = sy + 1 + i;
@@ -23511,7 +23612,9 @@ const IZO = (() => {
       }
       if (cfg.wrist) { const wx = sx + Math.round(sw * .76), wy = sy + (sit ? 12 : 14); R(wx, wy, 4, 3, '#101018'); P(wx + 1, wy + 1, '#f4f4fc'); P(wx + 3, wy + 1, '#ffffff'); }
     });
-    else if (bDir === 'NE') layer(({ R, P }) => {
+    else if (bDir === 'NE') layer(g => {
+      const { R, P } = g;
+      if (armL) { drawPoseArm(g, bcx - 9, bfy - 47, -1, armL, true); return; }
       const sw = sit ? 0 : -walk * 5, sx = bcx - 11, sy = bfy - 47, mx = sit ? 15 : 16;
       for (let i = 0; i <= mx; i++) {
         const t = i / mx, lx = sx + Math.round(sw * t), ly = sy + 1 + i;
@@ -23526,7 +23629,8 @@ const IZO = (() => {
         R(bcx - 11, ty + 1, 22, 3, shC[2]); R(bcx - 9, ty, 18, 2, shC[2]); SCyl(bcx - 10, ty + 2, 20, th, shC, .46);
         for (const side of [-1, 1]) {
           const ax = side < 0 ? bcx - 13 : bcx + 9, dy = sit ? 0 : (side < 0 ? Math.round(walk * .8) : -Math.round(walk * .8));
-          if (!(wave && side > 0 && bDir === 'S')) { SCyl(ax, ty + 3 + dy, 4, 10, shC, side < 0 ? .35 : .65); R(ax, ty + 12 + dy, 4, 1, shC[4]); }
+          const posed = side < 0 ? !!armL : !!armR;
+          if (!posed) { SCyl(ax, ty + 3 + dy, 4, 10, shC, side < 0 ? .35 : .65); R(ax, ty + 12 + dy, 4, 1, shC[4]); }
         }
         R(bcx - 10, ty + 6, 1, 8, out); R(bcx + 9, ty + 6, 1, 8, out); R(bcx - 9, ty + 7, 1, th - 6, shC[4]); R(bcx + 8, ty + 7, 1, th - 6, shC[4]);
         SEll(bcx, ty + 10, 6.2, 5.6, [shC[1], shC[2]], 0, -.3);
@@ -23542,19 +23646,20 @@ const IZO = (() => {
         R(bcx - 3, ty - 1, 7, 3, sk[3]); R(bcx - 2, ty - 1, 5, 2, sk[1]);
       } else {
         for (let i = 0; i < 19; i++) { const sl = Math.round((i - 9) * .38); R(bcx - 9 + i, ty + 1 + sl, 1, th + 1, i < 4 ? shC[4] : i < 8 ? shC[3] : shC[2]); }
-        if (walk === 0 || sit) { SCyl(bcx + 6, ty + 3, 6, 11, shC, .62); R(bcx + 6, ty + 13, 6, 1, shC[4]); R(bcx + 5, ty + 8, 1, th - 5, out); }
+        if ((walk === 0 || sit) && !armR) { SCyl(bcx + 6, ty + 3, 6, 11, shC, .62); R(bcx + 6, ty + 13, 6, 1, shC[4]); R(bcx + 5, ty + 8, 1, th - 5, out); }
         SEll(bcx + 1, ty + 10, 4.8, 5.2, [shC[1], shC[2]], .25, -.2);
         for (let i = 0; i < 19; i++) { const sl = Math.round((i - 9) * .38); P(bcx - 9 + i, ty + th + 1 + sl, shC[4]); }
       }
     });
-    // 4) Ön/yakın kol + çivili bileklik + parmak detaylı eller (otururken rahatça kucağa/dize uzanır!)
-    layer(({ R, P }) => {
-      const ay0 = bfy - 45;
+    // 4) Ön/yakın kol + çivili bileklik + parmak detaylı eller (el sallama, dans ve oturma tam destekli!)
+    layer(g => {
+      const { R, P } = g, ay0 = bfy - 45;
       if (bDir === 'S' || bDir === 'N') {
         for (const side of [-1, 1]) {
           const ax = side < 0 ? bcx - 13 : bcx + 9, dy = sit ? 0 : (side < 0 ? walk * 2 : -walk * 2);
           const inX = sit && bDir === 'S' ? (side < 0 ? 1 : -1) : 0;
-          if (wave && side > 0 && bDir === 'S') { R(ax, ay0 - 8, 4, 10, shC[2]); R(ax + 1, ay0 - 15, 3, 7, sk[1]); R(ax, ay0 - 19, 4, 4, sk[0]); }
+          const pose = side < 0 ? armL : armR;
+          if (pose) { drawPoseArm(g, side < 0 ? bcx - 10 : bcx + 9, ay0 + 1, side, pose, false); }
           else {
             R(ax + (side < 0 ? 1 : 0) + inX, ay0 + 11 + dy, 3, sit ? 6 : 7, sk[1]); R(ax + (side < 0 ? 1 : 2) + inX, ay0 + 11 + dy, 1, sit ? 6 : 7, sk[2]);
             if (cfg.wrist) { const wy = ay0 + (sit ? 14 : 15) + dy; R(ax + inX, wy, 4, 3, '#101018'); P(ax + inX + (side < 0 ? -1 : 4), wy + 1, '#f4f4fc'); P(ax + inX + 1, wy + 1, '#ffffff'); P(ax + inX + 3, wy + 1, '#c8c8dc'); }
@@ -23563,6 +23668,8 @@ const IZO = (() => {
           }
         }
       } else if (bDir === 'E') {
+        const poseE = armR || armL;
+        if (poseE) { drawPoseArm(g, bcx + 4, ay0 + 1, 1, poseE, false); return; }
         const sw = sit ? 5 : -walk * 6, mx = sit ? 17 : 19;
         for (let i = 0; i <= mx; i++) {
           const t = i / mx, lx = bcx - 3 + Math.round(sit ? sw * Math.max(0, t - .35) * 1.5 : sw * t), ly = ay0 + 2 + i;
@@ -23573,7 +23680,7 @@ const IZO = (() => {
         if (cfg.wrist) { const wx = bcx - (sit ? 2 : 3) + Math.round(sw * (sit ? .65 : .76)), wy = ay0 + (sit ? 14 : 16); R(wx, wy, 6, 3, '#101018'); P(wx + 1, wy + 1, '#ffffff'); P(wx + 3, wy + 1, '#ffffff'); P(wx + 5, wy + 1, '#d8d8ec'); }
       } else if (bDir === 'SE') {
         const ax = bcx - 13, sw = sit ? 4 : -walk * 5, mx = sit ? 17 : 19;
-        if (wave) { R(ax - 1, ay0 - 6, 5, 10, shC[2]); R(ax - 1, ay0 - 13, 4, 7, sk[1]); R(ax - 2, ay0 - 17, 5, 4, sk[0]); }
+        if (armL) { drawPoseArm(g, bcx - 10, ay0 + 1, -1, armL, false); }
         else {
           for (let i = 0; i <= mx; i++) {
             const t = i / mx, lx = ax + Math.round(sit ? sw * Math.max(0, t - .35) * 1.5 : sw * t), ly = ay0 + 2 + i;
@@ -23583,6 +23690,8 @@ const IZO = (() => {
           }
           if (cfg.wrist) { const wx = ax + Math.round(sw * (sit ? .65 : .76)), wy = ay0 + (sit ? 14 : 16); R(wx, wy, 6, 3, '#101018'); P(wx, wy + 1, '#f4f4fc'); P(wx + 2, wy + 1, '#ffffff'); P(wx + 4, wy + 1, '#ffffff'); }
         }
+      } else if (armR) {
+        drawPoseArm(g, bcx + 8, ay0 + 2, 1, armR, false);
       } else if (walk === 0 || sit) {
         const ax = bcx + 7; R(ax, ay0 + 12, 4, sit ? 5 : 6, sk[1]); R(ax + 3, ay0 + 12, 1, sit ? 5 : 6, sk[2]);
         if (cfg.wrist) { const wy = ay0 + (sit ? 15 : 16); R(ax - 1, wy, 6, 3, '#101018'); P(ax, wy + 1, '#ffffff'); P(ax + 2, wy + 1, '#ffffff'); P(ax + 4, wy + 1, '#f0f0fa'); P(ax + 5, wy + 1, '#ffffff'); }
@@ -23643,12 +23752,15 @@ const IZO = (() => {
           R(bcx - 10, hy - 1, 2, 4, sk[2]); P(bcx - 10, hy, sk[3]); R(bcx + 8, hy - 1, 2, 4, sk[2]); P(bcx + 9, hy, sk[3]);
           R(bcx - 6, hy - 3, 4, 1, '#1c1414'); R(bcx - 6, hy - 2, 4, 2, '#ffffff'); R(bcx - 4, hy - 2, 2, 2, '#4e331e'); P(bcx - 4, hy - 1, '#1a100c'); P(bcx - 5, hy - 2, '#ffffff');
           R(bcx + 2, hy - 3, 4, 1, '#1c1414'); R(bcx + 2, hy - 2, 4, 2, '#ffffff'); R(bcx + 2, hy - 2, 2, 2, '#4e331e'); P(bcx + 2, hy - 1, '#1a100c'); P(bcx + 4, hy - 2, '#ffffff');
-          P(bcx, hy + 1, sk[3]); R(bcx - 1, hy + 2, 2, 1, sk[4]); R(bcx - 2, hy + 5, 4, 1, '#3b221a'); R(bcx - 1, hy + 6, 2, 1, sk[3]);
+          P(bcx, hy + 1, sk[3]); R(bcx - 1, hy + 2, 2, 1, sk[4]);
+          if (wSt || dSt) { R(bcx - 2, hy + 5, 4, 1, '#3b221a'); P(bcx - 3, hy + 4, '#3b221a'); P(bcx + 2, hy + 4, '#3b221a'); if (dSt >= 5 || wSt === 2) R(bcx - 1, hy + 5, 2, 1, '#fff6f2'); }
+          else { R(bcx - 2, hy + 5, 4, 1, '#3b221a'); R(bcx - 1, hy + 6, 2, 1, sk[3]); }
           if (cfg.marks) { P(bcx - 7, hy + 2, '#3a241c'); P(bcx - 6, hy + 3, '#3a241c'); P(bcx - 5, hy + 2, '#3a241c'); P(bcx + 6, hy + 2, '#3a241c'); P(bcx + 5, hy + 3, '#3a241c'); P(bcx + 4, hy + 2, '#3a241c'); }
           if (cfg.blush) { R(bcx - 7, hy + 1, 2, 2, '#e88b9a'); R(bcx + 5, hy + 1, 2, 2, '#e88b9a'); }
         } else if (bDir === 'E') {
           SEll(bcx, hy, 8.8, 9.4, sk, .28, -.32); R(bcx + 8, hy - 1, 2, 3, sk[1]); P(bcx + 10, hy + 1, sk[0]); P(bcx + 9, hy + 2, sk[3]);
-          R(bcx + 5, hy + 5, 3, 1, '#3b221a'); R(bcx + 4, hy - 3, 3, 1, '#1c1414'); R(bcx + 4, hy - 2, 3, 2, '#ffffff'); R(bcx + 5, hy - 2, 2, 2, '#4e331e'); P(bcx + 6, hy - 1, '#1a100c');
+          R(bcx + 5, hy + 5, 3, 1, '#3b221a'); if (wSt || dSt) P(bcx + 4, hy + 4, '#3b221a');
+          R(bcx + 4, hy - 3, 3, 1, '#1c1414'); R(bcx + 4, hy - 2, 3, 2, '#ffffff'); R(bcx + 5, hy - 2, 2, 2, '#4e331e'); P(bcx + 6, hy - 1, '#1a100c');
           R(bcx - 4, hy - 1, 3, 4, sk[2]); P(bcx - 3, hy, sk[3]);
           if (cfg.marks) { P(bcx + 1, hy + 2, '#3a241c'); P(bcx + 2, hy + 3, '#3a241c'); P(bcx + 3, hy + 2, '#3a241c'); P(bcx + 4, hy + 3, '#3a241c'); }
         } else {
@@ -23656,7 +23768,9 @@ const IZO = (() => {
           P(bcx + 5, hy, sk[3]); R(bcx + 4, hy + 1, 2, 1, sk[4]); P(bcx + 5, hy - 1, sk[0]);
           R(bcx - 2, hy - 3, 4, 1, '#1c1414'); R(bcx - 2, hy - 2, 4, 2, '#ffffff'); R(bcx, hy - 2, 2, 2, '#4e331e'); P(bcx, hy - 1, '#1a100c'); P(bcx - 1, hy - 2, '#ffffff');
           R(bcx + 5, hy - 3, 3, 1, '#1c1414'); R(bcx + 5, hy - 2, 3, 2, '#ffffff'); R(bcx + 6, hy - 2, 2, 2, '#4e331e'); P(bcx + 6, hy - 1, '#1a100c');
-          R(bcx + 2, hy + 5, 4, 1, '#3b221a'); R(bcx + 3, hy + 6, 2, 1, sk[3]); R(bcx - 9, hy - 1, 3, 4, sk[1]); P(bcx - 8, hy, sk[3]);
+          if (wSt || dSt) { R(bcx + 2, hy + 5, 4, 1, '#3b221a'); P(bcx + 1, hy + 4, '#3b221a'); P(bcx + 6, hy + 4, '#3b221a'); if (dSt >= 5 || wSt === 2) R(bcx + 3, hy + 5, 2, 1, '#fff6f2'); }
+          else { R(bcx + 2, hy + 5, 4, 1, '#3b221a'); R(bcx + 3, hy + 6, 2, 1, sk[3]); }
+          R(bcx - 9, hy - 1, 3, 4, sk[1]); P(bcx - 8, hy, sk[3]);
           if (cfg.marks) { P(bcx - 3, hy + 2, '#3a241c'); P(bcx - 2, hy + 3, '#3a241c'); P(bcx - 1, hy + 2, '#3a241c'); P(bcx, hy + 3, '#3a241c'); P(bcx + 7, hy + 2, '#3a241c'); }
           if (cfg.blush) { R(bcx - 3, hy + 1, 2, 2, '#e88b9a'); R(bcx + 6, hy + 1, 2, 2, '#e88b9a'); }
         }
@@ -23720,6 +23834,15 @@ const IZO = (() => {
         P(bcx, hy, '#ff4d6d'); P(bcx - 5, hy, '#38bdf8'); P(bcx + 5, hy, '#38bdf8');
       }
     });
+    // El sallama sırasında dış kenarda ince 1px piksel hareket çizgileri (outline dışı, zarif sallanma hissi)
+    if (waveFx.length) {
+      c.fillStyle = 'rgba(255,255,255,.85)';
+      for (const [fx, fy1, sgn] of waveFx) {
+        c.fillRect(Math.round(fx), Math.round(fy1), 1, 2);
+        c.fillRect(Math.round(fx + sgn), Math.round(fy1 - 1), 1, 1);
+        c.fillRect(Math.round(fx + sgn), Math.round(fy1 + 2), 1, 1);
+      }
+    }
     let resCv = cv2;
     if (mirror) {
       const outCv = document.createElement('canvas'); outCv.width = SW; outCv.height = SH;
@@ -23754,22 +23877,28 @@ const IZO = (() => {
       if (p < .32) sit = true;
     }
     const [cx, cy0] = iso(gx, gy);
-    const dans = k.hal === 'dans' && t - k.halAt < 30000 && !yuru && !seatIdle;
-    if (dans) { sit = false; dir = Math.floor(t / 340) % 2 ? 'SE' : 'SW'; }
-    const wave = (k.hal === 'selam' && t - k.halAt < 2800 && !yuru) || (dans && Math.floor(t / 340) % 2 === 0);
+    const dans = k.hal === 'dans' && t - k.halAt < 30000 && !yuru && !hopTo && !hopFrom;
+    const dk = dans ? odaDansKare(t, k.halAt, sit, dir) : null;
+    if (dk) dir = dk.dir;
+    const wave = (!dans && k.hal === 'selam' && t - k.halAt < 3000 && !yuru) ? odaSelamKare(t, k.halAt) : 0;
     // Gerçek Habbo 4-kare yürüme döngüsü: 1 karo = 480 ms (4 × 120 ms), dikey sıçrama %0!
-    const walk = (yuru && !hopTo && !hopFrom) ? [1, 0, -1, 0][Math.floor((k.stepT || 0) * 4) % 4] : dans ? (Math.floor(t / 170) % 2 ? 1 : -1) : 0;
-    const bob = dans ? (Math.floor(t / 170) % 2 ? 4 : 0) : 0, cy = cy0 - bob - sitDz;
+    const walk = (yuru && !hopTo && !hopFrom) ? [1, 0, -1, 0][Math.floor((k.stepT || 0) * 4) % 4] : 0;
+    const bob = dk ? dk.bob : 0, cy = cy0 - bob - sitDz;
     const kon = !demo && speaking.has(n);
-    // Zemin gölgesi (otururken veya koltuğa atlarken minderde leke yapmasın) + konuşma / hover piksel halkası
+    // Zemin gölgesi (otururken veya koltuğa atlarken minderde leke yapmasın) + ritimli dans / konuşma / hover halkası
     if (!sit && !hopTo && !hopFrom) poly([[cx, cy0 - 6], [cx + 15, cy0], [cx, cy0 + 6], [cx - 15, cy0]], 'rgba(0,0,0,.38)');
+    if (dans && !sit) {
+      const bp = 1 - ((t - k.halAt) % 215) / 215, rW = 16 + bp * 7, rH = 7 + bp * 3;
+      const rc = ((dk.beat >> 1) & 1) ? '#2ee6d6' : '#a66bff';
+      poly([[cx, cy0 - rH], [cx + rW, cy0], [cx, cy0 + rH], [cx - rW, cy0]], `rgba(166,107,255,${(.06 + bp * .12).toFixed(2)})`, rc);
+    }
     if (kon) {
       const p = .55 + .45 * Math.sin(t / 130);
       poly([[cx, cy0 - 11], [cx + 22, cy0], [cx, cy0 + 11], [cx - 22, cy0]], `rgba(61,220,132,${(.16 + .1 * p).toFixed(2)})`, '#3ddc84');
     }
     if (hover === n) poly([[cx, cy0 - 12], [cx + 24, cy0], [cx, cy0 + 12], [cx - 24, cy0]], null, '#d4ff00');
     // Ekran pikselinde sabit boyut + tam sayı yerleşim (kesirli ölçekte 1px titreşim/kayma sıfır!)
-    const sp = makeCharSprite(odaAvOf(n, k), dir, walk, wave, sit);
+    const sp = makeCharSprite(odaAvOf(n, k), dir, walk, wave, sit, dk ? dk.dance : 0);
     x.save();
     x.setTransform(1, 0, 0, 1, 0, 0);
     x.imageSmoothingEnabled = false;
@@ -23784,7 +23913,16 @@ const IZO = (() => {
       x.strokeStyle = '#fff'; x.lineWidth = 2; x.beginPath(); x.moveTo(mx + 3, my + 3); x.lineTo(mx + 9, my + 9); x.moveTo(mx + 9, my + 3); x.lineTo(mx + 3, my + 9); x.stroke();
     }
     x.imageSmoothingEnabled = true;
-    if (dans && Math.floor(t / 400) % 2) { x.fillStyle = '#d4ff00'; x.font = 'bold 14px system-ui'; x.textAlign = 'center'; x.fillText('♪', cx + 18, cy - 68 - (t / 30 % 10)); }
+    if (dans) {
+      // İki renkli süzülen müzik notaları (ritme uyumlu)
+      const u1 = ((t - k.halAt) % 900) / 900, u2 = (((t - k.halAt) + 450) % 900) / 900;
+      x.save(); x.font = 'bold 13px system-ui'; x.textAlign = 'center';
+      x.globalAlpha = Math.sin(u1 * Math.PI); x.fillStyle = '#d4ff00';
+      x.fillText('♪', cx + 17 + Math.sin(u1 * 6) * 3, cy - 64 - u1 * 18);
+      x.globalAlpha = Math.sin(u2 * Math.PI); x.fillStyle = '#2ee6d6';
+      x.fillText('♫', cx - 17 + Math.cos(u2 * 6) * 3, cy - 62 - u2 * 18);
+      x.restore();
+    }
     // Ad etiketi (Habbo piksel kutu)
     const ad = demo ? k.ad : dn(n); x.font = '800 11px Consolas, "Courier New", monospace'; const tw = x.measureText(ad).width + (kon ? 22 : 14);
     const mine = n === benAd();
@@ -23792,8 +23930,8 @@ const IZO = (() => {
     x.fillStyle = mine ? '#d4ff00' : 'rgba(16,14,28,.92)'; x.fillRect(Math.round(cx - tw / 2), Math.round(cy0 + 9), Math.round(tw), 16);
     if (kon) { x.fillStyle = mine ? '#15803d' : '#3ddc84'; x.fillRect(Math.round(cx - tw / 2 + 5), Math.round(cy0 + 14), 5, 5); }
     x.fillStyle = mine ? '#0b0a12' : '#f4f2fc'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(ad, cx + (kon ? 4 : 0), cy0 + 17);
-    // El hareketi ya da Habbo sohbet baloncuğu
-    const em = k.hal && t - k.halAt < 2600 && k.hal !== 'dans' ? HAL[k.hal] : null;
+    // El hareketi ya da Habbo sohbet baloncuğu (dans ve el sallama artık kendi tam piksel animasyonunu oynatır)
+    const em = k.hal && t - k.halAt < 2600 && k.hal !== 'dans' && k.hal !== 'selam' ? HAL[k.hal] : null;
     if (em) { x.font = '24px system-ui'; x.textAlign = 'center'; x.fillText(em, cx, cy - 82 - Math.min(10, (t - k.halAt) / 60)); }
     else if (k.balon && t - k.balonAt < 7000) {
       const a = Math.min(1, (7000 - (t - k.balonAt)) / 600); x.globalAlpha = a; x.font = '700 12px Inter, system-ui, sans-serif';
@@ -24081,7 +24219,9 @@ const IZO = (() => {
     demo(el) { if (cv?.isConnected && !demo) return; kur(el, [[2, 5, '#ff5c7a', '?'], [6, 5, '#2ee6d6', '?'], [8, 3, '#a66bff', '?'], [4, 7, '#ffb347', '?'], [9, 8, '#3ddc84', '?']]); },
     dur() { dur(); cv = null; kisi.clear(); },
     // Oda karakteri odanın dışında (profil kartı, paylaşım kartı, katılım satırı): aynı çizim motoru, aynı önbellek
-    sprite: (cfg, dir = 'SE', walk = 0, wave = false) => makeCharSprite(cfg, dir, walk, wave, false),
+    sprite: (cfg, dir = 'SE', walk = 0, wave = 0, dance = 0) => makeCharSprite(cfg, dir, walk, wave, false, dance),
+    dansKare: (t, t0) => odaDansKare(t, t0, false, 'SE'),
+    selamKare: (t, t0) => odaSelamKare(t, t0),
     avOf: n => S.users?.[n]?.odaAv || odaAvDefault(n),
     gardirop: () => odaGardirop(),
   };
@@ -24094,7 +24234,7 @@ const okarGoster = n => !!n && !S.users?.[n]?.bot && odaIzinli() && (!!S.users?.
 // Kartın içinde "mini oda vitrini": solda küçük izometrik sahnede karakter, sağda başlık + Dans et / Giyin (başkasında Selam). Afiş temiz kalır.
 const okarHTML = n => okarGoster(n) ? `<div class="okv" data-okar="${esc(n)}"><button type="button" class="okv-sahne" data-okd title="Dokun, dans etsin" aria-label="Karakteri dans ettir"></button>
   <div class="okv-tx"><small>Kanka Odası</small><b>${n === S.me ? 'Oda Karakterin' : 'Oda Karakteri'}</b><div class="okv-bt"><button type="button" class="okv-dans" data-okd>💃 Dans et</button>${n === S.me ? '<button type="button" data-okg>👕 Giyin</button>' : '<button type="button" data-oks>👋 Selam</button>'}</div></div></div>` : '';
-// Karakteri bir kutuya yerleştirir: açılışta el sallar, arada etrafına bakar, üzerine gelince selam verir, dokununca dans eder
+// Karakteri bir kutuya yerleştirir: açılışta akıcı el sallar, arada etrafına bakar, üzerine gelince selam verir, dokununca 16-vuruş dans eder
 function okarBagla(kok) {
   kok?.querySelectorAll?.('[data-okar]:not([data-ok])').forEach(el => {
     el.dataset.ok = '1'; const n = el.dataset.okar, cv = document.createElement('canvas'); cv.width = 52; cv.height = 94; (el.querySelector('.okv-sahne') || el).prepend(cv);
@@ -24102,16 +24242,17 @@ function okarBagla(kok) {
     const t0 = performance.now(); let dansT = 0, selamT = t0, ust = false, bak = 'SE', bakT = t0 + 2600;
     const ciz = () => {
       if (!el.isConnected) return clearInterval(iv);
-      const t = performance.now(), cfg = IZO.avOf(n), dans = t - dansT < 2600, selam = ust || t - selamT < 1500;
+      const t = performance.now(), cfg = IZO.avOf(n), dans = t - dansT < 3440, selam = !dans && (ust || t - selamT < 1600);
       if (!dans && t > bakT) { bak = bak === 'SE' ? ['S', 'SW', 'SE'][Math.floor(t / 7) % 3] : 'SE'; bakT = t + (bak === 'SE' ? 2400 + (t % 1800) : 900); }
-      const dir = dans ? (Math.floor(t / 340) % 2 ? 'SE' : 'SW') : selam ? 'SE' : bak;
-      const walk = dans ? (Math.floor(t / 170) % 2 ? 1 : -1) : 0, wave = dans ? Math.floor(t / 340) % 2 === 0 : selam && Math.floor(t / 260) % 2 === 0;
-      const bob = dans && Math.floor(t / 170) % 2 ? 4 : 0;
+      const dk = dans ? IZO.dansKare(t, dansT) : null;
+      const dir = dk ? dk.dir : selam ? 'SE' : bak;
+      const wave = selam ? IZO.selamKare(t, ust ? t0 : selamT) : 0;
+      const bob = dk ? dk.bob : 0;
       c.clearRect(0, 0, 52, 94);
       c.fillStyle = 'rgba(0,0,0,.35)'; c.beginPath(); c.ellipse(26, 88, 15, 4, 0, 0, 7); c.fill();
-      c.drawImage(IZO.sprite(cfg, dir, walk, wave), 0, 6 - bob);
+      c.drawImage(IZO.sprite(cfg, dir, 0, wave, dk ? dk.dance : 0), 0, 6 - bob);
     };
-    const iv = setInterval(ciz, 85); ciz();
+    const iv = setInterval(ciz, 75); ciz();
     const sahne = el.querySelector('.okv-sahne') || el;
     sahne.onmouseenter = () => { ust = true; }; sahne.onmouseleave = () => { ust = false; };
     el.onclick = e => { e.stopPropagation(); const b = e.target.closest('button');
@@ -24120,12 +24261,12 @@ function okarBagla(kok) {
       if (b?.hasAttribute('data-okd') || !b) dansT = performance.now(); };
   });
 }
-// Katılım satırı için durağan iki kare (el aşağı/yukarı); CSS sırayla gösterir, JS döngüsü gerekmez
+// Katılım satırı için durağan iki sallama karesi (sola/sağa el sallama); CSS sırayla gösterir, JS döngüsü gerekmez
 const okarKareler = new Map();
 function okarSelamHTML(n) {
   if (!okarGoster(n) || n === S.me) return '';
   const cfg = IZO.avOf(n), k = JSON.stringify(cfg);
-  let k2 = okarKareler.get(k); if (!k2) { k2 = [IZO.sprite(cfg, 'SE', 0, false).toDataURL(), IZO.sprite(cfg, 'SE', 0, true).toDataURL()]; if (okarKareler.size > 60) okarKareler.clear(); okarKareler.set(k, k2); }
+  let k2 = okarKareler.get(k); if (!k2) { k2 = [IZO.sprite(cfg, 'SE', 0, 0).toDataURL(), IZO.sprite(cfg, 'SE', 0, 3).toDataURL()]; if (okarKareler.size > 60) okarKareler.clear(); okarKareler.set(k, k2); }
   return `<span class="sj-okar" title="Oda karakteri" aria-hidden="true"><img src="${k2[0]}" alt=""><img src="${k2[1]}" alt=""></span>`;
 }
 function odaTanitim(chId) {
