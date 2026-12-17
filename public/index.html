@@ -23970,13 +23970,8 @@ const IZO = (() => {
       x.fillText('♫', cx - 17 + Math.cos(u2 * 6) * 3, cy - 62 - u2 * 18);
       x.restore();
     }
-    // Ad etiketi (Habbo piksel kutu)
-    const ad = demo ? k.ad : dn(n); x.font = '800 11px Consolas, "Courier New", monospace'; const tw = x.measureText(ad).width + (kon ? 22 : 14);
+    // Ad etiketi artık sadece fareyle üzerine gelince (hover) en üst katmanda şık kapsül olarak çizilir
     const mine = n === benAd();
-    x.fillStyle = '#09080f'; x.fillRect(Math.round(cx - tw / 2 - 1), Math.round(cy0 + 8), Math.round(tw + 2), 18);
-    x.fillStyle = mine ? '#d4ff00' : 'rgba(16,14,28,.92)'; x.fillRect(Math.round(cx - tw / 2), Math.round(cy0 + 9), Math.round(tw), 16);
-    if (kon) { x.fillStyle = mine ? '#15803d' : '#3ddc84'; x.fillRect(Math.round(cx - tw / 2 + 5), Math.round(cy0 + 14), 5, 5); }
-    x.fillStyle = mine ? '#0b0a12' : '#f4f2fc'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(ad, cx + (kon ? 4 : 0), cy0 + 17);
     // El hareketi ya da Habbo sohbet baloncuğu (dans ve el sallama artık kendi tam piksel animasyonunu oynatır)
     const em = k.hal && t - k.halAt < 2600 && k.hal !== 'dans' && k.hal !== 'selam' ? HAL[k.hal] : null;
     if (em) { x.font = '24px system-ui'; x.textAlign = 'center'; x.fillText(em, cx, cy - 82 - Math.min(10, (t - k.halAt) / 60)); }
@@ -24202,6 +24197,28 @@ const IZO = (() => {
       ciz.push({ d, f: () => { x.imageSmoothingEnabled = true; figurCiz(n, k, t); } });
     }
     ciz.sort((a, b) => a.d - b.d).forEach(o => o.f());
+    // Üzerine gelinen karakterin isim etiketi (en üst katmanda, diğer avatarların altında kalmaz!)
+    if (!demo && !duzenleMod && hover && kisi.has(hover)) {
+      const hk = kisi.get(hover), hs = !hk.yol?.length ? oturak(Math.round(hk.x), Math.round(hk.y)) : null;
+      const [hcx, hcy0] = iso(hk.x + .5 + (hs?.ox || 0), hk.y + .5 + (hs?.oy || 0));
+      const hcy = hcy0 - (hs ? hs.dz - 2 : 0), ad = dn(hover), mine = hover === benAd(), kon = speaking.has(hover);
+      const balonVar = (hk.balon && t - hk.balonAt < 7000) || (hk.hal && t - hk.halAt < 2600 && hk.hal !== 'dans' && hk.hal !== 'selam');
+      x.save(); x.font = '800 11px Inter, system-ui, sans-serif';
+      const tw = x.measureText(ad).width + (kon ? 22 : 16), bh = 20;
+      const bx = Math.round(hcx - tw / 2), by = balonVar ? Math.round(hcy0 + 10) : Math.round(hcy - 98);
+      x.fillStyle = 'rgba(12,11,22,.92)';
+      x.strokeStyle = mine ? '#d4ff00' : kon ? '#3ddc84' : 'rgba(255,255,255,.3)';
+      x.lineWidth = 1.5;
+      x.beginPath(); x.roundRect(bx, by, Math.round(tw), bh, 6); x.fill(); x.stroke();
+      if (!balonVar) {
+        x.fillStyle = 'rgba(12,11,22,.92)';
+        x.beginPath(); x.moveTo(hcx - 4, by + bh - 1); x.lineTo(hcx + 4, by + bh - 1); x.lineTo(hcx, by + bh + 4); x.closePath(); x.fill();
+      }
+      if (kon) { x.fillStyle = '#3ddc84'; x.beginPath(); x.arc(bx + 9, by + bh / 2, 3, 0, 7); x.fill(); }
+      x.fillStyle = mine ? '#d4ff00' : '#f4f2fc'; x.textAlign = 'center'; x.textBaseline = 'middle';
+      x.fillText(ad, hcx + (kon ? 4 : 0), by + bh / 2 + .5);
+      x.restore();
+    }
     // Düzenleme modunda eşya etiketi (üstünde dururken neyi taşıyacağını net gör)
     if (duzenleMod && !demo && !aktifEsya && hoverEsya) {
       const [ex, ey] = iso(hoverEsya.x + hoverEsya.w / 2, hoverEsya.y + hoverEsya.h / 2), txt = `${hoverEsya.ad} · Taşı`;
@@ -24241,7 +24258,16 @@ const IZO = (() => {
   }
   function ekrandanKare(ev) { const r = cv.getBoundingClientRect(), dpr = cv.width / r.width, px = ((ev.clientX - r.left) * dpr - kam.ox) / kam.s, py = ((ev.clientY - r.top) * dpr - kam.oy) / kam.s;
     const gx = (py / (TH / 2) + px / (TW / 2)) / 2, gy = (py / (TH / 2) - px / (TW / 2)) / 2; return { gx, gy, px, py }; }
-  function kimde(px, py) { let en = null, ed = 22; for (const [n, k] of kisi) { const [cx, cy] = iso(k.x + .5, k.y + .5), d = Math.hypot(px - cx, py - (cy - 28)); if (d < ed) { ed = d; en = n; } } return en; }
+  function kimde(px, py) {
+    let en = null, ed = 28;
+    for (const [n, k] of kisi) {
+      const s = !k.yol?.length ? oturak(Math.round(k.x), Math.round(k.y)) : null;
+      const [cx, cy] = iso(k.x + .5 + (s?.ox || 0), k.y + .5 + (s?.oy || 0));
+      const d = Math.hypot((px - cx) * 1.15, (py - (cy - 36 - (s ? s.dz : 0))) * .75);
+      if (d < ed) { ed = d; en = n; }
+    }
+    return en;
+  }
   let duzEsc = null;
   function duzenleAyarla(acik) {
     duzenleMod = !!acik && duzenleIzni;
@@ -24312,9 +24338,11 @@ const IZO = (() => {
           }
           return;
         }
-        const kh = koltukHit(gx, gy, px, py); hoverKare = kh ? [kh.x, kh.y] : [Math.floor(gx), Math.floor(gy)]; hover = kimde(px, py); cv.style.cursor = hover || kh || yurunur(...hoverKare) ? 'pointer' : 'grab';
+        const kh = koltukHit(gx, gy, px, py); hoverKare = kh ? [kh.x, kh.y] : [Math.floor(gx), Math.floor(gy)];
+        const nh = kimde(px, py); if (nh !== hover) { hover = nh; sonCiz = 0; }
+        cv.style.cursor = hover || kh || yurunur(...hoverKare) ? 'pointer' : 'grab';
       };
-      cv.onmouseleave = () => { if (surukle?.oldu) return; hoverKare = null; hover = null; hoverEsya = null; };
+      cv.onmouseleave = () => { if (surukle?.oldu) return; if (hover) sonCiz = 0; hoverKare = null; hover = null; hoverEsya = null; };
       // Basılı tut + sürükle: oda kayar (6 px'ten az oynarsa normal tıklama: yürü / otur / eşya ekle-taşı)
       cv.onpointerdown = ev => { if (ev.button !== 0 || !ev.isPrimary) return; surukle = { id: ev.pointerId, x: ev.clientX, y: ev.clientY, px: pan.x, py: pan.y, oldu: false }; };
       cv.onpointermove = ev => {
