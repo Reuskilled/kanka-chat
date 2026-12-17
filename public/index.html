@@ -1602,6 +1602,15 @@
   .izo-duz button:hover { background: rgba(255,255,255,.14); border-color: rgba(255,255,255,.32); }
   .izo-duz button[data-izdb] { background: #d4ff00; color: #0b0a12; border-color: #d4ff00; }
   .izo-duz button[data-izdb]:hover { filter: brightness(1.06); }
+  .izo-duz button[data-izdx] { display: none; background: rgba(255,92,108,.18); border-color: rgba(255,92,108,.48); color: #ff808e; }
+  .izo-duz button[data-izdx].gor { display: inline-flex; }
+  .izo-duz button[data-izdx]:hover { background: rgba(255,92,108,.3); color: #fff; }
+  .izo-kat { position: absolute; bottom: 16px; left: 50%; transform: translateX(-50%); z-index: 4; display: none; align-items: center; gap: 5px; padding: 7px 9px; background: rgba(16,14,28,.94); border: 2px solid #3c3460; border-radius: 12px; box-shadow: 0 4px 0 #07060d, 0 12px 30px rgba(0,0,0,.6); max-width: calc(100% - 120px); overflow-x: auto; scrollbar-width: thin; }
+  .izo-wrap.duz-on .izo-kat { display: flex; }
+  .izo-kat button { flex: none; display: inline-flex; align-items: center; gap: 5px; padding: 6px 10px; border-radius: 8px; background: rgba(255,255,255,.05); border: 1.5px solid rgba(255,255,255,.1); color: #eceaf8; font-size: 11.5px; font-weight: 750; cursor: pointer; white-space: nowrap; transition: background .12s, border-color .12s, transform .1s; }
+  .izo-kat button:hover { background: rgba(255,255,255,.12); border-color: #5b4f8c; transform: translateY(-1px); }
+  .izo-kat button.on { background: rgba(212,255,0,.16); border-color: #d4ff00; color: #d4ff00; }
+  .izo-kat button small { font-size: 9.5px; opacity: .65; font-weight: 700; }
   .izo-ust { position: absolute; top: 64px; left: 18px; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; pointer-events: none; padding: 8px 12px; background: rgba(16,14,28,.88); border: 2px solid #3c3460; border-radius: 8px; box-shadow: 0 4px 0 #07060d; }
   .izo-ust b { font: 800 14.5px/1.2 Inter, system-ui, sans-serif; color: #fff; }
   .izo-ust small { width: 100%; color: #a79ec8; font-size: 11.5px; }
@@ -22811,33 +22820,41 @@ function renderPip() {
 // Girme izni olmayanlar tıklayınca odaTanitim(): canlı önizleme (soru işaretli karakterler) + "Açılınca haber ver".
 const IZO = (() => {
   const W = 12, H = 10, TW = 64, TH = 32, DUVAR = 150;
-  const ESYA_DEF = [
-    { id: 'hali', t: 'hali', ad: '🧶 Halı', x: 3, y: 0, w: 5, h: 4, gec: 1 },
-    { id: 'kanepe', t: 'kanepe', ad: '🛋️ Kanepe', x: 4, y: 0, w: 3, h: 1, hitY: 22 },
-    { id: 'sehpa', t: 'sehpa', ad: '☕ Sehpa', x: 5, y: 2, w: 1, h: 1, hitY: 12 },
-    { id: 'puf1', t: 'puf', ad: '🩷 Pembe Puf', x: 3, y: 3, w: 1, h: 1, r: '#ff5c7a', hitY: 14 },
-    { id: 'puf2', t: 'puf', ad: '🩵 Turkuaz Puf', x: 7, y: 3, w: 1, h: 1, r: '#2ee6d6', hitY: 14 },
-    { id: 'lamba', t: 'lamba', ad: '💡 Lambader', x: 8, y: 0, w: 1, h: 1, hitY: 36 },
-    { id: 'arc1', t: 'arcade', ad: '🕹️ Arcade', x: 11, y: 0, w: 1, h: 1, hitY: 32 },
-    { id: 'arc2', t: 'arcade', ad: '🕹️ Mor Arcade', x: 10, y: 0, w: 1, h: 1, r: '#a66bff', hitY: 32 },
-    { id: 'bitki1', t: 'bitki', ad: '🪴 Saksı Bitkisi', x: 0, y: 0, w: 1, h: 1, hitY: 22 },
-    { id: 'bitki2', t: 'bitki', ad: '🪴 Saksı Bitkisi', x: 11, y: 5, w: 1, h: 1, hitY: 22 },
-    { id: 'dj', t: 'dj', ad: '🎧 DJ Kabini', x: 9, y: 6, w: 2, h: 1, hitY: 26 },
-    { id: 'tabure', t: 'tabure', ad: '🪑 Bar Taburesi', x: 0, y: 3, w: 1, h: 1, hitY: 22 },
+  const KATALOG = {
+    hali:    { t: 'hali',   ic: '🧶', ad: 'Halı',         w: 5, h: 4, gec: 1 },
+    kanepe:  { t: 'kanepe', ic: '🛋️', ad: 'Kanepe',       w: 3, h: 1, hitY: 22 },
+    sehpa:   { t: 'sehpa',  ic: '☕', ad: 'Sehpa',        w: 1, h: 1, hitY: 12 },
+    puf:     { t: 'puf',    ic: '🩷', ad: 'Pembe Puf',    w: 1, h: 1, r: '#ff5c7a', hitY: 14 },
+    puf2:    { t: 'puf',    ic: '🩵', ad: 'Turkuaz Puf',  w: 1, h: 1, r: '#2ee6d6', hitY: 14 },
+    tabure:  { t: 'tabure', ic: '🪑', ad: 'Bar Taburesi', w: 1, h: 1, hitY: 22 },
+    lamba:   { t: 'lamba',  ic: '💡', ad: 'Lambader',     w: 1, h: 1, hitY: 36 },
+    arcade:  { t: 'arcade', ic: '🕹️', ad: 'Arcade',       w: 1, h: 1, hitY: 32 },
+    arcade2: { t: 'arcade', ic: '👾', ad: 'Mor Arcade',   w: 1, h: 1, r: '#a66bff', hitY: 32 },
+    bitki:   { t: 'bitki',  ic: '🪴', ad: 'Saksı',        w: 1, h: 1, hitY: 22 },
+    dj:      { t: 'dj',     ic: '🎧', ad: 'DJ Kabini',    w: 2, h: 1, hitY: 26 },
+  };
+  const DEMO_ESYA = [
+    { id: 'd1', t: 'hali', x: 3, y: 0 }, { id: 'd2', t: 'kanepe', x: 4, y: 0 },
+    { id: 'd3', t: 'puf', x: 3, y: 3 }, { id: 'd4', t: 'puf2', x: 7, y: 3 },
+    { id: 'd5', t: 'dj', x: 9, y: 6 }, { id: 'd6', t: 'tabure', x: 0, y: 3 },
   ];
-  const ESYA = ESYA_DEF.map(e => ({ ...e }));
+  // Varsayılan oda sıfır (bomboş): sadece sunucudan gelen yerleştirilmiş eşyalar listelenir
+  let ESYA = [];
   const dolu = new Set();
-  // Oturulabilir koltuklar: kanepe (3 koltuk), 2 puf, 1 tabure — varsayılan bakış yönü, 3D oturma konumu (ox, oy) ve yüksekliği (dz)
+  // Oturulabilir koltuklar: yerleştirilen kanepe, puf ve taburelerden dinamik üretilir
   const OTURAK = new Map();
-  let duzenleIzni = false, duzenleMod = false, seciliEsya = null, hoverEsya = null, hedefPoz = null;
-  function esyaTazele(esyaMap) {
-    if (esyaMap && typeof esyaMap === 'object') {
-      for (const e of ESYA) {
-        const p = esyaMap[e.id];
-        if (Array.isArray(p) && p.length === 2 && Number.isInteger(p[0]) && Number.isInteger(p[1]) && p[0] >= 0 && p[1] >= 0 && p[0] + e.w <= W && p[1] + e.h <= H) {
-          e.x = p[0]; e.y = p[1];
-        }
-      }
+  let duzenleIzni = false, duzenleMod = false, seciliEsya = null, ekleTip = null, hoverEsya = null, hedefPoz = null;
+  function esyaYap(it) {
+    const def = KATALOG[it?.t]; if (!def) return null;
+    const x = Math.round(+it.x), y = Math.round(+it.y);
+    if (x < 0 || y < 0 || x + def.w > W || y + def.h > H) return null;
+    return { ...def, id: String(it.id || ''), cat: it.t, x, y, ad: `${def.ic} ${def.ad}` };
+  }
+  function esyaTazele(arr) {
+    if (Array.isArray(arr)) {
+      const selId = seciliEsya?.id;
+      ESYA = arr.map(esyaYap).filter(Boolean);
+      seciliEsya = selId ? (ESYA.find(e => e.id === selId) || null) : null;
     }
     dolu.clear(); OTURAK.clear();
     for (const e of ESYA) {
@@ -22846,7 +22863,6 @@ const IZO = (() => {
       else if (e.t === 'puf') OTURAK.set(e.x + ',' + e.y, { t: 'puf', x: e.x, y: e.y, dir: e.x < 5 ? 'SE' : e.x > 6 ? 'W' : 'S', dz: 11, ox: 0, oy: 0, hitY: 14 });
       else if (e.t === 'tabure') OTURAK.set(e.x + ',' + e.y, { t: 'tabure', x: e.x, y: e.y, dir: 'SE', dz: 21, ox: 0, oy: 0, hitY: 22 });
     }
-    pxBg = null;
     for (const k of kisi.values()) if (!k.yol?.length) {
       const s = oturak(Math.round(k.x), Math.round(k.y));
       k._sat = !!s; if (s) k.dir = s.dir;
@@ -22868,21 +22884,24 @@ const IZO = (() => {
   function esyaBul(gx, gy, px, py) {
     const fx = Math.floor(gx), fy = Math.floor(gy);
     // Önce katı eşyaların zemin karoları
-    for (let idx = ESYA.length - 1; idx >= 1; idx--) {
-      const e = ESYA[idx];
+    for (let idx = ESYA.length - 1; idx >= 0; idx--) {
+      const e = ESYA[idx]; if (e.gec) continue;
       if (fx >= e.x && fx < e.x + e.w && fy >= e.y && fy < e.y + e.h) return e;
     }
     // Sonra yüksek eşyaların üst gövdeleri (kanepe, arcade, lambader, DJ vb. tıklaması rahat olsun)
     let en = null, ed = 30;
-    for (let idx = ESYA.length - 1; idx >= 1; idx--) {
-      const e = ESYA[idx], [cx, cy] = iso(e.x + e.w / 2, e.y + e.h / 2);
+    for (let idx = ESYA.length - 1; idx >= 0; idx--) {
+      const e = ESYA[idx]; if (e.gec) continue;
+      const [cx, cy] = iso(e.x + e.w / 2, e.y + e.h / 2);
       const d = Math.hypot(px - cx, py - (cy - (e.hitY || 18)));
       if (d < ed) { ed = d; en = e; }
     }
     if (en) return en;
-    // En son halı (boş halı karosuna tıklanınca halı da taşınabilir!)
-    const h0 = ESYA[0];
-    if (fx >= h0.x && fx < h0.x + h0.w && fy >= h0.y && fy < h0.y + h0.h) return h0;
+    // En son yerleştirilmiş halılar
+    for (let idx = ESYA.length - 1; idx >= 0; idx--) {
+      const e = ESYA[idx]; if (!e.gec) continue;
+      if (fx >= e.x && fx < e.x + e.w && fy >= e.y && fy < e.y + e.h) return e;
+    }
     return null;
   }
   const oturak = (gx, gy) => OTURAK.get(gx + ',' + gy) || null;
@@ -22951,97 +22970,45 @@ const IZO = (() => {
     const cv2 = document.createElement('canvas'); cv2.width = BGW; cv2.height = BGH;
     const c = cv2.getContext('2d'); c.imageSmoothingEnabled = false;
     const p00 = pIso(0, 0), pW0 = pIso(W, 0), p0H = pIso(0, H), pWH = pIso(W, H);
-    const rw = (x1, x2, z1, z2, f, s) => { const a = pIso(x1, 0), b = pIso(x2, 0); pPoly(c, [[a[0], a[1] - z2], [b[0], b[1] - z2], [b[0], b[1] - z1], [a[0], a[1] - z1]], f, s); };
     const lw = (y1, y2, z1, z2, f, s) => { const a = pIso(0, y1), b = pIso(0, y2); pPoly(c, [[a[0], a[1] - z2], [b[0], b[1] - z2], [b[0], b[1] - z1], [a[0], a[1] - z1]], f, s); };
-    // Sol & sağ Habbo duvarları (lambri + tuğla dokusu)
-    pPoly(c, [p00, p0H, [p0H[0], p0H[1] - PWALL], [p00[0], p00[1] - PWALL]], '#231c3c');
-    for (let gy = 0; gy < H; gy++) {
-      const a = pIso(0, gy), b = pIso(0, gy + 1);
-      pPoly(c, [a, b, [b[0], b[1] - 18], [a[0], a[1] - 18]], gy % 2 ? '#1e1833' : '#211a38');
-      pLine(c, a[0], a[1] - 18, a[0], a[1] - PWALL, 'rgba(255,255,255,.04)');
-      if (gy % 2 === 0) { pLine(c, a[0] - 4, a[1] - 32, a[0] - 10, a[1] - 29, 'rgba(255,255,255,.06)'); pLine(c, a[0] - 6, a[1] - 48, a[0] - 12, a[1] - 45, 'rgba(0,0,0,.18)'); }
-    }
-    pLine(c, p00[0], p00[1] - 18, p0H[0], p0H[1] - 18, '#3b3161'); pLine(c, p00[0], p00[1] - 17, p0H[0], p0H[1] - 17, '#120e21');
-    pPoly(c, [p00, pW0, [pW0[0], pW0[1] - PWALL], [p00[0], p00[1] - PWALL]], '#2f264f');
-    for (let gx = 0; gx < W; gx++) {
-      const a = pIso(gx, 0), b = pIso(gx + 1, 0);
-      pPoly(c, [a, b, [b[0], b[1] - 18], [a[0], a[1] - 18]], gx % 2 ? '#261f42' : '#2a2248');
-      pLine(c, a[0], a[1] - 18, a[0], a[1] - PWALL, 'rgba(255,255,255,.045)');
-      if (gx % 2 === 1) { pLine(c, a[0] + 4, a[1] - 36, a[0] + 10, a[1] - 33, 'rgba(255,255,255,.06)'); pLine(c, a[0] + 5, a[1] - 50, a[0] + 11, a[1] - 47, 'rgba(0,0,0,.16)'); }
-    }
-    pLine(c, p00[0], p00[1] - 18, pW0[0], pW0[1] - 18, '#4a3e78'); pLine(c, p00[0], p00[1] - 17, pW0[0], pW0[1] - 17, '#18132b');
-    // Kalın Habbo kesitli duvar üst kenarları
+    // Sade Kanka boş oda duvarları (temiz 2 tonlu mat koyu arduvaz + ince süpürgelik, sıfır kalabalık)
+    pPoly(c, [p00, p0H, [p0H[0], p0H[1] - PWALL], [p00[0], p00[1] - PWALL]], '#231e38');
+    pPoly(c, [p00, p0H, [p0H[0], p0H[1] - 8], [p00[0], p00[1] - 8]], '#191529');
+    pLine(c, p00[0], p00[1] - 8, p0H[0], p0H[1] - 8, '#38305a');
+    pPoly(c, [p00, pW0, [pW0[0], pW0[1] - PWALL], [p00[0], p00[1] - PWALL]], '#2d2747');
+    pPoly(c, [p00, pW0, [pW0[0], pW0[1] - 8], [p00[0], p00[1] - 8]], '#201b36');
+    pLine(c, p00[0], p00[1] - 8, pW0[0], pW0[1] - 8, '#453b6e');
+    // Kalın 3D kesitli duvar üst kenarları ve dış yanaklar
     const l0 = [p00[0] - 6, p00[1] - 3], lH = [p0H[0] - 6, p0H[1] - 3], rW = [pW0[0] + 6, pW0[1] - 3], cTop = [p00[0], p00[1] - 6 - PWALL];
-    pPoly(c, [[p00[0], p00[1] - PWALL], [p0H[0], p0H[1] - PWALL], [lH[0], lH[1] - PWALL], [l0[0], l0[1] - PWALL]], '#4b4078', '#110d1c');
-    pPoly(c, [[p0H[0], p0H[1] - PWALL], [lH[0], lH[1] - PWALL], [lH[0], lH[1] + PSLAB], [p0H[0], p0H[1] + PSLAB]], '#171329', '#110d1c');
-    pPoly(c, [[p00[0], p00[1] - PWALL], [pW0[0], pW0[1] - PWALL], [rW[0], rW[1] - PWALL], cTop, [l0[0], l0[1] - PWALL]], '#554887', '#110d1c');
+    pPoly(c, [[p00[0], p00[1] - PWALL], [p0H[0], p0H[1] - PWALL], [lH[0], lH[1] - PWALL], [l0[0], l0[1] - PWALL]], '#463d6e', '#110d1c');
+    pPoly(c, [[p0H[0], p0H[1] - PWALL], [lH[0], lH[1] - PWALL], [lH[0], lH[1] + PSLAB], [p0H[0], p0H[1] + PSLAB]], '#161226', '#110d1c');
+    pPoly(c, [[p00[0], p00[1] - PWALL], [pW0[0], pW0[1] - PWALL], [rW[0], rW[1] - PWALL], cTop, [l0[0], l0[1] - PWALL]], '#524880', '#110d1c');
     pPoly(c, [[pW0[0], pW0[1] - PWALL], [rW[0], rW[1] - PWALL], [rW[0], rW[1] + PSLAB], [pW0[0], pW0[1] + PSLAB]], '#1c1733', '#110d1c');
     pLine(c, p00[0], p00[1], p00[0], p00[1] - PWALL, '#141024');
-    // 12×10 pahlı Habbo piksel zemin karoları + kalın yüzen ada kesiti
+    // Sol duvarda sade derin giriş kapısı boşluğu (eşik karosu + koyu geçit)
+    lw(6.0, 7.25, 0, 44, '#090710', '#141024');
+    { const dA = pIso(0, 6.0), dB = pIso(0, 7.25), dC = pIso(-.55, 7.25), dD = pIso(-.55, 6.0);
+      pPoly(c, [dA, dB, dC, dD], '#25203b');
+      pLine(c, dA[0], dA[1] - 44, dB[0], dB[1] - 44, '#d4ff00');
+      pLine(c, dA[0], dA[1] - 44, dA[0], dA[1] - 1, '#3b3361');
+      pLine(c, dB[0], dB[1] - 44, dB[0], dB[1] - 1, '#3b3361'); }
+    // 12×10 temiz pahlı izometrik zemin karoları + kalın 3D yüzen ada kesiti
     for (let gx = 0; gx < W; gx++) for (let gy = 0; gy < H; gy++) {
       const a = pIso(gx, gy), b = pIso(gx + 1, gy), d = pIso(gx + 1, gy + 1), e = pIso(gx, gy + 1), alt = (gx + gy) % 2;
-      pPoly(c, [a, b, d, e], alt ? '#2b2542' : '#332c4d');
-      pLine(c, a[0], a[1], b[0], b[1], alt ? '#362f52' : '#3f375e'); pLine(c, a[0], a[1], e[0], e[1], alt ? '#362f52' : '#3f375e');
+      pPoly(c, [a, b, d, e], alt ? '#2b2642' : '#312b4a');
+      pLine(c, a[0], a[1], b[0], b[1], alt ? '#363052' : '#3e375e'); pLine(c, a[0], a[1], e[0], e[1], alt ? '#363052' : '#3e375e');
       pLine(c, b[0], b[1], d[0], d[1], '#1c172e'); pLine(c, d[0], d[1], e[0], e[1], '#1c172e');
     }
-    pLine(c, p0H[0], p0H[1] - 1, p00[0], p00[1] - 1, '#94b800'); pLine(c, p00[0], p00[1] - 1, pW0[0], pW0[1] - 1, '#d4ff00');
-    pPoly(c, [p0H, pWH, [pWH[0], pWH[1] + PSLAB], [p0H[0], p0H[1] + PSLAB]], '#1b1630', '#0c0916');
-    pPoly(c, [pWH, pW0, [pW0[0], pW0[1] + PSLAB], [pWH[0], pWH[1] + PSLAB]], '#241e3e', '#0c0916');
+    pLine(c, p0H[0], p0H[1] - 1, p00[0], p00[1] - 1, '#141024'); pLine(c, p00[0], p00[1] - 1, pW0[0], pW0[1] - 1, '#141024');
+    pPoly(c, [p0H, pWH, [pWH[0], pWH[1] + PSLAB], [p0H[0], p0H[1] + PSLAB]], '#19152c', '#0c0916');
+    pPoly(c, [pWH, pW0, [pW0[0], pW0[1] + PSLAB], [pWH[0], pWH[1] + PSLAB]], '#231e3c', '#0c0916');
     pLine(c, p0H[0], p0H[1] + 1, pWH[0], pWH[1] + 1, '#3b3361'); pLine(c, pWH[0], pWH[1] + 1, pW0[0], pW0[1] + 1, '#483e75');
-    // Sol duvar: neon çerçeveli giriş kapısı + retro ekolayzır çerçevesi
-    lw(5.8, 7.9, 0, 48, '#130f22', '#0b0814'); lw(6.05, 7.65, 1, 44, '#0c0916');
-    { const a = pIso(0, 5.9), b = pIso(0, 7.8); pLine(c, a[0], a[1] - 46, b[0], b[1] - 46, '#d4ff00'); pLine(c, a[0], a[1] - 46, a[0], a[1] - 1, '#a9cc00'); pLine(c, b[0], b[1] - 46, b[0], b[1] - 1, '#a9cc00');
-      lw(6.2, 7.5, 49, 57, '#151226', '#d4ff00'); const d1 = pIso(0, 6.45), d2 = pIso(0, 7.25); pLine(c, d1[0], d1[1] - 53, d2[0], d2[1] - 53, '#d4ff00'); }
-    lw(1.2, 4.3, 24, 56, '#141024', '#0b0814'); lw(1.4, 4.1, 26, 54, '#090814', '#4d417a');
-    // Sağ duvar: KANKA neon tabela çerçevesi + gece şehir manzaralı pencere
-    rw(1.0, 5.1, 32, 54, '#141024', '#382f5c'); rw(1.15, 4.95, 34, 52, '#0c0a17');
-    rw(6.7, 9.9, 22, 56, '#4c407a', '#110d1c'); rw(6.9, 9.7, 24, 54, '#0c1030');
-    rw(6.9, 9.7, 24, 34, '#21194f'); rw(6.9, 9.7, 34, 43, '#15143d');
-    rw(7.0, 7.6, 24, 35, '#0b091c'); rw(7.7, 8.4, 24, 39, '#0f0c24'); rw(8.5, 9.0, 24, 32, '#0b091c'); rw(9.1, 9.65, 24, 37, '#0e0b21');
-    for (const [wx, wz] of [[7.2, 31], [7.4, 28], [7.9, 35], [8.1, 32], [7.9, 29], [9.3, 33], [9.4, 29]]) { const wp = pIso(wx, 0); pRect(c, wp[0], wp[1] - wz, 1, 1, '#ffd978'); }
-    { const mp = pIso(8.9, 0); pRect(c, mp[0] - 2, mp[1] - 49, 4, 4, '#ffe999'); pRect(c, mp[0], mp[1] - 49, 3, 3, '#0c1030');
-      const m = pIso(8.3, 0); pLine(c, m[0], m[1] - 24, m[0], m[1] - 54, '#4c407a'); const a = pIso(6.9, 0), b = pIso(9.7, 0); pLine(c, a[0], a[1] - 39, b[0], b[1] - 39, '#4c407a');
-      pBox(c, 6.65, 0, 3.3, .18, 2, '#6c5da6', '#3c3266', '#4d417d', 20); }
-    // Dokuma Habbo piksel halı (saçaklı)
-    { const h0 = ESYA[0], x1 = h0.x + .1, y1 = h0.y + .25, x2 = h0.x + h0.w - .1, y2 = h0.y + h0.h + .05;
-      pPoly(c, [pIso(x1, y1), pIso(x2, y1), pIso(x2, y2), pIso(x1, y2)], '#47255e', '#1a0e29');
-      pPoly(c, [pIso(x1 + .28, y1 + .28), pIso(x2 - .28, y1 + .28), pIso(x2 - .28, y2 - .28), pIso(x1 + .28, y2 - .28)], '#592e75', '#d4ff00');
-      pPoly(c, [pIso(x1 + .6, y1 + .6), pIso(x2 - .6, y1 + .6), pIso(x2 - .6, y2 - .6), pIso(x1 + .6, y2 - .6)], '#422059', '#9955cc');
-      const cm = pIso((x1 + x2) / 2, (y1 + y2) / 2); pPoly(c, [[cm[0], cm[1] - 8], [cm[0] + 16, cm[1]], [cm[0], cm[1] + 8], [cm[0] - 16, cm[1]]], '#5b3078', '#e6ff66');
-      for (let i = 0; i < 12; i++) { const f1 = pIso(x1 + .2 + i * .38, y2); pRect(c, f1[0] - 1, f1[1] + 1, 1, 1, '#c5b8e0'); const f2 = pIso(x2, y1 + .2 + i * .31); pRect(c, f2[0] + 1, f2[1] + 1, 1, 1, '#c5b8e0'); } }
     return cv2;
   }
-  function zemin(t) {
+  function zemin() {
     if (!pxBg) pxBg = buildPxBg();
     x.imageSmoothingEnabled = false;
     x.drawImage(pxBg, -POX * 2, -POY * 2, BGW * 2, BGH * 2);
-    // Hareketli piksel detaylar: sol duvar ekolayzırı, parlayan KANKA tabelası, pencere yıldızları
-    const eqC = ['#ff5c7a', '#ffb347', '#d4ff00', '#2ee6d6', '#a66bff', '#3ddc84', '#ff5c7a', '#d4ff00'];
-    for (let i = 0; i < 8; i++) {
-      const y1 = 1.55 + i * .31, y2 = y1 + .22, h = Math.round(5 + Math.abs(Math.sin(t / 240 + i * .95)) * 18);
-      const a = iso(0, y1), b = iso(0, y2);
-      poly([[a[0], a[1] - 56], [b[0], b[1] - 56], [b[0], b[1] - 56 - h * 2], [a[0], a[1] - 56 - h * 2]], eqC[i]);
-      poly([[a[0], a[1] - 56 - h * 2 - 2], [b[0], b[1] - 56 - h * 2 - 2], [b[0], b[1] - 56 - h * 2 - 6], [a[0], a[1] - 56 - h * 2 - 6]], '#fff');
-    }
-    // KANKA piksel neon tabela (hafif nabız)
-    const p = .78 + .22 * Math.sin(t / 420);
-    let cur = 0;
-    for (const ch of 'KANKA') {
-      const g = PX_FONT[ch]; if (!g) { cur += 3; continue; }
-      for (let r = 0; r < g.length; r++) for (let col = 0; col < g[r].length; col++) if (g[r][col] === '1') {
-        const [px0, py0] = iso(1.25 + (cur + col) * .13, 0);
-        const yy = py0 - 96 + r * 4;
-        x.fillStyle = `rgba(212,255,0,${(.18 * p).toFixed(2)})`; x.fillRect(Math.round(px0) - 2, Math.round(yy) - 2, 8, 8);
-        x.fillStyle = `rgba(212,255,0,${(.82 + .18 * p).toFixed(2)})`; x.fillRect(Math.round(px0), Math.round(yy), 4, 4);
-      }
-      cur += g[0].length + 1.4;
-    }
-    // Gece penceresinde kırpan piksel yıldızlar
-    for (const [i, [sx, sz]] of [[7.3, 49], [8.0, 46], [8.6, 51], [9.3, 44], [7.6, 43]].entries()) {
-      const [px0, py0] = iso(sx, 0);
-      x.fillStyle = `rgba(255,255,255,${(.45 + .55 * Math.abs(Math.sin(t / 800 + i * 1.7))).toFixed(2)})`;
-      x.fillRect(Math.round(px0), Math.round(py0 - sz * 2), 2, 2);
-    }
   }
   function makeSprite(key, sw, sh, ox, oy, fn, scale = 2) {
     let sp = pxSprites.get(key);
@@ -23120,7 +23087,22 @@ const IZO = (() => {
   }
   function esyaCiz(e, t) {
     const { x: gx, y: gy } = e;
-    if (e.t === 'hali') return; // piksel arka plan tamponunda çizildi
+    if (e.t === 'hali') {
+      // Yerleştirilebilir dokuma saçaklı piksel halı (zemin katmanında çizilir)
+      const sp = makeSprite('hali_px:' + e.w + ':' + e.h, 168, 92, 72, 12, (c, ox, oy) => {
+        const x1 = .1, y1 = .18, x2 = e.w - .1, y2 = e.h - .05;
+        pPoly(c, [pIso(x1, y1, ox, oy), pIso(x2, y1, ox, oy), pIso(x2, y2, ox, oy), pIso(x1, y2, ox, oy)], '#47255e', '#1a0e29');
+        pPoly(c, [pIso(x1 + .28, y1 + .28, ox, oy), pIso(x2 - .28, y1 + .28, ox, oy), pIso(x2 - .28, y2 - .28, ox, oy), pIso(x1 + .28, y2 - .28, ox, oy)], '#592e75', '#d4ff00');
+        pPoly(c, [pIso(x1 + .6, y1 + .6, ox, oy), pIso(x2 - .6, y1 + .6, ox, oy), pIso(x2 - .6, y2 - .6, ox, oy), pIso(x1 + .6, y2 - .6, ox, oy)], '#422059', '#9955cc');
+        const cm = pIso((x1 + x2) / 2, (y1 + y2) / 2, ox, oy);
+        pPoly(c, [[cm[0], cm[1] - 8], [cm[0] + 16, cm[1]], [cm[0], cm[1] + 8], [cm[0] - 16, cm[1]]], '#5b3078', '#e6ff66');
+        for (let i = 0; i < 12; i++) {
+          const f1 = pIso(x1 + .2 + i * .38, y2, ox, oy); pRect(c, f1[0] - 1, f1[1] + 1, 1, 1, '#c5b8e0');
+          const f2 = pIso(x2, y1 + .2 + i * .31, ox, oy); pRect(c, f2[0] + 1, f2[1] + 1, 1, 1, '#c5b8e0');
+        }
+      });
+      return drawSprite(sp, gx, gy);
+    }
     if (e.t === 'kanepe') {
       // #1 Yüksek detaylı 1:1 kadife kanepe — oturan kişiye göre ilgili minder canlı çöker & kumaş büzüşür!
       const mask = (oturulan(gx, gy) ? 1 : 0) | (oturulan(gx + 1, gy) ? 2 : 0) | (oturulan(gx + 2, gy) ? 4 : 0);
@@ -24158,19 +24140,31 @@ const IZO = (() => {
     }
     x.globalCompositeOperation = 'copy'; x.drawImage(arkaCv, 0, 0); x.globalCompositeOperation = 'source-over';
     x.setTransform(kam.s, 0, 0, kam.s, kam.ox, kam.oy);
-    zemin(t);
+    zemin();
+    // Yerleştirilmiş halılar (zemin katmanında diğer eşyalardan ve karakterlerden önce çizilir)
+    for (const e of ESYA) if (e.gec) {
+      const soluk = duzenleMod && seciliEsya === e;
+      if (soluk) { x.save(); x.globalAlpha = .35; }
+      esyaCiz(e, t);
+      if (soluk) x.restore();
+    }
+    const aktifEsya = seciliEsya || (ekleTip ? { ...KATALOG[ekleTip], cat: ekleTip, ad: `${KATALOG[ekleTip].ic} ${KATALOG[ekleTip].ad}` } : null);
+    if (duzenleMod && !demo && aktifEsya?.gec && hedefPoz) {
+      const [tx, ty] = hedefPoz;
+      x.save(); x.globalAlpha = .72; esyaCiz({ ...aktifEsya, x: tx, y: ty }, t); x.restore();
+    }
     const kareCiz = (gx0, gy0, w0, h0, fill, stroke, lw0 = 2.5) => {
       const p0 = iso(gx0 + .03, gy0 + .03), p1 = iso(gx0 + w0 - .03, gy0 + .03), p2 = iso(gx0 + w0 - .03, gy0 + h0 - .03), p3 = iso(gx0 + .03, gy0 + h0 - .03);
       poly([p0, p1, p2, p3], fill);
       if (stroke) { x.strokeStyle = stroke; x.lineWidth = lw0; x.beginPath(); x.moveTo(...p0); x.lineTo(...p1); x.lineTo(...p2); x.lineTo(...p3); x.closePath(); x.stroke(); }
     };
     if (duzenleMod && !demo) {
-      // Düzenleme modu zemin ızgarası + seçili/üzerinde durulan eşya vurgusu
-      if (seciliEsya) {
-        kareCiz(seciliEsya.x, seciliEsya.y, seciliEsya.w, seciliEsya.h, 'rgba(255,255,255,.07)', 'rgba(255,255,255,.32)', 1.5);
+      // Düzenleme modu zemin vurgusu (taşıma veya katalogdan yeni ekleme önizlemesi)
+      if (aktifEsya) {
+        if (seciliEsya) kareCiz(seciliEsya.x, seciliEsya.y, seciliEsya.w, seciliEsya.h, 'rgba(255,255,255,.07)', 'rgba(255,255,255,.32)', 1.5);
         if (hedefPoz) {
-          const [tx, ty] = hedefPoz, ok = esyaKoyulur(seciliEsya, tx, ty);
-          kareCiz(tx, ty, seciliEsya.w, seciliEsya.h, ok ? 'rgba(61,220,132,.26)' : 'rgba(255,92,108,.3)', ok ? '#3ddc84' : '#ff5c6c', 3);
+          const [tx, ty] = hedefPoz, ok = esyaKoyulur(seciliEsya || aktifEsya, tx, ty);
+          kareCiz(tx, ty, aktifEsya.w, aktifEsya.h, ok ? 'rgba(61,220,132,.26)' : 'rgba(255,92,108,.3)', ok ? '#3ddc84' : '#ff5c6c', 3);
         }
       } else if (hoverEsya) {
         kareCiz(hoverEsya.x, hoverEsya.y, hoverEsya.w, hoverEsya.h, 'rgba(212,255,0,.18)', '#d4ff00', 2.8);
@@ -24188,15 +24182,16 @@ const IZO = (() => {
       }
     }
     const ciz = [];
-    for (const e of ESYA.slice(1)) {
+    for (const e of ESYA) {
+      if (e.gec) continue;
       const soluk = duzenleMod && seciliEsya === e;
       ciz.push({ d: e.t === 'kanepe' ? e.x + e.y + .2 : e.x + e.w - 1 + e.y + e.h - 1 + .1, f: () => { if (soluk) x.save(), x.globalAlpha = .32; esyaCiz(e, t); if (soluk) x.restore(); } });
       // Kanepe sağ ön kolçağı ayrı ön katmanda çizilir -> 3. koltukta oturan avatarı 3D sarmalar!
       if (e.t === 'kanepe') ciz.push({ d: e.x + e.w - 1 + e.y + .9, f: () => { if (soluk) x.save(), x.globalAlpha = .32; esyaCiz({ ...e, t: 'kanepe_on' }, t); if (soluk) x.restore(); } });
     }
-    // Düzenleme modunda taşınan eşyanın canlı hayalet önizlemesi (tam hedef derinliğinde!)
-    if (duzenleMod && seciliEsya && hedefPoz && !seciliEsya.gec) {
-      const [tx, ty] = hedefPoz, ok = esyaKoyulur(seciliEsya, tx, ty), hay = { ...seciliEsya, x: tx, y: ty };
+    // Düzenleme modunda taşınan ya da katalogdan eklenen eşyanın canlı hayalet önizlemesi
+    if (duzenleMod && aktifEsya && hedefPoz && !aktifEsya.gec) {
+      const [tx, ty] = hedefPoz, ok = esyaKoyulur(seciliEsya || aktifEsya, tx, ty), hay = { ...aktifEsya, x: tx, y: ty };
       const drawHay = fn => { x.save(); x.globalAlpha = ok ? .82 : .42; fn(); x.restore(); };
       ciz.push({ d: hay.t === 'kanepe' ? tx + ty + .25 : tx + hay.w - 1 + ty + hay.h - 1 + .15, f: () => drawHay(() => esyaCiz(hay, t)) });
       if (hay.t === 'kanepe') ciz.push({ d: tx + hay.w - 1 + ty + .95, f: () => drawHay(() => esyaCiz({ ...hay, t: 'kanepe_on' }, t)) });
@@ -24208,7 +24203,7 @@ const IZO = (() => {
     }
     ciz.sort((a, b) => a.d - b.d).forEach(o => o.f());
     // Düzenleme modunda eşya etiketi (üstünde dururken neyi taşıyacağını net gör)
-    if (duzenleMod && !demo && !seciliEsya && hoverEsya) {
+    if (duzenleMod && !demo && !aktifEsya && hoverEsya) {
       const [ex, ey] = iso(hoverEsya.x + hoverEsya.w / 2, hoverEsya.y + hoverEsya.h / 2), txt = `${hoverEsya.ad} · Taşı`;
       x.save(); x.font = '800 11px Inter, system-ui, sans-serif'; const tw = x.measureText(txt).width + 16;
       const by = ey - (hoverEsya.hitY || 14) - 26;
@@ -24237,7 +24232,7 @@ const IZO = (() => {
     }
     return en;
   }
-  function dur() { cancelAnimationFrame(raf); raf = 0; duzenleMod = false; seciliEsya = null; hoverEsya = null; hedefPoz = null; if (duzEsc) { removeEventListener('keydown', duzEsc); duzEsc = null; } }
+  function dur() { cancelAnimationFrame(raf); raf = 0; duzenleMod = false; seciliEsya = null; ekleTip = null; hoverEsya = null; hedefPoz = null; if (duzEsc) { removeEventListener('keydown', duzEsc); duzEsc = null; } }
   // odadakilerle eşitle: gelen/giden kişiler (telefon uygulamasından girenin konumu yoksa giriş kapısının önüne konur)
   function esitle() {
     const odada = new Set([S.me, ...Object.values(peerNames)].filter(Boolean));
@@ -24250,23 +24245,42 @@ const IZO = (() => {
   let duzEsc = null;
   function duzenleAyarla(acik) {
     duzenleMod = !!acik && duzenleIzni;
-    seciliEsya = null; hoverEsya = null; hedefPoz = null;
+    seciliEsya = null; ekleTip = null; hoverEsya = null; hedefPoz = null;
     wrap?.classList.toggle('duz-on', duzenleMod);
     wrap?.querySelector('[data-izd]')?.classList.toggle('on', duzenleMod);
     duzYazi();
   }
   function duzYazi() {
     const el = wrap?.querySelector('.izd-tx'); if (!el) return;
-    el.innerHTML = seciliEsya
-      ? `<b>${seciliEsya.ad} taşınıyor</b> · Yeni karoya tıkla · Sağ tık / Esc iptal`
-      : `<b>🛠️ Oda Düzenleme</b> · Eşyaya tıkla seç, boş karoya tıkla taşı`;
+    if (ekleTip && KATALOG[ekleTip]) {
+      const k = KATALOG[ekleTip];
+      el.innerHTML = `<b>${k.ic} ${k.ad} yerleştiriliyor</b> · Boş karoya tıkla · Sağ tık / Esc iptal`;
+    } else if (seciliEsya) {
+      el.innerHTML = `<b>${seciliEsya.ad} taşınıyor</b> · Yeni karoya tıkla · Delete kaldır · Esc iptal`;
+    } else {
+      el.innerHTML = `<b>🛠️ Oda Düzenleme</b> · Alttan eşya seçip koy, mevcut eşyaya tıkla taşı`;
+    }
+    wrap?.querySelector('[data-izdx]')?.classList.toggle('gor', !!seciliEsya);
+    wrap?.querySelectorAll('.izo-kat button[data-izcat]').forEach(b => b.classList.toggle('on', b.dataset.izcat === ekleTip));
+  }
+  function seciliSil() {
+    if (!seciliEsya) return;
+    const silinen = seciliEsya, yedek = ESYA.slice();
+    ESYA = ESYA.filter(e => e.id !== silinen.id); esyaTazele();
+    seciliEsya = null; hedefPoz = null; duzYazi();
+    socket.emit('odaEsyaSil', { id: silinen.id }, r => {
+      if (r?.error) { ESYA = yedek; esyaTazele(); toast(r.error); }
+      else if (r?.esya) esyaTazele(r.esya);
+    });
   }
   function kur(el, demoKisiler) {
-    demo = demoKisiler || null; kisi.clear(); duzenleMod = false; seciliEsya = null; hoverEsya = null; hedefPoz = null;
+    demo = demoKisiler || null; kisi.clear(); duzenleMod = false; seciliEsya = null; ekleTip = null; hoverEsya = null; hedefPoz = null;
     if (duzEsc) { removeEventListener('keydown', duzEsc); duzEsc = null; }
+    esyaTazele(demo ? DEMO_ESYA : []);
     el.innerHTML = `<canvas class="izo-cv${demo ? ' pfx-cv' : ''}"></canvas>${demo ? '' : `<div class="izo-ust"><span class="izo-rozet">DENEME</span><b>Kanka Odası</b><small>Tıkla, yürü veya koltuğa otur · sürükle, odayı kaydır · tekerlekle yakınlaş</small></div>
-      <div class="izo-duz"><div class="izd-tx"></div><div class="izd-bt"><button type="button" data-izds title="Tüm eşyaları varsayılan konumuna döndür">↺ Varsayılan</button><button type="button" data-izdb>✓ Bitti</button></div></div>
-      <div class="izo-arac"><button type="button" data-izg title="Karakterimi düzenle (Gardırop)">👕</button><button type="button" data-izd title="Oda eşyalarını düzenle (yetkili)">🛠️</button><i></i>${Object.entries(HAL).map(([k, e]) => `<button type="button" data-izh="${k}" title="${({ selam: 'Selam ver', dans: 'Dans et', kahkaha: 'Gül', kalp: 'Kalp', alkis: 'Alkışla', ates: 'Ateş' })[k]}">${e}</button>`).join('')}<i></i><button type="button" data-izy class="${store.get('kanka-izo-yakin') === '0' ? '' : 'on'}" title="Yakınlık sesi: uzaktakini daha kısık duy">📡</button><button type="button" data-izo title="Odayı ortala">⌖</button><button type="button" data-izk title="Klasik görünüme geç">${ic('users')}</button></div>`}`;
+      <div class="izo-duz"><div class="izd-tx"></div><div class="izd-bt"><button type="button" data-izdx title="Seçili eşyayı odadan kaldır">🗑️ Kaldır</button><button type="button" data-izds title="Tüm eşyaları kaldırıp odayı sıfırla">🧹 Boşalt</button><button type="button" data-izdb>✓ Bitti</button></div></div>
+      <div class="izo-kat">${Object.entries(KATALOG).map(([k, v]) => `<button type="button" data-izcat="${k}" title="${v.ad} yerleştir (${v.w}×${v.h})">${v.ic} ${v.ad}${v.w > 1 || v.h > 1 ? ` <small>${v.w}×${v.h}</small>` : ''}</button>`).join('')}</div>
+      <div class="izo-arac"><button type="button" data-izg title="Karakterimi düzenle (Gardırop)">👕</button><button type="button" data-izd title="Odayı düzenle · eşya ekle, taşı, kaldır (yetkili)">🛠️</button><i></i>${Object.entries(HAL).map(([k, e]) => `<button type="button" data-izh="${k}" title="${({ selam: 'Selam ver', dans: 'Dans et', kahkaha: 'Gül', kalp: 'Kalp', alkis: 'Alkışla', ates: 'Ateş' })[k]}">${e}</button>`).join('')}<i></i><button type="button" data-izy class="${store.get('kanka-izo-yakin') === '0' ? '' : 'on'}" title="Yakınlık sesi: uzaktakini daha kısık duy">📡</button><button type="button" data-izo title="Odayı ortala">⌖</button><button type="button" data-izk title="Klasik görünüme geç">${ic('users')}</button></div>`}`;
     cv = el.querySelector('canvas'); x = cv.getContext('2d'); wrap = el;
     if (!demo && pan.ch !== myVoice) pan = { x: 0, y: 0, z: 1, ch: myVoice };
     surukle = null;
@@ -24274,9 +24288,13 @@ const IZO = (() => {
     boyut(); new ResizeObserver(boyut).observe(cv);
     if (!demo) {
       duzEsc = ev => {
-        if (ev.key !== 'Escape' || !duzenleMod) return;
-        if (seciliEsya) { seciliEsya = null; hedefPoz = null; duzYazi(); }
-        else duzenleAyarla(false);
+        if (!duzenleMod) return;
+        if (ev.key === 'Escape') {
+          if (seciliEsya || ekleTip) { seciliEsya = null; ekleTip = null; hedefPoz = null; duzYazi(); }
+          else duzenleAyarla(false);
+        } else if ((ev.key === 'Delete' || ev.key === 'Backspace') && seciliEsya && !/INPUT|TEXTAREA/.test(document.activeElement?.tagName)) {
+          ev.preventDefault(); seciliSil();
+        }
       };
       addEventListener('keydown', duzEsc);
       cv.onmousemove = ev => {
@@ -24284,9 +24302,10 @@ const IZO = (() => {
         const { gx, gy, px, py } = ekrandanKare(ev);
         if (duzenleMod) {
           hover = null; hoverKare = null;
-          if (seciliEsya) {
-            hedefPoz = hedefKare(seciliEsya, gx, gy);
-            cv.style.cursor = esyaKoyulur(seciliEsya, hedefPoz[0], hedefPoz[1]) ? 'copy' : 'not-allowed';
+          const akt = seciliEsya || (ekleTip ? KATALOG[ekleTip] : null);
+          if (akt) {
+            hedefPoz = hedefKare(akt, gx, gy);
+            cv.style.cursor = esyaKoyulur(seciliEsya || akt, hedefPoz[0], hedefPoz[1]) ? 'copy' : 'not-allowed';
           } else {
             hoverEsya = esyaBul(gx, gy, px, py);
             cv.style.cursor = hoverEsya ? 'move' : 'grab';
@@ -24296,7 +24315,7 @@ const IZO = (() => {
         const kh = koltukHit(gx, gy, px, py); hoverKare = kh ? [kh.x, kh.y] : [Math.floor(gx), Math.floor(gy)]; hover = kimde(px, py); cv.style.cursor = hover || kh || yurunur(...hoverKare) ? 'pointer' : 'grab';
       };
       cv.onmouseleave = () => { if (surukle?.oldu) return; hoverKare = null; hover = null; hoverEsya = null; };
-      // Basılı tut + sürükle: oda kayar (6 px'ten az oynarsa normal tıklama: yürü / otur / eşya taşı)
+      // Basılı tut + sürükle: oda kayar (6 px'ten az oynarsa normal tıklama: yürü / otur / eşya ekle-taşı)
       cv.onpointerdown = ev => { if (ev.button !== 0 || !ev.isPrimary) return; surukle = { id: ev.pointerId, x: ev.clientX, y: ev.clientY, px: pan.x, py: pan.y, oldu: false }; };
       cv.onpointermove = ev => {
         if (!surukle || ev.pointerId !== surukle.id) return; const dx = ev.clientX - surukle.x, dy = ev.clientY - surukle.y;
@@ -24310,6 +24329,16 @@ const IZO = (() => {
         if (performance.now() - surukleBitti < 250) return;
         const { gx, gy, px, py } = ekrandanKare(ev);
         if (duzenleMod) {
+          if (ekleTip && KATALOG[ekleTip]) {
+            const def = KATALOG[ekleTip], [tx, ty] = hedefKare(def, gx, gy);
+            if (!esyaKoyulur(def, tx, ty)) return toast('🚫 Bu karolar dolu, başka bir yer seç');
+            const tip = ekleTip;
+            socket.emit('odaEsyaEkle', { t: tip, x: tx, y: ty }, r => {
+              if (r?.error) return toast(r.error);
+              if (r?.esya) esyaTazele(r.esya);
+            });
+            return;
+          }
           if (!seciliEsya) {
             const e = esyaBul(gx, gy, px, py);
             if (!e) return;
@@ -24324,6 +24353,7 @@ const IZO = (() => {
           seciliEsya = null; hedefPoz = null; duzYazi();
           socket.emit('odaEsyaTasi', { id: tasinan.id, x: tx, y: ty }, r => {
             if (r?.error) { tasinan.x = eski[0]; tasinan.y = eski[1]; esyaTazele(); toast(r.error); }
+            else if (r?.esya) esyaTazele(r.esya);
           });
           return;
         }
@@ -24350,7 +24380,7 @@ const IZO = (() => {
       cv.oncontextmenu = ev => {
         ev.preventDefault();
         if (duzenleMod) {
-          if (seciliEsya) { seciliEsya = null; hedefPoz = null; duzYazi(); }
+          if (seciliEsya || ekleTip) { seciliEsya = null; ekleTip = null; hedefPoz = null; duzYazi(); }
           else duzenleAyarla(false);
           return;
         }
@@ -24359,15 +24389,25 @@ const IZO = (() => {
         const ben = kisi.get(S.me); if (!ben) return; const hx = Math.floor(gx), hy = Math.floor(gy);
         const dx = hx - Math.round(ben.x), dy = hy - Math.round(ben.y); if (dx || dy) ben.dir = dirFromVec(dx, dy);
       };
+      el.querySelector('.izo-kat').onclick = ev => {
+        const b = ev.target.closest('button[data-izcat]'); if (!b) return;
+        const tip = b.dataset.izcat;
+        seciliEsya = null; hoverEsya = null;
+        ekleTip = ekleTip === tip ? null : tip;
+        hedefPoz = null;
+        duzYazi();
+      };
       el.querySelector('.izo-duz').onclick = ev => {
         const b = ev.target.closest('button'); if (!b) return;
         if (b.hasAttribute('data-izdb')) return duzenleAyarla(false);
+        if (b.hasAttribute('data-izdx')) return seciliSil();
         if (b.hasAttribute('data-izds')) {
+          if (!ESYA.length) return toast('Oda zaten boş');
           socket.emit('odaEsyaSifirla', r => {
             if (r?.error) return toast(r.error);
             if (r?.esya) esyaTazele(r.esya);
-            seciliEsya = null; hedefPoz = null; duzYazi();
-            toast('↺ Oda varsayılan düzene döndürüldü');
+            seciliEsya = null; ekleTip = null; hedefPoz = null; duzYazi();
+            toast('🧹 Oda sıfırlandı (boş oda)');
           });
         }
       };
@@ -24391,7 +24431,7 @@ const IZO = (() => {
   socket.on('odaEsya', ({ ch, esya, by, sifir } = {}) => {
     if (ch !== myVoice || !esya) return;
     esyaTazele(esya);
-    if (by && by !== S.me) toast(sifir ? `↺ ${dn(by)} odayı varsayılan düzene döndürdü` : `🛠️ ${dn(by)} oda düzenini güncelledi`);
+    if (by && by !== S.me) toast(sifir ? `🧹 ${dn(by)} odayı boşalttı` : `🛠️ ${dn(by)} oda düzenini güncelledi`);
   });
   socket.on('odaPoz', ({ ch, ad, x: px, y: py, yeni } = {}) => {
     if (ch !== myVoice || !cv) return; const k = kisi.get(ad), s = oturak(px, py);
