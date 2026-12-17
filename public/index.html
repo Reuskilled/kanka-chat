@@ -1740,7 +1740,8 @@
   .pf-in .okv { margin: 10px 0 4px; }
   .sj-okar { position: relative; width: 34px; height: 36px; flex: none; margin: -9px -4px -9px -8px; overflow: hidden; }
   .sj-okar img { position: absolute; left: -9px; top: -4px; width: 52px; height: 88px; image-rendering: pixelated; }
-  .sj-okar img + img { animation: sjOkar .52s steps(1, end) infinite; }
+  .sj-okar img + img { opacity: 0; animation: sjOkar .52s steps(1, end) 4; } /* 4 kez sallayıp durur (sonsuz döngü saniyede 60 stil hesabı yaptırıyordu) */
+  .sysj:hover .sj-okar img + img { animation: sjOkar .52s steps(1, end) infinite; }
   @keyframes sjOkar { 0% { opacity: 0; } 50% { opacity: 1; } }
   @media (prefers-reduced-motion: reduce) { .sj-okar img + img { animation: none; opacity: 0; } }
   .sysj { display: flex; align-items: center; gap: 12px; padding: 4px 16px 4px 22px; color: var(--muted); font-size: 14px; line-height: 1.45; } .sysj > .ic { width: 18px; height: 18px; color: #3fcf8e; flex: none; }
@@ -23934,11 +23935,25 @@ const IZO = (() => {
   }
   function kare(t) {
     raf = requestAnimationFrame(kare); if (!cv || !cv.isConnected) return dur();
+    // İşlemci: oda görünmüyorsa (oda görünümünden çıkıldı, tuval gizli) hiç çizme. Biri yürürken/dans ederken, el hareketinde ya da
+    // sürüklerken saniyede 30 kare; herkes dururken (sadece tabela/ekolayzır kıpırdıyor) 15 kare; pencere arkadayken (oyundayken)
+    // yarısı. Eskiden gizliyken de, boşta da saniyede 60 kez baştan çiziliyordu.
+    if (!cv.offsetWidth) { sonCiz = 0; return; }
+    if (sonCiz) {
+      let hizli = !!demo || !!surukle?.oldu;
+      if (!hizli) for (const k of kisi.values()) if (k.yol?.length || (k.hal && t - k.halAt < (k.hal === 'dans' ? 30000 : 2800))) { hizli = true; break; }
+      if (t - sonCiz < (hizli ? 31 : 64) * (demo || document.hasFocus() ? 1 : 2)) return;
+    }
     if (!(kam.s > 0) || !sayi(kam.ox) || !sayi(kam.oy) || cv.width < 2) { boyut(); if (!(kam.s > 0) || !sayi(kam.ox) || !sayi(kam.oy)) return; }
-    const dt = Math.min(50, sonCiz ? t - sonCiz : 16); sonCiz = t; if (!demo) esitle(); adim(dt);
+    const dt = Math.min(70, sonCiz ? t - sonCiz : 16); sonCiz = t; if (!demo) esitle(); adim(dt);
     if (t - sesT > 150) { sesT = t; yakinlik(); }
-    x.setTransform(1, 0, 0, 1, 0, 0); x.clearRect(0, 0, cv.width, cv.height);
-    const bg = x.createRadialGradient(cv.width / 2, cv.height / 2, 10, cv.width / 2, cv.height / 2, Math.max(cv.width, cv.height) * .7); bg.addColorStop(0, '#1a1530'); bg.addColorStop(1, '#0b0a12'); x.fillStyle = bg; x.fillRect(0, 0, cv.width, cv.height);
+    x.setTransform(1, 0, 0, 1, 0, 0);
+    // Arka plan geçişi bir kez çizilip saklanır (her karede tuval boyu ışınsal geçiş hesaplamak işlemciyi yoruyordu)
+    if (!arkaCv || arkaCv.width !== cv.width || arkaCv.height !== cv.height) {
+      arkaCv = document.createElement('canvas'); arkaCv.width = cv.width; arkaCv.height = cv.height; const c = arkaCv.getContext('2d');
+      const bg = c.createRadialGradient(cv.width / 2, cv.height / 2, 10, cv.width / 2, cv.height / 2, Math.max(cv.width, cv.height) * .7); bg.addColorStop(0, '#1a1530'); bg.addColorStop(1, '#0b0a12'); c.fillStyle = bg; c.fillRect(0, 0, cv.width, cv.height);
+    }
+    x.globalCompositeOperation = 'copy'; x.drawImage(arkaCv, 0, 0); x.globalCompositeOperation = 'source-over';
     x.setTransform(kam.s, 0, 0, kam.s, kam.ox, kam.oy);
     zemin(t);
     if (hoverKare && !demo) {
@@ -23966,7 +23981,7 @@ const IZO = (() => {
     }
     ciz.sort((a, b) => a.d - b.d).forEach(o => o.f());
   }
-  let hoverKare = null;
+  let hoverKare = null, arkaCv = null;
   function koltukDolu(sx, sy, haric) {
     for (const [n, k] of kisi) {
       if (n === haric) continue;
