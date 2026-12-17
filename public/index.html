@@ -22984,6 +22984,14 @@ const IZO = (() => {
     const tc = t.getContext('2d'); tc.imageSmoothingEnabled = false;
     const I = (gx, gy, z = 0) => [Math.round(ox + (gx - gy) * 32), Math.round(oy + (gx + gy) * 16 - z)];
     const P = (a, b, col) => { tc.fillStyle = col; tc.fillRect(Math.round(a), Math.round(b), 1, 1); };
+    const R = (a, b, w, h, col) => { tc.fillStyle = col; tc.fillRect(Math.round(a), Math.round(b), Math.round(w), Math.round(h)); };
+    const Ell = (mx, my, rx, ry, col, ditherCol) => {
+      for (let dy = -Math.ceil(ry); dy <= Math.ceil(ry); dy++) for (let dx = -Math.ceil(rx); dx <= Math.ceil(rx); dx++) {
+        const r2 = (dx * dx) / (rx * rx) + (dy * dy) / (ry * ry); if (r2 > 1) continue;
+        const px = Math.round(mx + dx), py = Math.round(my + dy);
+        tc.fillStyle = (ditherCol && r2 > .48 && ((px + py) & 1)) ? ditherCol : col; tc.fillRect(px, py, 1, 1);
+      }
+    };
     const Box = (gx, gy, w, h, z, z0, topC, topHi, leftC, leftSh, rightC, rightSh, bevel = true) => {
       const a = I(gx, gy + h, z0), b = I(gx + w, gy + h, z0), d = I(gx + w, gy, z0), e = I(gx, gy, z0), u = p => [p[0], p[1] - z];
       hdPoly(tc, [a, b, u(b), u(a)], leftC, leftSh, 'bot');
@@ -22991,7 +22999,7 @@ const IZO = (() => {
       hdPoly(tc, [u(a), u(b), u(d), u(e)], topC, topHi, 'top');
       if (bevel) { pLine(tc, u(a)[0], u(a)[1], u(b)[0], u(b)[1], topHi); pLine(tc, u(b)[0], u(b)[1], u(d)[0], u(d)[1], topC); pLine(tc, u(b)[0], u(b)[1] + 1, b[0], b[1] - 1, leftSh); }
     };
-    fn({ tc, P, Box, I });
+    fn({ tc, P, R, Ell, Box, I });
     const d = tc.getImageData(0, 0, SW, SH).data; c.fillStyle = out;
     for (let y = 1; y < SH - 1; y++) for (let x0 = 1; x0 < SW - 1; x0++) {
       if (d[(y * SW + x0) * 4 + 3] > 0) continue;
@@ -22999,13 +23007,31 @@ const IZO = (() => {
     }
     c.drawImage(t, 0, 0);
   }
+  // Oturulunca minder çökmesi + kumaş büzüşme kırışıklıkları (kanepe, puf, tabure!)
+  function hdSquish(tc, Ell, cx, cy, rx, ry, deepC, midC, hiC) {
+    Ell(cx, cy, rx, ry, deepC, midC); Ell(cx, cy + 1, rx * .62, ry * .58, deepC);
+    for (const [dx, dy] of [[-1, -.55], [1, -.55], [-1, .55], [1, .55]]) {
+      const x1 = cx + dx * rx * .45, y1 = cy + dy * ry * .45, x2 = cx + dx * (rx + 4), y2 = cy + dy * (ry + 2.5);
+      pLine(tc, x1, y1, x2, y2, deepC); pLine(tc, x1, y1 - 1, x2, y2 - 1, hiC);
+    }
+    pLine(tc, cx - rx - 2, cy + ry + 1, cx + rx + 2, cy + ry + 1, hiC);
+  }
+  function oturulan(sx, sy) {
+    for (const k of kisi.values()) {
+      if (!k.yol?.length) { if (Math.round(k.x) === sx && Math.round(k.y) === sy) return true; }
+      else if (k.hopTo && k.hopTo.x === sx && k.hopTo.y === sy && (k.stepT || 0) >= .42) return true;
+      else if (k.hopFrom && k.hopFrom.x === sx && k.hopFrom.y === sy && (k.stepT || 0) < .32) return true;
+    }
+    return false;
+  }
   function esyaCiz(e, t) {
     const { x: gx, y: gy } = e;
     if (e.t === 'hali') return; // piksel arka plan tamponunda çizildi
     if (e.t === 'kanepe') {
-      // #1 Yüksek detaylı 1:1 kadife kanepe — arka + minder katmanı (sağ ön kolçak ayrı ön katmanda çizilir -> 3D sarmalama!)
+      // #1 Yüksek detaylı 1:1 kadife kanepe — oturan kişiye göre ilgili minder canlı çöker & kumaş büzüşür!
+      const mask = (oturulan(gx, gy) ? 1 : 0) | (oturulan(gx + 1, gy) ? 2 : 0) | (oturulan(gx + 2, gy) ? 4 : 0);
       const V = ['#a78dff', '#8a69ff', '#6c49e3', '#4e2eb8', '#331b85', '#1f0f57'], W = ['#8a6342', '#69472c', '#4a301c', '#2e1c0f'];
-      const sp = makeSprite('kanepe_hd_b:' + e.w, 256, 152, 72, 84, (c, ox, oy) => {
+      const sp = makeSprite('kanepe_hd_b:' + e.w + ':' + mask, 256, 152, 72, 84, (c, ox, oy) => {
         const I = (a, b, z = 0) => [Math.round(ox + (a - b) * 32), Math.round(oy + (a + b) * 16 - z)];
         hdPoly(c, [I(.02, .12, -2), I(2.98, .12, -2), I(2.98, 1.02, -2), I(.02, 1.02, -2)], 'rgba(8,6,16,.44)');
         hdPart(c, 256, 152, ox, oy, ({ Box }) => { for (const [lx, ly] of [[.12, .18], [.12, .78], [2.76, .18], [2.76, .78]]) Box(lx, ly, .12, .12, 6, 0, W[0], W[0], W[2], W[3], W[1], W[2], false); });
@@ -23030,12 +23056,23 @@ const IZO = (() => {
           Box(.03, .10, .24, .86, 22, 9, V[1], V[0], V[4], V[5], V[3], V[4], true);
           Box(.05, .13, .20, .80, 4, 31, V[0], '#c8b8ff', V[2], V[3], V[1], V[2], true);
         });
-        for (let i = 0; i < 3; i++) hdPart(c, 256, 152, ox, oy, ({ tc, Box, I: I0 }) => {
-          const x0 = .24 + i * .84;
-          Box(x0, .30, .82, .64, 11, 11, V[1], V[0], V[3], V[4], V[2], V[3], true);
-          Box(x0 + .07, .36, .68, .50, 2, 22, V[0], '#c4b2ff', V[2], V[3], V[1], V[2], false);
-          const [mx, my] = I0(x0 + .41, .94, 16); pLine(tc, mx - 2, my - 1, mx + 2, my + 1, V[4]);
-        });
+        for (let i = 0; i < 3; i++) {
+          const sq = !!((mask >> i) & 1);
+          hdPart(c, 256, 152, ox, oy, ({ tc, Ell, Box, I: I0 }) => {
+            const x0 = .24 + i * .84;
+            if (sq) {
+              // Oturulmuş minder: 3px çöker, öne taşar, kumaş büzüşme kıvrımları çıkar!
+              Box(x0 - .02, .29, .86, .69, 8, 10, V[2], V[1], V[4], V[5], V[3], V[4], true);
+              const [cx0, cy0] = I0(x0 + .41, .64, 18); hdSquish(tc, Ell, cx0, cy0, 10, 4.5, V[5], V[3], V[0]);
+              const [f1x, f1y] = I0(x0 + .06, .98, 14), [f2x, f2y] = I0(x0 + .76, .98, 14);
+              pLine(tc, f1x, f1y, f2x, f2y, V[5]); pLine(tc, f1x, f1y - 1, f2x, f2y - 1, V[1]);
+            } else {
+              Box(x0, .30, .82, .64, 11, 11, V[1], V[0], V[3], V[4], V[2], V[3], true);
+              Box(x0 + .07, .36, .68, .50, 2, 22, V[0], '#c4b2ff', V[2], V[3], V[1], V[2], false);
+              const [mx, my] = I0(x0 + .41, .94, 16); pLine(tc, mx - 2, my - 1, mx + 2, my + 1, V[4]);
+            }
+          });
+        }
         hdPart(c, 256, 152, ox, oy, ({ Box }) => { Box(.24, .26, .28, .22, 11, 22, '#d4ff00', '#ecff7a', '#a6cc00', '#708c00', '#b8e000', '#7a9900', true); });
         hdPart(c, 256, 152, ox, oy, ({ Box }) => { Box(2.48, .26, .26, .22, 10, 22, '#2ee6d6', '#7af7eb', '#1ab3a6', '#0e7a72', '#22ccc0', '#128c82', true); });
       }, 1);
@@ -23064,12 +23101,30 @@ const IZO = (() => {
       return blitSprite(sp, gx, gy);
     }
     if (e.t === 'puf') {
-      const col = e.r || '#ff5c7a';
-      const sp = makeSprite('puf:' + col, 40, 34, 20, 14, (c, ox, oy) => {
-        pBox(c, .16, .16, .68, .68, 7, col, koyu(col, .62), koyu(col, .82), 1, ox, oy);
-        pBox(c, .24, .24, .52, .52, 2, col, koyu(col, .62), koyu(col, .82), 8, ox, oy);
-        const [cx, cy] = pIso(.42, .42, ox, oy); pRect(c, cx - 2, cy - 10, 3, 1, 'rgba(255,255,255,.45)');
-      });
+      // #3 Yüksek detaylı 1:1 kapitone puf — oturunca çöker, yanlara yayılır ve büzüşme kıvrımları çıkar!
+      const col = e.r || '#ff5c7a', sq = oturulan(gx, gy) ? 1 : 0;
+      const sp = makeSprite('puf_hd:' + col + ':' + sq, 80, 68, 40, 28, (c, ox, oy) => {
+        const P0 = [pxHex(col, 1.32), pxHex(col, 1.12), col, pxHex(col, .78), pxHex(col, .56), pxHex(col, .38)];
+        const I = (a, b, z = 0) => [Math.round(ox + (a - b) * 32), Math.round(oy + (a + b) * 16 - z)];
+        hdPoly(c, [I(sq ? .06 : .12, sq ? .06 : .12, -1), I(sq ? .94 : .88, sq ? .06 : .12, -1), I(sq ? .94 : .88, sq ? .94 : .88, -1), I(sq ? .06 : .12, sq ? .94 : .88, -1)], 'rgba(8,6,16,.44)');
+        hdPart(c, 80, 68, ox, oy, ({ tc, P, Ell, Box, I: I0 }) => {
+          if (!sq) {
+            Box(.14, .14, .72, .72, 13, 1, P0[2], P0[1], P0[4], P0[5], P0[3], P0[4], true);
+            Box(.20, .20, .60, .60, 4, 14, P0[1], P0[0], P0[3], P0[4], P0[2], P0[3], true);
+            const [a1, a2, b2] = [I0(.15, .86, 5), I0(.85, .86, 5), I0(.85, .15, 5)];
+            pLine(tc, a1[0], a1[1], a2[0], a2[1], P0[5]); pLine(tc, a2[0], a2[1], b2[0], b2[1], P0[5]);
+            const [mx, my] = I0(.5, .5, 18);
+            P(mx, my, P0[5]); P(mx - 1, my, P0[4]); P(mx + 1, my, P0[4]); P(mx, my - 1, P0[4]); P(mx, my + 1, P0[0]);
+            for (const [dx, dy] of [[-5, -3], [5, -3], [-5, 3], [5, 3]]) pLine(tc, mx + dx * .3, my + dy * .3, mx + dx, my + dy, P0[3]);
+          } else {
+            Box(.09, .09, .82, .82, 10, 1, P0[3], P0[2], P0[4], P0[5], P0[3], P0[5], true);
+            const [f1, f2, f3] = [I0(.10, .91, 6), I0(.90, .91, 6), I0(.90, .10, 6)];
+            pLine(tc, f1[0], f1[1], f2[0], f2[1], P0[5]); pLine(tc, f1[0], f1[1] - 1, f2[0], f2[1] - 1, P0[1]);
+            pLine(tc, f2[0], f2[1], f3[0], f3[1], P0[5]); pLine(tc, f2[0], f2[1] - 1, f3[0], f3[1] - 1, P0[2]);
+            const [mx, my] = I0(.5, .5, 11); hdSquish(tc, Ell, mx, my, 12, 5.5, P0[5], P0[3], P0[0]);
+          }
+        });
+      }, 1);
       return blitSprite(sp, gx, gy);
     }
     if (e.t === 'lamba') {
@@ -23101,10 +23156,30 @@ const IZO = (() => {
       return blitSprite(sp, gx, gy);
     }
     if (e.t === 'tabure') {
-      const sp = makeSprite('tabure', 36, 38, 18, 20, (c, ox, oy) => {
-        pBox(c, .36, .36, .28, .28, 11, '#4c4373', '#292342', '#383059', 0, ox, oy);
-        pBox(c, .22, .22, .56, .56, 4, '#ffb347', '#b86f18', '#de8f28', 11, ox, oy);
-      });
+      // #4 Yüksek detaylı 1:1 krom & taba deri bar taburesi — oturunca deri minder çöker & kırışır!
+      const sq = oturulan(gx, gy) ? 1 : 0;
+      const sp = makeSprite('tabure_hd:' + sq, 72, 76, 36, 40, (c, ox, oy) => {
+        const M = ['#c7c8dc', '#8c8ea8', '#565872', '#313247', '#1a1b28'], L = ['#ffd280', '#ffb347', '#e08b20', '#a85e0c', '#6e3a04'];
+        c.fillStyle = 'rgba(8,6,16,.42)'; c.beginPath(); c.ellipse(ox, oy + 16, 14, 7, 0, 0, 7); c.fill();
+        hdPart(c, 72, 76, ox, oy, ({ R, P, Ell, I: I0 }) => {
+          const [bx, by] = I0(.5, .5, 1);
+          Ell(bx, by, 12, 6, M[3]); Ell(bx, by - 1, 11, 5, M[2]); Ell(bx - 2, by - 2, 7, 3, M[1]); P(bx - 4, by - 2, M[0]);
+          R(bx - 3, by - 25, 6, 24, M[3]); R(bx - 2, by - 25, 2, 24, M[1]); R(bx - 2, by - 24, 1, 22, M[0]); R(bx + 2, by - 25, 1, 24, M[4]);
+          const [rx, ry] = I0(.5, .5, 9);
+          for (let a = 0; a < 36; a++) { const ang = a * Math.PI * 2 / 36, px = Math.round(rx + Math.cos(ang) * 10), py = Math.round(ry + Math.sin(ang) * 5); P(px, py, Math.sin(ang) > 0 ? M[0] : M[2]); P(px, py + 1, M[4]); }
+        });
+        hdPart(c, 72, 76, ox, oy, ({ tc, P, Ell, Box, I: I0 }) => {
+          if (!sq) {
+            Box(.20, .20, .60, .60, 7, 23, L[1], L[0], L[3], L[4], L[2], L[3], true);
+            Box(.26, .26, .48, .48, 2, 30, L[0], '#ffe8b8', L[2], L[3], L[1], L[2], false);
+            for (const u of [.32, .5, .68]) { const [px, py] = I0(u, .80, 26); P(px, py, M[0]); const [qx, qy] = I0(.80, u, 26); P(qx, qy, M[1]); }
+          } else {
+            Box(.16, .16, .68, .68, 5, 22, L[2], L[1], L[3], L[4], L[2], L[4], true);
+            const [mx, my] = I0(.5, .5, 27); hdSquish(tc, Ell, mx, my, 9, 4, L[4], L[3], L[0]);
+            for (const u of [.30, .5, .70]) { const [px, py] = I0(u, .84, 24); P(px, py, M[0]); const [qx, qy] = I0(.84, u, 24); P(qx, qy, M[1]); }
+          }
+        });
+      }, 1);
       return blitSprite(sp, gx, gy);
     }
     if (e.t === 'arcade') {
@@ -23635,7 +23710,9 @@ const IZO = (() => {
     let gx = k.x + .5, gy = k.y + .5, sitDz = 0, sit = !!seatIdle;
     let dir = k.dir || (seatIdle ? seatIdle.dir : 'SE');
     if (seatIdle) {
-      gx += seatIdle.ox || 0; gy += seatIdle.oy || 0; sitDz = seatIdle.dz;
+      const u = k.satAt ? Math.min(1, (t - k.satAt) / 260) : 1;
+      const yay = u < 1 ? Math.sin(u * Math.PI * 1.5) * Math.exp(-u * 4) * 2.5 : 0;
+      gx += seatIdle.ox || 0; gy += seatIdle.oy || 0; sitDz = seatIdle.dz - 2 - yay;
     } else if (hopTo) {
       const p = Math.min(1, Math.max(0, k.stepT || 0));
       gx += (hopTo.ox || 0) * p; gy += (hopTo.oy || 0) * p;
@@ -23807,7 +23884,7 @@ const IZO = (() => {
       } else {
         k.sx = null; k.sy = null; k.stepT = 0; k.hopTo = null; k.hopFrom = null;
         const s = oturak(Math.round(k.x), Math.round(k.y));
-        if (s && !k._sat) { k._sat = true; k.dir = s.dir; if (k.hal === 'dans') k.hal = null; }
+        if (s && !k._sat) { k._sat = true; k.satAt = performance.now(); k.dir = s.dir; if (k.hal === 'dans') k.hal = null; }
         else if (!s) k._sat = false;
         if (demo && Math.random() < .004) { const hx = Math.floor(Math.random() * W), hy = Math.floor(Math.random() * H); k.yol = yol(Math.round(k.x), Math.round(k.y), hx, hy); }
       }
