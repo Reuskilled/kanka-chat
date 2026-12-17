@@ -23831,8 +23831,13 @@ const IZO = (() => {
   // Basılı tutup sürükleyince oda bir resim gibi kayar, tekerlek imlecin olduğu yere yakınlaştırır. Oda değişince sıfırlanır.
   let temel = null, pan = { x: 0, y: 0, z: 1, ch: null }, surukle = null, surukleBitti = 0;
   const PAN_ZMAX = 2.4;
+  // Tuval gizlenince (oda görünümünden çıkılınca, sayfa başka yere geçince) boyutu 0 olur: ölçek 0 çıkıyor, kaydırma 0'a bölünüp NaN
+  // oluyor ve geri dönülemiyordu (tarayıcı NaN'lı setTransform'u yok sayar, oda sol üstte ölçeksiz kalırdı). 0 boyutta ölçme yapılmaz.
+  const sayi = v => Number.isFinite(v);
+  function panTemiz() { if (!sayi(pan.x) || !sayi(pan.y) || !sayi(pan.z) || pan.z <= 0) { pan.x = pan.y = 0; pan.z = 1; } }
   function boyut() {
     if (!cv) return; const r = cv.getBoundingClientRect(), dpr = Math.min(2, devicePixelRatio || 1);
+    if (!(r.width >= 2 && r.height >= 2)) return;
     cv.width = Math.max(1, r.width * dpr); cv.height = Math.max(1, r.height * dpr);
     const odaW = (W + H) * TW / 2, odaH = (W + H) * TH / 2 + DUVAR + 40, s0 = Math.min(r.width / (odaW + 40), r.height / (odaH + 30), 1.6);
     temel = { w: r.width, h: r.height, dpr, odaW, odaH, s0 };
@@ -23840,8 +23845,9 @@ const IZO = (() => {
   }
   const kamTaban = s => ({ bx: temel.w / 2 + (H - W) * TW / 4 * s, by: (temel.h - temel.odaH * s) / 2 + (DUVAR + 30) * s });
   function kamKur() {
-    if (!temel) return; const { dpr, w, h, s0 } = temel;
+    if (!temel || !(temel.s0 > 0)) return; const { dpr, w, h, s0 } = temel;
     if (demo) { pan.x = pan.y = 0; pan.z = 1; }
+    panTemiz();
     pan.z = Math.max(1, Math.min(PAN_ZMAX, pan.z));
     const s = s0 * pan.z, { bx, by } = kamTaban(s);
     // Sınır: ekranın ortası hep odanın zemininin üstünde kalsın (oda dışarı sürüklenip kaybolmaz, yakınken her köşeye gidilir)
@@ -23849,12 +23855,13 @@ const IZO = (() => {
     const gx = (wy / (TH / 2) + wx / (TW / 2)) / 2, gy = (wy / (TH / 2) - wx / (TW / 2)) / 2;
     const cx = Math.max(-.5, Math.min(W + .5, gx)), cy = Math.max(-.5, Math.min(H + .5, gy));
     if (cx !== gx || cy !== gy) { pan.x = w / 2 - bx - (cx - cy) * TW / 2 * s; pan.y = h / 2 - by - (cx + cy) * TH / 2 * s; }
+    panTemiz();
     kam = { s: s * dpr, ox: (bx + pan.x) * dpr, oy: (by + pan.y) * dpr };
     wrap?.querySelector('[data-izo]')?.classList.toggle('gor', !!(Math.round(pan.x) || Math.round(pan.y) || pan.z > 1.001));
   }
   // (mx, my) ekran noktası (CSS px, tuvale göre) yerinde kalarak yakınlaştır
   function yakinlas(z, mx, my) {
-    if (!temel) return; z = Math.max(1, Math.min(PAN_ZMAX, z)); const s1 = temel.s0 * pan.z, s2 = temel.s0 * z, a = kamTaban(s1), b = kamTaban(s2);
+    if (!temel || !(temel.s0 > 0) || !sayi(z)) return; panTemiz(); z = Math.max(1, Math.min(PAN_ZMAX, z)); const s1 = temel.s0 * pan.z, s2 = temel.s0 * z, a = kamTaban(s1), b = kamTaban(s2);
     const px = (mx - a.bx - pan.x) / s1, py = (my - a.by - pan.y) / s1;
     pan.z = z; pan.x = mx - b.bx - px * s2; pan.y = my - b.by - py * s2; kamKur();
   }
@@ -23902,6 +23909,7 @@ const IZO = (() => {
   }
   function kare(t) {
     raf = requestAnimationFrame(kare); if (!cv || !cv.isConnected) return dur();
+    if (!(kam.s > 0) || !sayi(kam.ox) || !sayi(kam.oy) || cv.width < 2) { boyut(); if (!(kam.s > 0) || !sayi(kam.ox) || !sayi(kam.oy)) return; }
     const dt = Math.min(50, sonCiz ? t - sonCiz : 16); sonCiz = t; if (!demo) esitle(); adim(dt);
     if (t - sesT > 150) { sesT = t; yakinlik(); }
     x.setTransform(1, 0, 0, 1, 0, 0); x.clearRect(0, 0, cv.width, cv.height);
@@ -24030,7 +24038,7 @@ const IZO = (() => {
   return {
     bagla(st) { let el = st.querySelector('.izo-wrap'); if (!el) { el = document.createElement('div'); el.className = 'izo-wrap'; st.appendChild(el); kur(el); } else if (!raf) raf = requestAnimationFrame(kare); },
     ayir(st) { const el = st?.querySelector('.izo-wrap'); if (el) { el.remove(); dur(); cv = null; kisi.clear(); applyPeerAudio(); } },
-    demo(el) { kur(el, [[2, 5, '#ff5c7a', '?'], [6, 5, '#2ee6d6', '?'], [8, 3, '#a66bff', '?'], [4, 7, '#ffb347', '?'], [9, 8, '#3ddc84', '?']]); },
+    demo(el) { if (cv?.isConnected && !demo) return; kur(el, [[2, 5, '#ff5c7a', '?'], [6, 5, '#2ee6d6', '?'], [8, 3, '#a66bff', '?'], [4, 7, '#ffb347', '?'], [9, 8, '#3ddc84', '?']]); },
     dur() { dur(); cv = null; kisi.clear(); },
   };
 })();
