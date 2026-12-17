@@ -1723,6 +1723,21 @@
   #dinle .dn-list { max-height: 180px; overflow-y: auto; display: grid; gap: 4px; }
   #dinle .dn-it { display: flex; align-items: center; gap: 10px; padding: 6px 4px; border-radius: 10px; } #dinle .dn-it:hover { background: var(--hover); }
   #dinle .dn-it .n { width: 18px; text-align: center; font-size: 12px; color: var(--muted); font-weight: 800; } #dinle .dn-it div { flex: 1; min-width: 0; } #dinle .dn-it b { display: block; font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } #dinle .dn-it small { font-size: 11.5px; color: var(--muted); }
+  /* Oda karakteri profil afişinde ve katılım satırında (deneme) */
+  .okar { position: absolute; right: 16px; bottom: -6px; width: 52px; height: 94px; z-index: 4; cursor: pointer; }
+  .okar canvas { display: block; width: 52px; height: 94px; image-rendering: pixelated; filter: drop-shadow(0 2px 0 rgba(0,0,0,.35)); }
+  .okar-giy { position: absolute; left: -22px; bottom: 6px; width: 24px; height: 24px; border-radius: 8px; font-size: 13px; line-height: 1; display: grid; place-items: center; background: rgba(12,12,16,.78); border: 1px solid rgba(255,255,255,.14); opacity: 0; transition: opacity .15s; }
+  .okar:hover .okar-giy, .okar-giy:focus-visible { opacity: 1; }
+  @media (hover: none) { .okar-giy { opacity: 1; } }
+  .vp-banner:has(.okar) .vp-tools { z-index: 5; }
+  .vp-banner .okar { right: auto; left: calc(50% - 6px); bottom: -14px; }
+  .pf-ban:has(.okar) { position: relative; }
+  .pf-ban .okar { right: 18px; bottom: -4px; }
+  .sj-okar { position: relative; width: 34px; height: 36px; flex: none; margin: -9px -4px -9px -8px; overflow: hidden; }
+  .sj-okar img { position: absolute; left: -9px; top: -4px; width: 52px; height: 88px; image-rendering: pixelated; }
+  .sj-okar img + img { animation: sjOkar .52s steps(1, end) infinite; }
+  @keyframes sjOkar { 0% { opacity: 0; } 50% { opacity: 1; } }
+  @media (prefers-reduced-motion: reduce) { .sj-okar img + img { animation: none; opacity: 0; } }
   .sysj { display: flex; align-items: center; gap: 12px; padding: 4px 16px 4px 22px; color: var(--muted); font-size: 14px; line-height: 1.45; } .sysj > .ic { width: 18px; height: 18px; color: #3fcf8e; flex: none; }
   .sysj > span { min-width: 0; } .sysj .sj-n { color: var(--ink); font-weight: 800; cursor: pointer; } .sysj .sj-n:hover { text-decoration: underline; } .sysj small { font-size: 11.5px; color: var(--muted); margin-left: 4px; opacity: .8; }
   .sysj .botbadge { vertical-align: 1px; } .sysj .sj-wave { flex: none; margin-left: auto; padding: 5px 11px; border-radius: 9px; background: var(--card); border: 1px solid var(--line); font-size: 12.5px; font-weight: 800; color: var(--ink); }
@@ -9336,7 +9351,7 @@ function showSettings(tab) {
   const preview = () => {
     const pu = { ...u, ...draft };
     $('#st-card')?.querySelectorAll('.pfx-cv').forEach(c => { c._stop?.(); c.remove(); });
-    $('#st-card').innerHTML = profSideHTML(S.me, pu, { preview: true }) + `<div class="pf-prevabout">${pu.bio ? `<div class="pf-bio">${bioFmt(pu.bio)}</div>` : ''}${Object.values(pu.socials || {}).some(Boolean) ? `<div class="psocs">${socialsHTML({ socials: Object.fromEntries(Object.entries(pu.socials).filter(([, x]) => x)) })}</div>` : ''}</div>`;
+    $('#st-card').innerHTML = profSideHTML(S.me, pu, { preview: true }) + `<div class="pf-prevabout">${pu.bio ? `<div class="pf-bio">${bioFmt(pu.bio)}</div>` : ''}${Object.values(pu.socials || {}).some(Boolean) ? `<div class="psocs">${socialsHTML({ socials: Object.fromEntries(Object.entries(pu.socials).filter(([, x]) => x)) })}</div>` : ''}</div>`; okarBagla($('#st-card'));
     $('#st-card .pf-actslot').innerHTML = `<button class="btnp" tabindex="-1">${ic('chat')} Mesaj</button><button class="btns2" tabindex="-1">${ic('userplus')}</button>`;
     mountProfileEffect($('#st-card .pf-side'), pu.effect, { loop: true });
     drawLiveStrip();
@@ -15093,7 +15108,7 @@ function msgHTML(m, prev) {
     else if (j.app) t = `${nm(j.n)} <span class="botbadge">UYG</span> uygulaması sunucuya eklendi.`;
     else { const [a, b] = String(j.t || '{ad} geldi.').split('{ad}'); t = `${esc(a)}${nm(j.n)}${esc(b ?? '')}`; }
     const wave = j.n && !j.app && j.n !== S.me && srv?.sys?.wave !== false && Date.now() - m.time < 3 * 864e5 && !wavedSet().has(m.id);
-    return day + `<div class="sysj" data-id="${esc(m.id)}">${ic('arrowRight')}<span>${t} <small>${hm(m.time)}</small></span>${wave ? `<button type="button" class="sj-wave" data-wave="${esc(m.id)}" data-wave-n="${esc(j.n)}">👋 Selam ver</button>` : ''}</div>`; }
+    return day + `<div class="sysj" data-id="${esc(m.id)}">${(j.n && !j.app && !j.list && okarSelamHTML(j.n)) || ic('arrowRight')}<span>${t} <small>${hm(m.time)}</small></span>${wave ? `<button type="button" class="sj-wave" data-wave="${esc(m.id)}" data-wave-n="${esc(j.n)}">👋 Selam ver</button>` : ''}</div>`; }
   if (m.kind === 'system') return day + `<div class="sys" data-id="${esc(m.id)}">${ic('star')}${esc(m.text.replace(/\s*\p{Extended_Pictographic}\ufe0f?/gu, ''))}</div>`;
   if (m.kind === 'birthday') return day + `<div class="bday" data-id="${m.id}"><span class="big">${ic('cake')}</span><p>Bugün ${esc(m.text)} kankamızın doğum günü!</p><span class="hint">İyi ki doğdun ${esc(m.text)} 🎉 Kutlamayı unutmayın!</span></div>`;
   if (m.kind === 'daily') return day + `<div class="daily" data-id="${m.id}"><div class="kt">${ic('sun')}GÜNÜN SORUSU</div><p>${esc(m.text)}</p></div>`;
@@ -16367,6 +16382,9 @@ function seviyePaylas(L, acilan) {
   x.fillStyle = '#fff'; x.font = '800 64px Nunito, system-ui, sans-serif'; x.fillText(dn(S.me), 540, 960);
   x.fillStyle = renk; x.font = '700 44px Nunito, system-ui, sans-serif'; x.fillText(lvUnvan(L), 540, 1030);
   if (acilan?.length) { x.fillStyle = '#cfcde8'; x.font = '600 38px Nunito, system-ui, sans-serif'; x.fillText(`Yeni çerçeve: ${acilan.join(', ')}`, 540, 1100); }
+  if (okarGoster(S.me) && S.users?.[S.me]?.odaAv) { // oda karakteri halkanın sağ altında el sallar (deneme: odaya girme izni olanlar)
+    x.imageSmoothingEnabled = false; x.fillStyle = 'rgba(0,0,0,.45)'; x.beginPath(); x.ellipse(905, 866, 60, 15, 0, 0, 7); x.fill();
+    x.drawImage(IZO.sprite(IZO.avOf(S.me), 'SW', 0, true), 827, 614, 156, 264); x.imageSmoothingEnabled = true; }
   x.fillStyle = '#D4FF00'; x.font = '900 46px Nunito, system-ui, sans-serif'; x.fillText('kankahq.com', 540, 1270);
   const metin = `🎉 Seviye ${L} oldum! ${lvUnvan(L)}${acilan?.length ? ` · ${acilan.join(', ')} çerçevesi açıldı` : ''} ✨`;
   cv.toBlob(b => {
@@ -17519,7 +17537,7 @@ const ago2 = t => { if (!t) return '—'; const d = Math.floor((Date.now() - t) 
 function profSideHTML(n, u, { srv, preview } = {}) {
   const r = roleOf(srv, n), roles = srv ? (srv.memberRoles?.[n] || []).map(id => (srv.customRoles || []).find(x => x.id === id)).filter(Boolean) : [];
   return `<div class="pf-side ${themeOf(u) ? 'themed' : ''} ${u?.sp ? 'is-spark' : ''}" style="${themeVars(u)}">
-    <div class="pf-ban" style="${banStyle(n, u)}"></div>
+    <div class="pf-ban" style="${banStyle(n, u)}">${okarHTML(n)}</div>
     <div class="pf-in">
       <div class="pf-top">${pAv(n, u, 108, !preview || true)}<div class="pf-badges">${badgesHTML(u)}</div></div>
       <h2 class="pf-dn">${styledNameHTML(u?.displayName || n, u?.nameStyle)}${u?.bot ? `<span class="botbadge app" title="${u.bot.dogrulandi ? 'Doğrulanmış bot' : 'Bot'}">${u.bot.dogrulandi ? ic('check') : ''}BOT</span>` : ''}${srv?.owner === n ? ownerCrown() : ''}${badge(r)}${sparkTag(u)}${srvTag(n)}</h2>
@@ -17564,7 +17582,7 @@ function showProfile(n, tab = 'about') {
   if (!me && !isBot) socket.emit('compat', n, x => { if (!x || profileOpen !== n || !$('#pf-tabs')) return; cmp = x; if (tab === 'about') draw(); });
   const tabs = () => isBot ? [['about', 'Hakkında'], ['cmds', 'Komutlar', bp?.komutlar?.length], ['servers', 'Ortak sunucular', mut?.servers?.length]] : [['about', 'Hakkında'], ['act', 'Aktivite'], ...(me ? [] : [['servers', 'Ortak sunucular', mut?.servers?.length], ['friends', 'Ortak arkadaşlar', mut?.friends?.length]])];
   modal(`<button class="pc-close" id="mx" aria-label="Kapat">${ic('x')}</button><div class="pf">${profSideHTML(n, u, { srv })}<div class="pf-main"><nav class="pf-tabs" id="pf-tabs"></nav><div class="pf-body" id="pf-body"></div></div></div>`, 'pcard2');
-  mountProfileEffect($('.pf .pf-side'), u.effect); playIntro($('.pf'), u.intro, u);
+  mountProfileEffect($('.pf .pf-side'), u.effect); playIntro($('.pf'), u.intro, u); okarBagla($('.pf'));
   $('.pf-actslot').innerHTML = isBot ? `<button class="btnp bpf-add" data-botadd="${esc(u.bot.app)}">${ic('plus')} Sunucuna ekle</button><button class="btns2" id="pf-dm">${ic('chat')} Mesaj</button><button class="btns2 pf-more" id="pf-more" aria-label="Daha fazla">${ic('more')}</button>` : me ? `<button class="btnp" id="pf-set">${ic('edit')} Profili düzenle</button>`
     : `<button class="btnp" id="pf-dm">${ic('chat')} Mesaj</button>${friendBtn(n)}<button class="btns2 pf-more" id="pf-more" aria-label="Daha fazla">${ic('more')}</button>`;
   const draw = () => {
@@ -17765,7 +17783,7 @@ function voicePop(n, anchor, chId) {
   const bubHTML = u.status
     ? (me ? `<button type="button" class="vp-bub vp-bub-me" id="vp-stedit" title="Özel durumu düzenle: ${esc(u.status)}"><span>${esc(u.status)}</span></button>` : `<div class="vp-bub" title="${esc(u.status)}"><span>${esc(u.status)}</span></div>`)
     : (me ? `<button type="button" class="vp-bub vp-bub-me vp-bub-add" id="vp-stedit" title="Özel durum ayarla"><span>+ Durum ekle</span></button>` : '');
-  p.innerHTML = `<div class="vp-banner" style="${banStyle(n, u)}"><div class="vp-tools">${frBtn}<button class="vp-ico" id="vp-prof" title="Tam profili aç" aria-label="Tam profili aç">${ic('expand')}</button></div></div>
+  p.innerHTML = `<div class="vp-banner" style="${banStyle(n, u)}">${okarHTML(n)}<div class="vp-tools">${frBtn}<button class="vp-ico" id="vp-prof" title="Tam profili aç" aria-label="Tam profili aç">${ic('expand')}</button></div></div>
     <div class="vp-head"><button class="vp-avw ${speaking.has(n) ? 'vp-spk' : ''}" id="vp-avb" aria-label="Tam profili aç">${pAv(n, u, 88)}<span class="vp-avh">${ic('user')}Profili<br>görüntüle</span></button>
       ${bubHTML || hasB ? `<div class="vp-hside">${bubHTML}${hasB ? `<div class="vp-badges">${badgesHTML(u, 'sm')}</div>` : ''}</div>` : ''}</div>
     <div class="vp-in">
@@ -17783,7 +17801,7 @@ function voicePop(n, anchor, chId) {
       ${!inVc && !me ? `<div class="vp-msg"><input id="vp-q" placeholder="@${esc(n)} kişisine mesaj gönder" autocomplete="off"><button id="vp-send" aria-label="Gönder">${ic('send')}</button></div>` : ''}
       ${(live && myVoice === chId && !me) || me || inVc ? `<div class="vp-acts">${live && myVoice === chId && !me ? `<button class="btnp" id="vp-watch">${ic('screen')} Yayını izle</button>` : ''}
         ${me ? `<button class="btnp" id="vp-edit">${ic('edit')} Profili düzenle</button>` : inVc ? `<button class="btns2" id="vp-dm">${ic('chat')} Mesaj</button>` : ''}</div>` : ''}</div>`;
-  document.body.appendChild(p);
+  document.body.appendChild(p); okarBagla(p);
   mountProfileEffect(p, u.effect); playIntro(p, u.intro, u);
   const r = anchor.getBoundingClientRect(), W = innerWidth, H = innerHeight, pw = p.offsetWidth, ph = p.offsetHeight;
   if (W < 760) { p.classList.add('sheet'); sheetDrag(p, () => { if (p.isConnected) closeVPop(); }, '.vp-in'); }
@@ -24040,8 +24058,48 @@ const IZO = (() => {
     ayir(st) { const el = st?.querySelector('.izo-wrap'); if (el) { el.remove(); dur(); cv = null; kisi.clear(); applyPeerAudio(); } },
     demo(el) { if (cv?.isConnected && !demo) return; kur(el, [[2, 5, '#ff5c7a', '?'], [6, 5, '#2ee6d6', '?'], [8, 3, '#a66bff', '?'], [4, 7, '#ffb347', '?'], [9, 8, '#3ddc84', '?']]); },
     dur() { dur(); cv = null; kisi.clear(); },
+    // Oda karakteri odanın dışında (profil kartı, paylaşım kartı, katılım satırı): aynı çizim motoru, aynı önbellek
+    sprite: (cfg, dir = 'SE', walk = 0, wave = false) => makeCharSprite(cfg, dir, walk, wave, false),
+    avOf: n => S.users?.[n]?.odaAv || odaAvDefault(n),
+    gardirop: () => odaGardirop(),
   };
 })();
+// ---- Oda karakteri profilde ve kimlikte (deneme) ----
+// Şimdilik sadece Kanka Odası'na girme izni olanlar görür (izinsiz kimse karakter görmez, spoiler kalır); gösterilen kişi de
+// karakterini kendisi yapmış olmalı (odaAv), kendi profilinde ise karakteri yoksa varsayılanı + "Karakterini yap" görünür.
+const odaIzinli = () => (S.servers || []).some(s => (s.channels || []).some(c => c.izo && c.canConnect !== false));
+const okarGoster = n => !!n && !S.users?.[n]?.bot && odaIzinli() && (!!S.users?.[n]?.odaAv || n === S.me);
+const okarHTML = n => okarGoster(n) ? `<div class="okar" data-okar="${esc(n)}" title="${n === S.me ? 'Oda karakterin · dokun, dans etsin' : 'Oda karakteri · dokun, dans etsin'}">${n === S.me ? `<button type="button" class="okar-giy" title="Karakterini düzenle" aria-label="Karakterini düzenle">👕</button>` : ''}</div>` : '';
+// Karakteri bir kutuya yerleştirir: açılışta el sallar, arada etrafına bakar, üzerine gelince selam verir, dokununca dans eder
+function okarBagla(kok) {
+  kok?.querySelectorAll?.('[data-okar]:not([data-ok])').forEach(el => {
+    el.dataset.ok = '1'; const n = el.dataset.okar, cv = document.createElement('canvas'); cv.width = 52; cv.height = 94; el.prepend(cv);
+    const c = cv.getContext('2d'); c.imageSmoothingEnabled = false;
+    const t0 = performance.now(); let dansT = 0, selamT = t0, ust = false, bak = 'SE', bakT = t0 + 2600;
+    const ciz = () => {
+      if (!el.isConnected) return clearInterval(iv);
+      const t = performance.now(), cfg = IZO.avOf(n), dans = t - dansT < 2600, selam = ust || t - selamT < 1500;
+      if (!dans && t > bakT) { bak = bak === 'SE' ? ['S', 'SW', 'SE'][Math.floor(t / 7) % 3] : 'SE'; bakT = t + (bak === 'SE' ? 2400 + (t % 1800) : 900); }
+      const dir = dans ? (Math.floor(t / 340) % 2 ? 'SE' : 'SW') : selam ? 'SE' : bak;
+      const walk = dans ? (Math.floor(t / 170) % 2 ? 1 : -1) : 0, wave = dans ? Math.floor(t / 340) % 2 === 0 : selam && Math.floor(t / 260) % 2 === 0;
+      const bob = dans && Math.floor(t / 170) % 2 ? 4 : 0;
+      c.clearRect(0, 0, 52, 94);
+      c.fillStyle = 'rgba(0,0,0,.35)'; c.beginPath(); c.ellipse(26, 88, 15, 4, 0, 0, 7); c.fill();
+      c.drawImage(IZO.sprite(cfg, dir, walk, wave), 0, 6 - bob);
+    };
+    const iv = setInterval(ciz, 85); ciz();
+    el.onmouseenter = () => { ust = true; }; el.onmouseleave = () => { ust = false; };
+    el.onclick = e => { e.stopPropagation(); if (e.target.closest('.okar-giy')) { closeVPop?.(); closeModal?.(); return IZO.gardirop(); } dansT = performance.now(); };
+  });
+}
+// Katılım satırı için durağan iki kare (el aşağı/yukarı); CSS sırayla gösterir, JS döngüsü gerekmez
+const okarKareler = new Map();
+function okarSelamHTML(n) {
+  if (!okarGoster(n) || n === S.me) return '';
+  const cfg = IZO.avOf(n), k = JSON.stringify(cfg);
+  let k2 = okarKareler.get(k); if (!k2) { k2 = [IZO.sprite(cfg, 'SE', 0, false).toDataURL(), IZO.sprite(cfg, 'SE', 0, true).toDataURL()]; if (okarKareler.size > 60) okarKareler.clear(); okarKareler.set(k, k2); }
+  return `<span class="sj-okar" title="Oda karakteri" aria-hidden="true"><img src="${k2[0]}" alt=""><img src="${k2[1]}" alt=""></span>`;
+}
 function odaTanitim(chId) {
   modal(`<div class="izo-tan"><div class="izo-tan-cv"></div><div class="izo-tan-tx"><span class="izo-rozet">YAKINDA</span><h2>Kanka Odası geliyor</h2>
     <p>Sesli odalar artık sadece bir liste değil, bir <b>yer</b> olacak. Karakterin odada yürüyecek, kimin yanına gidersen onu daha net duyacaksın. Dans, el sallama, baloncuk sohbeti, seviye atladıkça açılan eşyalar…</p>
