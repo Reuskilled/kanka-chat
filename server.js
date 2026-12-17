@@ -11761,12 +11761,20 @@ io.on('connection', socket => {
     const pick = (v, arr, d) => arr.includes(v) ? v : d;
     u.odaAv = {
       skin: hex(o.skin, '#e3b191'), hair: hex(o.hair, '#252036'),
-      hairStyle: pick(o.hairStyle, ['messy', 'spiky', 'long', 'short'], 'messy'),
-      hat: pick(o.hat, ['none', 'fur', 'beanie', 'headphones', 'crown'], 'headphones'),
-      hatCol: hex(o.hatCol, '#d4ff00'), shirt: hex(o.shirt, '#16161c'),
-      pants: hex(o.pants, '#171b26'), logo: pick(o.logo, ['', 'k', 'kanka', 'gg', 'noob'], 'k'),
+      hairStyle: pick(o.hairStyle, ['messy', 'spiky', 'long', 'short', 'straight', 'wavy', 'curtain', 'afro', 'bandana', 'sidepart'], 'messy'),
+      hat: pick(o.hat, ['none', 'fur', 'beanie', 'headphones', 'crown', 'tophat', 'antlers', 'onimask', 'clips', 'halo'], 'headphones'),
+      hatCol: hex(o.hatCol, '#d4ff00'),
+      top: pick(o.top, ['tee', 'tank', 'blazer', 'jacket', 'bomber', 'dress', 'furtop', 'cloak'], 'tee'),
+      shirt: hex(o.shirt, '#16161c'),
+      bottom: pick(o.bottom, ['baggy', 'cargo', 'skirt', 'shorts', 'hakama'], 'baggy'),
+      pants: hex(o.pants, '#171b26'),
+      shoes: pick(o.shoes, ['sneaker', 'furboot', 'platform', 'bare'], 'sneaker'),
+      beard: pick(o.beard, ['none', 'stubble', 'goatee', 'full'], 'none'),
+      eyeStyle: pick(o.eyeStyle, ['normal', 'lash', 'red', 'cyan'], 'normal'),
+      prop: pick(o.prop, ['none', 'katana', 'wand', 'cane', 'tie', 'cloud'], 'none'),
+      logo: pick(o.logo, ['', 'k', 'kanka', 'gg', 'noob'], ''),
       logoCol: hex(o.logoCol, '#d4ff00'),
-      glasses: !!o.glasses, earring: !!o.earring, wrist: !!o.wrist, marks: !!o.marks, blush: !!o.blush,
+      glasses: !!o.glasses, earring: !!o.earring, wrist: !!o.wrist, marks: !!o.marks, blush: !!o.blush, tattoo: !!o.tattoo,
     };
     save(); pushUsers(true); cb({ ok: true, odaAv: u.odaAv });
   });

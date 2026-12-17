@@ -1649,6 +1649,13 @@
   .izg-rot span { font: 800 11px/1 Consolas, monospace; color: #a79ec8; min-width: 58px; text-align: center; }
   .izg-ed { padding: 16px 18px; overflow-y: auto; display: flex; flex-direction: column; gap: 11px; }
   .izg-ed h3 { margin: 0; font-size: 16px; display: flex; align-items: center; gap: 8px; }
+  .izg-tabs { display: flex; gap: 5px; flex-wrap: wrap; border-bottom: 1.5px solid #262040; padding-bottom: 8px; }
+  .izg-tabs button { padding: 6px 10px; border-radius: 8px; background: #161327; border: 1.5px solid #2d274b; color: #b7b0d6; font-size: 11.5px; font-weight: 800; cursor: pointer; transition: background .12s, border-color .12s; }
+  .izg-tabs button:hover { border-color: #5b4f94; color: #fff; }
+  .izg-tabs button.on { background: rgba(212,255,0,.15); border-color: #d4ff00; color: #d4ff00; }
+  .izg-pbtn { display: flex; gap: 5px; width: 100%; }
+  .izg-pbtn button { flex: 1; padding: 5px 6px; border-radius: 7px; background: #1a162e; border: 1.5px solid #312a52; color: #ddd8f2; font-size: 11.5px; font-weight: 750; cursor: pointer; }
+  .izg-pbtn button.on { background: rgba(212,255,0,.16); border-color: #d4ff00; color: #d4ff00; }
   .izg-row label { display: block; font: 800 10.5px/1 Inter, system-ui, sans-serif; letter-spacing: .07em; text-transform: uppercase; color: #9c94be; margin-bottom: 6px; }
   .izg-chips { display: flex; flex-wrap: wrap; gap: 5px; }
   .izg-chips button { padding: 5px 9px; border-radius: 6px; background: #1a162e; border: 1.5px solid #312a52; color: #ddd8f2; font-size: 12px; font-weight: 700; cursor: pointer; }
@@ -23306,13 +23313,22 @@ const IZO = (() => {
   const HAL = { selam: '👋', dans: '💃', kahkaha: '😂', kalp: '❤️', alkis: '👏', ates: '🔥' };
   const ODA_DIRS = ['SE', 'S', 'SW', 'W', 'NW', 'N', 'NE', 'E'];
   const ODA_PAL = {
-    skin: ['#f5d0b5', '#e3b191', '#d19874', '#b57852', '#8c5535', '#5c3622'],
-    hair: ['#1c1826', '#4a3222', '#8c5a32', '#e0d0a2', '#b83260', '#7c4dff', '#2ee6d6', '#e4e4f0'],
-    hatCol: ['#d4ff00', '#6d28d9', '#ff5c7a', '#2ee6d6', '#38bdf8', '#f59e0b'],
-    shirt: ['#16161c', '#1a2410', '#3a2878', '#b83260', '#266b52', '#2b4fa8', '#b85c28', '#e2e0ec'],
-    pants: ['#171b26', '#242b3d', '#2b2438', '#332d26', '#162624'],
+    skin: ['#f0ecf2', '#f5d0b5', '#e3b191', '#d19874', '#b57852', '#8c5535', '#5c3622'],
+    hair: ['#1c1826', '#4a3222', '#8c5a32', '#e0d0a2', '#b83260', '#7c4dff', '#1f6a82', '#2ee6d6', '#e87aa4', '#e4e4f0'],
+    hatCol: ['#d4ff00', '#6d28d9', '#ff5c7a', '#2ee6d6', '#38bdf8', '#f59e0b', '#e4e4f0', '#991b1b'],
+    shirt: ['#16161c', '#991b1b', '#3a2878', '#b83260', '#266b52', '#2b4fa8', '#6b4c35', '#b85c28', '#e2e0ec', '#1a2410'],
+    pants: ['#171b26', '#242b3d', '#2b2438', '#4a3a2a', '#a68966', '#162624', '#c8c6d8', '#7f1d1d'],
     logoCol: ['#d4ff00', '#ffffff', '#2ee6d6', '#fde047', '#ff5c7a'],
   };
+  const ODA_PRESETS = [
+    { ad: '🖤 Gotik',    v: { skin: '#f0ecf2', hair: '#e4e4f0', hairStyle: 'straight', hat: 'tophat', hatCol: '#7c4dff', top: 'dress', shirt: '#16161c', bottom: 'skirt', pants: '#171b26', shoes: 'furboot', beard: 'none', eyeStyle: 'lash', prop: 'none', logo: '', blush: true, earring: true, wrist: false, glasses: false, marks: false, tattoo: false } },
+    { ad: '⚔️ Samuray',  v: { skin: '#f0ecf2', hair: '#e0d0a2', hairStyle: 'curtain', hat: 'onimask', hatCol: '#991b1b', top: 'cloak', shirt: '#16161c', bottom: 'hakama', pants: '#171b26', shoes: 'bare', beard: 'none', eyeStyle: 'red', prop: 'katana', logo: '', blush: false, earring: false, wrist: true, glasses: false, marks: true, tattoo: false } },
+    { ad: '🧥 Sokak',    v: { skin: '#f0ecf2', hair: '#1f6a82', hairStyle: 'bandana', hat: 'none', hatCol: '#e4e4f0', top: 'bomber', shirt: '#6b4c35', bottom: 'cargo', pants: '#a68966', shoes: 'sneaker', beard: 'none', eyeStyle: 'lash', prop: 'none', logo: '', blush: false, earring: true, wrist: false, glasses: false, marks: false, tattoo: false } },
+    { ad: '🎀 Akademi',  v: { skin: '#f0ecf2', hair: '#4a3222', hairStyle: 'sidepart', hat: 'clips', hatCol: '#e4e4f0', top: 'blazer', shirt: '#16161c', bottom: 'skirt', pants: '#171b26', shoes: 'platform', beard: 'none', eyeStyle: 'lash', prop: 'tie', logo: '', blush: true, earring: false, wrist: false, glasses: false, marks: false, tattoo: false } },
+    { ad: '🦌 Fantastik',v: { skin: '#f0ecf2', hair: '#1c1826', hairStyle: 'straight', hat: 'antlers', hatCol: '#f59e0b', top: 'furtop', shirt: '#991b1b', bottom: 'skirt', pants: '#7f1d1d', shoes: 'furboot', beard: 'none', eyeStyle: 'lash', prop: 'wand', logo: '', blush: true, earring: false, wrist: false, glasses: false, marks: false, tattoo: false } },
+    { ad: '🔥 Asi',      v: { skin: '#e3b191', hair: '#1c1826', hairStyle: 'short', hat: 'none', hatCol: '#d4ff00', top: 'tank', shirt: '#e2e0ec', bottom: 'baggy', pants: '#171b26', shoes: 'sneaker', beard: 'stubble', eyeStyle: 'normal', prop: 'none', logo: '', blush: false, earring: false, wrist: true, glasses: false, marks: false, tattoo: true } },
+    { ad: '🎩 Karizma',  v: { skin: '#8c5535', hair: '#e0d0a2', hairStyle: 'short', hat: 'beanie', hatCol: '#16161c', top: 'jacket', shirt: '#6b4c35', bottom: 'shorts', pants: '#242b3d', shoes: 'sneaker', beard: 'full', eyeStyle: 'normal', prop: 'cane', logo: '', blush: false, earring: true, wrist: false, glasses: true, marks: false, tattoo: false } },
+  ];
   const pxHex = (hex, f) => {
     const n = parseInt(String(hex || '#888888').slice(1), 16) || 0;
     const cl = v => Math.min(255, Math.max(0, Math.round(v * f)));
@@ -23322,11 +23338,20 @@ const IZO = (() => {
     let h = 0; for (const ch of String(n || 'k')) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
     const pk = a => a[(h = (h * 1103515245 + 12345) >>> 0) % a.length];
     return {
-      skin: pk(ODA_PAL.skin.slice(0, 4)), hair: pk(ODA_PAL.hair),
-      hairStyle: pk(['messy', 'spiky', 'long', 'short']), hat: pk(['none', 'fur', 'beanie', 'headphones', 'beanie']),
-      hatCol: pk(ODA_PAL.hatCol), shirt: pk(ODA_PAL.shirt.slice(0, 7)), pants: pk(ODA_PAL.pants),
-      logo: pk(['', 'k', 'gg', 'noob']), logoCol: pk(ODA_PAL.logoCol),
-      glasses: (h % 5) === 0, earring: (h % 4) === 0, wrist: (h % 3) === 0, marks: (h % 7) === 0, blush: false,
+      skin: pk(ODA_PAL.skin.slice(1, 5)), hair: pk(ODA_PAL.hair),
+      hairStyle: pk(['messy', 'spiky', 'long', 'short', 'straight', 'wavy', 'curtain', 'afro', 'bandana', 'sidepart']),
+      hat: pk(['none', 'none', 'fur', 'beanie', 'headphones', 'tophat', 'antlers', 'clips']),
+      hatCol: pk(ODA_PAL.hatCol),
+      top: pk(['tee', 'tee', 'tank', 'blazer', 'jacket', 'bomber', 'dress', 'cloak']),
+      shirt: pk(ODA_PAL.shirt),
+      bottom: pk(['baggy', 'cargo', 'skirt', 'shorts', 'hakama']),
+      pants: pk(ODA_PAL.pants),
+      shoes: pk(['sneaker', 'sneaker', 'furboot', 'platform']),
+      beard: pk(['none', 'none', 'none', 'stubble', 'goatee']),
+      eyeStyle: pk(['normal', 'normal', 'lash', 'red']),
+      prop: pk(['none', 'none', 'none', 'katana', 'wand', 'tie']),
+      logo: pk(['', '', 'k', 'gg', 'noob']), logoCol: pk(ODA_PAL.logoCol),
+      glasses: (h % 5) === 0, earring: (h % 4) === 0, wrist: (h % 3) === 0, marks: (h % 7) === 0, blush: (h % 5) === 1, tattoo: (h % 6) === 0,
     };
   }
   const odaAvOf = (n, k) => (!demo && S.users?.[n]?.odaAv) ? S.users[n].odaAv : (k?._av || (k && (k._av = odaAvDefault(n))) || odaAvDefault(n));
@@ -23369,7 +23394,11 @@ const IZO = (() => {
   const odaSelamKare = (t, t0) => [1, 2, 3, 2][Math.floor(Math.max(0, t - t0) / 110) % 4];
   function makeCharSprite(cfg, dir, walk = 0, wave = 0, sit = false, dance = 0) {
     const wSt = wave === true ? 2 : (wave ? (+wave || 0) : 0), dSt = +dance || 0;
-    const key = [cfg.skin, cfg.hair, cfg.hairStyle, cfg.hat, cfg.hatCol, cfg.shirt, cfg.pants, cfg.logo, cfg.logoCol, cfg.glasses ? 1 : 0, cfg.earring ? 1 : 0, cfg.wrist ? 1 : 0, cfg.marks ? 1 : 0, cfg.blush ? 1 : 0, dir, walk, wSt, sit ? 1 : 0, dSt].join('|');
+    const topT = cfg.top || 'tee', botT = cfg.bottom || 'baggy', shoT = cfg.shoes || 'sneaker';
+    const brdT = cfg.beard || 'none', eyeT = cfg.eyeStyle || 'normal', propT = cfg.prop || 'none';
+    const bareArm = topT === 'tank' || topT === 'furtop';
+    const longSlv = topT === 'blazer' || topT === 'jacket' || topT === 'bomber' || topT === 'dress' || topT === 'cloak';
+    const key = [cfg.skin, cfg.hair, cfg.hairStyle, cfg.hat, cfg.hatCol, topT, cfg.shirt, botT, cfg.pants, shoT, brdT, eyeT, propT, cfg.logo, cfg.logoCol, cfg.glasses ? 1 : 0, cfg.earring ? 1 : 0, cfg.wrist ? 1 : 0, cfg.marks ? 1 : 0, cfg.blush ? 1 : 0, cfg.tattoo ? 1 : 0, dir, walk, wSt, sit ? 1 : 0, dSt].join('|');
     const hit = charCache.get(key); if (hit) return hit;
     if (charCache.size > 720) charCache.delete(charCache.keys().next().value);
     const mirror = dir === 'SW' || dir === 'W' || dir === 'NW';
@@ -23436,6 +23465,27 @@ const IZO = (() => {
       c.drawImage(t, 0, 0);
     }
     const drawSneaker = ({ R, P, Ell }, fx, fy0, isFront, tilt) => {
+      if (shoT === 'bare') {
+        const b1 = isFront ? sk[1] : sk[2], b2 = isFront ? sk[0] : sk[1], b3 = sk[3];
+        if (bDir === 'S' || bDir === 'N') { Ell(fx, fy0 + .4, 4.0, 2.2, b1); R(fx - 2, fy0 + 1, 5, 1, b3); if (bDir === 'S') { P(fx - 2, fy0, b2); P(fx, fy0, b2); P(fx + 2, fy0, b2); } }
+        else { Ell(fx + (bDir === 'E' ? 1 : .5), fy0 + .4, 4.8, 2.2, b1); Ell(fx + 2.5, fy0 + .2, 2.2, 1.5, b2); R(fx - 2, fy0 + 2, 7, 1, b3); }
+        return;
+      }
+      if (shoT === 'furboot') {
+        const bc = isFront ? (topT === 'furtop' ? shC[2] : '#171622') : (topT === 'furtop' ? shC[3] : '#11101a');
+        Ell(fx, fy0 + .2, bDir === 'E' ? 5.8 : 4.8, 2.8, bc); R(fx - 3, fy0 + 2, 7, 1, '#09070e');
+        Ell(fx, fy0 - 3.6, 5.2, 3.2, '#e6e4f2'); Ell(fx - .5, fy0 - 4.4, 4.2, 2.2, '#ffffff');
+        for (const [dx, dy] of [[-5, -4], [5, -4], [-4, -1], [4, -1], [0, -6], [-2, -6], [2, -6]]) P(fx + dx, fy0 + dy, '#dcdaf0');
+        R(fx - 4, fy0 - 1, 9, 1, '#b8b4cc');
+        return;
+      }
+      if (shoT === 'platform') {
+        const bc = isFront ? '#13121c' : '#0c0b14';
+        Ell(fx, fy0 - .4, bDir === 'E' ? 6.2 : 5.0, 2.7, bc);
+        R(fx - 4, fy0 + 1, 9, 2, '#09080f'); R(fx - 3, fy0 + 2, 7, 1, '#262436');
+        R(fx - 2, fy0 - 3, 5, 2, '#1f1d2e'); P(fx + 1, fy0 - 2, '#fde047'); P(fx - 1, fy0 - 1, '#52506a');
+        return;
+      }
       const body = isFront ? shoe : pxHex(shoe, .82);
       if (bDir === 'S') {
         Ell(fx, fy0, 4.4, 2.7, body); Ell(fx, fy0 + .4, 3.8, 2.1, '#f4f4fa'); R(fx - 2, fy0 - 1, 5, 1, '#d8d7e6');
@@ -23457,23 +23507,31 @@ const IZO = (() => {
         else { R(fx - 2, fy0 + 2, 5, 1, '#e4e2f0'); if (tilt < 0) R(fx - 2, fy0 + 1, 5, 2, '#dcdbe8'); }
       }
     };
+    // 0) Uçan bulut efekti (ayakların hemen altında yumuşak mavi-beyaz pofuduk piksel bulut!)
+    if (propT === 'cloud' && !sit) layer(({ Ell, P }) => {
+      Ell(cx, fy + 1, 17, 5.2, '#b8ddf2'); Ell(cx - 8, fy, 9, 4.4, '#dff2fc'); Ell(cx + 8, fy, 9, 4.4, '#dff2fc');
+      Ell(cx, fy - 1, 13, 4.2, '#f4fbff'); Ell(cx - 5, fy - 2, 6, 3.2, '#ffffff'); Ell(cx + 5, fy - 2, 6, 3.2, '#ffffff');
+      for (let i = -14; i <= 14; i += 3) P(cx + i, fy + 4, '#88bad8');
+    });
     // Yüksek detaylı el sallama (3 fazlı açık avuç + bileklik) ve dans (pump / V-parti / ritimli dirsek) kol çizicisi
     const drawPoseArm = ({ R, P }, shX, shY, side, kind, far = false) => {
-      const slBase = far ? shC[3] : shC[2], slHi = far ? shC[2] : shC[1], slSh = shC[4];
       const skMid = far ? sk[2] : sk[1], skHi = far ? sk[1] : sk[0], skSh = sk[3];
-      const seg = (x0, y0, x1, y1, w, h, col, hi, sh) => {
+      const slBase = bareArm ? skMid : (far ? shC[3] : shC[2]), slHi = bareArm ? skHi : (far ? shC[2] : shC[1]), slSh = bareArm ? skSh : shC[4];
+      const faBase = longSlv ? slBase : skMid, faHi = longSlv ? slHi : skHi;
+      const seg = (x0, y0, x1, y1, w, h, col, hi, sh, tat = false) => {
         const steps = Math.max(Math.abs(x1 - x0), Math.abs(y1 - y0), 1);
         for (let i = 0; i <= steps; i++) {
           const t = i / steps, px = Math.round(x0 + (x1 - x0) * t), py = Math.round(y0 + (y1 - y0) * t);
           R(px, py, w, h, col);
           if (hi) P(px + (side < 0 ? 0 : w - 1), py, hi);
+          if (tat && (i % 3 === 1)) { P(px + 1, py, '#1d1b28'); if (w > 2) P(px + (i % 2), py + 1, '#2d293b'); }
           if (sh && i === steps) R(px, py + h - 1, w, 1, sh);
         }
       };
       if (kind === 'hip') {
         const elX = shX + side * 5, elY = shY + 5, hx = elX - side * 3, hy = elY + 5;
-        seg(shX, shY, elX, elY, 4, 3, slBase, slHi, slSh);
-        seg(elX + (side < 0 ? 1 : 0), elY + 2, hx, hy, 3, 2, skMid, null, null);
+        seg(shX, shY, elX, elY, 4, 3, slBase, slHi, bareArm ? null : slSh, bareArm && cfg.tattoo);
+        seg(elX + (side < 0 ? 1 : 0), elY + 2, hx, hy, 3, 2, faBase, faHi, longSlv ? slSh : null, !longSlv && cfg.tattoo);
         if (cfg.wrist) { R(hx - 1, hy - 1, 4, 2, '#101018'); P(hx, hy - 1, '#ffffff'); P(hx + 2, hy - 1, '#e4e4f4'); }
         R(hx - 1, hy + 1, 4, 3, skMid); R(hx - 1, hy + 3, 4, 1, skSh); P(hx + 1, hy + 2, sk[4]);
         return;
@@ -23494,10 +23552,10 @@ const IZO = (() => {
         elX = shX + side * 5 + Math.round(tilt * .5); elY = shY - 4;
         wrX = elX + side * 3 + tilt; wrY = elY - 10;
       }
-      // Tişört kolu (omuz -> dirsek)
-      seg(shX - (side < 0 ? 1 : 0), shY, elX - (side < 0 ? 1 : 0), elY, 4, 3, slBase, slHi, slSh);
+      // Üst kol (omuz -> dirsek)
+      seg(shX - (side < 0 ? 1 : 0), shY, elX - (side < 0 ? 1 : 0), elY, 4, 3, slBase, slHi, bareArm ? null : slSh, bareArm && cfg.tattoo);
       // Önkol (dirsek -> bilek)
-      seg(elX, elY, wrX, wrY, 3, 2, skMid, skHi, null);
+      seg(elX, elY, wrX, wrY, 3, 2, faBase, faHi, longSlv ? slSh : null, !longSlv && cfg.tattoo);
       // Çivili bileklik (bilekte gerçekten durur)
       if (cfg.wrist) {
         R(wrX - 1, wrY - 1, 5, 3, '#101018');
@@ -23578,6 +23636,45 @@ const IZO = (() => {
       });
       layer(({ R, P, SCyl, SEll }) => {
         const py = fy - 25;
+        if (botT === 'skirt' || botT === 'shorts') {
+          const isSk = botT === 'skirt', fish = isSk && topT === 'dress';
+          // Görünür alt bacaklar (etek: beyaz çorap veya gotik file; şort: çıplak bacak)
+          const legCol = (x0, y0) => {
+            if (!isSk) return sk[1];
+            if (fish) return ((x0 + y0) & 1) ? '#443f54' : sk[1];
+            return y0 >= py + 13 ? '#f0eff8' : sk[1];
+          };
+          const legEnd = shoT === 'furboot' ? py + 19 : py + 23;
+          const drawLegs = (lx1, lx2, w0) => {
+            for (const lx of [lx1, lx2]) {
+              for (let y0 = py + 10; y0 < legEnd; y0++) for (let x0 = lx; x0 < lx + w0; x0++) {
+                P(x0, y0, x0 === lx + w0 - 1 ? pxHex(legCol(x0, y0), .84) : legCol(x0, y0));
+              }
+            }
+          };
+          if (bDir === 'S' || bDir === 'N') drawLegs(cx - 8, cx + 2, 6);
+          else if (bDir === 'E') drawLegs(cx - 4, cx - 2, 6);
+          else if (bDir === 'SE') drawLegs(cx - 8, cx + 1, 6);
+          else drawLegs(cx - 7, cx + 1, 6);
+          // Üst kısım: pileli etek (genişleyen) veya şort
+          if (isSk) {
+            const wTop = bDir === 'E' ? 14 : 20, wBot = bDir === 'E' ? 17 : 24;
+            for (let j = 0; j < 13; j++) {
+              const curW = Math.round(wTop + (wBot - wTop) * (j / 12)), x0 = cx - Math.floor(curW / 2);
+              for (let i = 0; i < curW; i++) {
+                const pleat = (i % 4 === 0) ? pnC[4] : (i % 4 === 1) ? pnC[1] : pnC[2];
+                P(x0 + i, py + j, j === 12 ? pnC[4] : j === 0 ? pnC[4] : pleat);
+              }
+            }
+          } else {
+            const sw0 = bDir === 'E' ? 14 : 20;
+            SCyl(cx - Math.floor(sw0 / 2), py, sw0, 12, pnC, .48);
+            if (bDir !== 'E') R(cx - 1, py + 7, 2, 6, out);
+            R(cx - Math.floor(sw0 / 2), py, sw0, 2, pnC[4]);
+            R(cx - Math.floor(sw0 / 2), py + 11, sw0, 2, pnC[4]);
+          }
+          return;
+        }
         if (bDir === 'S' || bDir === 'N') {
           SCyl(cx - 10, py, 20, 10, pnC, .46); SCyl(cx - 10, py + 8, 10, 15, pnC, .45); SCyl(cx, py + 8, 10, 15, pnC, .55);
           SCyl(cx - 11, py + 15, 11, 8, pnC, .45); SCyl(cx, py + 15, 11, 8, pnC, .55);
@@ -23609,6 +23706,18 @@ const IZO = (() => {
           R(cx - 8, py + 1, 5, 5, pnC[4]); R(cx - 7, py + 1, 3, 4, pnC[3]); R(cx - 7, py + 1, 3, 1, pnC[2]);
           R(cx, py + 5, 7, 5, pnC[3]); R(cx + 1, py + 5, 5, 4, pnC[2]); R(cx + 1, py + 5, 5, 1, pnC[1]); R(cx, py + 10, 7, 1, pnC[4]);
           R(cx - 2, py + 2, 1, 7, pnC[4]);
+        }
+        // Kargo cepleri + kemer / Samuray hakama kuşağı
+        if (botT === 'cargo') {
+          R(cx - 10, py, 20, 2, '#16141e'); if (bDir === 'S' || bDir === 'SE') { R(cx - 2, py, 4, 2, '#d8d8ec'); P(cx, py, '#16141e'); }
+          if (bDir === 'S' || bDir === 'SE') {
+            R(cx - 11, py + 9, 5, 6, pnC[3]); R(cx - 10, py + 9, 4, 2, pnC[1]); R(cx - 11, py + 11, 5, 1, pnC[4]); R(cx - 11, py + 15, 5, 1, pnC[4]);
+            R(cx + 6, py + 9, 5, 6, pnC[3]); R(cx + 6, py + 9, 4, 2, pnC[1]); R(cx + 6, py + 11, 5, 1, pnC[4]); R(cx + 6, py + 15, 5, 1, pnC[4]);
+          } else if (bDir === 'E') { R(cx - 3, py + 9, 6, 6, pnC[3]); R(cx - 2, py + 9, 5, 2, pnC[1]); R(cx - 3, py + 11, 6, 1, pnC[4]); }
+        } else if (botT === 'hakama') {
+          R(cx - 11, py, 22, 3, '#7f1d1d'); R(cx - 11, py + 1, 22, 1, '#b91c1c');
+          if (bDir === 'S' || bDir === 'SE') { R(cx - 2, py, 4, 3, '#fbbf24'); P(cx, py + 1, '#fef08a'); }
+          for (const px0 of [cx - 7, cx - 3, cx + 3, cx + 7]) R(px0, py + 4, 1, 18, pnC[4]);
         }
       });
     } else {
@@ -23646,6 +23755,7 @@ const IZO = (() => {
       }
     }
     // 2) Arka/uzak kol (SE'de sağ kenar, NE'de sol arka kenarda ince perspektif kol + dans/selam pozu!)
+    const upR = bareArm ? sk : shC, faC = longSlv ? shC[2] : sk[1], faC2 = longSlv ? shC[3] : sk[2];
     if (bDir === 'SE' || (bDir === 'E' && (walk !== 0 || armR) && !sit)) layer(g => {
       const { R, P } = g;
       if (bDir === 'SE' && armR) { drawPoseArm(g, bcx + 8, bfy - 45, 1, armR, true); return; }
@@ -23653,8 +23763,8 @@ const IZO = (() => {
       const sw = sit ? 2 : (bDir === 'E' ? walk * 6 : walk * 5), sx = bDir === 'E' ? bcx : bcx + 9, sy = bfy - 45, mx = sit ? 16 : 18;
       for (let i = 0; i <= mx; i++) {
         const t = i / mx, lx = sx + Math.round(sw * t), ly = sy + 1 + i;
-        if (i < (sit ? 9 : 10)) { R(lx, ly, 4, 2, shC[3]); if (i < (sit ? 8 : 9)) P(lx + 1, ly, shC[2]); if (i === (sit ? 8 : 9)) R(lx, ly + 1, 4, 1, shC[4]); }
-        else if (i < (sit ? 13 : 15)) { R(lx, ly, 3, 2, sk[2]); P(lx, ly, sk[1]); }
+        if (i < (sit ? 9 : 10)) { R(lx, ly, 4, 2, bareArm ? sk[2] : shC[3]); if (i < (sit ? 8 : 9)) P(lx + 1, ly, bareArm ? sk[1] : shC[2]); if (!bareArm && i === (sit ? 8 : 9)) R(lx, ly + 1, 4, 1, shC[4]); if (bareArm && cfg.tattoo && i % 3 === 1) R(lx + 1, ly, 2, 1, '#1d1b28'); }
+        else if (i < (sit ? 13 : 15)) { R(lx, ly, 3, 2, faC2); P(lx, ly, faC); if (!longSlv && cfg.tattoo && i % 2 === 0) P(lx + 1, ly, '#1d1b28'); }
         else { R(lx, ly, 3, 3, sk[2]); R(lx, ly + 2, 3, 1, sk[3]); P(lx + 1, ly + 2, sk[4]); }
       }
       if (cfg.wrist) { const wx = sx + Math.round(sw * .76), wy = sy + (sit ? 12 : 14); R(wx, wy, 4, 3, '#101018'); P(wx + 1, wy + 1, '#f4f4fc'); P(wx + 3, wy + 1, '#ffffff'); }
@@ -23665,19 +23775,25 @@ const IZO = (() => {
       const sw = sit ? 0 : -walk * 5, sx = bcx - 11, sy = bfy - 47, mx = sit ? 15 : 16;
       for (let i = 0; i <= mx; i++) {
         const t = i / mx, lx = sx + Math.round(sw * t), ly = sy + 1 + i;
-        if (i < 8) R(lx, ly, 3, 2, shC[3]); else if (i < (sit ? 12 : 13)) R(lx, ly, 2, 2, sk[2]); else R(lx, ly, 2, 3, sk[2]);
+        if (i < 8) R(lx, ly, 3, 2, bareArm ? sk[2] : shC[3]); else if (i < (sit ? 12 : 13)) R(lx, ly, 2, 2, faC2); else R(lx, ly, 2, 3, sk[2]);
       }
       if (cfg.wrist) { const wx = sx + Math.round(sw * .72), wy = sy + (sit ? 11 : 12); R(wx, wy, 2, 2, '#101018'); P(wx, wy, '#f4f4fc'); }
     });
-    // 3) Gövde / tişört (tek parça omuz + yumuşak hacim)
+    // 3) Gövde / üst giyim (tişört, atlet, blazer, ceket, bomber, gotik elbise, kürklü üst, samuray pelerini!)
     layer(({ R, P, SCyl, SEll }) => {
       const ty = bfy - 47, th = sit ? 20 : 21;
       if (bDir === 'S' || bDir === 'N') {
-        R(bcx - 11, ty + 1, 22, 3, shC[2]); R(bcx - 9, ty, 18, 2, shC[2]); SCyl(bcx - 10, ty + 2, 20, th, shC, .46);
+        R(bcx - 11, ty + 1, 22, 3, bareArm ? sk[1] : shC[2]); R(bcx - 9, ty, 18, 2, bareArm ? sk[1] : shC[2]);
+        SCyl(bcx - 10, ty + 2, 20, th, shC, .46);
+        if (bareArm) { R(bcx - 10, ty + 1, 3, 4, sk[1]); R(bcx + 7, ty + 1, 3, 4, sk[2]); }
         for (const side of [-1, 1]) {
           const ax = side < 0 ? bcx - 13 : bcx + 9, dy = sit ? 0 : (side < 0 ? Math.round(walk * .8) : -Math.round(walk * .8));
           const posed = side < 0 ? !!armL : !!armR;
-          if (!posed) { SCyl(ax, ty + 3 + dy, 4, 10, shC, side < 0 ? .35 : .65); R(ax, ty + 12 + dy, 4, 1, shC[4]); }
+          if (!posed) {
+            SCyl(ax, ty + 3 + dy, 4, 10, upR, side < 0 ? .35 : .65);
+            if (!bareArm) R(ax, ty + 12 + dy, 4, 1, shC[4]);
+            else if (cfg.tattoo) { R(ax + 1, ty + 5 + dy, 2, 2, '#1d1b28'); R(ax, ty + 8 + dy, 3, 1, '#2c283a'); P(ax + 2, ty + 10 + dy, '#1d1b28'); }
+          }
         }
         R(bcx - 10, ty + 6, 1, 8, out); R(bcx + 9, ty + 6, 1, 8, out); R(bcx - 9, ty + 7, 1, th - 6, shC[4]); R(bcx + 8, ty + 7, 1, th - 6, shC[4]);
         SEll(bcx, ty + 10, 6.2, 5.6, [shC[1], shC[2]], 0, -.3);
@@ -23685,20 +23801,55 @@ const IZO = (() => {
         R(bcx - 10, ty + th + 1, 20, 1, shC[4]);
         if (bDir === 'S') { R(bcx - 4, ty, 8, 3, sk[3]); R(bcx - 3, ty, 6, 2, sk[1]); }
       } else if (bDir === 'E') {
-        SCyl(bcx - 7, ty + 1, 14, th + 1, shC, .62); R(bcx - 5, ty, 10, 2, shC[2]); R(bcx - 7, ty + th + 1, 14, 1, shC[4]);
-        if (cfg.logo) R(bcx + 4, ty + 10, 2, 4, cfg.logoCol || '#d4ff00');
+        SCyl(bcx - 7, ty + 1, 14, th + 1, shC, .62); R(bcx - 5, ty, 10, 2, bareArm ? sk[1] : shC[2]); R(bcx - 7, ty + th + 1, 14, 1, shC[4]);
+        if (cfg.logo && topT === 'tee') R(bcx + 4, ty + 10, 2, 4, cfg.logoCol || '#d4ff00');
       } else if (bDir === 'SE') {
         for (let i = 0; i < 19; i++) { const sl = Math.round((i - 9) * -.24); R(bcx - 9 + i, ty + 1 + sl, 1, th + 1, i < 3 ? shC[2] : i > 14 ? shC[4] : i > 10 ? shC[3] : shC[2]); }
-        R(bcx - 8, ty, 16, 3, shC[2]); SEll(bcx - 1, ty + 9, 5.2, 5.2, [shC[1], shC[2]], -.2, -.3);
+        R(bcx - 8, ty, 16, 3, bareArm ? sk[1] : shC[2]); SEll(bcx - 1, ty + 9, 5.2, 5.2, [shC[1], shC[2]], -.2, -.3);
         R(bcx - 3, ty - 1, 7, 3, sk[3]); R(bcx - 2, ty - 1, 5, 2, sk[1]);
       } else {
         for (let i = 0; i < 19; i++) { const sl = Math.round((i - 9) * .38); R(bcx - 9 + i, ty + 1 + sl, 1, th + 1, i < 4 ? shC[4] : i < 8 ? shC[3] : shC[2]); }
-        if ((walk === 0 || sit) && !armR) { SCyl(bcx + 6, ty + 3, 6, 11, shC, .62); R(bcx + 6, ty + 13, 6, 1, shC[4]); R(bcx + 5, ty + 8, 1, th - 5, out); }
+        if ((walk === 0 || sit) && !armR) { SCyl(bcx + 6, ty + 3, 6, 11, upR, .62); if (!bareArm) R(bcx + 6, ty + 13, 6, 1, shC[4]); R(bcx + 5, ty + 8, 1, th - 5, out); }
         SEll(bcx + 1, ty + 10, 4.8, 5.2, [shC[1], shC[2]], .25, -.2);
         for (let i = 0; i < 19; i++) { const sl = Math.round((i - 9) * .38); P(bcx - 9 + i, ty + th + 1 + sl, shC[4]); }
       }
+      // Stil bazlı üst giyim detayları (ön/3-4 açılarda yüksek detaylı katmanlar)
+      const oxC = bDir === 'SE' ? bcx + 1 : bcx;
+      if (bDir === 'S' || bDir === 'SE') {
+        if (topT === 'tank') {
+          R(oxC - 4, ty, 8, 5, sk[1]); R(oxC - 3, ty + 1, 6, 3, sk[0]); R(oxC - 4, ty + 4, 8, 1, shC[4]);
+          R(bcx - 9, ty + th - 1, 18, 2, '#14131c'); R(oxC - 2, ty + th - 1, 4, 2, '#d8d8ec'); P(oxC, ty + th - 1, '#14131c');
+        } else if (topT === 'blazer') {
+          R(oxC - 4, ty + 1, 8, 10, '#f4f4fc'); R(oxC - 3, ty + 10, 6, 7, '#e2e0ee');
+          R(oxC - 5, ty + 2, 2, 13, shC[4]); R(oxC + 3, ty + 2, 2, 13, shC[4]);
+          R(oxC - 1, ty + 4, 2, 13, '#1e1c2a'); P(oxC - 1, ty + 3, '#38344c'); P(oxC, ty + 7, '#4a4664'); P(oxC, ty + 11, '#4a4664');
+          R(bcx - 8, ty + 14, 4, 1, shC[4]); R(bcx + 4, ty + 14, 4, 1, shC[4]);
+        } else if (topT === 'jacket') {
+          R(oxC - 4, ty + 1, 8, th, '#f4f4fc'); R(oxC - 3, ty + 2, 6, th - 2, '#ffffff');
+          R(oxC - 5, ty + 1, 1, th, shC[4]); R(oxC + 4, ty + 1, 1, th, shC[4]);
+          R(bcx - 8, ty + 14, 3, 3, shC[4]); R(bcx + 5, ty + 14, 3, 3, shC[4]);
+        } else if (topT === 'bomber') {
+          R(bcx - 9, ty, 18, 4, sk[1]); R(bcx - 7, ty + 1, 14, 2, sk[0]);
+          R(oxC - 5, ty + 5, 10, th - 4, '#f4f4fc'); R(oxC - 4, ty + 6, 8, th - 6, '#ffffff');
+          R(bcx - 10, ty + 4, 5, th - 3, shC[2]); R(bcx - 10, ty + 4, 5, 2, shC[1]); R(bcx - 10, ty + th - 1, 5, 2, shC[4]);
+          R(bcx + 5, ty + 4, 5, th - 3, shC[3]); R(bcx + 5, ty + 4, 5, 2, shC[2]); R(bcx + 5, ty + th - 1, 5, 2, shC[4]);
+        } else if (topT === 'dress') {
+          // Gotik inci zinciri + zımbalı V bel kemeri
+          for (let i = -7; i <= 7; i += 2) { const dy = Math.round(Math.abs(i) * .35); R(oxC + i, ty + 6 - dy, 2, 2, '#d8d6e8'); P(oxC + i, ty + 6 - dy, '#ffffff'); }
+          for (let i = -8; i <= 8; i += 3) { const dy = Math.round(Math.abs(i) * .28); R(oxC + i, ty + th - 2 - dy, 2, 2, '#e4e4f4'); P(oxC + i, ty + th - 2 - dy, '#ffffff'); }
+        } else if (topT === 'furtop') {
+          R(bcx - 9, ty, 18, 5, sk[1]); R(bcx - 7, ty + 1, 14, 3, sk[0]);
+          for (let i = -9; i <= 8; i += 2) { R(bcx + i, ty + 4 + (i % 4 === 0 ? 1 : 0), 3, 3, '#e4e2f0'); P(bcx + i + 1, ty + 4, '#ffffff'); }
+          for (let i = -9; i <= 8; i += 2) { R(bcx + i, ty + th - 2 + (i % 4 === 0 ? 1 : 0), 3, 3, '#e4e2f0'); P(bcx + i + 1, ty + th - 2, '#ffffff'); }
+        } else if (topT === 'cloak') {
+          // Samuray pelerini: koyu omuz kıvrımları + altın klips tokası
+          R(bcx - 10, ty + 1, 20, 7, shC[3]); R(bcx - 9, ty + 2, 18, 4, shC[2]);
+          for (let i = 0; i < 14; i++) { P(bcx - 8 + i, ty + 7 + Math.round(i * .45), shC[4]); P(bcx + 8 - i, ty + 7 + Math.round(i * .45), shC[4]); }
+          R(oxC - 2, ty + 5, 4, 4, '#b45309'); R(oxC - 1, ty + 6, 2, 2, '#fbbf24'); P(oxC - 1, ty + 6, '#fef08a');
+        }
+      }
     });
-    // 4) Ön/yakın kol + çivili bileklik + parmak detaylı eller (el sallama, dans ve oturma tam destekli!)
+    // 4) Ön/yakın kol + çivili bileklik + parmak detaylı eller (el sallama, dans, uzun kol, dövme ve oturma tam destekli!)
     layer(g => {
       const { R, P } = g, ay0 = bfy - 45;
       if (bDir === 'S' || bDir === 'N') {
@@ -23708,7 +23859,9 @@ const IZO = (() => {
           const pose = side < 0 ? armL : armR;
           if (pose) { drawPoseArm(g, side < 0 ? bcx - 10 : bcx + 9, ay0 + 1, side, pose, false); }
           else {
-            R(ax + (side < 0 ? 1 : 0) + inX, ay0 + 11 + dy, 3, sit ? 6 : 7, sk[1]); R(ax + (side < 0 ? 1 : 2) + inX, ay0 + 11 + dy, 1, sit ? 6 : 7, sk[2]);
+            R(ax + (side < 0 ? 1 : 0) + inX, ay0 + 11 + dy, 3, sit ? 6 : 7, faC); R(ax + (side < 0 ? 1 : 2) + inX, ay0 + 11 + dy, 1, sit ? 6 : 7, faC2);
+            if (longSlv) R(ax + (side < 0 ? 1 : 0) + inX, ay0 + (sit ? 16 : 17) + dy, 3, 1, shC[4]);
+            else if (cfg.tattoo) { P(ax + 1 + inX, ay0 + 12 + dy, '#1d1b28'); P(ax + 2 + inX, ay0 + 14 + dy, '#2c283a'); }
             if (cfg.wrist) { const wy = ay0 + (sit ? 14 : 15) + dy; R(ax + inX, wy, 4, 3, '#101018'); P(ax + inX + (side < 0 ? -1 : 4), wy + 1, '#f4f4fc'); P(ax + inX + 1, wy + 1, '#ffffff'); P(ax + inX + 3, wy + 1, '#c8c8dc'); }
             const hx = ax + (side < 0 ? 1 : 0) + inX, hy = ay0 + (sit ? 17 : 18) + dy;
             R(hx, hy, 3, 4, sk[1]); R(hx, hy + 3, 3, 1, sk[3]); P(hx + 1, hy + 2, sk[4]); P(hx + 1, hy + 3, sk[4]);
@@ -23720,8 +23873,8 @@ const IZO = (() => {
         const sw = sit ? 5 : -walk * 6, mx = sit ? 17 : 19;
         for (let i = 0; i <= mx; i++) {
           const t = i / mx, lx = bcx - 3 + Math.round(sit ? sw * Math.max(0, t - .35) * 1.5 : sw * t), ly = ay0 + 2 + i;
-          if (i < 10) { R(lx, ly, 6, 2, shC[2]); R(lx + 1, ly, 2, 1, shC[1]); if (i === 9) R(lx, ly + 1, 6, 1, shC[4]); }
-          else if (i < (sit ? 14 : 16)) { R(lx + 1, ly, 4, 2, sk[1]); P(lx + 1, ly, sk[2]); }
+          if (i < 10) { R(lx, ly, 6, 2, bareArm ? sk[1] : shC[2]); R(lx + 1, ly, 2, 1, bareArm ? sk[0] : shC[1]); if (!bareArm && i === 9) R(lx, ly + 1, 6, 1, shC[4]); if (bareArm && cfg.tattoo && i % 3 === 1) R(lx + 1, ly, 3, 1, '#1d1b28'); }
+          else if (i < (sit ? 14 : 16)) { R(lx + 1, ly, 4, 2, faC); P(lx + 1, ly, faC2); if (!longSlv && cfg.tattoo && i % 2 === 0) R(lx + 2, ly, 2, 1, '#1d1b28'); }
           else { R(lx + (sit ? 1 : 0), ly, 5, sit ? 3 : 4, sk[1]); R(lx + (sit ? 1 : 0), ly + (sit ? 2 : 3), 5, 1, sk[3]); P(lx + (sit ? 2 : 1), ly + 2, sk[4]); P(lx + (sit ? 4 : 3), ly + 2, sk[4]); }
         }
         if (cfg.wrist) { const wx = bcx - (sit ? 2 : 3) + Math.round(sw * (sit ? .65 : .76)), wy = ay0 + (sit ? 14 : 16); R(wx, wy, 6, 3, '#101018'); P(wx + 1, wy + 1, '#ffffff'); P(wx + 3, wy + 1, '#ffffff'); P(wx + 5, wy + 1, '#d8d8ec'); }
@@ -23731,8 +23884,8 @@ const IZO = (() => {
         else {
           for (let i = 0; i <= mx; i++) {
             const t = i / mx, lx = ax + Math.round(sit ? sw * Math.max(0, t - .35) * 1.5 : sw * t), ly = ay0 + 2 + i;
-            if (i < 10) { R(lx, ly, 6, 2, shC[2]); R(lx + 1, ly, 2, 1, shC[1]); if (i === 9) R(lx, ly + 1, 6, 1, shC[4]); }
-            else if (i < (sit ? 14 : 16)) { R(lx + 1, ly, 4, 2, sk[1]); P(lx + 1, ly, sk[2]); }
+            if (i < 10) { R(lx, ly, 6, 2, bareArm ? sk[1] : shC[2]); R(lx + 1, ly, 2, 1, bareArm ? sk[0] : shC[1]); if (!bareArm && i === 9) R(lx, ly + 1, 6, 1, shC[4]); if (bareArm && cfg.tattoo && i % 3 === 1) R(lx + 1, ly, 3, 1, '#1d1b28'); }
+            else if (i < (sit ? 14 : 16)) { R(lx + 1, ly, 4, 2, faC); P(lx + 1, ly, faC2); if (!longSlv && cfg.tattoo && i % 2 === 0) R(lx + 2, ly, 2, 1, '#1d1b28'); }
             else { R(lx + 1, ly, 5, 4, sk[1]); R(lx + 1, ly + 3, 5, 1, sk[3]); P(lx + 2, ly + 2, sk[4]); P(lx + 4, ly + 2, sk[4]); }
           }
           if (cfg.wrist) { const wx = ax + Math.round(sw * (sit ? .65 : .76)), wy = ay0 + (sit ? 14 : 16); R(wx, wy, 6, 3, '#101018'); P(wx, wy + 1, '#f4f4fc'); P(wx + 2, wy + 1, '#ffffff'); P(wx + 4, wy + 1, '#ffffff'); }
@@ -23740,7 +23893,7 @@ const IZO = (() => {
       } else if (armR) {
         drawPoseArm(g, bcx + 8, ay0 + 2, 1, armR, false);
       } else if (walk === 0 || sit) {
-        const ax = bcx + 7; R(ax, ay0 + 12, 4, sit ? 5 : 6, sk[1]); R(ax + 3, ay0 + 12, 1, sit ? 5 : 6, sk[2]);
+        const ax = bcx + 7; R(ax, ay0 + 12, 4, sit ? 5 : 6, faC); R(ax + 3, ay0 + 12, 1, sit ? 5 : 6, faC2);
         if (cfg.wrist) { const wy = ay0 + (sit ? 15 : 16); R(ax - 1, wy, 6, 3, '#101018'); P(ax, wy + 1, '#ffffff'); P(ax + 2, wy + 1, '#ffffff'); P(ax + 4, wy + 1, '#f0f0fa'); P(ax + 5, wy + 1, '#ffffff'); }
         const hy = ay0 + (sit ? 18 : 19); R(ax - 1, hy, 6, 4, sk[1]); R(ax - 1, hy + 3, 6, 1, sk[3]);
         P(ax, hy + 2, sk[4]); P(ax + 2, hy + 2, sk[4]); P(ax + 4, hy + 2, sk[4]);
@@ -23748,43 +23901,59 @@ const IZO = (() => {
         const ax = bcx + 6, sw = -walk * 5;
         for (let i = 0; i <= 19; i++) {
           const t = i / 19, lx = ax + Math.round(sw * t), ly = ay0 + 2 + i;
-          if (i < 10) { R(lx, ly, 6, 2, shC[2]); R(lx + 1, ly, 2, 1, shC[1]); if (i === 9) R(lx, ly + 1, 6, 1, shC[4]); }
-          else if (i < 16) { R(lx + 1, ly, 4, 2, sk[1]); P(lx + 4, ly, sk[2]); }
+          if (i < 10) { R(lx, ly, 6, 2, bareArm ? sk[1] : shC[2]); R(lx + 1, ly, 2, 1, bareArm ? sk[0] : shC[1]); if (!bareArm && i === 9) R(lx, ly + 1, 6, 1, shC[4]); }
+          else if (i < 16) { R(lx + 1, ly, 4, 2, faC); P(lx + 4, ly, faC2); }
           else { R(lx, ly, 6, 4, sk[1]); R(lx, ly + 3, 6, 1, sk[3]); P(lx + 1, ly + 2, sk[4]); P(lx + 3, ly + 2, sk[4]); P(lx + 1, ly + 3, sk[4]); P(lx + 3, ly + 3, sk[4]); }
         }
         if (cfg.wrist) { const wx = ax + Math.round(sw * .76), wy = ay0 + 16; R(wx, wy, 6, 3, '#101018'); P(wx + 1, wy + 1, '#ffffff'); P(wx + 3, wy + 1, '#ffffff'); P(wx + 5, wy + 1, '#f4f4fc'); }
       }
     });
-    // 5) Arka saç katmanı
-    if (cfg.hairStyle === 'messy' || cfg.hairStyle === 'long') layer(({ R, P }) => {
+    // 5) Arka saç katmanı (uzun, düz, dalgalı, bandanalı, yandan uzun, wolf-cut)
+    const longHair = ['messy', 'long', 'straight', 'wavy', 'bandana', 'sidepart', 'curtain'].includes(cfg.hairStyle);
+    if (longHair) layer(({ R, P }) => {
       const hy = bfy - 64;
+      const isLonger = ['straight', 'wavy', 'bandana', 'sidepart'].includes(cfg.hairStyle);
       if (bDir === 'SE' || bDir === 'E') {
-        const hx = bDir === 'E' ? bcx - 11 : bcx - 12, len = cfg.hairStyle === 'long' ? 16 : 11;
-        for (let j = 0; j < len; j++) R(hx, hy + 4 + j, j > len - 4 ? 4 : 6, 1, (j & 1) ? hrC[1] : hrC[2]);
-        R(hx + 1, hy + 5, 2, len - 3, hrC[0]); R(hx + 3, hy + 7, 1, len - 4, hrC[3]);
-        P(hx - 1, hy + 4 + len - 2, hrC[1]); P(hx + 1, hy + 4 + len, hrC[2]); P(hx + 4, hy + 4 + len - 1, hrC[3]);
+        const hx = bDir === 'E' ? bcx - 11 : bcx - 13, len = isLonger ? 26 : cfg.hairStyle === 'long' ? 18 : 11;
+        for (let j = 0; j < len; j++) {
+          const wv = cfg.hairStyle === 'wavy' ? Math.round(Math.sin(j * .42) * 1.5) : 0;
+          R(hx + wv, hy + 4 + j, j > len - 4 ? 5 : 7, 1, (j & 1) ? hrC[1] : hrC[2]);
+        }
+        R(hx + 2, hy + 5, 2, len - 3, hrC[0]); R(hx + 4, hy + 7, 1, len - 4, hrC[3]);
+        if (isLonger && bDir === 'SE') {
+          // Sağ arkadan da sarkan uzun saç tutamı
+          for (let j = 0; j < len - 3; j++) { const wv = cfg.hairStyle === 'wavy' ? Math.round(Math.cos(j * .42) * 1.2) : 0; R(bcx + 7 + wv, hy + 5 + j, 4, 1, (j & 1) ? hrC[2] : hrC[3]); }
+        }
       } else if (bDir === 'S') {
-        const len = cfg.hairStyle === 'long' ? 15 : 8;
-        R(bcx - 11, hy + 3, 3, len, hrC[1]); R(bcx + 8, hy + 3, 3, len, hrC[2]);
-        P(bcx - 10, hy + 4, hrC[0]); P(bcx + 9, hy + 4, hrC[1]); P(bcx - 11, hy + 3 + len, hrC[2]); P(bcx + 10, hy + 3 + len, hrC[3]);
+        const len = isLonger ? 26 : cfg.hairStyle === 'long' ? 16 : 8;
+        for (let j = 0; j < len; j++) {
+          const wv = cfg.hairStyle === 'wavy' ? Math.round(Math.sin(j * .4) * 1.5) : 0;
+          R(bcx - 13 + wv, hy + 3 + j, 4, 1, (j & 1) ? hrC[1] : hrC[2]);
+          R(bcx + 9 - wv, hy + 3 + j, 4, 1, (j & 1) ? hrC[2] : hrC[3]);
+        }
+        R(bcx - 12, hy + 5, 1, len - 4, hrC[0]); R(bcx + 10, hy + 5, 1, len - 4, hrC[1]);
       }
     });
-    // 6) Kafa, yüz & ense katmanlı saçları
+    // 6) Kafa, yüz, göz stilleri, sakallar & ense katmanlı saçları
+    const eyeIr = eyeT === 'red' ? '#dc2626' : eyeT === 'cyan' ? '#06b6d4' : '#4e331e';
+    const eyePu = eyeT === 'red' ? '#7f1d1d' : eyeT === 'cyan' ? '#0e7490' : '#1a100c';
     layer(({ R, P, SEll }) => {
       const hy = bfy - 56;
       if (bDir === 'N') {
         R(bcx - 4, hy + 8, 8, 5, sk[3]); R(bcx - 3, hy + 9, 6, 3, sk[1]); R(bcx - 3, hy + 8, 6, 1, sk[4]);
         R(bcx - 5, hy + 7, 10, 4, sk[2]); R(bcx - 4, hy + 8, 8, 2, sk[1]);
-        SEll(bcx, hy - 1, 9.6, 8.6, hrC, -.2, -.35);
+        const bLen = ['straight', 'wavy', 'bandana', 'sidepart'].includes(cfg.hairStyle) ? 22 : 9;
+        SEll(bcx, hy - 1, cfg.hairStyle === 'afro' ? 11.8 : 9.6, cfg.hairStyle === 'afro' ? 10.2 : 8.6, hrC, -.2, -.35);
         for (let y = hy - 4; y <= hy + 6; y++) for (let x0 = bcx - 9; x0 <= bcx + 9; x0++) {
           const h = odaHashP(x0, y); if (h < 18) P(x0, y, hrC[0]); else if (h < 42) P(x0, y, hrC[2]); else if (h < 56) P(x0, y, hrC[3]);
         }
-        for (const [tx, ty0] of [[-8, 7], [-6, 8], [-3, 9], [0, 8], [3, 9], [6, 8], [8, 7]]) { R(bcx + tx - 1, hy + 3, 2, ty0 - 2, hrC[1]); P(bcx + tx, hy + ty0, hrC[0]); P(bcx + tx - 1, hy + ty0 - 1, hrC[3]); }
+        if (bLen > 12) { R(bcx - 10, hy + 3, 20, bLen - 3, hrC[2]); R(bcx - 8, hy + 4, 16, bLen - 5, hrC[1]); for (let i = -8; i <= 8; i += 3) R(bcx + i, hy + 4, 1, bLen - 5, hrC[3]); }
+        else for (const [tx, ty0] of [[-8, 7], [-6, 8], [-3, 9], [0, 8], [3, 9], [6, 8], [8, 7]]) { R(bcx + tx - 1, hy + 3, 2, ty0 - 2, hrC[1]); P(bcx + tx, hy + ty0, hrC[0]); P(bcx + tx - 1, hy + ty0 - 1, hrC[3]); }
       } else if (bDir === 'NE') {
         R(bcx - 2, hy + 7, 8, 5, sk[2]); R(bcx - 1, hy + 8, 6, 3, sk[1]);
         SEll(bcx + 1, hy, 8.8, 9.0, sk, .22, -.3);
         R(bcx + 5, hy - 1, 3, 5, sk[1]); P(bcx + 6, hy, sk[3]);
-        SEll(bcx - 2, hy - 1, 8.2, 8.2, hrC, -.3, -.35);
+        SEll(bcx - 2, hy - 1, cfg.hairStyle === 'afro' ? 10.8 : 8.2, cfg.hairStyle === 'afro' ? 9.8 : 8.2, hrC, -.3, -.35);
         for (let y = hy - 5; y <= hy + 6; y++) for (let x0 = bcx - 10; x0 <= bcx + 5; x0++) {
           if (((x0 - (bcx - 2)) / 8.5) ** 2 + ((y - (hy - 1)) / 8.4) ** 2 > 1) continue;
           const h = odaHashP(x0, y); if (h < 18) P(x0, y, hrC[0]); else if (h < 42) P(x0, y, hrC[2]); else if (h < 56) P(x0, y, hrC[3]);
@@ -23797,8 +23966,9 @@ const IZO = (() => {
         if (bDir === 'S') {
           SEll(bcx, hy, 9.4, 9.4, sk, -.22, -.32); R(bcx - 5, hy + 8, 10, 1, sk[3]);
           R(bcx - 10, hy - 1, 2, 4, sk[2]); P(bcx - 10, hy, sk[3]); R(bcx + 8, hy - 1, 2, 4, sk[2]); P(bcx + 9, hy, sk[3]);
-          R(bcx - 6, hy - 3, 4, 1, '#1c1414'); R(bcx - 6, hy - 2, 4, 2, '#ffffff'); R(bcx - 4, hy - 2, 2, 2, '#4e331e'); P(bcx - 4, hy - 1, '#1a100c'); P(bcx - 5, hy - 2, '#ffffff');
-          R(bcx + 2, hy - 3, 4, 1, '#1c1414'); R(bcx + 2, hy - 2, 4, 2, '#ffffff'); R(bcx + 2, hy - 2, 2, 2, '#4e331e'); P(bcx + 2, hy - 1, '#1a100c'); P(bcx + 4, hy - 2, '#ffffff');
+          R(bcx - 6, hy - 3, 4, 1, '#1c1414'); R(bcx - 6, hy - 2, 4, 2, '#ffffff'); R(bcx - 4, hy - 2, 2, 2, eyeIr); P(bcx - 4, hy - 1, eyePu); P(bcx - 5, hy - 2, '#ffffff');
+          R(bcx + 2, hy - 3, 4, 1, '#1c1414'); R(bcx + 2, hy - 2, 4, 2, '#ffffff'); R(bcx + 2, hy - 2, 2, 2, eyeIr); P(bcx + 2, hy - 1, eyePu); P(bcx + 4, hy - 2, '#ffffff');
+          if (eyeT === 'lash') { P(bcx - 7, hy - 3, '#14101c'); P(bcx - 7, hy - 2, '#14101c'); P(bcx + 6, hy - 3, '#14101c'); P(bcx + 6, hy - 2, '#14101c'); P(bcx - 3, hy - 2, '#ffffff'); P(bcx + 3, hy - 2, '#ffffff'); }
           P(bcx, hy + 1, sk[3]); R(bcx - 1, hy + 2, 2, 1, sk[4]);
           if (wSt || dSt) { R(bcx - 2, hy + 5, 4, 1, '#3b221a'); P(bcx - 3, hy + 4, '#3b221a'); P(bcx + 2, hy + 4, '#3b221a'); if (dSt >= 5 || wSt === 2) R(bcx - 1, hy + 5, 2, 1, '#fff6f2'); }
           else { R(bcx - 2, hy + 5, 4, 1, '#3b221a'); R(bcx - 1, hy + 6, 2, 1, sk[3]); }
@@ -23807,19 +23977,37 @@ const IZO = (() => {
         } else if (bDir === 'E') {
           SEll(bcx, hy, 8.8, 9.4, sk, .28, -.32); R(bcx + 8, hy - 1, 2, 3, sk[1]); P(bcx + 10, hy + 1, sk[0]); P(bcx + 9, hy + 2, sk[3]);
           R(bcx + 5, hy + 5, 3, 1, '#3b221a'); if (wSt || dSt) P(bcx + 4, hy + 4, '#3b221a');
-          R(bcx + 4, hy - 3, 3, 1, '#1c1414'); R(bcx + 4, hy - 2, 3, 2, '#ffffff'); R(bcx + 5, hy - 2, 2, 2, '#4e331e'); P(bcx + 6, hy - 1, '#1a100c');
+          R(bcx + 4, hy - 3, 3, 1, '#1c1414'); R(bcx + 4, hy - 2, 3, 2, '#ffffff'); R(bcx + 5, hy - 2, 2, 2, eyeIr); P(bcx + 6, hy - 1, eyePu);
+          if (eyeT === 'lash') { P(bcx + 3, hy - 3, '#14101c'); P(bcx + 7, hy - 3, '#14101c'); }
           R(bcx - 4, hy - 1, 3, 4, sk[2]); P(bcx - 3, hy, sk[3]);
           if (cfg.marks) { P(bcx + 1, hy + 2, '#3a241c'); P(bcx + 2, hy + 3, '#3a241c'); P(bcx + 3, hy + 2, '#3a241c'); P(bcx + 4, hy + 3, '#3a241c'); }
         } else {
           SEll(bcx, hy, 9.4, 9.5, sk, .15, -.32); R(bcx - 3, hy + 8, 7, 1, sk[3]);
           P(bcx + 5, hy, sk[3]); R(bcx + 4, hy + 1, 2, 1, sk[4]); P(bcx + 5, hy - 1, sk[0]);
-          R(bcx - 2, hy - 3, 4, 1, '#1c1414'); R(bcx - 2, hy - 2, 4, 2, '#ffffff'); R(bcx, hy - 2, 2, 2, '#4e331e'); P(bcx, hy - 1, '#1a100c'); P(bcx - 1, hy - 2, '#ffffff');
-          R(bcx + 5, hy - 3, 3, 1, '#1c1414'); R(bcx + 5, hy - 2, 3, 2, '#ffffff'); R(bcx + 6, hy - 2, 2, 2, '#4e331e'); P(bcx + 6, hy - 1, '#1a100c');
+          R(bcx - 2, hy - 3, 4, 1, '#1c1414'); R(bcx - 2, hy - 2, 4, 2, '#ffffff'); R(bcx, hy - 2, 2, 2, eyeIr); P(bcx, hy - 1, eyePu); P(bcx - 1, hy - 2, '#ffffff');
+          R(bcx + 5, hy - 3, 3, 1, '#1c1414'); R(bcx + 5, hy - 2, 3, 2, '#ffffff'); R(bcx + 6, hy - 2, 2, 2, eyeIr); P(bcx + 6, hy - 1, eyePu);
+          if (eyeT === 'lash') { P(bcx - 3, hy - 3, '#14101c'); P(bcx - 3, hy - 2, '#14101c'); P(bcx + 8, hy - 3, '#14101c'); P(bcx + 1, hy - 2, '#ffffff'); }
           if (wSt || dSt) { R(bcx + 2, hy + 5, 4, 1, '#3b221a'); P(bcx + 1, hy + 4, '#3b221a'); P(bcx + 6, hy + 4, '#3b221a'); if (dSt >= 5 || wSt === 2) R(bcx + 3, hy + 5, 2, 1, '#fff6f2'); }
           else { R(bcx + 2, hy + 5, 4, 1, '#3b221a'); R(bcx + 3, hy + 6, 2, 1, sk[3]); }
           R(bcx - 9, hy - 1, 3, 4, sk[1]); P(bcx - 8, hy, sk[3]);
           if (cfg.marks) { P(bcx - 3, hy + 2, '#3a241c'); P(bcx - 2, hy + 3, '#3a241c'); P(bcx - 1, hy + 2, '#3a241c'); P(bcx, hy + 3, '#3a241c'); P(bcx + 7, hy + 2, '#3a241c'); }
           if (cfg.blush) { R(bcx - 3, hy + 1, 2, 2, '#e88b9a'); R(bcx + 6, hy + 1, 2, 2, '#e88b9a'); }
+        }
+        // Sakal stilleri (kirli sakal, keçi sakal, gür uzun sakal)
+        if (brdT !== 'none') {
+          const bx0 = bDir === 'S' ? bcx : bDir === 'SE' ? bcx + 3 : bcx + 5;
+          if (brdT === 'stubble') {
+            for (let y0 = hy + 3; y0 <= hy + 8; y0++) for (let x0 = bx0 - 7; x0 <= bx0 + 6; x0++) {
+              if (((x0 - bcx) / 9.2) ** 2 + ((y0 - hy) / 9.2) ** 2 <= 1 && ((x0 + y0) & 1) === 0) P(x0, y0, pxHex(skin, .76));
+            }
+          } else if (brdT === 'goatee') {
+            R(bx0 - 2, hy + 6, 5, 3, hrC[3]); R(bx0 - 1, hy + 7, 3, 2, hrC[2]); P(bx0, hy + 9, hrC[4]);
+          } else if (brdT === 'full') {
+            R(bx0 - 5, hy + 3, 10, 2, hrC[1]); R(bx0 - 6, hy + 5, 12, 5, hrC[2]); R(bx0 - 5, hy + 6, 10, 4, hrC[1]);
+            R(bx0 - 4, hy + 10, 8, 3, hrC[1]); R(bx0 - 2, hy + 12, 4, 2, hrC[0]);
+            for (const tx of [-5, -3, -1, 1, 3, 5]) P(bx0 + tx, hy + 10 + (Math.abs(tx) < 3 ? 3 : 1), hrC[3]);
+            R(bx0 - 2, hy + 5, 4, 1, '#3b221a');
+          }
         }
       }
     });
@@ -23835,20 +24023,64 @@ const IZO = (() => {
       else if (bDir === 'SE') { R(bcx - 3, gy, 6, 4, '#0c0c14'); R(bcx + 4, gy, 5, 4, '#0c0c14'); R(bcx + 3, gy + 1, 1, 1, '#323246'); R(bcx - 2, gy + 1, 4, 2, '#1f2840'); R(bcx + 5, gy + 1, 3, 2, '#1f2840'); P(bcx - 1, gy + 1, '#7dd3fc'); P(bcx + 6, gy + 1, '#7dd3fc'); }
       else if (bDir === 'E') { R(bcx + 3, gy, 6, 4, '#0c0c14'); R(bcx - 2, gy + 1, 5, 1, '#262638'); R(bcx + 4, gy + 1, 4, 2, '#1f2840'); P(bcx + 5, gy + 1, '#7dd3fc'); }
     });
-    // 8) Ön & üst saç kahkülleri
+    // 8) Ön & üst saç kahkülleri (10 saç stili: düz kahkül, dalgalı, ortadan ayrık wolf, afro, bandanalı, yandan uzun...)
     layer(({ R, P, SEll }) => {
       const hy = bfy - 66; if (bDir === 'N' || bDir === 'NE') return;
-      if (cfg.hat && cfg.hat !== 'none' && cfg.hat !== 'crown' && cfg.hat !== 'headphones') {
+      const fullHat = cfg.hat === 'fur' || cfg.hat === 'beanie';
+      if (fullHat) {
         if (bDir === 'S') { R(bcx - 10, hy + 4, 3, 4, hrC[1]); R(bcx + 7, hy + 4, 3, 4, hrC[2]); P(bcx - 9, hy + 5, hrC[0]); P(bcx + 8, hy + 5, hrC[1]); }
         else if (bDir === 'SE') { R(bcx - 10, hy + 4, 4, 5, hrC[1]); P(bcx - 9, hy + 5, hrC[0]); P(bcx - 7, hy + 6, hrC[3]); R(bcx + 7, hy + 4, 3, 2, hrC[1]); P(bcx + 8, hy + 4, hrC[0]); }
         else if (bDir === 'E') { R(bcx - 8, hy + 4, 6, 5, hrC[1]); R(bcx - 6, hy + 5, 2, 3, hrC[0]); P(bcx - 3, hy + 6, hrC[3]); }
         return;
       }
-      SEll(bcx, hy + 1, 10.2, 4.8, hrC, -.2, -.4); R(bcx - 10, hy + 2, 4, 6, hrC[1]); R(bcx + 7, hy + 2, 3, 5, hrC[2]);
-      if (cfg.hairStyle === 'spiky') { R(bcx - 8, hy - 4, 3, 4, hrC[1]); P(bcx - 7, hy - 5, hrC[0]); R(bcx - 2, hy - 5, 4, 5, hrC[0]); P(bcx, hy - 6, hrC[0]); R(bcx + 4, hy - 4, 3, 4, hrC[1]); P(bcx + 5, hy - 5, hrC[0]); }
-      else if (cfg.hairStyle === 'messy' || cfg.hairStyle === 'long') { R(bcx - 7, hy + 4, 3, 2, hrC[0]); R(bcx - 2, hy + 4, 3, 2, hrC[1]); R(bcx + 3, hy + 4, 3, 2, hrC[2]); }
+      if (cfg.hairStyle === 'afro') {
+        SEll(bcx, hy - 1, 12.2, 8.2, hrC, -.2, -.35);
+        for (let y0 = hy - 9; y0 <= hy + 5; y0++) for (let x0 = bcx - 12; x0 <= bcx + 12; x0++) {
+          if (((x0 - bcx) / 12.2) ** 2 + ((y0 - (hy - 1)) / 8.2) ** 2 > 1.05) continue;
+          const h = odaHashP(x0, y0);
+          if (h < 18) P(x0, y0, hrC[0]); else if (h < 42) P(x0, y0, hrC[3]); else if (h < 56) P(x0, y0, hrC[4]);
+        }
+        for (const [ax, ay] of [[-12, -3], [-11, -7], [-6, -9], [0, -10], [6, -9], [11, -7], [12, -3]]) P(bcx + ax, hy + ay, hrC[2]);
+        return;
+      }
+      SEll(bcx, hy + 1, 10.4, 5.0, hrC, -.2, -.4); R(bcx - 10, hy + 2, 4, 6, hrC[1]); R(bcx + 7, hy + 2, 3, 5, hrC[2]);
+      if (cfg.hairStyle === 'spiky') {
+        R(bcx - 8, hy - 4, 3, 4, hrC[1]); P(bcx - 7, hy - 5, hrC[0]); R(bcx - 2, hy - 5, 4, 5, hrC[0]); P(bcx, hy - 6, hrC[0]); R(bcx + 4, hy - 4, 3, 4, hrC[1]); P(bcx + 5, hy - 5, hrC[0]);
+      } else if (cfg.hairStyle === 'straight') {
+        // Düz hime kahkül + yan uzun tutamlar
+        R(bcx - 9, hy + 2, 18, 4, hrC[1]); for (let i = -8; i <= 8; i += 3) { R(bcx + i, hy + 2, 1, 5, hrC[3]); P(bcx + i + 1, hy + 3, hrC[0]); }
+        R(bcx - 11, hy + 4, 3, 18, hrC[1]); R(bcx - 10, hy + 5, 1, 15, hrC[0]);
+        R(bcx + 8, hy + 4, 3, 18, hrC[2]); R(bcx + 9, hy + 5, 1, 14, hrC[1]);
+      } else if (cfg.hairStyle === 'wavy') {
+        SEll(bcx - 1, hy - 1, 11.4, 5.6, hrC, -.25, -.4);
+        for (let j = 0; j < 20; j++) {
+          const wv = Math.round(Math.sin(j * .42) * 1.6);
+          R(bcx - 11 + wv, hy + 3 + j, 4, 1, (j & 1) ? hrC[0] : hrC[1]);
+          R(bcx + 7 - wv, hy + 3 + j, 4, 1, (j & 1) ? hrC[1] : hrC[2]);
+        }
+        R(bcx - 4, hy + 3, 7, 3, hrC[0]); R(bcx + 2, hy + 5, 5, 3, hrC[1]);
+      } else if (cfg.hairStyle === 'curtain') {
+        // Ortadan ayrık anime wolf-cut: ortada ayrım + iki yana dışa açılan katmanlı tutamlar
+        R(bcx - 1, hy - 2, 2, 5, hrC[4]);
+        R(bcx - 9, hy + 2, 7, 5, hrC[1]); R(bcx + 2, hy + 2, 7, 5, hrC[2]);
+        P(bcx - 12, hy + 3, hrC[0]); R(bcx - 11, hy + 4, 3, 2, hrC[1]); P(bcx - 12, hy + 8, hrC[2]);
+        P(bcx + 11, hy + 3, hrC[1]); R(bcx + 9, hy + 4, 3, 2, hrC[2]); P(bcx + 11, hy + 8, hrC[3]);
+      } else if (cfg.hairStyle === 'bandana') {
+        // Uzun saç + alın bandanası / çizgili saç bandı
+        R(bcx - 11, hy + 4, 3, 20, hrC[1]); R(bcx + 8, hy + 4, 3, 20, hrC[2]);
+        const bdC = cfg.hatCol || '#e4e4f0', bdSh = pxHex(bdC, .72);
+        R(bcx - 10, hy + 2, 20, 4, bdC); R(bcx - 9, hy + 3, 18, 1, '#ffffff'); R(bcx - 10, hy + 5, 20, 1, bdSh);
+        for (let i = -8; i <= 8; i += 4) P(bcx + i, hy + 4, bdSh);
+      } else if (cfg.hairStyle === 'sidepart') {
+        // Yandan ayrılmış zarif kahkül + sağdan göğse inen uzun tutam
+        R(bcx - 9, hy + 2, 14, 4, hrC[1]); R(bcx - 5, hy + 5, 6, 2, hrC[2]);
+        R(bcx + 6, hy + 3, 4, 24, hrC[2]); R(bcx + 7, hy + 4, 2, 20, hrC[1]); R(bcx + 9, hy + 5, 1, 20, hrC[3]);
+        R(bcx - 11, hy + 4, 3, 12, hrC[1]);
+      } else if (cfg.hairStyle === 'messy' || cfg.hairStyle === 'long') {
+        R(bcx - 7, hy + 4, 3, 2, hrC[0]); R(bcx - 2, hy + 4, 3, 2, hrC[1]); R(bcx + 3, hy + 4, 3, 2, hrC[2]);
+      }
     });
-    // 9) Şapka / 5-tonlu kürk kalpak / bere / kulaklık / taç
+    // 9) Şapka & başlıklar (kalpak, bere, kulaklık, taç, mini silindir şapka, geyik boynuzu, yarı oni maskesi, saç tokaları, neon halka!)
     if (cfg.hat && cfg.hat !== 'none') layer(({ R, P, Ell, SEll }) => {
       const hy = bfy - 66;
       if (cfg.hat === 'fur') {
@@ -23879,6 +24111,83 @@ const IZO = (() => {
         R(bcx - 8, hy - 2, 16, 5, '#d97706'); R(bcx - 7, hy - 1, 14, 3, '#f59e0b');
         R(bcx - 8, hy - 6, 3, 5, '#fbbf24'); P(bcx - 7, hy - 6, '#fef08a'); R(bcx - 2, hy - 8, 4, 7, '#fbbf24'); R(bcx - 1, hy - 8, 2, 2, '#fef08a'); R(bcx + 5, hy - 6, 3, 5, '#fbbf24'); P(bcx + 6, hy - 6, '#fef08a');
         P(bcx, hy, '#ff4d6d'); P(bcx - 5, hy, '#38bdf8'); P(bcx + 5, hy, '#38bdf8');
+      } else if (cfg.hat === 'tophat') {
+        // Gotik yan duran mini silindir şapka + kurdele + gümüş gül
+        const tx = bDir === 'NE' ? bcx + 3 : bcx - 7, ty0 = hy - 8;
+        R(tx - 2, ty0 + 7, 13, 3, '#12111a'); R(tx - 1, ty0 + 7, 11, 1, '#323044');
+        R(tx, ty0, 9, 8, '#1a1926'); R(tx + 1, ty0 + 1, 3, 6, '#36344a');
+        R(tx, ty0 + 5, 9, 2, cfg.hatCol || '#7c4dff');
+        R(tx + 2, ty0 + 4, 3, 3, '#e4e4f4'); P(tx + 3, ty0 + 5, '#ffffff');
+      } else if (cfg.hat === 'antlers') {
+        // Altın-kehribar çatallı geyik boynuzları + pofuduk geyik kulakları
+        for (const s of [-1, 1]) {
+          const ax = bcx + s * 6;
+          R(ax - 1, hy - 3, 3, 5, '#d97706'); R(ax + s * 1 - 1, hy - 7, 3, 5, '#f59e0b');
+          R(ax + s * 3 - 1, hy - 10, 2, 4, '#fbbf24'); P(ax + s * 3, hy - 10, '#fef08a');
+          R(ax - s * 1, hy - 8, 2, 3, '#fbbf24'); P(ax - s * 1, hy - 8, '#fef08a');
+          // Geyik kulağı
+          const ex = bcx + s * 11;
+          R(ex - (s > 0 ? 1 : 3), hy + 3, 5, 3, '#c9b8a8'); R(ex - (s > 0 ? 0 : 2), hy + 4, 3, 2, '#f8f4f0');
+        }
+      } else if (cfg.hat === 'onimask' && bDir !== 'N' && bDir !== 'NE') {
+        // Kemik beyazı boynuzlu yarı Oni maskesi (sol yüzü kaplar!)
+        const mx = bDir === 'E' ? bcx + 2 : bcx - 8, my = hy + 3;
+        R(mx, my, 9, 13, '#e4e2f0'); R(mx + 1, my + 1, 6, 10, '#ffffff'); R(mx + 7, my + 1, 2, 11, '#b8b4cc');
+        // Sivri beyaz boynuz yukarı uzanır
+        R(mx - 1, my - 4, 3, 5, '#e4e2f0'); R(mx - 2, my - 7, 2, 4, '#ffffff'); P(mx - 2, my - 8, '#ffffff');
+        // Keskin karanlık göz yarığı + kırmızı süs çizgisi
+        R(mx + 2, my + 4, 5, 2, '#14101c'); P(mx + 4, my + 4, '#fbbf24');
+        P(mx + 2, my + 8, '#dc2626'); P(mx + 3, my + 9, '#dc2626');
+      } else if (cfg.hat === 'clips' && bDir !== 'N' && bDir !== 'NE') {
+        // 3 adet parlak çapraz gümüş saç tokası
+        const cx0 = bDir === 'E' ? bcx - 2 : bcx - 7;
+        for (let i = 0; i < 3; i++) {
+          P(cx0 + i * 2, hy + 2, '#ffffff'); P(cx0 + i * 2 + 1, hy + 3, '#e4e4f4'); P(cx0 + i * 2 + 2, hy + 4, '#b8b6cc');
+        }
+      } else if (cfg.hat === 'halo') {
+        const hc = cfg.hatCol || '#d4ff00';
+        for (let dy = -3; dy <= 3; dy++) for (let dx = -10; dx <= 10; dx++) {
+          const r2 = (dx / 9.5) ** 2 + (dy / 2.8) ** 2;
+          if (r2 <= 1 && r2 >= .42) P(bcx + dx, hy - 8 + dy, dy < 0 ? '#ffffff' : hc);
+        }
+      }
+    });
+    // 10) El & bel aksesuarları (Katana, Yıldızlı Asa, Altın Baston, Kravat)
+    if (propT !== 'none' && propT !== 'cloud') layer(({ R, P }) => {
+      const py0 = bfy - 30;
+      if (propT === 'katana') {
+        // Belden çapraz uzanan kızıl kınlı altın tsubalı samuray katanası
+        const kx = bcx - 10, ky = py0 + 8;
+        for (let i = 0; i <= 18; i++) {
+          const x0 = kx + i, y0 = ky - Math.round(i * .55);
+          const col = i < 11 ? '#991b1b' : i === 12 ? '#fbbf24' : '#1a1926';
+          R(x0, y0, 2, 2, col);
+          if (i < 11 && i % 3 === 0) P(x0, y0, '#dc2626');
+          if (i > 12 && i % 2 === 0) P(x0, y0, '#e4e4f4');
+        }
+        R(kx + 11, ky - 8, 3, 4, '#fbbf24'); P(kx + 12, ky - 8, '#fef08a');
+        P(kx + 19, ky - 11, '#fbbf24');
+      } else if (propT === 'wand') {
+        // Elde parlayan altın yıldızlı sihirli asa
+        const wx = bcx - 12, wy = py0 + 1;
+        for (let i = 0; i <= 11; i++) { R(wx + i, wy + Math.round(i * .55), 2, 2, i % 2 ? '#78350f' : '#92400e'); }
+        const sx = wx + 13, sy = wy + 7;
+        R(sx - 2, sy - 2, 5, 5, '#f59e0b'); R(sx - 1, sy - 3, 3, 7, '#fbbf24'); R(sx - 3, sy - 1, 7, 3, '#fbbf24');
+        R(sx - 1, sy - 1, 3, 3, '#fef08a'); P(sx, sy, '#ffffff');
+      } else if (propT === 'cane') {
+        // Altın baston (sağ/ön elden yere çapraz!)
+        const bx0 = bcx - 15, by0 = py0 - 2;
+        for (let i = 0; i <= 22; i++) {
+          const x0 = bx0 + i, y0 = by0 + Math.round(i * .58);
+          R(x0, y0, 2, 2, i % 3 === 0 ? '#fde047' : '#f59e0b');
+        }
+        R(bx0 + 21, by0 + 13, 3, 4, '#b45309'); R(bx0 + 19, by0 + 15, 3, 2, '#fbbf24');
+      } else if (propT === 'tie' && (bDir === 'S' || bDir === 'SE') && topT !== 'blazer') {
+        // Herhangi bir üstün üstüne takılabilen şık çizgili kravat
+        const tx = bDir === 'SE' ? bcx + 1 : bcx, ty0 = bfy - 45;
+        const tc1 = cfg.hatCol === '#d4ff00' ? '#242230' : (cfg.hatCol || '#242230'), tc2 = pxHex(tc1, 1.35);
+        R(tx - 1, ty0, 3, 3, tc1); R(tx - 1, ty0 + 3, 3, 11, tc1); R(tx, ty0 + 14, 1, 2, tc1);
+        for (let j = 4; j <= 12; j += 3) { P(tx - 1, ty0 + j, tc2); P(tx, ty0 + j + 1, tc2); }
       }
     });
     // El sallama sırasında dış kenarda ince 1px piksel hareket çizgileri (outline dışı, zarif sallanma hissi)
@@ -23895,7 +24204,7 @@ const IZO = (() => {
       const outCv = document.createElement('canvas'); outCv.width = SW; outCv.height = SH;
       const oc = outCv.getContext('2d'); oc.imageSmoothingEnabled = false; oc.translate(SW, 0); oc.scale(-1, 1); oc.drawImage(cv2, 0, 0); oc.setTransform(1, 0, 0, 1, 0, 0); resCv = outCv;
     }
-    if (cfg.logo && (dir === 'S' || dir === 'SE' || dir === 'SW')) {
+    if (cfg.logo && topT === 'tee' && (dir === 'S' || dir === 'SE' || dir === 'SW')) {
       const fc = resCv.getContext('2d'); fc.imageSmoothingEnabled = false;
       drawChestLogo(fc, dir === 'SE' ? cx + 1 + uDx : dir === 'SW' ? cx - 1 - uDx : cx, bfy - 37, cfg.logo, cfg.logoCol || '#d4ff00', dir === 'SE' ? -.32 : dir === 'SW' ? .32 : 0);
     }
@@ -23987,40 +24296,65 @@ const IZO = (() => {
   }
   function odaGardirop() {
     if (!S.me) return;
-    const d = { ...odaAvOf(S.me, kisi.get(S.me)) };
-    let dirI = 0;
+    const base = odaAvDefault(S.me);
+    const d = { ...base, ...odaAvOf(S.me, kisi.get(S.me)) };
+    let dirI = 0, sekme = 'yuz', pvMod = 'idle';
     const sw = (arr, cur, k) => arr.map(col => `<button type="button" data-k="${k}" data-v="${col}" class="${cur === col ? 'on' : ''}" style="background:${col}" aria-label="${col}"></button>`).join('');
     const ch = (arr, cur, k) => arr.map(([v, l]) => `<button type="button" data-k="${k}" data-v="${v}" class="${cur === v ? 'on' : ''}">${l}</button>`).join('');
+    const tg = arr => arr.map(([k, l]) => `<button type="button" data-t="${k}" class="${d[k] ? 'on' : ''}">${l}</button>`).join('');
+    const TABS = [['yuz', '✨ Tarz & Yüz'], ['sac', '💇 Saç & Başlık'], ['kiyafet', '🧥 Kıyafet'], ['aks', '⚔️ Aksesuar']];
+    const tabHTML = () => {
+      if (sekme === 'yuz') return `
+        <div class="izg-row"><label>Hazır Tarzlar (Tek Tık)</label><div class="izg-chips">${ODA_PRESETS.map((p, i) => `<button type="button" data-pre="${i}">${p.ad}</button>`).join('')}</div></div>
+        <div class="izg-row"><label>Ten Rengi</label><div class="izg-sw">${sw(ODA_PAL.skin, d.skin, 'skin')}</div></div>
+        <div class="izg-row"><label>Göz Stili</label><div class="izg-chips">${ch([['normal', 'Normal'], ['lash', '✨ Kirpikli'], ['red', '🔴 Kızıl'], ['cyan', '🩵 Buz']], d.eyeStyle || 'normal', 'eyeStyle')}</div></div>
+        <div class="izg-row"><label>Sakal</label><div class="izg-chips">${ch([['none', 'Yok'], ['stubble', 'Kirli Sakal'], ['goatee', 'Keçi Sakal'], ['full', 'Uzun Sakal']], d.beard || 'none', 'beard')}</div></div>
+        <div class="izg-row"><label>Yüz Detayı</label><div class="izg-chips">${tg([['blush', '🌸 Allık'], ['marks', '✨ Yüz İzi'], ['glasses', '🕶️ Gözlük']])}</div></div>`;
+      if (sekme === 'sac') return `
+        <div class="izg-row"><label>Saç Stili</label><div class="izg-chips">${ch([['messy', 'Dağınık'], ['spiky', 'Dikenli'], ['long', 'Uzun'], ['short', 'Kısa'], ['straight', 'Düz Kahkül'], ['wavy', 'Dalgalı'], ['curtain', 'Wolf / Ayrık'], ['afro', 'Afro'], ['bandana', 'Bandanalı'], ['sidepart', 'Yandan Uzun']], d.hairStyle, 'hairStyle')}</div></div>
+        <div class="izg-row"><label>Saç Rengi</label><div class="izg-sw">${sw(ODA_PAL.hair, d.hair, 'hair')}</div></div>
+        <div class="izg-row"><label>Şapka &amp; Başlık</label><div class="izg-chips">${ch([['none', 'Yok'], ['fur', 'Kalpak'], ['beanie', 'Bere'], ['headphones', 'Kulaklık'], ['crown', 'Taç'], ['tophat', '🎩 Silindir'], ['antlers', '🦌 Boynuz'], ['onimask', '👹 Oni Maske'], ['clips', '📎 Toka'], ['halo', '😇 Halka']], d.hat, 'hat')}</div></div>
+        ${['beanie', 'headphones', 'tophat', 'halo'].includes(d.hat) || d.hairStyle === 'bandana' ? `<div class="izg-row"><label>Başlık / Bandana Rengi</label><div class="izg-sw">${sw(ODA_PAL.hatCol, d.hatCol, 'hatCol')}</div></div>` : ''}`;
+      if (sekme === 'kiyafet') return `
+        <div class="izg-row"><label>Üst Giyim</label><div class="izg-chips">${ch([['tee', 'Tişört'], ['tank', 'Atlet'], ['blazer', 'Blazer Ceket'], ['jacket', 'Açık Ceket'], ['bomber', 'Bomber + Crop'], ['dress', 'Gotik İncili'], ['furtop', 'Kürklü Üst'], ['cloak', 'Samuray Pelerin']], d.top || 'tee', 'top')}</div></div>
+        <div class="izg-row"><label>Üst Rengi</label><div class="izg-sw">${sw(ODA_PAL.shirt, d.shirt, 'shirt')}</div></div>
+        <div class="izg-row"><label>Alt Giyim</label><div class="izg-chips">${ch([['baggy', 'Bol Kot'], ['cargo', 'Kargo'], ['skirt', 'Pileli Etek'], ['shorts', 'Şort'], ['hakama', 'Hakama']], d.bottom || 'baggy', 'bottom')}</div></div>
+        <div class="izg-row"><label>Alt Rengi</label><div class="izg-sw">${sw(ODA_PAL.pants, d.pants, 'pants')}</div></div>
+        <div class="izg-row"><label>Ayakkabı</label><div class="izg-chips">${ch([['sneaker', '👟 Sneaker'], ['furboot', '🥾 Kürklü Bot'], ['platform', '🖤 Platform'], ['bare', '🦶 Yalın Ayak']], d.shoes || 'sneaker', 'shoes')}</div></div>
+        ${(d.top || 'tee') === 'tee' ? `<div class="izg-row"><label>Tişört Baskısı</label><div class="izg-chips">${ch([['', 'Yok'], ['k', 'K'], ['kanka', 'kanka'], ['gg', 'gg'], ['noob', 'noob']], d.logo || '', 'logo')}</div></div>` : ''}`;
+      return `
+        <div class="izg-row"><label>El &amp; Özel Aksesuar</label><div class="izg-chips">${ch([['none', 'Yok'], ['katana', '⚔️ Katana'], ['wand', '⭐ Yıldızlı Asa'], ['cane', '🦯 Altın Baston'], ['tie', '👔 Kravat'], ['cloud', '☁️ Uçan Bulut']], d.prop || 'none', 'prop')}</div></div>
+        <div class="izg-row"><label>Takı &amp; Dövme</label><div class="izg-chips">${tg([['earring', '💎 Küpe'], ['wrist', '⛓️ Bileklik'], ['tattoo', '🖋️ Kol Dövmesi'], ['glasses', '🕶️ Gözlük']])}</div></div>
+        ${d.prop === 'tie' ? `<div class="izg-row"><label>Kravat Rengi</label><div class="izg-sw">${sw(ODA_PAL.hatCol, d.hatCol, 'hatCol')}</div></div>` : ''}`;
+    };
     const draw = () => {
       modal(`<div class="izg">
         <div class="izg-pv">
           <canvas id="izg-cv" width="56" height="88"></canvas>
           <div class="izg-rot"><button type="button" id="izg-l">◀</button><span id="izg-dir">${ODA_DIRS[dirI]}</span><button type="button" id="izg-r">▶</button></div>
+          <div class="izg-pbtn"><button type="button" data-pvm="idle" class="${pvMod === 'idle' ? 'on' : ''}">Dur</button><button type="button" data-pvm="wave" class="${pvMod === 'wave' ? 'on' : ''}">👋</button><button type="button" data-pvm="sit" class="${pvMod === 'sit' ? 'on' : ''}">🪑</button></div>
           <button type="button" class="btns2" id="izg-rnd" style="width:100%">🎲 Rastgele</button>
         </div>
         <div class="izg-ed">
-          <h3>👕 Karakterim <span class="izo-rozet">8-YÖNLÜ</span></h3>
-          <div class="izg-row"><label>Ten rengi</label><div class="izg-sw">${sw(ODA_PAL.skin, d.skin, 'skin')}</div></div>
-          <div class="izg-row"><label>Saç stili</label><div class="izg-chips">${ch([['messy', 'Dağınık'], ['spiky', 'Dikenli'], ['long', 'Uzun'], ['short', 'Kısa']], d.hairStyle, 'hairStyle')}</div></div>
-          <div class="izg-row"><label>Saç rengi</label><div class="izg-sw">${sw(ODA_PAL.hair, d.hair, 'hair')}</div></div>
-          <div class="izg-row"><label>Şapka &amp; başlık</label><div class="izg-chips">${ch([['none', 'Yok'], ['fur', 'Kalpak'], ['beanie', 'Bere'], ['headphones', 'Kulaklık'], ['crown', 'Taç']], d.hat, 'hat')}</div></div>
-          ${d.hat === 'beanie' || d.hat === 'headphones' ? `<div class="izg-row"><label>Aksesuar rengi</label><div class="izg-sw">${sw(ODA_PAL.hatCol, d.hatCol, 'hatCol')}</div></div>` : ''}
-          <div class="izg-row"><label>Üst &amp; pantolon rengi</label><div class="izg-sw">${sw(ODA_PAL.shirt, d.shirt, 'shirt')}<span style="width:8px"></span>${sw(ODA_PAL.pants, d.pants, 'pants')}</div></div>
-          <div class="izg-row"><label>Göğüs baskısı</label><div class="izg-chips">${ch([['', 'Yok'], ['k', 'K'], ['kanka', 'kanka'], ['gg', 'gg'], ['noob', 'noob']], d.logo, 'logo')}</div></div>
-          <div class="izg-row"><label>Detaylar</label><div class="izg-chips">${[['glasses', '🕶️ Gözlük'], ['earring', '💎 Küpe'], ['wrist', '⛓️ Bileklik'], ['marks', '✨ Yüz izi'], ['blush', '🌸 Allık']].map(([k, l]) => `<button type="button" data-t="${k}" class="${d[k] ? 'on' : ''}">${l}</button>`).join('')}</div></div>
+          <h3>👕 Gardırop <span class="izo-rozet">2.0</span></h3>
+          <div class="izg-tabs">${TABS.map(([k, l]) => `<button type="button" data-tab="${k}" class="${sekme === k ? 'on' : ''}">${l}</button>`).join('')}</div>
+          ${tabHTML()}
           <div class="izg-foot"><button type="button" class="btns2" id="izg-x">Vazgeç</button><button type="button" class="btnp" id="izg-ok" style="margin-left:auto">${ic('check')} Kaydet</button></div>
         </div></div>`, 'izo-gmod');
       const pv = () => {
         const c2 = $('#izg-cv')?.getContext('2d'); if (!c2) return;
         c2.imageSmoothingEnabled = false; c2.clearRect(0, 0, 56, 88);
-        c2.fillStyle = 'rgba(0,0,0,.35)'; c2.beginPath(); c2.ellipse(28, 80, 15, 5, 0, 0, 7); c2.fill();
-        c2.drawImage(makeCharSprite(d, ODA_DIRS[dirI], 0, false), 2, 0);
+        if (d.prop !== 'cloud' || pvMod === 'sit') { c2.fillStyle = 'rgba(0,0,0,.35)'; c2.beginPath(); c2.ellipse(28, 80, 15, 5, 0, 0, 7); c2.fill(); }
+        c2.drawImage(makeCharSprite(d, ODA_DIRS[dirI], 0, pvMod === 'wave' ? 3 : 0, pvMod === 'sit', 0), 2, 0);
         const dl = $('#izg-dir'); if (dl) dl.textContent = ODA_DIRS[dirI];
       };
       pv();
       $('#izg-l').onclick = () => { dirI = (dirI + ODA_DIRS.length - 1) % ODA_DIRS.length; pv(); };
       $('#izg-r').onclick = () => { dirI = (dirI + 1) % ODA_DIRS.length; pv(); };
       $('#izg-rnd').onclick = () => { Object.assign(d, odaAvDefault(Math.random().toString(36))); draw(); };
+      $('#modal-box').querySelectorAll('[data-tab]').forEach(b => b.onclick = () => { sekme = b.dataset.tab; draw(); });
+      $('#modal-box').querySelectorAll('[data-pvm]').forEach(b => b.onclick = () => { pvMod = b.dataset.pvm; draw(); });
+      $('#modal-box').querySelectorAll('[data-pre]').forEach(b => b.onclick = () => { const p = ODA_PRESETS[+b.dataset.pre]; if (p) { Object.assign(d, p.v); draw(); } });
       $('#modal-box').querySelectorAll('[data-k]').forEach(b => b.onclick = () => { d[b.dataset.k] = b.dataset.v; draw(); });
       $('#modal-box').querySelectorAll('[data-t]').forEach(b => b.onclick = () => { d[b.dataset.t] = !d[b.dataset.t]; draw(); });
       $('#izg-x').onclick = closeModal;
