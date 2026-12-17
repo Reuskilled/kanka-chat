@@ -1565,6 +1565,10 @@
   body.vview #stage.izo-on .izo-wrap { display: block; position: absolute; inset: 0; z-index: 2; background: #0b0a12; }
   body.vview #stage.izo-on > .tile, body.vview #stage.izo-on .vv-strip, body.vview #stage.izo-on #zoomchip { display: none !important; }
   .izo-wrap canvas { width: 100%; height: 100%; display: block; }
+  .izo-wrap canvas.izo-cv:not(.pfx-cv) { touch-action: none; user-select: none; -webkit-user-select: none; }
+  .izo-wrap canvas.izo-tut { cursor: grabbing !important; }
+  .izo-arac button[data-izo] { display: none; }
+  .izo-arac button[data-izo].gor { display: grid; }
   .izo-ust { position: absolute; top: 64px; left: 18px; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; pointer-events: none; padding: 8px 12px; background: rgba(16,14,28,.88); border: 2px solid #3c3460; border-radius: 8px; box-shadow: 0 4px 0 #07060d; }
   .izo-ust b { font: 800 14.5px/1.2 Inter, system-ui, sans-serif; color: #fff; }
   .izo-ust small { width: 100%; color: #a79ec8; font-size: 11.5px; }
@@ -23564,11 +23568,36 @@ const IZO = (() => {
     draw();
   }
   // ---- döngü ----
+  // Kamera: oda ekrana sığacak ölçekte ortalanır (temel); üstüne kaydırma (pan.x/y, CSS px) ve yakınlaştırma (pan.z) eklenir.
+  // Basılı tutup sürükleyince oda bir resim gibi kayar, tekerlek imlecin olduğu yere yakınlaştırır. Oda değişince sıfırlanır.
+  let temel = null, pan = { x: 0, y: 0, z: 1, ch: null }, surukle = null, surukleBitti = 0;
+  const PAN_ZMAX = 2.4;
   function boyut() {
     if (!cv) return; const r = cv.getBoundingClientRect(), dpr = Math.min(2, devicePixelRatio || 1);
     cv.width = Math.max(1, r.width * dpr); cv.height = Math.max(1, r.height * dpr);
-    const odaW = (W + H) * TW / 2, odaH = (W + H) * TH / 2 + DUVAR + 40, s = Math.min(r.width / (odaW + 40), r.height / (odaH + 30), 1.6);
-    kam = { s: s * dpr, ox: r.width * dpr / 2 + (H - W) * TW / 4 * s * dpr, oy: (r.height - odaH * s) / 2 * dpr + (DUVAR + 30) * s * dpr };
+    const odaW = (W + H) * TW / 2, odaH = (W + H) * TH / 2 + DUVAR + 40, s0 = Math.min(r.width / (odaW + 40), r.height / (odaH + 30), 1.6);
+    temel = { w: r.width, h: r.height, dpr, odaW, odaH, s0 };
+    kamKur();
+  }
+  const kamTaban = s => ({ bx: temel.w / 2 + (H - W) * TW / 4 * s, by: (temel.h - temel.odaH * s) / 2 + (DUVAR + 30) * s });
+  function kamKur() {
+    if (!temel) return; const { dpr, w, h, s0 } = temel;
+    if (demo) { pan.x = pan.y = 0; pan.z = 1; }
+    pan.z = Math.max(1, Math.min(PAN_ZMAX, pan.z));
+    const s = s0 * pan.z, { bx, by } = kamTaban(s);
+    // Sınır: ekranın ortası hep odanın zemininin üstünde kalsın (oda dışarı sürüklenip kaybolmaz, yakınken her köşeye gidilir)
+    const wx = (w / 2 - bx - pan.x) / s, wy = (h / 2 - by - pan.y) / s;
+    const gx = (wy / (TH / 2) + wx / (TW / 2)) / 2, gy = (wy / (TH / 2) - wx / (TW / 2)) / 2;
+    const cx = Math.max(-.5, Math.min(W + .5, gx)), cy = Math.max(-.5, Math.min(H + .5, gy));
+    if (cx !== gx || cy !== gy) { pan.x = w / 2 - bx - (cx - cy) * TW / 2 * s; pan.y = h / 2 - by - (cx + cy) * TH / 2 * s; }
+    kam = { s: s * dpr, ox: (bx + pan.x) * dpr, oy: (by + pan.y) * dpr };
+    wrap?.querySelector('[data-izo]')?.classList.toggle('gor', !!(Math.round(pan.x) || Math.round(pan.y) || pan.z > 1.001));
+  }
+  // (mx, my) ekran noktası (CSS px, tuvale göre) yerinde kalarak yakınlaştır
+  function yakinlas(z, mx, my) {
+    if (!temel) return; z = Math.max(1, Math.min(PAN_ZMAX, z)); const s1 = temel.s0 * pan.z, s2 = temel.s0 * z, a = kamTaban(s1), b = kamTaban(s2);
+    const px = (mx - a.bx - pan.x) / s1, py = (my - a.by - pan.y) / s1;
+    pan.z = z; pan.x = mx - b.bx - px * s2; pan.y = my - b.by - py * s2; kamKur();
   }
   const STEP_MS = 480; // Klasik Habbo ritmi: her karo 480 ms (4 adım karesi × 120 ms)
   function adim(dt) {
@@ -23641,15 +23670,27 @@ const IZO = (() => {
   function kimde(px, py) { let en = null, ed = 22; for (const [n, k] of kisi) { const [cx, cy] = iso(k.x + .5, k.y + .5), d = Math.hypot(px - cx, py - (cy - 28)); if (d < ed) { ed = d; en = n; } } return en; }
   function kur(el, demoKisiler) {
     demo = demoKisiler || null; kisi.clear();
-    el.innerHTML = `<canvas class="izo-cv${demo ? ' pfx-cv' : ''}"></canvas>${demo ? '' : `<div class="izo-ust"><span class="izo-rozet">DENEME</span><b>Kanka Odası</b><small>Tıkla, yürü · yanına gittiğini daha net duyarsın</small></div>
-      <div class="izo-arac"><button type="button" data-izg title="Karakterimi düzenle (Gardırop)">👕</button><i></i>${Object.entries(HAL).map(([k, e]) => `<button type="button" data-izh="${k}" title="${({ selam: 'Selam ver', dans: 'Dans et', kahkaha: 'Gül', kalp: 'Kalp', alkis: 'Alkışla', ates: 'Ateş' })[k]}">${e}</button>`).join('')}<i></i><button type="button" data-izy class="${store.get('kanka-izo-yakin') === '0' ? '' : 'on'}" title="Yakınlık sesi: uzaktakini daha kısık duy">📡</button><button type="button" data-izk title="Klasik görünüme geç">${ic('users')}</button></div>`}`;
+    el.innerHTML = `<canvas class="izo-cv${demo ? ' pfx-cv' : ''}"></canvas>${demo ? '' : `<div class="izo-ust"><span class="izo-rozet">DENEME</span><b>Kanka Odası</b><small>Tıkla, yürü · basılı tutup sürükle, odayı kaydır · tekerlekle yakınlaş</small></div>
+      <div class="izo-arac"><button type="button" data-izg title="Karakterimi düzenle (Gardırop)">👕</button><i></i>${Object.entries(HAL).map(([k, e]) => `<button type="button" data-izh="${k}" title="${({ selam: 'Selam ver', dans: 'Dans et', kahkaha: 'Gül', kalp: 'Kalp', alkis: 'Alkışla', ates: 'Ateş' })[k]}">${e}</button>`).join('')}<i></i><button type="button" data-izy class="${store.get('kanka-izo-yakin') === '0' ? '' : 'on'}" title="Yakınlık sesi: uzaktakini daha kısık duy">📡</button><button type="button" data-izo title="Odayı ortala">⌖</button><button type="button" data-izk title="Klasik görünüme geç">${ic('users')}</button></div>`}`;
     cv = el.querySelector('canvas'); x = cv.getContext('2d'); wrap = el;
+    if (!demo && pan.ch !== myVoice) pan = { x: 0, y: 0, z: 1, ch: myVoice };
+    surukle = null;
     if (demo) demo.forEach((d, i) => kisi.set('demo' + i, { x: d[0], y: d[1], renk: d[2], ad: d[3] }));
     boyut(); new ResizeObserver(boyut).observe(cv);
     if (!demo) {
-      cv.onmousemove = ev => { const { gx, gy, px, py } = ekrandanKare(ev); hoverKare = [Math.floor(gx), Math.floor(gy)]; hover = kimde(px, py); cv.style.cursor = hover ? 'pointer' : yurunur(...hoverKare) ? 'pointer' : 'default'; };
-      cv.onmouseleave = () => { hoverKare = null; hover = null; };
-      cv.onclick = ev => { const { gx, gy, px, py } = ekrandanKare(ev), n = kimde(px, py);
+      cv.onmousemove = ev => { if (surukle?.oldu) return; const { gx, gy, px, py } = ekrandanKare(ev); hoverKare = [Math.floor(gx), Math.floor(gy)]; hover = kimde(px, py); cv.style.cursor = hover ? 'pointer' : yurunur(...hoverKare) ? 'pointer' : 'grab'; };
+      cv.onmouseleave = () => { if (surukle?.oldu) return; hoverKare = null; hover = null; };
+      // Basılı tut + sürükle: oda kayar (6 px'ten az oynarsa normal tıklama: yürü / kişi menüsü)
+      cv.onpointerdown = ev => { if (ev.button !== 0 || !ev.isPrimary) return; surukle = { id: ev.pointerId, x: ev.clientX, y: ev.clientY, px: pan.x, py: pan.y, oldu: false }; };
+      cv.onpointermove = ev => {
+        if (!surukle || ev.pointerId !== surukle.id) return; const dx = ev.clientX - surukle.x, dy = ev.clientY - surukle.y;
+        if (!surukle.oldu) { if (Math.hypot(dx, dy) < 6) return; surukle.oldu = true; try { cv.setPointerCapture(ev.pointerId); } catch {} hoverKare = null; hover = null; cv.classList.add('izo-tut'); }
+        pan.x = surukle.px + dx; pan.y = surukle.py + dy; kamKur();
+      };
+      cv.onpointerup = cv.onpointercancel = ev => { if (!surukle || ev.pointerId !== surukle.id) return; if (surukle.oldu) surukleBitti = performance.now(); surukle = null; cv.classList.remove('izo-tut'); };
+      cv.addEventListener('wheel', ev => { ev.preventDefault(); const r = cv.getBoundingClientRect(), d = Math.max(-120, Math.min(120, ev.deltaY));
+        yakinlas(pan.z * Math.exp(-d * (ev.ctrlKey ? .01 : .0018)), ev.clientX - r.left, ev.clientY - r.top); }, { passive: false });
+      cv.onclick = ev => { if (performance.now() - surukleBitti < 250) return; const { gx, gy, px, py } = ekrandanKare(ev), n = kimde(px, py);
         if (n && n !== S.me) return userMenu(n, ev.clientX, ev.clientY);
         const ben = kisi.get(S.me); if (!ben) return; const hx = Math.floor(gx), hy = Math.floor(gy); if (hx < 0 || hy < 0 || hx >= W || hy >= H) return;
         // Shift + tık: olduğu yerde o yöne dön (Habbo 8-yönlü dönme!)
@@ -23670,6 +23711,7 @@ const IZO = (() => {
         const dx = hx - Math.round(ben.x), dy = hy - Math.round(ben.y); if (dx || dy) ben.dir = dirFromVec(dx, dy); };
       el.querySelector('.izo-arac').onclick = ev => { const b = ev.target.closest('button'); if (!b) return;
         if (b.hasAttribute('data-izg')) return odaGardirop();
+        if (b.hasAttribute('data-izo')) { pan.x = pan.y = 0; pan.z = 1; kamKur(); return; }
         if (b.dataset.izh) return socket.emit('odaHal', { e: b.dataset.izh });
         if (b.hasAttribute('data-izy')) { const on = store.get('kanka-izo-yakin') === '0'; store.set('kanka-izo-yakin', on ? null : '0'); b.classList.toggle('on', on); if (!on) applyPeerAudio(); toast(on ? '📡 Yakınlık sesi açık: uzaktakini daha kısık duyarsın' : 'Yakınlık sesi kapalı: herkesi aynı seviyede duyarsın'); return; }
         if (b.hasAttribute('data-izk')) { store.set('kanka-izo-kapat', '1'); renderStage(); toast('Klasik görünüm. Odaya dönmek için üstteki 🏠 düğmesine bas.'); } };
