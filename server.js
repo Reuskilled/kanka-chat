@@ -2658,7 +2658,46 @@ function partnerPerks() {
 // Sahip odayı silerse yeniden kurulmaz (db.odaKuruldu). İzin: rolü Kanka HQ › Roller'den ver.
 const ODA_W = 12, ODA_H = 10, ODA_GIRIS = [[1, 6], [1, 7], [2, 6], [2, 7], [1, 8], [2, 8], [3, 7], [3, 8]];
 const ODA_HAL = ['selam', 'dans', 'kahkaha', 'kalp', 'alkis', 'ates'];
+const ODA_ESYA_DEF = [
+  { id: 'hali', t: 'hali', x: 3, y: 0, w: 5, h: 4, gec: 1 },
+  { id: 'kanepe', t: 'kanepe', x: 4, y: 0, w: 3, h: 1, seat: 1 },
+  { id: 'sehpa', t: 'sehpa', x: 5, y: 2, w: 1, h: 1 },
+  { id: 'puf1', t: 'puf', x: 3, y: 3, w: 1, h: 1, seat: 1 },
+  { id: 'puf2', t: 'puf', x: 7, y: 3, w: 1, h: 1, seat: 1 },
+  { id: 'lamba', t: 'lamba', x: 8, y: 0, w: 1, h: 1 },
+  { id: 'arc1', t: 'arcade', x: 11, y: 0, w: 1, h: 1 },
+  { id: 'arc2', t: 'arcade', x: 10, y: 0, w: 1, h: 1 },
+  { id: 'bitki1', t: 'bitki', x: 0, y: 0, w: 1, h: 1 },
+  { id: 'bitki2', t: 'bitki', x: 11, y: 5, w: 1, h: 1 },
+  { id: 'dj', t: 'dj', x: 9, y: 6, w: 2, h: 1 },
+  { id: 'tabure', t: 'tabure', x: 0, y: 3, w: 1, h: 1, seat: 1 },
+];
 const izoPoz = new Map(); // oda → Map(ad → {x, y})
+const odaDuzenleIzni = (f, n) => !!f && !!n && (f.s.owner === n || can(f.s, n, 'manageChannels') || staffRank(n) === 'owner');
+function izoEsyaList(c) {
+  const kay = c?.odaEsya && typeof c.odaEsya === 'object' ? c.odaEsya : {};
+  return ODA_ESYA_DEF.map(d => {
+    const p = kay[d.id];
+    const ok = Array.isArray(p) && p.length === 2 && Number.isInteger(p[0]) && Number.isInteger(p[1]) && p[0] >= 0 && p[1] >= 0 && p[0] + d.w <= ODA_W && p[1] + d.h <= ODA_H;
+    return ok ? { ...d, x: p[0], y: p[1] } : { ...d };
+  });
+}
+const izoEsyaMap = c => Object.fromEntries(izoEsyaList(c).map(e => [e.id, [e.x, e.y]]));
+function izoKisiKurtar(chId, c) {
+  const m = izoPoz.get(chId); if (!m || !m.size) return;
+  const list = izoEsyaList(c), solid = new Set(), blok = new Set();
+  for (const e of list) if (!e.gec) for (let i = 0; i < e.w; i++) for (let j = 0; j < e.h; j++) {
+    const k = (e.x + i) + ',' + (e.y + j); solid.add(k); if (!e.seat) blok.add(k);
+  }
+  for (const [ad, p] of m) {
+    if (!blok.has(p.x + ',' + p.y)) continue;
+    let en = null, ed = 1e9;
+    for (let x = 0; x < ODA_W; x++) for (let y = 0; y < ODA_H; y++) if (!solid.has(x + ',' + y)) {
+      const d = (x - p.x) ** 2 + (y - p.y) ** 2; if (d < ed) { ed = d; en = [x, y]; }
+    }
+    if (en) { m.set(ad, { x: en[0], y: en[1] }); io.to('v:' + chId).emit('odaPoz', { ch: chId, ad, x: en[0], y: en[1], yeni: true }); }
+  }
+}
 setTimeout(() => { try {
   const hq = srvById('s1'); if (!hq || db.odaKuruldu) return;
   hq.customRoles ||= [];
@@ -11616,9 +11655,49 @@ io.on('connection', socket => {
   socket.on('odaDurum', cb => {
     if (typeof cb !== 'function') return; const f = izoOda(myVoice); if (!me || !f) return cb({ error: 'Odada değilsin' });
     const poz = izoDurum(myVoice);
-    if (!poz[me]) { const bos = ODA_GIRIS.filter(([x, y]) => !Object.values(poz).some(p => p.x === x && p.y === y)), [x, y] = bos[Math.floor(Math.random() * bos.length)] || ODA_GIRIS[0];
-      izoPoz.get(myVoice).set(me, { x, y }); socket.to('v:' + myVoice).emit('odaPoz', { ch: myVoice, ad: me, x, y, yeni: true }); }
-    cb({ ok: true, w: ODA_W, h: ODA_H, poz: izoDurum(myVoice) });
+    if (!poz[me]) {
+      const solid = new Set();
+      for (const e of izoEsyaList(f.c)) if (!e.gec) for (let i = 0; i < e.w; i++) for (let j = 0; j < e.h; j++) solid.add((e.x + i) + ',' + (e.y + j));
+      const gir = ODA_GIRIS.filter(([x, y]) => !solid.has(x + ',' + y));
+      const bos = gir.filter(([x, y]) => !Object.values(poz).some(p => p.x === x && p.y === y));
+      const [x, y] = bos[Math.floor(Math.random() * bos.length)] || gir[0] || ODA_GIRIS[0];
+      izoPoz.get(myVoice).set(me, { x, y }); socket.to('v:' + myVoice).emit('odaPoz', { ch: myVoice, ad: me, x, y, yeni: true });
+    }
+    cb({ ok: true, w: ODA_W, h: ODA_H, poz: izoDurum(myVoice), esya: izoEsyaMap(f.c), duzenle: odaDuzenleIzni(f, me) });
+  });
+  socket.on('odaEsyaTasi', ({ id: eid, x, y } = {}, cb = () => {}) => {
+    const f = izoOda(myVoice);
+    if (!me || !f) return cb({ error: 'Odada değilsin' });
+    if (!odaDuzenleIzni(f, me)) return cb({ error: 'Oda düzenleme yetkin yok' });
+    if (!kovaAl('oe|' + me, 25, 10)) return cb({ error: 'Biraz yavaş ol' });
+    const def = ODA_ESYA_DEF.find(d => d.id === eid); if (!def) return cb({ error: 'Eşya bulunamadı' });
+    x = Math.round(+x); y = Math.round(+y);
+    if (!(x >= 0 && y >= 0 && x + def.w <= ODA_W && y + def.h <= ODA_H)) return cb({ error: 'Oda sınırları dışında' });
+    const list = izoEsyaList(f.c);
+    if (!def.gec) {
+      for (const o of list) {
+        if (o.id === eid || o.gec) continue;
+        if (x < o.x + o.w && x + def.w > o.x && y < o.y + o.h && y + def.h > o.y) return cb({ error: 'Bu karolar dolu' });
+      }
+    }
+    (f.c.odaEsya ||= {})[eid] = [x, y];
+    save();
+    izoKisiKurtar(myVoice, f.c);
+    const esya = izoEsyaMap(f.c);
+    io.to('v:' + myVoice).emit('odaEsya', { ch: myVoice, esya, by: me });
+    cb({ ok: true, esya });
+  });
+  socket.on('odaEsyaSifirla', (cb = () => {}) => {
+    const f = izoOda(myVoice);
+    if (!me || !f) return cb({ error: 'Odada değilsin' });
+    if (!odaDuzenleIzni(f, me)) return cb({ error: 'Oda düzenleme yetkin yok' });
+    if (!kovaAl('oe|' + me, 10, 2)) return cb({ error: 'Biraz bekle' });
+    delete f.c.odaEsya;
+    save();
+    izoKisiKurtar(myVoice, f.c);
+    const esya = izoEsyaMap(f.c);
+    io.to('v:' + myVoice).emit('odaEsya', { ch: myVoice, esya, by: me, sifir: true });
+    cb({ ok: true, esya });
   });
   socket.on('odaGit', ({ x, y } = {}) => {
     const f = izoOda(myVoice); if (!me || !f || !kovaAl('og|' + me, 12, 6)) return;
