@@ -2086,6 +2086,15 @@ const TAG = {
   push() { const d = TAG.defs(); io.emit('tagDefs', d); for (const [sid, n] of online) io.to(sid).emit('tagCan', TAG.canList(n)); pushUsers(); },
 };
 const MSG_FONTS = ['klasik', 'italik', 'kraliyet', 'yuvarlak', 'elyazisi', 'imza', 'kalem', 'retro', 'poster', 'cizgi', 'piksel', 'siber', 'daktilo', 'kucuk']; // kalıcı mesaj yazı tipi (Spark)
+const TEMA_HEX = /^#[0-9a-f]{6}$/i;
+function temaTemiz(t) { // istemciden gelen Spark temasını süz
+  if (!t || typeof t !== 'object') return null;
+  if (typeof t.p === 'string') return /^[a-z0-9-]{2,24}$/.test(t.p) ? { p: t.p } : null;
+  const c = Array.isArray(t.c) ? t.c.filter(x => typeof x === 'string' && TEMA_HEX.test(x)).slice(0, 3).map(x => x.toLowerCase()) : [];
+  if (c.length < 2) return null;
+  const a = Math.round(+t.a), y = Math.round(+t.y);
+  return { c, a: Number.isFinite(a) ? ((a % 360) + 360) % 360 : 135, y: Number.isFinite(y) ? Math.min(90, Math.max(20, y)) : 55, ...(typeof t.v === 'string' && TEMA_HEX.test(t.v) ? { v: t.v.toLowerCase() } : {}) };
+}
 const pubUser0 = u => ({ sp: sparkOn(u) ? u.spark.since : null, mf: u.msgFont && MSG_FONTS.includes(u.msgFont) && (sparkOn(u) || staffRank(u.name) === 'owner') ? u.msgFont : null, id: uidOf(u), displayName: u.displayName || '', pronouns: u.pronouns || '', theme: u.theme && (sparkOn(u) || staffRank(u.name) === 'owner') ? u.theme : null, intro: u.intro && (sparkOn(u) || staffRank(u.name) === 'owner') ? u.intro : null, bannerImg: u.bannerImg || null, frame: u.frame && (!FRAMES_SOON.includes(u.frame) || isPisago(u.name)) ? u.frame : null, effect: u.effect && (PEFFECTS_PISAGO.includes(u.effect) ? isPisago(u.name) : (!PEFFECTS_OWNER.includes(u.effect) || staffRank(u.name) === 'owner')) ? u.effect : null, nameBanner: u.nameBanner && (!NAME_BANNERS_SOON.includes(u.nameBanner) || isPisago(u.name)) ? u.nameBanner : null, nameStyle: staffRank(u.name) === 'owner' ? (u.nameStyle || null) : null, odaAv: u.odaAv || null, socials: u.socials || {}, kurucu: kurucuOk(u), bhCer: u.bh?.cer ? 1 : undefined, name: u.name, color: u.color, xp: u.xp || 0, level: level(u.xp), avatar: u.avatar || null, status: u.status || '', bio: u.bio || '', banner: u.banner || null, createdAt: u.createdAt || null,
   birthday: u.birthday || null, music: u.music || null, ...(u.bot ? { bot: { app: u.bot.app, dogrulandi: !!db.apps?.[u.bot.app]?.verified, sahip: db.apps?.[u.bot.app]?.owner || null } } : {}), activities: actFriendsOnly(u) ? null : activitiesOf(u), ...(actFriendsOnly(u) ? { aktArk: true } : {}), tg: u.bot ? null : TAG.of(u), badges: shownBadges(u), ach: u.bot ? undefined : achOf(u), betaNo: betaNoOf(u), streak: u.streak?.count || 0, friendCount: (u.friends || []).length });
 // 18 altı gizli hesap: kişisel profil alanları herkese gitmez; sadece kendisi ve arkadaşları 'privProfiles' ile alır
@@ -7799,7 +7808,7 @@ io.on('connection', socket => {
     return { reward, social: social(name), badgeInfo: BADGES, ice: iceServers(),
       token, user: pubUser(db.users[name]), users: allUsersFast(), online: presenceList(), voiceFlags: seenBy(flagsState(), name), myStatus: db.users[name].presence || 'online', myStatusUntil: db.users[name].presenceUntil || null, customUntil: db.users[name].statusUntil || null,
       servers: serversFor(name).map(s => serverView(s, name, socket.data.uy === true)), dms: dmsFor(name), voice: seenBy(voiceState(), name), voiceAge: seenBy(voiceAges(), name), calls: callsFor(name), live: seenBy(liveState(), name), dinle: seenBy(dinleState(), name), lastMsg: lastMsgTimes(name), ments: pendingMents(name), prefs: db.users[name].prefs || null,
-      onb: onbOf(db.users[name]), presets: PRESET_AV,
+      onb: onbOf(db.users[name]), presets: PRESET_AV, ...(db.users[name]?.tema ? { tema: db.users[name].tema } : {}),
       ...(geriDondu ? { geriDondu } : {}), ...((() => { const d = bhDurum(db.users[name]); return d && !d.bitti ? { bh: d } : {}; })()),
       ...(Date.now() - (db.users[name]?.createdAt || 0) < 864e5 ? { yeniHesap: true, ilkOda: (srvById('s1') && sysKanal(srvById('s1'))?.id) || null } : {}),
       needVeli: needVeli(db.users[name]), inboxUnseen: inboxUnseen(db.users[name]), minor: isMinor(db.users[name]), magaza: { play: playReady(), apple: appleReady() }, rkOn: RENKLI_YAZI, at: atPub(name), ytAra: !!ytKey(), ytKapali: privCfgOf(db.users[name]).youtube === false, myEmail: db.users[name].email || null, siteAdmin: siteAdmin(name), staff: staffRank(name), warns: (db.users[name].siteWarns || []).filter(w => !w.seen).map(w => ({ id: w.id, at: w.at, reason: w.reason })), reportCounts: reportCounts(name), beta: db.beta.on, tfa: !!db.users[name].tfa?.on, botDmOff: !!db.users[name].botDmOff, wrapOff: !!db.users[name].wrapOff, tagDefs: TAG.defs(), tagCan: TAG.canList(name), npReady: { fcm: !!npCfg.fcm, apns: !!npCfg.apns }, tagCfg: siteAdmin(name) ? TAG.cfg() : null, arenaRooms: arenaRoomsFor(name), entrySound: db.users[name].entrySound || null, matchOff: !!db.users[name].matchOff, ageGate: needAge(db.users[name]) ? (db.users[name].ageLock ? 'locked' : u15Closed(db.users[name]) ? 'u15' : 'need') : null, u15: under15(db.users[name]) && !u15Closed(db.users[name]) ? { son: '31 Mart 2027', acilis: u15OpenDate(db.users[name]) } : u15Closed(db.users[name]) ? { acilis: u15OpenDate(db.users[name]) } : null, gif: gifReady(), gifSrc: gifCfg?.provider === 'giphy' ? 'giphy' : 'klipy', gifHosts: [...gifHosts].slice(0, 40), gifFav: db.users[name].gifFav || []
@@ -9534,6 +9543,16 @@ io.on('connection', socket => {
   });
 
   // ----- Profil -----
+  // Spark uygulama teması (sadece kendisi görür; web + masaüstü). { p: hazır anahtar } ya da { c: [2-3 renk], a: açı, y: yoğunluk, v?: vurgu }
+  socket.on('temaSet', (t, cb = () => {}) => {
+    if (typeof cb !== 'function') cb = () => {};
+    const u = me && db.users[me]; if (!u || u.bot) return cb({ error: 'Giriş yap' });
+    if (limited('tema|' + me, 30, 60e3)) return cb({ error: 'Biraz yavaş kanka' });
+    if (t === null) { delete u.tema; save(); socket.to('user:' + me).emit('tema', null); return cb({ ok: true }); }
+    if (!(sparkOn(u) || staffRank(me) === 'owner')) return cb({ error: "Uygulama temaları Kanka Spark'a özel" });
+    const v = temaTemiz(t); if (!v) return cb({ error: 'Geçersiz tema' });
+    u.tema = v; save(); socket.to('user:' + me).emit('tema', v); cb({ ok: true, tema: v });
+  });
   socket.on('updateProfile', ({ avatar, status, bio, banner, color, birthday, music, displayName, pronouns, theme, bannerImg, frame, effect, nameBanner, nameStyle, socials, intro, msgFont } = {}, cb = () => {}) => {
     const u = db.users[me]; if (!u) return;
     if (avatar === null) u.avatar = null;

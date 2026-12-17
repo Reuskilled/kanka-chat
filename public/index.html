@@ -41,6 +41,27 @@
   body.ui2 .panel { border-radius: 24px; border: 1px solid var(--line); }
   body.ui2:not(.light) #chat { background: #101014; }
   body.ui2:not(.light) #rail { background: linear-gradient(180deg, #101014, #09090b); }
+  /* Spark uygulama teması (spTemaUygula): #app'te geçiş, paneller yarı saydam koyu cam (geçiş arkadan görünür), kart ve üstü renkler temaya göre tonlu. Açık tema yerine hep koyu. */
+  body.ui2.spt { --bg: color-mix(in srgb, var(--t1) 12%, #060608); --panel: color-mix(in srgb, var(--t2) 9%, #0c0c10); --card: color-mix(in srgb, var(--t2) 11%, #15151a); --hover: color-mix(in srgb, var(--t2) 17%, #1d1d23); --line: rgba(255,255,255,.09); --other: color-mix(in srgb, var(--t2) 13%, #17171c); }
+  body.ui2.spt #app { background: linear-gradient(var(--ta), color-mix(in srgb, var(--t1) var(--ty), #050507), color-mix(in srgb, var(--t2) var(--ty), #050507), color-mix(in srgb, var(--t3) var(--ty), #050507)); }
+  body.ui2.spt .panel, body.ui2.spt #chat, body.ui2.spt #rail { background: rgba(8,8,12,.6); }
+  .spt-alan { margin-bottom: 18px; } .spt-bas { display: flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 800; color: var(--muted); letter-spacing: .05em; text-transform: uppercase; margin-bottom: 4px; } .spt-bas .ic { width: 14px; height: 14px; color: var(--accent); }
+  .spt-rozet { font-size: 9.5px; font-weight: 900; letter-spacing: .08em; padding: 2px 6px; border-radius: 6px; color: #09090b; background: linear-gradient(135deg, #d4ff00, #00f0ff); }
+  .spt-not { margin-top: 8px; padding: 10px 12px; border-radius: 12px; font-size: 13px; line-height: 1.5; background: color-mix(in srgb, var(--accent) 8%, var(--card)); border: 1px solid color-mix(in srgb, var(--accent) 28%, transparent); }
+  .spt-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 10px; margin-top: 10px; }
+  .spt-k { display: flex; flex-direction: column; gap: 6px; padding: 6px; border-radius: 14px; background: var(--card); border: 1px solid var(--line); text-align: left; transition: transform .15s, border-color .15s, box-shadow .15s; }
+  .spt-k i { display: grid; place-items: center; height: 54px; border-radius: 10px; background: var(--g); box-shadow: inset 0 0 0 1px rgba(255,255,255,.08); font-style: normal; }
+  .spt-k span { font-size: 12.5px; font-weight: 800; padding: 0 4px 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .spt-k:hover { transform: translateY(-2px); border-color: color-mix(in srgb, var(--accent) 40%, var(--line)); }
+  .spt-k.on { border-color: var(--accent); box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 35%, transparent); }
+  .spt-yok i { background: repeating-linear-gradient(45deg, #1a1a1f 0 8px, #141418 8px 16px); }
+  .spt-ozel i { background: conic-gradient(from 90deg, #ff5f6d, #ffc371, #00f5a0, #00c6ff, #7f00ff, #ff5f6d); color: #fff; } .spt-ozel i .ic { width: 22px; height: 22px; filter: drop-shadow(0 1px 2px rgba(0,0,0,.6)); }
+  .spt-ed[hidden] { display: none; }
+  .spt-ed { margin-top: 12px; padding: 14px; border-radius: 16px; background: var(--card); border: 1px solid var(--line); display: grid; gap: 12px; }
+  .spt-renk { display: flex; gap: 14px; align-items: center; flex-wrap: wrap; } .spt-r { display: flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 700; } .spt-r.kapali { opacity: .35; pointer-events: none; }
+  .spt-ed input[type=color] { width: 40px; height: 30px; border: 1px solid var(--line); border-radius: 8px; background: none; padding: 2px; cursor: pointer; } .spt-ed input[type=color]:disabled { opacity: .35; cursor: default; }
+  .spt-sat { display: flex; align-items: center; gap: 12px; } .spt-sat > span:first-child { width: 92px; flex: none; font-weight: 700; font-size: 13px; } .spt-sat .krange { flex: 1; }
+  @media (prefers-reduced-motion: reduce) { .spt-k { transition: none; } .spt-k:hover { transform: none; } }
   body.ui2 #rail { width: 76px; gap: 10px; }
   body.ui2 .srv { width: 52px; height: 52px; border-radius: 17px; border: none; background: var(--card); }
   body.ui2 .srv:hover { border-radius: 15px; }
@@ -9001,6 +9022,7 @@ function onAuth(res) {
   renderMe(); renderModPill();
   S.onb = res.onb || { done: true }; S.presets = res.presets || []; onbWon = ''; renderOnb();
   S.yeniHesap = !!res.yeniHesap; S.ilkOda = res.ilkOda || null;
+  S.tema = res.tema || null; store.set('kanka-sptema', S.tema && hasSpark() ? JSON.stringify(S.tema) : null); applyTheme();
   S.bh = res.bh || null; bhCiz(); if (res.geriDondu) setTimeout(() => geriDonusPencere(res.geriDondu), 1600); // ilk gün: duyuru pencereleri yok, sohbetin döndüğü odadan başlar, bildirim izni bir sebep olunca sorulur
   takimYukle(tkSayTazele);
   { const tq = new URLSearchParams(location.search).get('takim'); if (tq !== null) { history.replaceState(history.state, '', APP_PATH); TK.odak = tq || null; setTimeout(() => showFriends('takim'), 700); } }
@@ -9339,7 +9361,7 @@ function showSettings(tab) {
     admin: () => '<div id="adm-root"></div>',
     act: () => actPageHTML(),
     priv: () => `<div class="st-page pv-page"><h3>Gizlilik ve güvenlik</h3><p class="hint">Sana kimin ulaşabileceğini sen seç. Değişiklikler hemen kaydedilir.</p><div id="pv-root"><p class="hint">Yükleniyor…</p></div></div>`,
-    look: () => `<div class="st-page"><h3>Görünüm</h3><p class="hint">Bu ayarlar sadece bu cihazda geçerli.</p>
+    look: () => `<div class="st-page"><h3>Görünüm</h3>${SPARK_HIDE ? '' : spTemaHTML()}<p class="hint">Aşağıdaki ayarlar sadece bu cihazda geçerli.${spTemaAktif() ? ' Uygulama teması açıkken tema ve vurgu rengini o belirler.' : ''}</p>
       <div class="st-field"><label>Tema</label><div class="themes apthemes">${Object.entries(THEMES).map(([k, t]) => { const v = { ...{ '--bg': '#09090b', '--panel': '#111114', '--card': '#18181c' }, ...t.v };
         return `<button data-theme="${k}" class="${(store.get('kanka-theme') || 'noir') === k ? 'on' : ''}" style="background:${v['--panel']};color:${t.light ? '#09090b' : '#f4f4f5'}"><div class="pv" style="background:${v['--bg']}"><i style="background:${v['--card']}"></i><i style="background:${v['--card']}"></i></div>${t.name}</button>`; }).join('')}</div></div>
       <div class="st-field"><label>Vurgu rengi</label><div class="swatches">${Object.entries(ACCENTS).map(([k, a]) => `<button data-acc="${k}" class="${(store.get('kanka-accent') || 'asit') === k ? 'on' : ''}" style="background:linear-gradient(135deg,${a[2]},${a[1]})" title="${k}" aria-label="Vurgu ${k}"></button>`).join('')}</div></div>
@@ -9645,6 +9667,7 @@ function showSettings(tab) {
       $('#p-kars').onchange = e => { store.set('kanka-kars-kapali', e.target.checked ? null : '1'); socket.emit('karsilaAyar', { kapali: !e.target.checked }); };
       $('#p-lowfx').onchange = e => { store.set('kanka-lowfx', e.target.checked ? '1' : null); document.body.classList.toggle('lowfx', lowFx()); };
       $('#p-kemoji').onchange = e => { store.set('kanka-emoji', e.target.checked ? null : 'sistem'); kemojiAyar(); };
+      spTemaBagla(() => open('look'));
     }
     if (t === 'notif') {
       if ($('#st-onb')) $('#st-onb').onclick = onbRestart;
@@ -9678,7 +9701,7 @@ function showSettings(tab) {
   }
   { let moT = 0; new MutationObserver(() => { clearTimeout(moT); moT = setTimeout(() => { if ($('#st-main')) stSubs(); }, 250); }).observe($('#st-main'), { childList: true, subtree: true }); } // sonradan yüklenen sayfalar
   // Ayarlarda ara: sayfa adı ya da içindeki ayarlar
-  const ST_ARA = { profile: 'profil avatar banner hakkımda biyografi renk tema çerçeve efekt isim afişi stil doğum günü müzik zamir sosyal bağlantı rozet görünen ad botlar özel mesaj', account: 'hesap şifre parola e-posta mail oturum cihaz iki adım kullanıcı adı hesabı sil veri indir', priv: 'gizlilik güvenlik dm özel mesaj istek arkadaşlık engel bulanık resim grup arama kim', act: 'etkinlik oyun oynuyor müzik dinliyor gizle durum spotify süre', look: 'görünüm tema karanlık açık koyu yazı boyutu yoğun kompakt renk animasyon hareket bildirim sesleri dil', ses: 'ses görüntü mikrofon hoparlör kulaklık cihaz gürültü engelleme bas-konuş tuşu zil giriş sesi kamera test bildirim sesi mesaj sesi etiket sesi ses seviyesi oyun sesi kısılıyor azalıyor düşük kısma iletişim windows', kisayol: 'tuş atama kısayol klavye ctrl shift alt mikrofon kulaklık sustur ayrıl', notif: 'bildirim uygulama masaüstü başlangıç otomatik başlat rehber telefon push', dev: 'bot geliştirici api anahtar token uygulama komut webhook', admin: 'yönetim panel site' };
+  const ST_ARA = { profile: 'profil avatar banner hakkımda biyografi renk tema çerçeve efekt isim afişi stil doğum günü müzik zamir sosyal bağlantı rozet görünen ad botlar özel mesaj', account: 'hesap şifre parola e-posta mail oturum cihaz iki adım kullanıcı adı hesabı sil veri indir', priv: 'gizlilik güvenlik dm özel mesaj istek arkadaşlık engel bulanık resim grup arama kim', act: 'etkinlik oyun oynuyor müzik dinliyor gizle durum spotify süre', look: 'görünüm tema karanlık açık koyu yazı boyutu yoğun kompakt renk animasyon hareket bildirim sesleri dil uygulama teması spark degrade geçiş renk kendi temam', ses: 'ses görüntü mikrofon hoparlör kulaklık cihaz gürültü engelleme bas-konuş tuşu zil giriş sesi kamera test bildirim sesi mesaj sesi etiket sesi ses seviyesi oyun sesi kısılıyor azalıyor düşük kısma iletişim windows', kisayol: 'tuş atama kısayol klavye ctrl shift alt mikrofon kulaklık sustur ayrıl', notif: 'bildirim uygulama masaüstü başlangıç otomatik başlat rehber telefon push', dev: 'bot geliştirici api anahtar token uygulama komut webhook', admin: 'yönetim panel site' };
   const trn = x => x.toLocaleLowerCase('tr').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/ı/g, 'i');
   $('#st-q').oninput = () => { const q = trn($('#st-q').value.trim());
     const nav = document.querySelector('.st-nav'); nav.classList.toggle('araniyor', !!q);
@@ -13557,6 +13580,7 @@ function yuvaHTML({ rooms, items, startSec, botSec }) {
 const SPARK_PERKS = [
   ['image', 'Hareketli profil', 'GIF avatar ve hareketli kapak resmi. Profilin canlı dursun.'],
   ['palette', 'Profil temaları', 'İki renkli profil teması ve isminde parıltı efekti.'],
+  ['sparkle', 'Uygulama temaları', "Kanka'nın tamamını boya: 16 hazır geçişli tema ya da kendi renklerinle kendi temanı yap."],
   ['upload', 'Büyük dosyalar', 'Daha büyük video ve dosyaları tek seferde gönder.'],
   ['tag', 'Kendi etiket simgen', 'Sunucu etiketine emoji yerine kendi resmini koy.'],
   ['volume', 'Daha dolu ses paneli', 'Ses paneline daha çok kendi sesini yükle, her sunucuda kullan.'],
@@ -25318,13 +25342,105 @@ const ACCENTS = {
   mor: ['#a77bff', '#c9a8ff', '#7c4dff', '#a77bff', '#ffffff'],
   yesil: ['#3ecf8e', '#8ef0c0', '#1fa971', '#3ecf8e', '#09090b'],
 };
+// ================= Spark uygulama temaları =================
+// Kanka'nın tamamını geçişli renge boyar; sadece sahibi görür. Hesapta (sunucu u.tema, temaSet), web + masaüstü; telefon uygulamasında yok.
+// Spark'ı olmayan ayarlarda önizleyebilir (spOnizle), ayarlar kapanınca biter. Adlar ve renkler bizim: başka uygulamanın tema adını/renklerini kopyalama.
+const SP_TEMA = {
+  geceyarisi: { ad: 'Gece Yarısı', c: ['#1e3c72', '#3b1d6e', '#120a2a'], a: 160, v: '#8fb3ff' },
+  gunbatimi: { ad: 'Gün Batımı', c: ['#ff7e5f', '#c2185b', '#3a1c71'], a: 135, v: '#ffb38a' },
+  bogaz: { ad: 'Boğaz Akşamı', c: ['#f8b195', '#6c5b7b', '#355c7d'], a: 150, v: '#f8b195' },
+  kapadokya: { ad: 'Kapadokya', c: ['#f6a96b', '#b5653a', '#3b2218'], a: 140, v: '#ffc58a' },
+  lokum: { ad: 'Lokum', c: ['#ff8fb1', '#b84a7e', '#3b1530'], a: 135, v: '#ff9fc0' },
+  nane: { ad: 'Nane', c: ['#2bc0a4', '#1b5e57', '#0f2027'], a: 150, v: '#5ff2c6' },
+  okyanus: { ad: 'Okyanus', c: ['#00c6ff', '#0072ff', '#08203e'], a: 160, v: '#62d6ff' },
+  orman: { ad: 'Orman', c: ['#5a9e2f', '#14452f', '#0b1f17'], a: 150, v: '#9be06f' },
+  kutup: { ad: 'Kutup Işığı', c: ['#00f5a0', '#00a3ff', '#3d1a78'], a: 120, v: '#6dffc8' },
+  lav: { ad: 'Lav', c: ['#ff4e00', '#b3001b', '#2b0505'], a: 150, v: '#ff8a4c' },
+  morotesi: { ad: 'Mor Ötesi', c: ['#7f00ff', '#c400e0', '#1a0033'], a: 135, v: '#e27bff' },
+  lavanta: { ad: 'Lavanta', c: ['#b490ff', '#5b3fa6', '#241445'], a: 145, v: '#c9b2ff' },
+  kahve: { ad: 'Türk Kahvesi', c: ['#a47148', '#5a3a22', '#1e130c'], a: 150, v: '#e0b27a' },
+  buz: { ad: 'Buz', c: ['#bfe9ff', '#5b8db3', '#14283b'], a: 160, v: '#bfe9ff' },
+  duman: { ad: 'Duman', c: ['#6b7280', '#2d2f36', '#0d0e11'], a: 160, v: '#e5e7eb' },
+  neon: { ad: 'Neon Kanka', c: ['#d4ff00', '#00b8d9', '#7c4dff'], a: 135, v: '#d4ff00' },
+};
+let spOnizle = null; // ayarlarda denenen tema (Spark'ı olmayan da dener); ayarlar kapanınca biter
+const spCoz = t => { if (!t) return null; if (t.p) { const p = SP_TEMA[t.p]; return p ? { c: p.c, a: p.a, y: 55, v: p.v } : null; } return Array.isArray(t.c) && t.c.length >= 2 ? { c: t.c, a: t.a ?? 135, y: t.y ?? 55, v: t.v } : null; };
+const spHex = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16));
+const spKar = (a, b, p) => { const x = spHex(a), y = spHex(b); return '#' + x.map((v, i) => Math.round(v * p + y[i] * (1 - p)).toString(16).padStart(2, '0')).join(''); };
+const spIsik = h => { const [r, g, b] = spHex(h).map(v => { v /= 255; return v <= .03928 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4; }); return .2126 * r + .7152 * g + .0722 * b; };
+function spTemaAktif() {
+  if (SPARK_HIDE) return null;
+  if (spOnizle) return spCoz(spOnizle);
+  if (!S.me) { try { return spCoz(JSON.parse(store.get('kanka-sptema') || 'null')); } catch { return null; } } // giriş öncesi: son geçerli tema (açılışta yanıp sönmesin)
+  return hasSpark() ? spCoz(S.tema) : null;
+}
+function spTemaUygula(sp) {
+  const b = document.body.style, r = document.documentElement.style;
+  document.body.classList.toggle('spt', !!sp);
+  if (!sp) { ['--t1', '--t2', '--t3', '--ta', '--ty'].forEach(k => b.removeProperty(k)); return; }
+  const [c1, c2, c3 = c2] = sp.c;
+  b.setProperty('--t1', c1); b.setProperty('--t2', c2); b.setProperty('--t3', c3); b.setProperty('--ta', sp.a + 'deg'); b.setProperty('--ty', sp.y + '%');
+  let v = sp.v || c1; for (let i = 0; i < 4 && spIsik(v) < .2; i++) v = spKar(v, '#ffffff', .7); // koyu vurgu koyu zeminde okunmaz: aç
+  r.setProperty('--accent', v); r.setProperty('--accent-2', spKar(v, '#ffffff', .65)); r.setProperty('--mine', `linear-gradient(135deg, ${v}, ${spKar(v, '#000000', .82)})`);
+  r.setProperty('--on-accent', spIsik(v) > .179 ? '#09090b' : '#ffffff'); r.setProperty('--accent-soft', v + '24');
+}
+function spTemaKaydet(t, done) { // Spark'lı: hesaba yaz (bütün bilgisayarlarında geçerli)
+  socket.emit('temaSet', t, r => {
+    if (r?.error) return toast(r.error, null, false, { type: 'err' });
+    S.tema = r.tema || null; spOnizle = null; store.set('kanka-sptema', S.tema ? JSON.stringify(S.tema) : null); applyTheme(); done?.();
+  });
+}
+let spTaslak = null; // "Kendin yap" düzenleyicisindeki tema
+function spTemaHTML() {
+  const ben = hasSpark(), cur = spOnizle || (ben ? S.tema : null), key = cur?.p || (cur?.c ? 'ozel' : '');
+  const d = spTaslak || (cur?.c ? { ...cur, c: [...cur.c] } : { c: [...(SP_TEMA[cur?.p]?.c || ['#7f00ff', '#00c6ff'])].slice(0, 2), a: SP_TEMA[cur?.p]?.a ?? 135, y: 55 });
+  const kutu = (k, t) => `<button type="button" data-spt="${k}" class="spt-k${key === k ? ' on' : ''}" style="--g:linear-gradient(${t.a}deg,${t.c.join(',')})" aria-pressed="${key === k}"><i></i><span>${esc(t.ad)}</span></button>`;
+  return `<div class="spt-alan"><div class="spt-bas">${zapSvg}Uygulama temaları <span class="spt-rozet">SPARK</span></div>
+    <p class="hint">Kanka'nın tamamını geçişli renklere boyar. Sadece sen görürsün${ben ? ', bütün bilgisayarlarında aynı kalır' : ''}.</p>
+    ${ben ? '' : `<div class="spt-not">${spOnizle ? '<b>Önizliyorsun.</b> ' : ''}Uygulama temaları Kanka Spark'a özel. Hepsini deneyebilirsin, ayarları kapatınca eski haline döner. <button type="button" class="linkbtn" data-spt-spark>Spark'a bak</button></div>`}
+    <div class="spt-grid"><button type="button" data-spt="" class="spt-k spt-yok${key ? '' : ' on'}" aria-pressed="${!key}"><i></i><span>Kapalı</span></button>${Object.entries(SP_TEMA).map(([k, t]) => kutu(k, t)).join('')}<button type="button" data-spt="ozel" class="spt-k spt-ozel${key === 'ozel' ? ' on' : ''}" aria-pressed="${key === 'ozel'}"><i>${ic('plus')}</i><span>Kendin yap</span></button></div>
+    <div class="spt-ed" id="spt-ed"${key === 'ozel' ? '' : ' hidden'}>
+      <div class="spt-renk">${[0, 1, 2].map(i => `<label class="spt-r${i === 2 && !d.c[2] ? ' kapali' : ''}"><input type="color" data-sptc="${i}" value="${d.c[i] || '#3d1a78'}" aria-label="${i + 1}. renk"><span>${i + 1}. renk</span></label>`).join('')}<label class="chk"><input type="checkbox" id="spt-3" ${d.c[2] ? 'checked' : ''}><span>Üçüncü renk</span></label></div>
+      <div class="spt-sat"><span>Açı</span><input type="range" class="krange" id="spt-a" min="0" max="355" step="5" value="${d.a}" aria-label="Geçiş açısı"></div>
+      <div class="spt-sat"><span>Yoğunluk</span><input type="range" class="krange" id="spt-y" min="20" max="90" step="5" value="${d.y}" aria-label="Renk yoğunluğu"></div>
+      <div class="spt-sat"><span>Vurgu rengi</span><label class="chk"><input type="checkbox" id="spt-vo" ${d.v ? '' : 'checked'}><span>Otomatik</span></label><input type="color" id="spt-v" value="${d.v || d.c[0]}" ${d.v ? '' : 'disabled'} aria-label="Vurgu rengi"></div>
+      <div class="rowb" style="justify-content:flex-end"><button type="button" class="primary" id="spt-kaydet">${ben ? 'Temamı kaydet' : 'Spark ile kaydet'}</button></div>
+    </div></div>`;
+}
+function spTemaBagla(yenile) {
+  const kok = $('#st-main'); if (!kok?.querySelector('.spt-alan')) return;
+  const ben = hasSpark();
+  kok.querySelector('[data-spt-spark]')?.addEventListener('click', () => { spOnizle = null; closeModal(); showFriends('spark'); });
+  kok.querySelectorAll('[data-spt]').forEach(b => b.onclick = () => {
+    const k = b.dataset.spt;
+    if (k === 'ozel') { const cur = spOnizle || (ben ? S.tema : null); spTaslak = cur?.c ? { ...cur, c: [...cur.c] } : { c: [...(SP_TEMA[cur?.p]?.c || ['#7f00ff', '#00c6ff'])].slice(0, 2), a: SP_TEMA[cur?.p]?.a ?? 135, y: 55 }; spOnizle = spTaslak; applyTheme(); return yenile(); }
+    spTaslak = null;
+    if (ben) return spTemaKaydet(k ? { p: k } : null, () => { yenile(); toast(k ? `Tema: ${SP_TEMA[k].ad}` : 'Uygulama teması kapandı', null, false, { type: 'ok' }); });
+    spOnizle = k ? { p: k } : null; applyTheme(); yenile();
+  });
+  const ed = kok.querySelector('#spt-ed'); if (!ed || ed.hidden || !spTaslak) return;
+  const d = spTaslak, uygula = () => { spOnizle = { ...d, c: d.c.filter(Boolean) }; applyTheme(); kok.querySelector('.spt-ozel i').style.background = `linear-gradient(${d.a}deg,${d.c.filter(Boolean).join(',')})`; };
+  ed.querySelectorAll('[data-sptc]').forEach(inp => inp.oninput = () => { const i = +inp.dataset.sptc; if (i < 2 || ed.querySelector('#spt-3').checked) d.c[i] = inp.value; if (!d.v) ed.querySelector('#spt-v').value = d.c[0]; uygula(); });
+  ed.querySelector('#spt-3').onchange = e => { const r3 = ed.querySelectorAll('.spt-r')[2]; if (e.target.checked) { d.c[2] = r3.querySelector('input').value; r3.classList.remove('kapali'); } else { d.c.length = 2; r3.classList.add('kapali'); } uygula(); };
+  ed.querySelector('#spt-a').oninput = e => { d.a = +e.target.value; uygula(); };
+  ed.querySelector('#spt-y').oninput = e => { d.y = +e.target.value; uygula(); };
+  ed.querySelector('#spt-vo').onchange = e => { const v = ed.querySelector('#spt-v'); v.disabled = e.target.checked; if (e.target.checked) delete d.v; else d.v = v.value; uygula(); };
+  ed.querySelector('#spt-v').oninput = e => { d.v = e.target.value; uygula(); };
+  ed.querySelector('#spt-kaydet').onclick = () => {
+    if (!ben) return toast(`${zapSvg} Uygulama temaları Kanka Spark'a özel. Spark açılınca kendi temanı kaydedebilirsin.`, null, true);
+    spTemaKaydet({ c: d.c.filter(Boolean), a: d.a, y: d.y, ...(d.v ? { v: d.v } : {}) }, () => { spTaslak = null; yenile(); toast('Temanı kaydettim 🎨', null, false, { type: 'ok' }); });
+  };
+  uygula();
+}
+socket.on('tema', t => { S.tema = t || null; store.set('kanka-sptema', S.tema && hasSpark() ? JSON.stringify(S.tema) : null); if (!spOnizle) applyTheme(); }); // başka cihazda değişti
 const uiNew = () => true; // eski arayüz kaldırıldı: herkes yeni arayüzü görür
 store.set('kanka-ui', null);
 function applyUI() { document.body.classList.toggle('ui2', uiNew()); if (S.me) { if (S.view === 'server' && S.server) renderSide(); renderRail(); renderMe(); } }
 { const q = new URLSearchParams(location.search).get('arayuz'); if (q === 'yeni' || q === 'eski') { store.set('kanka-ui', q === 'yeni' ? null : '1'); history.replaceState(history.state, '', location.pathname + location.search.replace(/[?&]arayuz=[^&]*/, '').replace(/^&/, '?') + location.hash); } }
 document.body.classList.toggle('ui2', uiNew());
 function applyTheme() {
-  const t = THEMES[store.get('kanka-theme')] || THEMES.noir, a = ACCENTS[store.get('kanka-accent')] || ACCENTS.asit;
+  const sp = spTemaAktif(); // Spark teması açıksa temel tema hep koyu (Noir), vurguyu tema verir
+  const t = sp ? THEMES.noir : THEMES[store.get('kanka-theme')] || THEMES.noir, a = ACCENTS[store.get('kanka-accent')] || ACCENTS.asit;
   const r = document.documentElement.style;
   ['--bg', '--panel', '--card', '--hover', '--line', '--ink', '--muted', '--accent-soft', '--other'].forEach(k => r.removeProperty(k));
   Object.entries(t.v).forEach(([k, v]) => r.setProperty(k, v));
@@ -25332,9 +25448,10 @@ function applyTheme() {
   r.setProperty('--on-accent', a[4] || '#ffffff');
   if (!t.light) r.setProperty('--accent-soft', a[0] + '24');
   document.body.classList.toggle('light', !!t.light);
-  const cs = getComputedStyle(document.documentElement);
-  window.kankaDesktop?.setTitlebar?.(cs.getPropertyValue('--bg').trim(), cs.getPropertyValue('--muted').trim());
-  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', getComputedStyle(document.documentElement).getPropertyValue('--bg').trim() || '#09090b');
+  spTemaUygula(sp);
+  const cs = getComputedStyle(document.documentElement), ust = sp ? spKar(sp.c[0], '#050507', sp.y / 100 * .7) : cs.getPropertyValue('--bg').trim(); // başlık çubuğu geçişin üst rengiyle
+  window.kankaDesktop?.setTitlebar?.(ust, cs.getPropertyValue('--muted').trim());
+  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', ust || '#09090b');
 }
 applyTheme();
 if (!window.kankaDesktop && /Windows/.test(navigator.userAgent)) fetch('/indir/KankaChat-Kurulum.exe', { method: 'HEAD' }).then(r => { if (r.ok) $('#get-app').style.display = 'inline-block'; }).catch(() => {});
@@ -28696,7 +28813,7 @@ function freshPage(el) { if (!el) return; el.setAttribute('data-fresh', ''); cle
 // Pencere durumu gövdeye sınıf olarak yansır (önceden "body:has(#modal.open …)" seçicileriyle bakılıyordu; o seçiciler sayfadaki her değişiklikte yeniden denetleniyordu)
 function modalCls() { const o = $('#modal')?.classList.contains('open'), set = o && $('#modal-box')?.classList.contains('settings'); document.body.classList.toggle('modal-open', !!o); document.body.classList.toggle('mset-open', !!set); }
 { const mo = new MutationObserver(modalCls); for (const id of ['modal', 'modal-box']) { const el = document.getElementById(id); if (el) mo.observe(el, { attributes: true, attributeFilter: ['class'] }); } }
-function closeModalRaw() { $('#modal').classList.remove('open'); $('#modal').querySelectorAll('.pfx-cv').forEach(c => { c._stop?.(); c.remove(); }); window.onMyActivity = null; }
+function closeModalRaw() { spTaslak = null; if (spOnizle) { spOnizle = null; applyTheme(); } $('#modal').classList.remove('open'); $('#modal').querySelectorAll('.pfx-cv').forEach(c => { c._stop?.(); c.remove(); }); window.onMyActivity = null; }
 function closeModal() { const was = $('#modal').classList.contains('open'); closeModalRaw(); if (ovStack?.some(o => o.name === 'msetpage')) ovClosed('msetpage'); if (was) ovClosed('modal'); }
 $('#modal').onclick = e => { if (e.target.id === 'modal' && !saveGuard()) closeModal(); };
 function form(title, hint, fields, onOk) {
