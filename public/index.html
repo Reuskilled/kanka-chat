@@ -22785,12 +22785,12 @@ const IZO = (() => {
     { t: 'tabure', x: 0, y: 3, w: 1, h: 1 },
   ];
   const dolu = new Set(); for (const e of ESYA) if (!e.gec) for (let i = 0; i < e.w; i++) for (let j = 0; j < e.h; j++) dolu.add((e.x + i) + ',' + (e.y + j));
-  // Oturulabilir koltuklar: kanepe (3 koltuk), 2 puf, 1 tabure — varsayılan bakış yönü ve oturma yüksekliği (dz)
+  // Oturulabilir koltuklar: kanepe (3 koltuk), 2 puf, 1 tabure — varsayılan bakış yönü, 3D oturma konumu (ox, oy) ve yüksekliği (dz)
   const OTURAK = new Map();
   for (const e of ESYA) {
-    if (e.t === 'kanepe') for (let i = 0; i < e.w; i++) OTURAK.set((e.x + i) + ',' + e.y, { t: 'kanepe', x: e.x + i, y: e.y, dir: 'SW', dz: 8, hitY: 22 });
-    else if (e.t === 'puf') OTURAK.set(e.x + ',' + e.y, { t: 'puf', x: e.x, y: e.y, dir: e.x < 5 ? 'SE' : 'W', dz: 9, hitY: 14 });
-    else if (e.t === 'tabure') OTURAK.set(e.x + ',' + e.y, { t: 'tabure', x: e.x, y: e.y, dir: 'SE', dz: 15, hitY: 22 });
+    if (e.t === 'kanepe') for (let i = 0; i < e.w; i++) OTURAK.set((e.x + i) + ',' + e.y, { t: 'kanepe', x: e.x + i, y: e.y, dir: 'SW', dz: 10, ox: .02, oy: .18, hitY: 22 });
+    else if (e.t === 'puf') OTURAK.set(e.x + ',' + e.y, { t: 'puf', x: e.x, y: e.y, dir: e.x < 5 ? 'SE' : 'W', dz: 11, ox: 0, oy: 0, hitY: 14 });
+    else if (e.t === 'tabure') OTURAK.set(e.x + ',' + e.y, { t: 'tabure', x: e.x, y: e.y, dir: 'SE', dz: 21, ox: 0, oy: 0, hitY: 22 });
   }
   const oturak = (gx, gy) => OTURAK.get(gx + ',' + gy) || null;
   const yurunur = (x, y) => x >= 0 && y >= 0 && x < W && y < H && !dolu.has(x + ',' + y);
@@ -22949,28 +22949,108 @@ const IZO = (() => {
       x.fillRect(Math.round(px0), Math.round(py0 - sz * 2), 2, 2);
     }
   }
-  function makeSprite(key, sw, sh, ox, oy, fn) {
+  function makeSprite(key, sw, sh, ox, oy, fn, scale = 2) {
     let sp = pxSprites.get(key);
-    if (!sp) { const cv2 = document.createElement('canvas'); cv2.width = sw; cv2.height = sh; const c = cv2.getContext('2d'); c.imageSmoothingEnabled = false; fn(c, ox, oy); sp = { cv: cv2, w: sw, h: sh, ox, oy }; pxSprites.set(key, sp); }
+    if (!sp) { const cv2 = document.createElement('canvas'); cv2.width = sw; cv2.height = sh; const c = cv2.getContext('2d'); c.imageSmoothingEnabled = false; fn(c, ox, oy); sp = { cv: cv2, w: sw, h: sh, ox, oy, sc: scale }; pxSprites.set(key, sp); }
     return sp;
   }
   function blitSprite(sp, gx, gy) {
-    const [wx, wy] = iso(gx, gy);
+    const [wx, wy] = iso(gx, gy), sc = sp.sc || 2;
     x.imageSmoothingEnabled = false;
-    x.drawImage(sp.cv, Math.round(wx - sp.ox * 2), Math.round(wy - sp.oy * 2), sp.w * 2, sp.h * 2);
+    x.drawImage(sp.cv, Math.round(wx - sp.ox * sc), Math.round(wy - sp.oy * sc), sp.w * sc, sp.h * sc);
+  }
+  // 1:1 yüksek detaylı dither çokgen + 1px otomatik dış hatlı parça çizicisi (avatar motoruyla aynı kalite!)
+  const HD_B2 = [[0, 2], [3, 1]];
+  function hdPoly(c, pts, fill, ditherCol, ditherMode) {
+    const P = pts.map(([a, b]) => [Math.round(a), Math.round(b)]);
+    let mn = 9999, mx = -9999; for (const [, y] of P) { if (y < mn) mn = y; if (y > mx) mx = y; }
+    for (let y = mn; y <= mx; y++) {
+      const xs = [];
+      for (let i = 0; i < P.length; i++) { const [x1, y1] = P[i], [x2, y2] = P[(i + 1) % P.length]; if ((y1 <= y && y2 > y) || (y2 <= y && y1 > y)) xs.push(x1 + (y - y1) * (x2 - x1) / (y2 - y1)); }
+      xs.sort((a, b) => a - b);
+      for (let i = 0; i < xs.length; i += 2) {
+        const xa = Math.ceil(xs[i]), xb = Math.floor(xs[i + 1]); if (xb < xa) continue;
+        if (!ditherCol) { c.fillStyle = fill; c.fillRect(xa, y, xb - xa + 1, 1); }
+        else for (let px = xa; px <= xb; px++) {
+          const t = (y - mn) / Math.max(1, mx - mn), thr = (HD_B2[y & 1][px & 1] + .5) / 4;
+          const alt = ditherMode === 'top' ? (t < .45 && (1 - t / .45) * .75 > thr) : (t > .45 && ((t - .45) / .55) * .85 > thr);
+          c.fillStyle = alt ? ditherCol : fill; c.fillRect(px, y, 1, 1);
+        }
+      }
+    }
+  }
+  function hdPart(c, SW, SH, ox, oy, fn, out = '#09070e') {
+    const t = document.createElement('canvas'); t.width = SW; t.height = SH;
+    const tc = t.getContext('2d'); tc.imageSmoothingEnabled = false;
+    const I = (gx, gy, z = 0) => [Math.round(ox + (gx - gy) * 32), Math.round(oy + (gx + gy) * 16 - z)];
+    const P = (a, b, col) => { tc.fillStyle = col; tc.fillRect(Math.round(a), Math.round(b), 1, 1); };
+    const Box = (gx, gy, w, h, z, z0, topC, topHi, leftC, leftSh, rightC, rightSh, bevel = true) => {
+      const a = I(gx, gy + h, z0), b = I(gx + w, gy + h, z0), d = I(gx + w, gy, z0), e = I(gx, gy, z0), u = p => [p[0], p[1] - z];
+      hdPoly(tc, [a, b, u(b), u(a)], leftC, leftSh, 'bot');
+      hdPoly(tc, [b, d, u(d), u(b)], rightC, rightSh, 'bot');
+      hdPoly(tc, [u(a), u(b), u(d), u(e)], topC, topHi, 'top');
+      if (bevel) { pLine(tc, u(a)[0], u(a)[1], u(b)[0], u(b)[1], topHi); pLine(tc, u(b)[0], u(b)[1], u(d)[0], u(d)[1], topC); pLine(tc, u(b)[0], u(b)[1] + 1, b[0], b[1] - 1, leftSh); }
+    };
+    fn({ tc, P, Box, I });
+    const d = tc.getImageData(0, 0, SW, SH).data; c.fillStyle = out;
+    for (let y = 1; y < SH - 1; y++) for (let x0 = 1; x0 < SW - 1; x0++) {
+      if (d[(y * SW + x0) * 4 + 3] > 0) continue;
+      if (d[((y - 1) * SW + x0) * 4 + 3] || d[((y + 1) * SW + x0) * 4 + 3] || d[(y * SW + x0 - 1) * 4 + 3] || d[(y * SW + x0 + 1) * 4 + 3]) c.fillRect(x0, y, 1, 1);
+    }
+    c.drawImage(t, 0, 0);
   }
   function esyaCiz(e, t) {
     const { x: gx, y: gy } = e;
     if (e.t === 'hali') return; // piksel arka plan tamponunda çizildi
     if (e.t === 'kanepe') {
-      const sp = makeSprite('kanepe:' + e.w, 128, 76, 36, 42, (c, ox, oy) => {
-        pBox(c, .08, .12, e.w - .16, .82, 4, '#2d1c59', '#1c113b', '#24164a', 1, ox, oy);
-        for (let i = 0; i < 3; i++) { const cx = .18 + i * ((e.w - .36) / 3), cw = (e.w - .36) / 3 - .04; pBox(c, cx, .24, cw, .66, 6, '#7a59ff', '#4b31b5', '#5f41d9', 5, ox, oy); }
-        pBox(c, .08, .06, e.w - .16, .28, 17, '#8c6eff', '#4f35bd', '#684be0', 5, ox, oy);
-        pBox(c, .04, .10, .24, .84, 12, '#7352f5', '#3e2799', '#5236bf', 4, ox, oy);
-        pBox(c, e.w - .28, .10, .24, .84, 12, '#7352f5', '#3e2799', '#5236bf', 4, ox, oy);
-        pBox(c, .34, .32, .36, .28, 5, '#d4ff00', '#8ba800', '#b2d600', 11, ox, oy);
-      });
+      // #1 Yüksek detaylı 1:1 kadife kanepe — arka + minder katmanı (sağ ön kolçak ayrı ön katmanda çizilir -> 3D sarmalama!)
+      const V = ['#a78dff', '#8a69ff', '#6c49e3', '#4e2eb8', '#331b85', '#1f0f57'], W = ['#8a6342', '#69472c', '#4a301c', '#2e1c0f'];
+      const sp = makeSprite('kanepe_hd_b:' + e.w, 256, 152, 72, 84, (c, ox, oy) => {
+        const I = (a, b, z = 0) => [Math.round(ox + (a - b) * 32), Math.round(oy + (a + b) * 16 - z)];
+        hdPoly(c, [I(.02, .12, -2), I(2.98, .12, -2), I(2.98, 1.02, -2), I(.02, 1.02, -2)], 'rgba(8,6,16,.44)');
+        hdPart(c, 256, 152, ox, oy, ({ Box }) => { for (const [lx, ly] of [[.12, .18], [.12, .78], [2.76, .18], [2.76, .78]]) Box(lx, ly, .12, .12, 6, 0, W[0], W[0], W[2], W[3], W[1], W[2], false); });
+        hdPart(c, 256, 152, ox, oy, ({ tc, Box, I: I0 }) => {
+          Box(.08, .14, 2.84, .80, 9, 4, V[4], V[3], V[5], '#150a3d', V[4], V[5], true);
+          const p1 = I0(.09, .94, 5), p2 = I0(2.91, .94, 5), p3 = I0(2.91, .15, 5);
+          pLine(tc, p1[0], p1[1], p2[0], p2[1], W[1]); pLine(tc, p1[0], p1[1] - 1, p2[0], p2[1] - 1, W[0]); pLine(tc, p2[0], p2[1], p3[0], p3[1], W[2]);
+        });
+        hdPart(c, 256, 152, ox, oy, ({ tc, P, Box, I: I0 }) => {
+          Box(.10, .06, 2.80, .27, 32, 11, V[1], V[0], V[3], V[4], V[2], V[3], true);
+          Box(.14, .09, 2.72, .20, 4, 43, V[0], '#c2b0ff', V[2], V[3], V[1], V[2], true);
+          for (let i = 1; i <= 2; i++) {
+            const x0 = .14 + i * (2.72 / 3), a = I0(x0, .33, 18), b = I0(x0, .33, 42), c0 = I0(x0, .10, 46);
+            pLine(tc, a[0], a[1], b[0], b[1], V[5]); pLine(tc, a[0] + 1, a[1], b[0] + 1, b[1], V[1]); pLine(tc, b[0], b[1], c0[0], c0[1], V[4]);
+          }
+          for (let i = 0; i < 3; i++) for (const ox1 of [-.22, .22]) {
+            const [bx, by] = I0(.14 + (i + .5) * (2.72 / 3) + ox1, .34, 31);
+            P(bx, by, V[5]); P(bx - 1, by, V[4]); P(bx + 1, by, V[4]); P(bx, by - 1, V[4]); P(bx, by + 1, V[1]);
+          }
+        });
+        hdPart(c, 256, 152, ox, oy, ({ Box }) => {
+          Box(.03, .10, .24, .86, 22, 9, V[1], V[0], V[4], V[5], V[3], V[4], true);
+          Box(.05, .13, .20, .80, 4, 31, V[0], '#c8b8ff', V[2], V[3], V[1], V[2], true);
+        });
+        for (let i = 0; i < 3; i++) hdPart(c, 256, 152, ox, oy, ({ tc, Box, I: I0 }) => {
+          const x0 = .24 + i * .84;
+          Box(x0, .30, .82, .64, 11, 11, V[1], V[0], V[3], V[4], V[2], V[3], true);
+          Box(x0 + .07, .36, .68, .50, 2, 22, V[0], '#c4b2ff', V[2], V[3], V[1], V[2], false);
+          const [mx, my] = I0(x0 + .41, .94, 16); pLine(tc, mx - 2, my - 1, mx + 2, my + 1, V[4]);
+        });
+        hdPart(c, 256, 152, ox, oy, ({ Box }) => { Box(.24, .26, .28, .22, 11, 22, '#d4ff00', '#ecff7a', '#a6cc00', '#708c00', '#b8e000', '#7a9900', true); });
+        hdPart(c, 256, 152, ox, oy, ({ Box }) => { Box(2.48, .26, .26, .22, 10, 22, '#2ee6d6', '#7af7eb', '#1ab3a6', '#0e7a72', '#22ccc0', '#128c82', true); });
+      }, 1);
+      return blitSprite(sp, gx, gy);
+    }
+    if (e.t === 'kanepe_on') {
+      const V = ['#a78dff', '#8a69ff', '#6c49e3', '#4e2eb8', '#331b85', '#1f0f57'];
+      const sp = makeSprite('kanepe_hd_f:' + e.w, 256, 152, 72, 84, (c, ox, oy) => {
+        hdPart(c, 256, 152, ox, oy, ({ tc, Box, I: I0 }) => {
+          Box(2.73, .10, .24, .86, 22, 9, V[1], V[0], V[4], V[5], V[3], V[4], true);
+          Box(2.75, .13, .20, .80, 4, 31, V[0], '#c8b8ff', V[2], V[3], V[1], V[2], true);
+          const [p1x, p1y] = I0(2.77, .96, 14), [p2x, p2y] = I0(2.93, .96, 27);
+          pLine(tc, p1x, p1y, p2x, p2y, V[3]); pLine(tc, p1x + 1, p1y, p2x + 1, p2y, V[2]);
+        });
+      }, 1);
       return blitSprite(sp, gx, gy);
     }
     if (e.t === 'sehpa') {
@@ -23194,9 +23274,10 @@ const IZO = (() => {
         else { R(fx - 2, fy0 + 2, 5, 1, '#e4e2f0'); if (tilt < 0) R(fx - 2, fy0 + 1, 5, 2, '#dcdbe8'); }
       }
     };
-    // 1) Ayakkabı & bol sokak pantolonu (otururken 8-yönlü oturma pozu, dururken cepli tek parça, yürürken V-adımı)
+    // 1) Ayakkabı & bol sokak pantolonu (otururken 8-yönlü oturma pozu + minder temas gölgesi, dururken cepli tek parça, yürürken V-adımı)
     if (sit) {
       const py = fy - 16;
+      c.fillStyle = 'rgba(10,7,20,.34)'; c.beginPath(); c.ellipse(cx + (bDir === 'SE' ? -2 : 0), py + 7, 11, 4, 0, 0, 7); c.fill();
       if (bDir === 'S') {
         layer(g => { drawSneaker(g, cx - 5, fy, true, 0); drawSneaker(g, cx + 5, fy, true, 0); });
         layer(({ R, SCyl, SEll }) => {
@@ -23547,18 +23628,35 @@ const IZO = (() => {
     charCache.set(key, resCv); return resCv;
   }
   function figurCiz(n, k, t) {
-    const [cx, cy0] = iso(k.x + .5, k.y + .5), yuru = k.yol?.length;
-    const seat = !yuru ? oturak(Math.round(k.x), Math.round(k.y)) : null;
-    const dans = k.hal === 'dans' && t - k.halAt < 30000 && !yuru && !seat;
-    const sit = !!seat && !dans;
+    const yuru = !!k.yol?.length;
+    const seatIdle = !yuru ? oturak(Math.round(k.x), Math.round(k.y)) : null;
+    const hopTo = yuru ? k.hopTo : null, hopFrom = yuru ? k.hopFrom : null;
+    // Koltuğa binerken / kalkarken 3D konum (ox, oy) ve yükseklik (dz) yumuşak geçişle akar — ışınlanma veya mobilyanın içinden geçme yok!
+    let gx = k.x + .5, gy = k.y + .5, sitDz = 0, sit = !!seatIdle;
+    let dir = k.dir || (seatIdle ? seatIdle.dir : 'SE');
+    if (seatIdle) {
+      gx += seatIdle.ox || 0; gy += seatIdle.oy || 0; sitDz = seatIdle.dz;
+    } else if (hopTo) {
+      const p = Math.min(1, Math.max(0, k.stepT || 0));
+      gx += (hopTo.ox || 0) * p; gy += (hopTo.oy || 0) * p;
+      sitDz = hopTo.dz * p + Math.sin(p * Math.PI) * 5;
+      if (p >= .42) { sit = true; dir = hopTo.dir; }
+    } else if (hopFrom) {
+      const p = Math.min(1, Math.max(0, k.stepT || 0));
+      gx += (hopFrom.ox || 0) * (1 - p); gy += (hopFrom.oy || 0) * (1 - p);
+      sitDz = hopFrom.dz * (1 - p) + Math.sin(p * Math.PI) * 3;
+      if (p < .32) sit = true;
+    }
+    const [cx, cy0] = iso(gx, gy);
+    const dans = k.hal === 'dans' && t - k.halAt < 30000 && !yuru && !seatIdle;
+    if (dans) { sit = false; dir = Math.floor(t / 340) % 2 ? 'SE' : 'SW'; }
     const wave = (k.hal === 'selam' && t - k.halAt < 2800 && !yuru) || (dans && Math.floor(t / 340) % 2 === 0);
     // Gerçek Habbo 4-kare yürüme döngüsü: 1 karo = 480 ms (4 × 120 ms), dikey sıçrama %0!
-    const walk = yuru ? [1, 0, -1, 0][Math.floor((k.stepT || 0) * 4) % 4] : dans ? (Math.floor(t / 170) % 2 ? 1 : -1) : 0;
-    const bob = dans ? (Math.floor(t / 170) % 2 ? 4 : 0) : 0, cy = cy0 - bob - (sit ? seat.dz : 0);
+    const walk = (yuru && !hopTo && !hopFrom) ? [1, 0, -1, 0][Math.floor((k.stepT || 0) * 4) % 4] : dans ? (Math.floor(t / 170) % 2 ? 1 : -1) : 0;
+    const bob = dans ? (Math.floor(t / 170) % 2 ? 4 : 0) : 0, cy = cy0 - bob - sitDz;
     const kon = !demo && speaking.has(n);
-    const dir = dans ? (Math.floor(t / 340) % 2 ? 'SE' : 'SW') : (k.dir || (seat ? seat.dir : 'SE'));
-    // Zemin gölgesi (otururken minderin üstünde leke yapmasın) + konuşma / hover piksel halkası
-    if (!sit) poly([[cx, cy0 - 6], [cx + 15, cy0], [cx, cy0 + 6], [cx - 15, cy0]], 'rgba(0,0,0,.38)');
+    // Zemin gölgesi (otururken veya koltuğa atlarken minderde leke yapmasın) + konuşma / hover piksel halkası
+    if (!sit && !hopTo && !hopFrom) poly([[cx, cy0 - 6], [cx + 15, cy0], [cx, cy0 + 6], [cx - 15, cy0]], 'rgba(0,0,0,.38)');
     if (kon) {
       const p = .55 + .45 * Math.sin(t / 130);
       poly([[cx, cy0 - 11], [cx + 22, cy0], [cx, cy0 + 11], [cx - 22, cy0]], `rgba(61,220,132,${(.16 + .1 * p).toFixed(2)})`, '#3ddc84');
@@ -23680,7 +23778,7 @@ const IZO = (() => {
     const px = (mx - a.bx - pan.x) / s1, py = (my - a.by - pan.y) / s1;
     pan.z = z; pan.x = mx - b.bx - px * s2; pan.y = my - b.by - py * s2; kamKur();
   }
-  const STEP_MS = 480; // Klasik Habbo ritmi: her karo 480 ms (4 adım karesi × 120 ms)
+  const STEP_MS = 480, HOP_MS = 200; // Klasik Habbo ritmi: 480 ms/karo; koltuğa binme/inme 200 ms akıcı sıçrama!
   function adim(dt) {
     for (const k of kisi.values()) {
       if (k.yol?.length) {
@@ -23690,21 +23788,24 @@ const IZO = (() => {
           const [tx, ty] = k.yol[0];
           if (k.sx == null) { k.sx = k.x; k.sy = k.y; k.stepT = 0; }
           const dx = tx - k.sx, dy = ty - k.sy;
-          if (Math.abs(dx) > .001 || Math.abs(dy) > .001) k.dir = dirFromVec(dx, dy);
-          const left = STEP_MS * (1 - k.stepT);
+          const hTo = oturak(tx, ty), hFrom = oturak(Math.round(k.sx), Math.round(k.sy));
+          k.hopTo = hTo; k.hopFrom = !hTo ? hFrom : null;
+          const dur = (hTo || hFrom) ? HOP_MS : STEP_MS;
+          if (!hTo && (Math.abs(dx) > .001 || Math.abs(dy) > .001)) k.dir = dirFromVec(dx, dy);
+          const left = dur * (1 - k.stepT);
           if (rem >= left) {
             rem -= left; k.x = tx; k.y = ty; k.yol.shift();
             if (k.yol.length) { k.sx = tx; k.sy = ty; k.stepT = 0; }
-            else { k.sx = null; k.sy = null; k.stepT = 0; }
+            else { k.sx = null; k.sy = null; k.stepT = 0; k.hopTo = null; k.hopFrom = null; }
           } else {
-            k.stepT += rem / STEP_MS;
+            k.stepT += rem / dur;
             k.x = k.sx + dx * k.stepT;
             k.y = k.sy + dy * k.stepT;
             rem = 0;
           }
         }
       } else {
-        k.sx = null; k.sy = null; k.stepT = 0;
+        k.sx = null; k.sy = null; k.stepT = 0; k.hopTo = null; k.hopFrom = null;
         const s = oturak(Math.round(k.x), Math.round(k.y));
         if (s && !k._sat) { k._sat = true; k.dir = s.dir; if (k.hal === 'dans') k.hal = null; }
         else if (!s) k._sat = false;
@@ -23739,7 +23840,17 @@ const IZO = (() => {
         x.strokeStyle = 'rgba(212,255,0,.85)'; x.lineWidth = 1.5; x.beginPath(); x.moveTo(...q0); x.lineTo(...q1); x.lineTo(...q2); x.lineTo(...q3); x.closePath(); x.stroke();
       }
     }
-    const ciz = [...ESYA.slice(1).map(e => ({ d: e.t === 'kanepe' ? e.x + e.y + .2 : e.x + e.w - 1 + e.y + e.h - 1 + .1, f: () => esyaCiz(e, t) })), ...[...kisi].map(([n, k]) => ({ d: k.x + k.y + .5, f: () => { x.imageSmoothingEnabled = true; figurCiz(n, k, t); } }))];
+    const ciz = [];
+    for (const e of ESYA.slice(1)) {
+      ciz.push({ d: e.t === 'kanepe' ? e.x + e.y + .2 : e.x + e.w - 1 + e.y + e.h - 1 + .1, f: () => esyaCiz(e, t) });
+      // Kanepe sağ ön kolçağı ayrı ön katmanda çizilir -> 3. koltukta oturan avatarı 3D sarmalar!
+      if (e.t === 'kanepe') ciz.push({ d: e.x + e.w - 1 + e.y + .9, f: () => esyaCiz({ ...e, t: 'kanepe_on' }, t) });
+    }
+    for (const [n, k] of kisi) {
+      const hs = k.hopTo || k.hopFrom;
+      const d = hs ? Math.max(k.x + k.y + .5, hs.x + hs.y + .5) : k.x + k.y + .5;
+      ciz.push({ d, f: () => { x.imageSmoothingEnabled = true; figurCiz(n, k, t); } });
+    }
     ciz.sort((a, b) => a.d - b.d).forEach(o => o.f());
   }
   let hoverKare = null;
