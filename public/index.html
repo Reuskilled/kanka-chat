@@ -22228,8 +22228,11 @@ function pttSet(page, hook) {
   const d = !!(myVoice && pttOn() && (pttPageDown || pttHookDown));
   if (d !== pttDown) { pttDown = d; applyMute(); }
 }
+// Devirde yerini yeni sayfaya bırakan eski sayfa: bas-konuş, kısayol ve katman ana süreçte ortak; eski sayfa sesten çıkarken bunları
+// kapatıyordu, yeni sayfada oyundayken bas-konuş çalışmıyordu ("her güncellemede oyunda sesim gitmiyor"). Eski sayfa artık dokunmaz.
+const devirEski = () => devirSus && !devirGizli;
 function pttSync() { // masaüstünde: sesli odadayken ve bas-konuş açıkken arka plan dinleyicisini aç, değilse kapat
-  if (!window.kankaDesktop?.ptt) return;
+  if (!window.kankaDesktop?.ptt || devirEski()) return;
   const want = myVoice && pttOn() ? codeToVk(pttKey()) : 0;
   try { ksSync(); } catch {}
   if (want === pttHookVk) return; pttHookVk = want; pttHookDown = false;
@@ -22583,7 +22586,7 @@ document.addEventListener('mousedown', e => { const f = KS_FARE[e.button]; if (k
 const KS_MVK = { Ctrl: 17, Alt: 18, Shift: 16, Meta: 91 };
 let ksHookSig = '';
 function ksSync() {
-  if (!window.kankaDesktop?.kisayol) return;
+  if (!window.kankaDesktop?.kisayol || devirEski()) return;
   const all = ksAll(), list = [];
   if (myVoice) for (const k in all) { const c = all[k]; if (!c) continue; const ps = c.split('+'), key = ps.pop(), vk = codeToVk(key); if (!vk) continue;
     if (!ps.some(m => m !== 'Shift') && pttTyping(key)) continue;
@@ -25359,6 +25362,7 @@ function devirUygun(oto) {
   if ($('#modal')?.classList.contains('open') || document.querySelector('.vpop, #msheet.open, #sbpanel, #viewer.open, .ctx')) return false;
   if (document.querySelector('#attach:not([hidden])')) return false;
   if (oto) {
+    if (!DEV_API.devirZ && !document.hasFocus()) return false; // eski masaüstü: Kanka arkadayken yeni pencere oyunun önüne çıkardı
     if (devirDeneme.b === pendingBuild && (devirDeneme.n >= 3 || Date.now() - devirDeneme.at < 3 * 60e3)) return false; // olmadıysa 3 dk ara, en çok 3 kez
     if (Date.now() - lastAct < 8000) return false; // az önce bir şeye dokundu/yazdı
     const ae = document.activeElement; if (ae && /^(INPUT|TEXTAREA)$/.test(ae.tagName) && ae.value && ae.id !== 'input') return false;
@@ -25402,6 +25406,14 @@ async function devirDevral(st) {
     DEV_API.devirIptal?.();
   }
 }
+// Devirden sonra: bas-konuş ve kısayol dinleyicisi, katman yeniden istenir (eski sayfa önceki kodla kapatmışsa geri gelir; açıksa ana süreç
+// aynısını yeniden başlatmaz). Basılı tutulan tuşun durumu silinmez.
+function devirTazele() {
+  if (!myVoice || devirGizli || devirSus || !window.kankaDesktop) return;
+  try { if (pttHookVk > 0) window.kankaDesktop.ptt?.(pttHookVk).catch(() => {}); } catch {}
+  try { if (ksHookSig) window.kankaDesktop.kisayol?.(JSON.parse(ksHookSig)).catch(() => {}); } catch {}
+  pushOverlay();
+}
 // Pencereler yer değiştirdi: yeni sayfa asıl sayfa olur (mikrofon ve sesler açılır), eski sayfa susar
 function devirBitir() {
   devirGizli = false; devirSus = false;
@@ -25410,6 +25422,7 @@ function devirBitir() {
     document.querySelectorAll('audio[id^="a-"]').forEach(a => { const n = peerNames[a.id.slice(2)]; a.muted = deaf || uMuted.has(n) || stageSilenced(n); });
     socket.emit('voiceDevirTamam', {}, () => DEV_API.devirBitti());
     setTimeout(() => DEV_API.devirBitti(), 3000);
+    for (const t of [1500, 4500]) setTimeout(devirTazele, t);
   } else DEV_API.devirBitti();
   pushOverlay(); renderCallBar?.();
 }
@@ -28943,7 +28956,7 @@ function wireActPage() {
 // ================= Oyun içi katman (masaüstü) =================
 let ovT = null;
 function pushOverlay() {
-  if (!window.kankaDesktop?.overlay) return;
+  if (!window.kankaDesktop?.overlay || devirEski()) return;
   clearTimeout(ovT); ovT = setTimeout(() => {
     if (!myVoice) return window.kankaDesktop.overlay(null);
     const f = vch(), call = myVoice.startsWith('call:');

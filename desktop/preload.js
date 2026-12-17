@@ -39,6 +39,7 @@ contextBridge.exposeInMainWorld('kankaDesktop', {
   onNotifOpen: cb => { ipcRenderer.removeAllListeners('kanka:notif-open'); ipcRenderer.on('kanka:notif-open', (e, d) => cb(d || {})); },
   // Kesintisiz güncelleme: yeni sürüm gizli pencerede açılır, sesi devralır, sonra pencereler yer değiştirir
   devirBaslat: st => ipcRenderer.invoke('kanka:devir-baslat', st),
+  devirZ: true, // 1.2.28+: devirde yeni pencere öndeki oyunun önüne çıkmaz, eski pencere bas-konuşu kapatamaz
   devirDurum: () => ipcRenderer.invoke('kanka:devir-durum'),
   devirHazir: () => ipcRenderer.send('kanka:devir-hazir'),
   devirBitti: () => ipcRenderer.send('kanka:devir-bitti'),

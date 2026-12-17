@@ -212,11 +212,20 @@ ipcMain.on('kanka:devir-hazir', e => {
   try {
     const gorunur = !eski.isDestroyed() && eski.isVisible() && !eski.isMinimized(), odak = !eski.isDestroyed() && eski.isFocused();
     if (!eski.isDestroyed()) {
-      if (eski.isFullScreen()) w.setFullScreen(true);
-      else { w.setBounds(eski.getNormalBounds ? eski.getNormalBounds() : eski.getBounds()); if (eski.isMaximized()) { if (gorunur) w.maximize(); else w._maxla = true; } }
+      if (eski.isFullScreen()) { if (odak) w.setFullScreen(true); }
+      else { w.setBounds(eski.getNormalBounds ? eski.getNormalBounds() : eski.getBounds()); if (eski.isMaximized()) { if (gorunur && odak) w.maximize(); else w._maxla = true; } }
       if (eski.isMinimized()) w.minimize();
     }
-    if (gorunur) { if (odak) w.show(); else w.showInactive(); }
+    if (gorunur && odak) w.show();
+    else if (gorunur) {
+      // Kanka görünür ama başka uygulama (oyun) önde: yeni pencere en üstte açılırsa oyunun önüne fırlıyordu (tam ekran oyun alta iniyordu).
+      // Eski pencerenin z-sırasına, etkinleştirmeden konur (moveAbove: SWP_NOACTIVATE + SWP_SHOWWINDOW); oyun önde ve odakta kalır.
+      // Büyütülmüşse büyütme etkinleştirdiği için şimdilik aynı alanı kaplar, kişi pencereye dönünce büyütülür.
+      if (eski.isMaximized() || eski.isFullScreen()) { w.setBounds(eski.getBounds()); w._maxla = eski.isMaximized(); }
+      try { w.moveAbove(eski.getMediaSourceId()); } catch {}
+      w.showInactive(); // zaten görünürse z-sırasına dokunmaz; Chromium'un "gösterildi" durumu da kesinleşir
+      if (w._maxla) w.once('focus', () => { if (w._maxla && !w.isDestroyed()) { delete w._maxla; w.maximize(); } });
+    }
     if (!eski.isDestroyed()) eski.hide();
   } catch {}
   win = w;
@@ -664,7 +673,10 @@ let screenLocked = false;
 // sadece basılma/bırakılma anında satır yazar. Ek yerel modül gerekmez.
 let pttProc = null, pttVk = 0, pttSlow = false;
 function stopPtt() { try { pttProc?.kill(); } catch {} pttProc = null; pttVk = 0; }
-ipcMain.handle('kanka:ptt', (e, vk) => startPtt(vk));
+// Devirde eski sayfa sesten çıkarken bas-konuşu/kısayolları kapatıyordu (ortak dinleyici): yeni sayfada oyundayken ses gitmiyordu.
+// Artık sadece asıl pencere (ve devirde hazırlanan yeni pencere) değiştirebilir; yerini devreden eski pencerenin isteği yok sayılır.
+const asilWc = e => (win && !win.isDestroyed() && e.sender === win.webContents) || (devir?.w && !devir.w.isDestroyed() && e.sender === devir.w.webContents);
+ipcMain.handle('kanka:ptt', (e, vk) => asilWc(e) ? startPtt(vk) : false);
 function startPtt(vk) {
   vk = Number(vk) | 0;
   if (process.platform !== 'win32' || vk < 1 || vk > 254) { stopPtt(); return false; }
@@ -694,7 +706,7 @@ $p = $false; while ($true) { $d = ([KC.K]::GetAsyncKeyState(${vk}) -band 0x8000)
 let ksProc = null, ksSig = '', ksIds = [];
 function stopKs() { try { ksProc?.kill(); } catch {} ksProc = null; ksSig = ''; ksIds = []; }
 ipcMain.handle('kanka:kisayol', (e, list) => {
-  if (process.platform !== 'win32') return false;
+  if (process.platform !== 'win32' || !asilWc(e)) return false;
   const L = (Array.isArray(list) ? list : []).slice(0, 8).map(o => ({ id: String(o?.id || '').slice(0, 12), vk: Number(o?.vk) | 0, mod: (Array.isArray(o?.mod) ? o.mod : []).map(Number).filter(v => [16, 17, 18, 91].includes(v)) }))
     .filter(o => /^[a-z]+$/.test(o.id) && o.vk > 0 && o.vk < 255);
   const sig = JSON.stringify(L); if (sig === ksSig && ksProc) return true;
