@@ -23431,7 +23431,16 @@ const IZO = (() => {
     const skin = cfg.skin || '#dda886', sk = [pxHex(skin, 1.10), skin, pxHex(skin, .91), pxHex(skin, .79), pxHex(skin, .64)];
     const shirt = cfg.shirt || '#1a1a22', shC = [pxHex(shirt, 1.32), pxHex(shirt, 1.14), shirt, pxHex(shirt, .82), pxHex(shirt, .60)];
     const pants = cfg.pants || '#192030', pnC = [pxHex(pants, 1.38), pxHex(pants, 1.18), pants, pxHex(pants, .78), pxHex(pants, .56)];
-    const hair = cfg.hair || '#d9c698', hrC = [pxHex(hair, 1.16), hair, pxHex(hair, .84), pxHex(hair, .66), pxHex(hair, .48)];
+    const hair = cfg.hair || '#d9c698';
+    const hrC = (() => {
+      const n = parseInt(String(hair).slice(1), 16) || 0, r = (n >> 16) & 255, g = (n >> 8) & 255, b = n & 255;
+      const lum = (r * 299 + g * 587 + b * 114) / 1000;
+      const mix = (tr, tg, tb, t) => '#' + ((1 << 24) + (Math.min(255, Math.round(r + (tr - r) * t)) << 16) + (Math.min(255, Math.round(g + (tg - g) * t)) << 8) + Math.min(255, Math.round(b + (tb - b) * t))).toString(16).slice(1);
+      // Koyu saçlarda parlama görünür kalsın diye yumuşak gümüş-mavi speküler destek, açık saçlarda net derinlik!
+      if (lum < 55) return [mix(150, 160, 198, .36), mix(98, 102, 134, .18), hair, pxHex(hair, .68), pxHex(hair, .42)];
+      if (lum > 185) return [mix(255, 255, 255, .65), hair, pxHex(hair, .83), pxHex(hair, .63), pxHex(hair, .44)];
+      return [mix(255, 252, 246, .34), pxHex(hair, 1.07), hair, pxHex(hair, .72), pxHex(hair, .48)];
+    })();
     const shoe = '#1a1b24';
     function layer(fn) {
       const t = document.createElement('canvas'); t.width = SW; t.height = SH;
@@ -23934,60 +23943,273 @@ const IZO = (() => {
         if (cfg.wrist) { const wx = ax + Math.round(sw * .76), wy = ay0 + 16; R(wx, wy, 6, 3, '#101018'); P(wx + 1, wy + 1, '#ffffff'); P(wx + 3, wy + 1, '#ffffff'); P(wx + 5, wy + 1, '#f4f4fc'); }
       }
     });
-    // 5) Arka saç katmanı (ilk karakterle birebir aynı odaHashP organik saç dokusu!)
-    const longHair = ['messy', 'long', 'straight', 'wavy', 'bandana', 'sidepart', 'curtain'].includes(cfg.hairStyle);
-    if (longHair) layer(({ P }) => {
-      const hy = bfy - 64;
-      const isLonger = ['straight', 'wavy', 'bandana', 'sidepart'].includes(cfg.hairStyle);
-      const backStrand = (x0, y0, w0, len, wvAmp = 0, shadeShift = 0) => {
-        for (let j = 0; j < len; j++) {
-          const wv = wvAmp ? Math.round(Math.sin(j * .42) * wvAmp) : 0;
-          const cw = j > len - 4 ? Math.max(2, w0 - Math.floor((j - (len - 4)) / 2)) : w0;
-          for (let i = 0; i < cw; i++) {
-            const px = x0 + wv + i, py1 = y0 + j, h = odaHashP(px, py1);
-            const ti = i === 0 && h < 45 ? 0 : i === cw - 1 ? 3 : h < 20 ? 0 : h < 55 ? 1 : h < 85 ? 2 : 3;
-            P(px, py1, hrC[Math.min(4, ti + shadeShift)]);
-          }
+    // --- Yüksek detaylı 10 saç stili + 5 açı (8 yön) ortak çizim yardımcıları ---
+    const hStyle = cfg.hairStyle || 'messy';
+    const hTone = i => hrC[Math.min(4, Math.max(0, i))];
+    // Yumuşak ipeksi tutam (göze batan sert kenar çizgisi olmadan doğal hacim ve zarif uç incelmesi)
+    const hLock = (P, x0, y0, w0, len, o = {}) => {
+      const wv = o.wv || 0, fr = o.freq || .36, ph = o.ph || 0, dr = o.drift || 0, tp = o.taper ?? 4, sh = o.sh || 0, sy = o.sheenY ?? Math.floor(len * .30);
+      for (let j = 0; j < len; j++) {
+        const dx = Math.round((wv ? Math.sin(j * fr + ph) * wv : 0) + dr * (j / Math.max(1, len - 1)));
+        const rem = len - 1 - j;
+        const cw = rem < tp ? Math.max(1, Math.round(w0 * (rem + 1) / (tp + 1))) : w0;
+        const off = o.alignR ? (w0 - cw) : o.alignC ? Math.floor((w0 - cw) / 2) : 0;
+        const crest = wv ? Math.cos(j * fr + ph) : 0;
+        const isSheen = Math.abs(j - sy) <= 1 || (wv > .9 && crest > .70);
+        for (let i = 0; i < cw; i++) {
+          const px = x0 + dx + off + i, py1 = y0 + j, u = cw > 1 ? i / (cw - 1) : .35;
+          const fib = odaHashP(x0 + i * 2, Math.floor(j / 4));
+          let ti = 2;
+          if (isSheen && u > .12 && u < .78 && fib < 74) ti = 0;
+          else if (u < .46 && fib < 76) ti = 1;
+          else if (cw >= 3 && i === cw - 1 && (fib > 32 || rem < 3)) ti = 3;
+          else if (u > .76 && fib > 55) ti = 3;
+          if (j === 0 && !o.noRootSh) ti = Math.min(4, ti + 1);
+          if (rem === 0) ti = Math.max(2, Math.min(3, ti));
+          P(px, py1, hTone(ti + sh));
         }
-      };
-      const wvA = cfg.hairStyle === 'wavy' ? 1.4 : 0;
-      if (bDir === 'SE' || bDir === 'E') {
-        const hx = bDir === 'E' ? bcx - 11 : bcx - 13, len = isLonger ? 26 : cfg.hairStyle === 'long' ? 18 : 11;
-        backStrand(hx, hy + 4, 7, len, wvA, 0);
-        if (isLonger && bDir === 'SE') backStrand(bcx + 7, hy + 5, 4, len - 3, -wvA * .8, 1);
-      } else if (bDir === 'S') {
-        const len = isLonger ? 26 : cfg.hairStyle === 'long' ? 16 : 8;
-        backStrand(bcx - 13, hy + 3, 4, len, wvA, 0);
-        backStrand(bcx + 9, hy + 3, 4, len, -wvA, 1);
+      }
+    };
+    // Arka görünüm (N / NE) için tek parça, dikey şerit yapmayan ipeksi dökülen saç perdesi!
+    const hCurtain = (P, cx0, y0, w0, len, o = {}) => {
+      const wv = o.wv || 0, fr = o.freq || .36, shY = o.sheenY ?? Math.floor(len * .30), asym = o.asym || 0, tips = o.tips || 0;
+      const half = Math.floor(w0 / 2);
+      for (let i = -half; i <= w0 - 1 - half; i++) {
+        const u = (i + half) / Math.max(1, w0 - 1);
+        const edgeDist = Math.min(u, 1 - u);
+        // Altta doğal katmanlı U / asimetrik etek ucu
+        const colLen = Math.max(4, Math.round(len - (1 - Math.min(1, edgeDist * 3.2)) * (o.roundBot ?? 3) + asym * (u - .5) * 2 + (tips ? ((Math.abs(i) % 3 === 1) ? 2 : (Math.abs(i) % 3 === 0) ? -1 : 0) : 0)));
+        const rib = ((i + 40) % 5 === 0) && Math.abs(i) < half - 1;
+        for (let j = 0; j < colLen; j++) {
+          const dx = wv ? Math.round(Math.sin(j * fr + (i < 0 ? 0 : .55)) * wv) : 0;
+          const px = cx0 + i + dx, py1 = y0 + j;
+          const crest = wv ? Math.cos(j * fr + (i < 0 ? 0 : .55)) : 0;
+          const fib = odaHashP(cx0 + i, Math.floor(j / 4));
+          const isSheen = (Math.abs(j - (shY + Math.round((u - .5) ** 2 * 4))) <= 1) || (wv > .9 && crest > .72);
+          let ti = u < .16 ? 2 : u > .82 ? 3 : u < .45 ? 1 : 2;
+          if (isSheen && u > .14 && u < .84 && !rib) ti = 0;
+          else if (rib && j > 2 && j < colLen - 2 && fib > 40) ti = Math.min(4, ti + 1);
+          else if (fib < 14 && u < .7) ti = Math.max(0, ti - 1);
+          else if (fib > 86) ti = Math.min(4, ti + 1);
+          if (j >= colLen - 2) ti = Math.min(4, ti + 1);
+          P(px, py1, hTone(ti));
+          if (wv > .9 && Math.abs(i) < half - 1) P(px + (dx < 0 ? 1 : -1), py1, hTone(ti));
+        }
+      }
+    };
+    // Dolgun, kökten pürüzsüz bağlanan saç tutam dikeni (ince çubuk değil, gerçek hacimli tutam!)
+    const hTuft = (P, bx, by, tx, ty, w0, sh = 0) => {
+      const steps = Math.max(Math.abs(tx - bx), Math.abs(ty - by), 1);
+      for (let s = 0; s <= steps; s++) {
+        const t = s / steps, cx1 = bx + (tx - bx) * t, cy1 = by + (ty - by) * t;
+        const cw = Math.max(1, Math.round(w0 * Math.pow(1 - t * .82, .85)));
+        const lx = Math.round(cx1 - cw / 2);
+        for (let i = 0; i < cw; i++) {
+          const ti = s >= steps - 1 ? 1 : (i === 0 && t > .25) ? 0 : (i === cw - 1 && cw > 2) ? 3 : t > .5 ? 1 : 2;
+          P(lx + i, Math.round(cy1), hTone(ti + sh));
+        }
+      }
+    };
+    // İpeksi kavisli parlama bantlı yumuşak kubbe (çizgili tarak izi olmadan pürüzsüz doku!)
+    const hCrown = (P, SEll, cx0, cy0, rx, ry, o = {}) => {
+      SEll(cx0, cy0, rx, ry, hrC, o.lx ?? -.22, -.42);
+      const sheenY = Math.round(cy0 - ry * .12);
+      for (let dy = -Math.ceil(ry); dy <= Math.ceil(ry); dy++) for (let dx = -Math.ceil(rx); dx <= Math.ceil(rx); dx++) {
+        const nx = dx / rx, ny = dy / ry; if (nx * nx + ny * ny > .96) continue;
+        const px = Math.round(cx0 + dx), py1 = Math.round(cy0 + dy);
+        const arcY = sheenY + Math.round(nx * nx * 2.2);
+        const h = odaHashP(Math.round(dx / 2), Math.floor(py1 / 3));
+        if (!o.noSheen && Math.abs(py1 - arcY) <= (Math.abs(nx) < .58 ? 1 : 0) && Math.abs(nx) < .78) {
+          // Parlama bandında sadece doğal küçük kırılmalar (düzenli çizgi yok!)
+          if (h > 22) P(px, py1, Math.abs(py1 - arcY) === 0 && h > 42 ? hrC[0] : hrC[1]);
+        } else if (h < 9 && ny < .15 && nx < .4) {
+          P(px, py1, hrC[0]);
+        } else if (h > 90 && ny > -.05) {
+          P(px, py1, hrC[3]);
+        }
+      }
+      if (o.partX !== undefined) {
+        const px0 = Math.round(cx0 + o.partX);
+        for (let j = -Math.floor(ry * .80); j <= Math.floor(ry * .55); j++) {
+          P(px0, cy0 + j, hrC[4]);
+          if (j > -ry * .55 && j < ry * .38) { P(px0 - 1, cy0 + j, hrC[0]); P(px0 + 1, cy0 + j, hrC[1]); }
+        }
+      }
+    };
+    // Organik doğal kıvırcık bukle dokulu Afro (ızgara noktası yerine yumuşak kümeli bukleler!)
+    const hAfro = (P, SEll, cx0, cy0, rx, ry) => {
+      SEll(cx0, cy0, rx, ry, hrC, -.24, -.38);
+      for (let dy = -Math.ceil(ry); dy <= Math.ceil(ry); dy++) for (let dx = -Math.ceil(rx); dx <= Math.ceil(rx); dx++) {
+        const nx = dx / rx, ny = dy / ry, r2 = nx * nx + ny * ny; if (r2 > 1.02) continue;
+        const px = Math.round(cx0 + dx), py1 = Math.round(cy0 + dy);
+        const h1 = odaHashP(px, py1), h2 = odaHashP(Math.floor(px / 2), Math.floor(py1 / 2));
+        if (r2 < .82 && ny < .28 && h2 < 34 && h1 < 58) P(px, py1, ny < -.15 ? hrC[0] : hrC[1]);
+        else if (h2 > 68 && h1 > 40) P(px, py1, ny > .15 ? hrC[4] : hrC[3]);
+        else if (h1 < 14 && ny < .2) P(px, py1, hrC[1]);
+        else if (h1 > 86) P(px, py1, hrC[4]);
+      }
+      // Dış çeperde organik pofuduk kıvırcık kenar çıkıntıları
+      for (let a = 0; a < 22; a++) {
+        const ang = (a / 22) * Math.PI * 2;
+        if (Math.sin(ang) > .66) continue;
+        const bump = (a % 3 === 0) ? .8 : .2;
+        const px = Math.round(cx0 + Math.cos(ang) * (rx + bump)), py1 = Math.round(cy0 + Math.sin(ang) * (ry + bump * .8));
+        P(px, py1, Math.sin(ang) < -.2 ? hrC[1] : hrC[2]);
+        if (a % 2 === 0) P(px + (Math.cos(ang) > 0 ? -1 : 1), py1 + 1, hrC[3]);
+      }
+    };
+    const hBandana = (R, P, SCyl, xL, y0, w0, h0, lx = .38) => {
+      const bdC = cfg.hatCol || '#e4e4f0', bdR = [pxHex(bdC, 1.24), bdC, pxHex(bdC, .86), pxHex(bdC, .68), pxHex(bdC, .50)];
+      SCyl(xL, y0, w0, h0, bdR, lx);
+      R(xL, y0, w0, 1, bdR[3]); R(xL, y0 + h0 - 1, w0, 1, bdR[4]);
+      for (let i = 2; i < w0 - 2; i += 4) {
+        P(xL + i, y0 + 1, bdR[0]); P(xL + i + 1, y0 + 2, bdR[0]);
+        P(xL + i + 1, y0 + 1, bdR[3]); P(xL + i + 2, y0 + 2, bdR[3]);
+      }
+    };
+    // 5) Arka saç katmanı (yüz/vücut arkasından dökülen katmanlı saç — her stile özel pürüzsüz silüet!)
+    const hasBackHair = ['messy', 'long', 'straight', 'wavy', 'bandana', 'sidepart', 'curtain', 'spiky'].includes(hStyle);
+    if (hasBackHair && bDir !== 'N' && bDir !== 'NE') layer(({ P }) => {
+      const hy = bfy - 66;
+      if (hStyle === 'spiky') {
+        if (bDir === 'E') { hTuft(P, bcx - 8, hy + 7, bcx - 13, hy + 5, 5, 0); hTuft(P, bcx - 8, hy + 11, bcx - 12, hy + 12, 4, 1); }
+        else if (bDir === 'SE') { hTuft(P, bcx - 9, hy + 8, bcx - 13, hy + 7, 4, 0); hTuft(P, bcx - 9, hy + 12, bcx - 12, hy + 14, 4, 1); }
+      } else if (hStyle === 'messy') {
+        if (bDir === 'S') { hLock(P, bcx - 12, hy + 9, 3, 8, { drift: -1, taper: 3, sh: 1 }); hLock(P, bcx + 9, hy + 9, 3, 8, { drift: 1, taper: 3, sh: 1 }); }
+        else if (bDir === 'SE') { hLock(P, bcx - 12, hy + 7, 5, 11, { drift: -1, taper: 4, sh: 0 }); hTuft(P, bcx - 10, hy + 14, bcx - 13, hy + 16, 4, 1); }
+        else if (bDir === 'E') { hLock(P, bcx - 11, hy + 6, 6, 13, { drift: -1, taper: 4, sh: 0 }); hTuft(P, bcx - 9, hy + 14, bcx - 12, hy + 17, 4, 1); }
+      } else if (hStyle === 'long') {
+        if (bDir === 'S') {
+          hLock(P, bcx - 13, hy + 7, 5, 18, { wv: .5, drift: -1, taper: 5, sh: 0 });
+          hLock(P, bcx + 8, hy + 7, 5, 18, { wv: -.5, drift: 1, taper: 5, sh: 1 });
+        } else if (bDir === 'SE') {
+          hLock(P, bcx - 13, hy + 6, 7, 20, { wv: .6, drift: -1, taper: 5, sh: 0 });
+          hLock(P, bcx + 6, hy + 8, 4, 15, { drift: 1, taper: 4, sh: 1 });
+        } else if (bDir === 'E') {
+          hLock(P, bcx - 12, hy + 5, 8, 21, { wv: .7, drift: -1, taper: 5, sh: 0 });
+        }
+      } else if (hStyle === 'straight') {
+        if (bDir === 'S') {
+          hLock(P, bcx - 13, hy + 6, 5, 27, { taper: 4, sh: 0, sheenY: 11 });
+          hLock(P, bcx + 8, hy + 6, 5, 27, { taper: 4, sh: 1, sheenY: 11 });
+        } else if (bDir === 'SE') {
+          hLock(P, bcx - 13, hy + 5, 8, 28, { taper: 5, sh: 0, sheenY: 11 });
+          hLock(P, bcx + 6, hy + 7, 4, 24, { taper: 4, sh: 1, sheenY: 10 });
+        } else if (bDir === 'E') {
+          hLock(P, bcx - 12, hy + 5, 9, 28, { taper: 5, sh: 0, sheenY: 11 });
+        }
+      } else if (hStyle === 'wavy') {
+        if (bDir === 'S') {
+          hLock(P, bcx - 14, hy + 6, 5, 26, { wv: 1.7, freq: .40, ph: .4, taper: 5, sh: 0 });
+          hLock(P, bcx + 9, hy + 6, 5, 26, { wv: -1.7, freq: .40, ph: 1.0, taper: 5, sh: 1 });
+        } else if (bDir === 'SE') {
+          hLock(P, bcx - 14, hy + 5, 8, 27, { wv: 1.8, freq: .40, ph: .3, taper: 5, sh: 0 });
+          hLock(P, bcx + 6, hy + 7, 4, 23, { wv: -1.4, freq: .40, ph: 1.1, taper: 4, sh: 1 });
+        } else if (bDir === 'E') {
+          hLock(P, bcx - 13, hy + 5, 9, 27, { wv: 1.8, freq: .40, ph: .5, taper: 5, sh: 0 });
+        }
+      } else if (hStyle === 'bandana') {
+        if (bDir === 'S') {
+          hLock(P, bcx - 13, hy + 7, 5, 26, { wv: .9, freq: .35, taper: 5, sh: 0 });
+          hLock(P, bcx + 8, hy + 7, 5, 26, { wv: -.9, freq: .35, ph: 1.2, taper: 5, sh: 1 });
+        } else if (bDir === 'SE') {
+          hLock(P, bcx - 13, hy + 6, 8, 27, { wv: .9, freq: .35, taper: 5, sh: 0 });
+          hLock(P, bcx + 6, hy + 7, 4, 24, { wv: -.8, freq: .35, ph: 1, taper: 4, sh: 1 });
+        } else if (bDir === 'E') {
+          hLock(P, bcx - 12, hy + 5, 9, 27, { wv: 1.0, freq: .35, taper: 5, sh: 0 });
+        }
+      } else if (hStyle === 'sidepart') {
+        if (bDir === 'S') {
+          hLock(P, bcx - 12, hy + 7, 4, 17, { taper: 4, sh: 0 });
+          hLock(P, bcx + 7, hy + 6, 5, 27, { wv: .4, taper: 4, sh: 0, sheenY: 11 });
+        } else if (bDir === 'SE') {
+          hLock(P, bcx - 13, hy + 6, 7, 21, { taper: 5, sh: 0 });
+          hLock(P, bcx + 6, hy + 7, 5, 26, { wv: .4, taper: 4, sh: 0, sheenY: 11 });
+        } else if (bDir === 'E') {
+          hLock(P, bcx - 12, hy + 5, 8, 25, { taper: 5, sh: 0, sheenY: 10 });
+        }
+      } else if (hStyle === 'curtain') {
+        // Wolf-cut arkadan omuza doğru yumuşakça dışa açılan katmanlı dolgun tutamlar (bıyık gibi ince çubuk yok!)
+        if (bDir === 'S') {
+          hLock(P, bcx - 13, hy + 8, 4, 13, { drift: -2, taper: 4, sh: 0, sheenY: 4 });
+          hLock(P, bcx + 9, hy + 8, 4, 13, { drift: 2, taper: 4, sh: 1, sheenY: 4 });
+          hTuft(P, bcx - 10, hy + 13, bcx - 13, hy + 16, 4, 0); hTuft(P, bcx + 10, hy + 13, bcx + 13, hy + 16, 4, 1);
+        } else if (bDir === 'SE') {
+          hLock(P, bcx - 13, hy + 6, 6, 15, { drift: -2, taper: 4, sh: 0, sheenY: 5 });
+          hTuft(P, bcx - 10, hy + 14, bcx - 13, hy + 17, 4, 1);
+          hLock(P, bcx + 7, hy + 9, 3, 10, { drift: 2, taper: 3, sh: 1 });
+        } else if (bDir === 'E') {
+          hLock(P, bcx - 12, hy + 6, 7, 16, { drift: -2, taper: 4, sh: 0, sheenY: 5 });
+          hTuft(P, bcx - 10, hy + 15, bcx - 13, hy + 18, 4, 1);
+        }
       }
     });
-    // 6) Kafa, yüz, göz stilleri, sakallar & ense katmanlı saçları
+    // 6) Kafa, yüz, göz stilleri, sakallar & 10 stile özel arka/ense saçları (N ve NE kel boşluksuz tam kaplama!)
     const eyeIr = eyeT === 'red' ? '#dc2626' : eyeT === 'cyan' ? '#06b6d4' : '#4e331e';
     const eyePu = eyeT === 'red' ? '#7f1d1d' : eyeT === 'cyan' ? '#0e7490' : '#1a100c';
-    layer(({ R, P, SEll }) => {
+    layer(({ R, P, SEll, SCyl }) => {
       const hy = bfy - 56;
+      const drawRearHair = isN => {
+        const cx0 = isN ? bcx : bcx - 1;
+        if (hStyle === 'afro') {
+          if (!isN) hAfro(P, SEll, bcx + 1, hy - 3, 10.6, 8.6);
+          hAfro(P, SEll, isN ? bcx : bcx - 2, hy - 1, isN ? 12.6 : 11.4, isN ? 10.2 : 9.8);
+          return;
+        }
+        // NE'de kafatasının sağ üst tepesini tamamen kapatan üst taç (asla kel boşluk kalmaz!)
+        if (!isN) hCrown(P, SEll, bcx + 1, hy - 3, 9.4, 6.8, { lx: -.15, noSheen: true });
+        hCrown(P, SEll, isN ? bcx : bcx - 2, hy - 1, isN ? 9.8 : 9.0, isN ? 8.8 : 8.8, { lx: isN ? -.2 : -.30, partX: hStyle === 'curtain' ? (isN ? 0 : 1) : hStyle === 'sidepart' ? -3 : undefined });
+        if (hStyle === 'short') {
+          // Modern ense fade: doğal yumuşak geçiş
+          const xL = isN ? bcx - 8 : bcx - 10, xR = isN ? bcx + 8 : bcx + 5;
+          for (let bx = xL; bx <= xR; bx++) {
+            const h = odaHashP(bx, hy + 6);
+            P(bx, hy + 6, h < 45 ? hrC[2] : hrC[3]);
+            if (bx > xL + 1 && bx < xR - 1) P(bx, hy + 7, h < 50 ? hrC[3] : hrC[4]);
+          }
+        } else if (hStyle === 'spiky') {
+          const sp = isN
+            ? [[-7, -5, -11, -10, 5], [-3, -7, -5, -12, 5], [1, -7, 2, -13, 5], [5, -6, 9, -11, 5], [8, -2, 12, -5, 4], [-8, -2, -12, -5, 4]]
+            : [[-6, -5, -11, -10, 5], [-2, -7, -4, -12, 5], [2, -7, 4, -12, 5], [6, -5, 10, -9, 4], [-8, 0, -13, -2, 5], [-8, 4, -12, 6, 4]];
+          for (const [x1, y1, x2, y2, w1] of sp) hTuft(P, cx0 + x1, hy + y1, cx0 + x2, hy + y2, w1, x1 > 4 ? 1 : 0);
+          for (const [tx, ty0] of (isN ? [[-7, 8], [-4, 10], [-1, 9], [2, 10], [5, 9], [7, 8]] : [[-8, 8], [-5, 10], [-2, 9], [1, 9], [4, 7]]))
+            hTuft(P, cx0 + tx, hy + 3, cx0 + tx, hy + ty0 + 1, 4, 1);
+        } else if (hStyle === 'messy') {
+          hTuft(P, cx0 - 2, hy - 8, cx0 - 4, hy - 11, 4, 0); hTuft(P, cx0 + 2, hy - 8, cx0 + 5, hy - 10, 3, 1);
+          hCurtain(P, isN ? bcx : bcx - 2, hy + 2, isN ? 19 : 16, 10, { tips: 1, roundBot: 2, sheenY: 3 });
+        } else if (hStyle === 'long') {
+          hCurtain(P, isN ? bcx : bcx - 2, hy + 2, isN ? 20 : 17, 19, { wv: .4, tips: 1, roundBot: 4, sheenY: 6 });
+        } else if (hStyle === 'straight') {
+          hCurtain(P, isN ? bcx : bcx - 2, hy + 2, isN ? 20 : 17, 25, { roundBot: 2, sheenY: 9 });
+        } else if (hStyle === 'wavy') {
+          hCurtain(P, isN ? bcx : bcx - 2, hy + 1, isN ? 22 : 18, 26, { wv: 1.5, freq: .38, tips: 1, roundBot: 3, sheenY: 8 });
+        } else if (hStyle === 'curtain') {
+          hCurtain(P, isN ? bcx : bcx - 2, hy + 2, isN ? 18 : 16, 15, { tips: 1, roundBot: 3, sheenY: 5 });
+          const fks = isN
+            ? [[-8, 6, -12, 9, 4], [-8, 10, -11, 14, 4], [8, 6, 12, 9, 4], [8, 10, 11, 14, 4]]
+            : [[-9, 6, -13, 9, 4], [-8, 11, -11, 15, 4], [5, 7, 8, 10, 3]];
+          for (const [x1, y1, x2, y2, w1] of fks) hTuft(P, cx0 + x1, hy + y1, cx0 + x2, hy + y2, w1, x1 > 0 ? 1 : 0);
+        } else if (hStyle === 'bandana') {
+          hCurtain(P, isN ? bcx : bcx - 2, hy + 2, isN ? 20 : 17, 25, { wv: .8, freq: .34, roundBot: 3, sheenY: 9 });
+          if (cfg.hat !== 'fur' && cfg.hat !== 'beanie') {
+            hBandana(R, P, SCyl, isN ? bcx - 10 : bcx - 10, hy - 4, isN ? 20 : 19, 4, .42);
+            const bdC = cfg.hatCol || '#e4e4f0', kx = isN ? bcx : bcx - 3;
+            R(kx - 2, hy - 3, 4, 3, pxHex(bdC, .72)); P(kx - 1, hy - 3, pxHex(bdC, 1.15));
+            for (let j = 0; j < 6; j++) { R(kx - 3 - Math.floor(j * .5), hy + j, 2, 1, j % 2 ? bdC : pxHex(bdC, .8)); R(kx + 1 + Math.floor(j * .5), hy + j, 2, 1, j % 2 ? pxHex(bdC, .82) : pxHex(bdC, .65)); }
+          }
+        } else if (hStyle === 'sidepart') {
+          hCurtain(P, isN ? bcx : bcx - 2, hy + 2, isN ? 20 : 17, 22, { asym: isN ? 5 : 4, roundBot: 2, sheenY: 8 });
+        }
+      };
       if (bDir === 'N') {
         R(bcx - 4, hy + 8, 8, 5, sk[3]); R(bcx - 3, hy + 9, 6, 3, sk[1]); R(bcx - 3, hy + 8, 6, 1, sk[4]);
         R(bcx - 5, hy + 7, 10, 4, sk[2]); R(bcx - 4, hy + 8, 8, 2, sk[1]);
-        const bLen = ['straight', 'wavy', 'bandana', 'sidepart'].includes(cfg.hairStyle) ? 22 : 9;
-        SEll(bcx, hy - 1, cfg.hairStyle === 'afro' ? 11.8 : 9.6, cfg.hairStyle === 'afro' ? 10.2 : 8.6, hrC, -.2, -.35);
-        for (let y = hy - 4; y <= hy + 6; y++) for (let x0 = bcx - 9; x0 <= bcx + 9; x0++) {
-          const h = odaHashP(x0, y); if (h < 18) P(x0, y, hrC[0]); else if (h < 42) P(x0, y, hrC[2]); else if (h < 56) P(x0, y, hrC[3]);
-        }
-        if (bLen > 12) { R(bcx - 10, hy + 3, 20, bLen - 3, hrC[2]); R(bcx - 8, hy + 4, 16, bLen - 5, hrC[1]); for (let i = -8; i <= 8; i += 3) R(bcx + i, hy + 4, 1, bLen - 5, hrC[3]); }
-        else for (const [tx, ty0] of [[-8, 7], [-6, 8], [-3, 9], [0, 8], [3, 9], [6, 8], [8, 7]]) { R(bcx + tx - 1, hy + 3, 2, ty0 - 2, hrC[1]); P(bcx + tx, hy + ty0, hrC[0]); P(bcx + tx - 1, hy + ty0 - 1, hrC[3]); }
+        drawRearHair(true);
       } else if (bDir === 'NE') {
         R(bcx - 2, hy + 7, 8, 5, sk[2]); R(bcx - 1, hy + 8, 6, 3, sk[1]);
         SEll(bcx + 1, hy, 8.8, 9.0, sk, .22, -.3);
         R(bcx + 5, hy - 1, 3, 5, sk[1]); P(bcx + 6, hy, sk[3]);
-        SEll(bcx - 2, hy - 1, cfg.hairStyle === 'afro' ? 10.8 : 8.2, cfg.hairStyle === 'afro' ? 9.8 : 8.2, hrC, -.3, -.35);
-        for (let y = hy - 5; y <= hy + 6; y++) for (let x0 = bcx - 10; x0 <= bcx + 5; x0++) {
-          if (((x0 - (bcx - 2)) / 8.5) ** 2 + ((y - (hy - 1)) / 8.4) ** 2 > 1) continue;
-          const h = odaHashP(x0, y); if (h < 18) P(x0, y, hrC[0]); else if (h < 42) P(x0, y, hrC[2]); else if (h < 56) P(x0, y, hrC[3]);
-        }
-        P(bcx - 11, hy + 4, hrC[1]); P(bcx - 10, hy + 5, hrC[0]);
-        for (const [tx, ty0] of [[-9, 6], [-7, 8], [-4, 9], [-1, 8], [2, 7], [5, 5]]) { R(bcx + tx - 1, hy + 2, 2, ty0 - 1, hrC[1]); P(bcx + tx, hy + ty0, hrC[0]); P(bcx + tx - 1, hy + ty0 - 1, hrC[3]); }
-        R(bcx + 6, hy - 4, 2, 4, hrC[2]);
+        drawRearHair(false);
       } else {
         R(bcx - 4, hy + 8, 8, 5, sk[3]); R(bcx - 3, hy + 9, 6, 3, sk[1]); R(bcx - 3, hy + 8, 6, 1, sk[4]);
         if (bDir === 'S') {
@@ -24050,68 +24272,191 @@ const IZO = (() => {
       else if (bDir === 'SE') { R(bcx - 3, gy, 6, 4, '#0c0c14'); R(bcx + 4, gy, 5, 4, '#0c0c14'); R(bcx + 3, gy + 1, 1, 1, '#323246'); R(bcx - 2, gy + 1, 4, 2, '#1f2840'); R(bcx + 5, gy + 1, 3, 2, '#1f2840'); P(bcx - 1, gy + 1, '#7dd3fc'); P(bcx + 6, gy + 1, '#7dd3fc'); }
       else if (bDir === 'E') { R(bcx + 3, gy, 6, 4, '#0c0c14'); R(bcx - 2, gy + 1, 5, 1, '#262638'); R(bcx + 4, gy + 1, 4, 2, '#1f2840'); P(bcx + 5, gy + 1, '#7dd3fc'); }
     });
-    // 8) Ön & üst saç (ilk karakterle birebir aynı SEll + odaHashP organik doku ve doğal tutam uçları!)
+    // 8) Ön & üst saç (10 stil × S/SE/E açıya özel ipeksi parlama bandı, doğal ayrım çizgisi ve tutam anatomisi!)
     layer(({ R, P, SEll, SCyl }) => {
       const hy = bfy - 66; if (bDir === 'N' || bDir === 'NE') return;
       const fullHat = cfg.hat === 'fur' || cfg.hat === 'beanie';
       if (fullHat) {
-        if (bDir === 'S') { R(bcx - 10, hy + 4, 3, 4, hrC[1]); R(bcx + 7, hy + 4, 3, 4, hrC[2]); P(bcx - 9, hy + 5, hrC[0]); P(bcx + 8, hy + 5, hrC[1]); }
-        else if (bDir === 'SE') { R(bcx - 10, hy + 4, 4, 5, hrC[1]); P(bcx - 9, hy + 5, hrC[0]); P(bcx - 7, hy + 6, hrC[3]); R(bcx + 7, hy + 4, 3, 2, hrC[1]); P(bcx + 8, hy + 4, hrC[0]); }
-        else if (bDir === 'E') { R(bcx - 8, hy + 4, 6, 5, hrC[1]); R(bcx - 6, hy + 5, 2, 3, hrC[0]); P(bcx - 3, hy + 6, hrC[3]); }
+        if (bDir === 'S') { hLock(P, bcx - 10, hy + 4, 3, 5, { taper: 2 }); hLock(P, bcx + 7, hy + 4, 3, 5, { taper: 2, sh: 1 }); }
+        else if (bDir === 'SE') { hLock(P, bcx - 10, hy + 4, 4, 6, { taper: 2 }); hLock(P, bcx + 7, hy + 4, 3, 3, { taper: 1, sh: 1 }); }
+        else if (bDir === 'E') { hLock(P, bcx - 9, hy + 4, 6, 6, { taper: 2 }); }
         return;
       }
-      // Organik dokulu saç tutamı çizici (ilk karakterin saç dokusuyla birebir uyumlu!)
-      const strand = (x0, y0, w0, h0, waveAmp = 0) => {
-        for (let j = 0; j < h0; j++) {
-          const wv = waveAmp ? Math.round(Math.sin(j * .42) * waveAmp) : 0;
-          const cw = j > h0 - 4 ? Math.max(1, w0 - Math.floor((j - (h0 - 4)) / 2)) : w0;
-          for (let i = 0; i < cw; i++) {
-            const px = x0 + wv + i, py1 = y0 + j, h = odaHashP(px, py1);
-            const col = i === 0 && h < 55 ? hrC[0] : i === cw - 1 ? hrC[3] : h < 22 ? hrC[0] : h < 58 ? hrC[1] : h < 85 ? hrC[2] : hrC[3];
-            P(px, py1, col);
-          }
-        }
-      };
-      if (cfg.hairStyle === 'afro') {
-        SEll(bcx, hy - 1, 12.2, 8.2, hrC, -.2, -.35);
-        for (let y0 = hy - 9; y0 <= hy + 5; y0++) for (let x0 = bcx - 12; x0 <= bcx + 12; x0++) {
-          if (((x0 - bcx) / 12.2) ** 2 + ((y0 - (hy - 1)) / 8.2) ** 2 > 1.05) continue;
-          const h = odaHashP(x0, y0);
-          if (h < 18) P(x0, y0, hrC[0]); else if (h < 42) P(x0, y0, hrC[3]); else if (h < 56) P(x0, y0, hrC[4]);
-        }
-        for (const [ax, ay] of [[-12, -3], [-11, -7], [-6, -9], [0, -10], [6, -9], [11, -7], [12, -3]]) P(bcx + ax, hy + ay, hrC[2]);
+      const isS = bDir === 'S', isSE = bDir === 'SE', isE = bDir === 'E';
+      if (hStyle === 'afro') {
+        hAfro(P, SEll, isE ? bcx - 2 : bcx, hy - 1, isE ? 11.4 : 12.6, isE ? 8.8 : 8.8);
+        if (isS) { hLock(P, bcx - 11, hy + 4, 2, 6, { taper: 2, sh: 1 }); hLock(P, bcx + 9, hy + 4, 2, 6, { taper: 2, sh: 1 }); }
+        else if (isSE) { hLock(P, bcx - 11, hy + 4, 4, 8, { taper: 3 }); }
+        else if (isE) { hAfro(P, SEll, bcx - 5, hy + 3, 6.4, 7.0); }
         return;
       }
-      SEll(bcx, hy + 1, 10.4, 5.0, hrC, -.2, -.4);
-      // Tüm saç üstünde ilk karakterin imza hafif organik doku tanesi
-      for (let y0 = hy - 3; y0 <= hy + 4; y0++) for (let x0 = bcx - 9; x0 <= bcx + 9; x0++) {
-        if (((x0 - bcx) / 10.2) ** 2 + ((y0 - (hy + 1)) / 4.8) ** 2 > 1) continue;
-        const h = odaHashP(x0, y0); if (h < 14) P(x0, y0, hrC[0]); else if (h > 84) P(x0, y0, hrC[3]);
+      if (hStyle === 'short') {
+        // Temiz modern kısa kesim: başı sıkıca saran taç + tırtıklı mikro perçem + profilde enseye inen doğal kesim!
+        hCrown(P, SEll, isE ? bcx - 1 : bcx, hy + 1, isE ? 9.6 : 9.9, 4.8, { lx: isE ? .2 : -.2 });
+        if (isS) {
+          hLock(P, bcx - 10, hy + 3, 2, 7, { taper: 2 }); hLock(P, bcx + 8, hy + 3, 2, 7, { taper: 2, sh: 1 });
+          for (const [bx, l0] of [[-8, 3], [-6, 4], [-4, 3], [-2, 4], [0, 3], [2, 4], [4, 3], [6, 3]]) hLock(P, bcx + bx, hy + 2, 2, l0, { taper: 1, noRootSh: true, sh: bx > 3 ? 1 : 0 });
+        } else if (isSE) {
+          hLock(P, bcx - 10, hy + 3, 4, 9, { taper: 3 }); hLock(P, bcx + 7, hy + 3, 2, 5, { taper: 2, sh: 1 });
+          for (const [bx, l0] of [[-6, 4], [-4, 3], [-1, 4], [1, 3], [3, 4], [5, 3]]) hLock(P, bcx + bx, hy + 2, 2, l0, { taper: 1, noRootSh: true, sh: bx > 3 ? 1 : 0 });
+        } else {
+          // Profilde enseye kadar inen doğal kavis + kulak önü favori!
+          hLock(P, bcx - 10, hy + 3, 6, 12, { taper: 3 }); hLock(P, bcx - 5, hy + 4, 2, 8, { taper: 2 });
+          for (const [bx, l0] of [[-2, 4], [1, 4], [4, 4], [6, 4]]) hLock(P, bcx + bx, hy + 2, 2, l0, { taper: 1, noRootSh: true });
+        }
+        return;
       }
-      R(bcx - 10, hy + 2, 4, 6, hrC[1]); R(bcx + 7, hy + 2, 3, 5, hrC[2]);
-      if (cfg.hairStyle === 'spiky') {
-        R(bcx - 8, hy - 4, 3, 4, hrC[1]); P(bcx - 7, hy - 5, hrC[0]); R(bcx - 2, hy - 5, 4, 5, hrC[0]); P(bcx, hy - 6, hrC[0]); R(bcx + 4, hy - 4, 3, 4, hrC[1]); P(bcx + 5, hy - 5, hrC[0]);
-      } else if (cfg.hairStyle === 'straight') {
-        for (let i = -8; i <= 7; i++) { const h = odaHashP(bcx + i, hy + 3), len = (i % 3 === 0) ? 5 : 4; for (let j = 0; j < len; j++) P(bcx + i, hy + 2 + j, j === len - 1 ? hrC[3] : h < 28 ? hrC[0] : h < 72 ? hrC[1] : hrC[2]); }
-        strand(bcx - 11, hy + 4, 3, 18, 0); strand(bcx + 8, hy + 4, 3, 18, 0);
-      } else if (cfg.hairStyle === 'wavy') {
-        SEll(bcx - 1, hy - 1, 11.2, 5.4, hrC, -.25, -.4);
-        strand(bcx - 11, hy + 3, 4, 20, 1.4); strand(bcx + 7, hy + 3, 4, 20, -1.4);
-        SEll(bcx - 1, hy + 4, 4.5, 2.2, [hrC[0], hrC[1], hrC[2]], -.2, -.3);
-      } else if (cfg.hairStyle === 'curtain') {
-        R(bcx - 1, hy - 2, 2, 5, hrC[4]);
-        strand(bcx - 9, hy + 2, 6, 5, 0); strand(bcx + 3, hy + 2, 6, 5, 0);
-        P(bcx - 12, hy + 3, hrC[0]); R(bcx - 11, hy + 4, 3, 2, hrC[1]); P(bcx - 12, hy + 8, hrC[2]);
-        P(bcx + 11, hy + 3, hrC[1]); R(bcx + 9, hy + 4, 3, 2, hrC[2]); P(bcx + 11, hy + 8, hrC[3]);
-      } else if (cfg.hairStyle === 'bandana') {
-        strand(bcx - 11, hy + 4, 3, 20, .6); strand(bcx + 8, hy + 4, 3, 20, -.6);
-        const bdC = cfg.hatCol || '#e4e4f0', bdR = [pxHex(bdC, 1.25), bdC, pxHex(bdC, .86), pxHex(bdC, .68), pxHex(bdC, .52)];
-        SCyl(bcx - 10, hy + 2, 20, 4, bdR, .38);
-        for (let i = -8; i <= 8; i += 4) P(bcx + i, hy + 3, bdR[3]);
-      } else if (cfg.hairStyle === 'sidepart') {
-        strand(bcx - 9, hy + 2, 13, 4, 0); strand(bcx + 6, hy + 3, 4, 22, .4); strand(bcx - 11, hy + 4, 3, 12, 0);
-      } else if (cfg.hairStyle === 'messy' || cfg.hairStyle === 'long') {
-        R(bcx - 7, hy + 4, 3, 2, hrC[0]); R(bcx - 2, hy + 4, 3, 2, hrC[1]); R(bcx + 3, hy + 4, 3, 2, hrC[2]);
+      if (hStyle === 'messy') {
+        // İmza dağınık sokak saçı: yumuşak tepe tutamları + katmanlı çapraz perçemler!
+        hCrown(P, SEll, isE ? bcx - 1 : bcx, hy + 1, isE ? 9.8 : 10.4, 5.0, { lx: isE ? .18 : -.22, partX: isS ? -2 : isSE ? -3 : undefined });
+        hTuft(P, bcx - 2, hy - 3, bcx - 5, hy - 6, 4, 0); hTuft(P, bcx + 2, hy - 3, bcx + 5, hy - 5, 3, 1);
+        if (isS) {
+          hLock(P, bcx - 11, hy + 3, 3, 9, { drift: -1, taper: 3 }); hLock(P, bcx + 8, hy + 3, 3, 9, { drift: 1, taper: 3, sh: 1 });
+          hLock(P, bcx - 8, hy + 2, 3, 5, { drift: -1, taper: 2, noRootSh: true }); hLock(P, bcx - 4, hy + 2, 3, 6, { drift: 1, taper: 2, noRootSh: true });
+          hLock(P, bcx, hy + 2, 3, 5, { drift: -1, taper: 2, noRootSh: true }); hLock(P, bcx + 4, hy + 2, 3, 5, { drift: 1, taper: 2, noRootSh: true, sh: 1 });
+        } else if (isSE) {
+          hLock(P, bcx - 11, hy + 3, 4, 10, { drift: -1, taper: 3 }); hLock(P, bcx + 7, hy + 3, 3, 5, { drift: 1, taper: 2, sh: 1 });
+          hLock(P, bcx - 7, hy + 2, 3, 6, { drift: -1, taper: 2, noRootSh: true }); hLock(P, bcx - 3, hy + 2, 3, 5, { drift: 1, taper: 2, noRootSh: true });
+          hLock(P, bcx + 1, hy + 2, 3, 6, { drift: 1, taper: 2, noRootSh: true }); hLock(P, bcx + 5, hy + 2, 3, 5, { drift: 1, taper: 2, noRootSh: true, sh: 1 });
+        } else {
+          hLock(P, bcx - 10, hy + 3, 6, 12, { drift: -1, taper: 3 });
+          hLock(P, bcx - 4, hy + 3, 3, 8, { drift: -1, taper: 2 }); hLock(P, bcx + 1, hy + 2, 3, 5, { drift: 1, taper: 2, noRootSh: true });
+          hLock(P, bcx + 5, hy + 2, 3, 6, { drift: 2, taper: 2, noRootSh: true });
+        }
+        return;
+      }
+      if (hStyle === 'spiky') {
+        // Dolgun, kökten pürüzsüz yükselen anime/punk saç tutamları (ince kirpi teli değil, havalı kalın tutamlar!)
+        hCrown(P, SEll, isE ? bcx - 1 : bcx, hy + 1, isE ? 9.8 : 10.4, 5.0, { lx: isE ? .2 : -.2 });
+        const spikes = isS
+          ? [[-7, 0, -11, -5, 5], [-4, -2, -7, -8, 5], [0, -3, -1, -9, 6], [4, -2, 7, -8, 5], [7, 0, 11, -4, 4]]
+          : isSE
+            ? [[-7, 0, -12, -4, 5], [-4, -2, -8, -8, 5], [0, -3, -1, -9, 6], [4, -2, 7, -8, 5], [7, 0, 10, -4, 4]]
+            : [[-7, 1, -12, -2, 5], [-5, -2, -10, -7, 5], [-1, -3, -3, -9, 6], [3, -2, 6, -8, 5], [6, 0, 10, -4, 4]];
+        for (const [x1, y1, x2, y2, w1] of spikes) hTuft(P, bcx + x1, hy + y1, bcx + x2, hy + y2, w1, x1 > 4 ? 1 : 0);
+        if (isS) {
+          hTuft(P, bcx - 9, hy + 3, bcx - 10, hy + 10, 4, 0); hTuft(P, bcx + 9, hy + 3, bcx + 10, hy + 10, 4, 1);
+          hTuft(P, bcx - 5, hy + 2, bcx - 6, hy + 6, 4, 0); hTuft(P, bcx, hy + 2, bcx - 1, hy + 7, 4, 0); hTuft(P, bcx + 5, hy + 2, bcx + 6, hy + 6, 4, 1);
+        } else if (isSE) {
+          hTuft(P, bcx - 9, hy + 3, bcx - 10, hy + 11, 5, 0); hTuft(P, bcx - 4, hy + 2, bcx - 4, hy + 6, 4, 0);
+          hTuft(P, bcx + 1, hy + 2, bcx + 2, hy + 7, 4, 0); hTuft(P, bcx + 6, hy + 2, bcx + 8, hy + 6, 4, 1);
+        } else {
+          hLock(P, bcx - 10, hy + 3, 6, 12, { taper: 3 }); hTuft(P, bcx - 3, hy + 2, bcx - 3, hy + 9, 4, 0);
+          hTuft(P, bcx + 4, hy + 2, bcx + 8, hy + 6, 4, 0);
+        }
+        return;
+      }
+      if (hStyle === 'long') {
+        hCrown(P, SEll, isE ? bcx - 1 : bcx, hy + 1, isE ? 10.0 : 10.6, 5.2, { lx: isE ? .18 : -.22, partX: isS ? -2 : isSE ? -3 : undefined });
+        if (isS) {
+          hLock(P, bcx - 11, hy + 3, 3, 16, { drift: -1, wv: .5, taper: 4, sheenY: 6 });
+          hLock(P, bcx + 8, hy + 3, 3, 16, { drift: 1, wv: -.5, taper: 4, sheenY: 6, sh: 1 });
+          hLock(P, bcx - 8, hy + 2, 4, 6, { drift: -1, taper: 2, noRootSh: true }); hLock(P, bcx - 3, hy + 2, 4, 5, { drift: -1, taper: 2, noRootSh: true });
+          hLock(P, bcx + 1, hy + 2, 4, 5, { drift: 1, taper: 2, noRootSh: true }); hLock(P, bcx + 5, hy + 2, 3, 6, { drift: 1, taper: 2, noRootSh: true, sh: 1 });
+        } else if (isSE) {
+          hLock(P, bcx - 11, hy + 3, 4, 17, { drift: -1, wv: .5, taper: 4, sheenY: 6 });
+          hLock(P, bcx - 7, hy + 2, 4, 7, { drift: -1, taper: 3, noRootSh: true }); hLock(P, bcx - 2, hy + 2, 4, 5, { drift: 1, taper: 2, noRootSh: true });
+          hLock(P, bcx + 3, hy + 2, 4, 5, { drift: 1, taper: 2, noRootSh: true }); hLock(P, bcx + 7, hy + 3, 3, 14, { drift: 1, taper: 4, sh: 1 });
+        } else {
+          hLock(P, bcx - 10, hy + 3, 6, 18, { drift: -1, wv: .5, taper: 4, sheenY: 6 });
+          hLock(P, bcx - 3, hy + 3, 3, 13, { taper: 3 }); hLock(P, bcx + 3, hy + 2, 4, 6, { drift: 2, taper: 2, noRootSh: true });
+        }
+        return;
+      }
+      if (hStyle === 'straight') {
+        // İpeksi Hime / Düz Kahkül: tam hizalı parlak kahkül + yanaklardan göğse inen pürüzsüz uzun düz tutamlar!
+        hCrown(P, SEll, isE ? bcx - 1 : bcx, hy + 1, isE ? 10.0 : 10.6, 5.2, { lx: isE ? .16 : -.2 });
+        if (isS) {
+          for (const [bx, l0] of [[-7, 5], [-5, 5], [-3, 6], [-1, 5], [1, 6], [3, 5], [5, 5]]) hLock(P, bcx + bx, hy + 2, 2, l0, { taper: 0, noRootSh: true, sheenY: 2, sh: bx > 3 ? 1 : 0 });
+          hLock(P, bcx - 11, hy + 3, 4, 22, { taper: 4, sheenY: 8 });
+          hLock(P, bcx + 7, hy + 3, 4, 22, { taper: 4, sheenY: 8, sh: 1 });
+        } else if (isSE) {
+          for (const [bx, l0] of [[-5, 5], [-3, 6], [-1, 5], [1, 6], [3, 5], [5, 5]]) hLock(P, bcx + bx, hy + 2, 2, l0, { taper: 0, noRootSh: true, sheenY: 2, sh: bx > 3 ? 1 : 0 });
+          hLock(P, bcx - 11, hy + 3, 5, 23, { taper: 4, sheenY: 8 });
+          hLock(P, bcx + 7, hy + 3, 3, 20, { taper: 4, sheenY: 8, sh: 1 });
+        } else {
+          hLock(P, bcx - 10, hy + 3, 6, 23, { taper: 4, sheenY: 8 });
+          hLock(P, bcx - 2, hy + 3, 3, 18, { taper: 3, sheenY: 7 });
+          for (const [bx, l0] of [[2, 5], [4, 5], [6, 5]]) hLock(P, bcx + bx, hy + 2, 2, l0, { drift: 1, taper: 0, noRootSh: true, sheenY: 2 });
+        }
+        return;
+      }
+      if (hStyle === 'wavy') {
+        // Hacimli S-Dalgalı Glam Saç: her iki göz tertemiz açık, sağ şakaktan yanağa zarifçe kıvrılan ikonik dalga!
+        hCrown(P, SEll, bcx - 1, hy - 1, isE ? 10.6 : 11.4, 5.8, { lx: -.24, partX: isS ? -2 : isSE ? -2 : undefined });
+        if (isS) {
+          hLock(P, bcx - 12, hy + 2, 4, 22, { wv: 1.7, freq: .40, ph: .3, taper: 5, sheenY: 7 });
+          hLock(P, bcx + 8, hy + 2, 4, 22, { wv: -1.7, freq: .40, ph: 1.0, taper: 5, sheenY: 7, sh: 1 });
+          hLock(P, bcx - 8, hy + 1, 5, 6, { wv: .7, drift: -1, taper: 2, noRootSh: true });
+          hLock(P, bcx - 2, hy + 1, 5, 5, { wv: .5, drift: 2, taper: 2, noRootSh: true });
+          // Göz dışından yanağa zarif S-kıvrımı (gözü kapatmaz!)
+          hLock(P, bcx + 5, hy + 2, 4, 17, { wv: 1.5, freq: .44, ph: .5, drift: 1, taper: 4, sheenY: 6 });
+        } else if (isSE) {
+          hLock(P, bcx - 12, hy + 2, 5, 23, { wv: 1.7, freq: .40, ph: .2, taper: 5, sheenY: 7 });
+          hLock(P, bcx - 6, hy + 1, 5, 6, { wv: .7, drift: -1, taper: 2, noRootSh: true });
+          hLock(P, bcx, hy + 1, 5, 5, { wv: .5, drift: 2, taper: 2, noRootSh: true });
+          hLock(P, bcx + 6, hy + 2, 4, 19, { wv: -1.5, freq: .42, ph: .8, taper: 4, sheenY: 7, sh: 1 });
+        } else {
+          hLock(P, bcx - 11, hy + 2, 6, 23, { wv: 1.7, freq: .40, ph: .3, taper: 5, sheenY: 7 });
+          hLock(P, bcx - 3, hy + 3, 4, 17, { wv: 1.3, freq: .42, ph: .9, taper: 4, sheenY: 6 });
+          hLock(P, bcx + 3, hy + 1, 4, 7, { wv: .8, drift: 2, taper: 2, noRootSh: true });
+        }
+        return;
+      }
+      if (hStyle === 'curtain') {
+        // Ortadan Ayrık / Wolf-Cut: belirgin koyu orta ayrım + kemerli perçem + yanak/çene hizasında doğal dışa kıvrılan tüy katmanları!
+        hCrown(P, SEll, isE ? bcx - 1 : bcx, hy, isE ? 10.2 : 10.8, 5.2, { lx: isE ? .16 : -.2, partX: isS ? 0 : isSE ? 1 : undefined });
+        if (isS) {
+          hLock(P, bcx - 8, hy + 2, 5, 6, { drift: -2, taper: 2, noRootSh: true, sheenY: 2 });
+          hLock(P, bcx + 3, hy + 2, 5, 6, { drift: 2, taper: 2, noRootSh: true, sheenY: 2, sh: 1 });
+          hLock(P, bcx - 11, hy + 3, 4, 14, { drift: -1, taper: 4, sheenY: 5 });
+          hLock(P, bcx + 7, hy + 3, 4, 14, { drift: 1, taper: 4, sheenY: 5, sh: 1 });
+          hTuft(P, bcx - 10, hy + 8, bcx - 13, hy + 10, 4, 0); hTuft(P, bcx + 10, hy + 8, bcx + 13, hy + 10, 4, 1);
+        } else if (isSE) {
+          hLock(P, bcx - 6, hy + 2, 5, 6, { drift: -2, taper: 2, noRootSh: true, sheenY: 2 });
+          hLock(P, bcx + 3, hy + 2, 5, 6, { drift: 2, taper: 2, noRootSh: true, sheenY: 2, sh: 1 });
+          hLock(P, bcx - 11, hy + 3, 4, 15, { drift: -1, taper: 4, sheenY: 5 });
+          hLock(P, bcx + 7, hy + 4, 3, 12, { drift: 1, taper: 3, sh: 1 });
+          hTuft(P, bcx - 10, hy + 9, bcx - 13, hy + 11, 4, 0);
+        } else {
+          hLock(P, bcx - 10, hy + 3, 6, 16, { drift: -1, taper: 4, sheenY: 5 });
+          hLock(P, bcx - 2, hy + 3, 3, 12, { drift: -1, taper: 3 });
+          hLock(P, bcx + 3, hy + 2, 4, 7, { drift: 2, taper: 2, noRootSh: true });
+        }
+        return;
+      }
+      if (hStyle === 'bandana') {
+        hCrown(P, SEll, isE ? bcx - 1 : bcx, hy, isE ? 10.2 : 10.8, 5.4, { lx: isE ? .16 : -.22 });
+        if (isS) {
+          hLock(P, bcx - 11, hy + 5, 3, 21, { wv: .9, freq: .36, taper: 4, sheenY: 8 });
+          hLock(P, bcx + 8, hy + 5, 3, 21, { wv: -.9, freq: .36, ph: 1, taper: 4, sheenY: 8, sh: 1 });
+          hBandana(R, P, SCyl, bcx - 10, hy + 1, 20, 4, .38);
+        } else if (isSE) {
+          hLock(P, bcx - 11, hy + 5, 4, 22, { wv: .9, freq: .36, taper: 4, sheenY: 8 });
+          hLock(P, bcx + 7, hy + 5, 3, 19, { wv: -.8, freq: .36, ph: 1, taper: 4, sheenY: 8, sh: 1 });
+          hBandana(R, P, SCyl, bcx - 10, hy + 1, 20, 4, .44);
+        } else {
+          hLock(P, bcx - 10, hy + 5, 6, 22, { wv: 1.0, freq: .36, taper: 4, sheenY: 8 });
+          hBandana(R, P, SCyl, bcx - 10, hy + 1, 19, 4, .6);
+          const bdC = cfg.hatCol || '#e4e4f0';
+          R(bcx - 11, hy + 2, 2, 3, pxHex(bdC, .72));
+          for (let j = 0; j < 6; j++) R(bcx - 11 - Math.floor(j * .45), hy + 3 + j, 2, 1, j % 2 ? bdC : pxHex(bdC, .78));
+        }
+        return;
+      }
+      // sidepart (Yandan Uzun: derin yan ayrım + çapraz eğimli kahkül + tek taraftan göğse dökülen uzun ipeksi perde!)
+      hCrown(P, SEll, isE ? bcx - 1 : bcx, hy + 1, isE ? 10.0 : 10.6, 5.2, { lx: isE ? .16 : -.22, partX: isS ? -4 : isSE ? -5 : undefined });
+      if (isS) {
+        hLock(P, bcx - 11, hy + 4, 3, 12, { taper: 3 });
+        for (const [bx, l0] of [[-7, 4], [-4, 5], [-1, 5], [2, 6]]) hLock(P, bcx + bx, hy + 2, 3, l0, { drift: 1, taper: 2, noRootSh: true, sheenY: 2 });
+        hLock(P, bcx + 5, hy + 2, 5, 24, { wv: .4, taper: 4, sheenY: 9 });
+      } else if (isSE) {
+        hLock(P, bcx - 11, hy + 4, 4, 15, { taper: 4, sheenY: 6 });
+        for (const [bx, l0] of [[-5, 4], [-2, 5], [1, 5]]) hLock(P, bcx + bx, hy + 2, 3, l0, { drift: 1, taper: 2, noRootSh: true, sheenY: 2 });
+        hLock(P, bcx + 5, hy + 2, 5, 24, { wv: .4, taper: 4, sheenY: 9 });
+      } else {
+        hLock(P, bcx - 10, hy + 3, 6, 22, { taper: 4, sheenY: 8 });
+        hLock(P, bcx + 2, hy + 2, 5, 8, { drift: 2, taper: 3, noRootSh: true });
       }
     });
     // 9) Şapka & başlıklar (kalpak, bere, kulaklık, taç, silindir şapka, boynuz, oni maske, toka, halka — 5-tonlu hacimli piksel çizim!)
