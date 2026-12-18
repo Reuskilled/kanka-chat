@@ -5294,9 +5294,12 @@ async function sendMail(to, subject, html, attachments, kind = 'diğer') {
 // Gmail günde ~500 e-posta izin veriyor ve hızlı toplu gönderimi spam sayıp hesabı kilitleyebiliyor (o zaman şifre sıfırlama da durur).
 // Bu yüzden: tek tek, aralıklı, günde en fazla BULK_DAY tane. Kalan ertesi gün kendiliğinden devam eder; kuyruk data.json'da, yeniden başlatmada kaldığı yerden sürer.
 const BULK_DAY = 400, BULK_GAP = +process.env.BULK_GAP_MS || 15e3;
-const bulkAud = { all: 'Herkes', active: 'Son 30 günde girenler', sleep: '30 günden uzun süredir girmeyenler' };
+const bulkAud = { all: 'Herkes', active: 'Son 30 günde girenler', sleep: '30 günden uzun süredir girmeyenler', ilk100: 'İlk 100 üye' };
 const bulkOk = u => !!u && !u.bot && u.name !== BOT_NAME && u.name !== 'Claude' && EMAIL_RE.test(u.email || '') && !u.mailOff && !isBanned(u) && !u15Closed(u);
-const bulkPick = aud => Object.values(db.users).filter(u => bulkOk(u) && (aud === 'active' ? (u.seen || 0) > Date.now() - 30 * 864e5 : aud === 'sleep' ? (u.seen || 0) <= Date.now() - 30 * 864e5 : true)).map(u => u.name);
+// İlk 100 üye: kayıt sırasına göre ilk 100 gerçek hesap; e-postası olmayan ya da duyurulardan çıkan sayıya girmez (bulkOk)
+const ilk100 = () => usersWhere(u => !u.bot && u.name !== BOT_NAME && u.name !== 'Claude' && u.createdAt).sort((a, b) => a.createdAt - b.createdAt).slice(0, 100).map(u => u.name);
+const bulkPick = aud => aud === 'ilk100' ? ilk100().filter(n => bulkOk(db.users[n])) :
+  Object.values(db.users).filter(u => bulkOk(u) && (aud === 'active' ? (u.seen || 0) > Date.now() - 30 * 864e5 : aud === 'sleep' ? (u.seen || 0) <= Date.now() - 30 * 864e5 : true)).map(u => u.name);
 const mailTokOf = u => (u.mailTok ||= crypto.randomBytes(16).toString('hex'));
 // Yönetimin yazdığı düz metin: HTML kaçırılır, **kalın** ve satır sonları desteklenir, {ad} kişinin kullanıcı adı olur
 const bulkText = (t, name) => escH(String(t || '')).replace(/\{ad\}/g, escH(name)).replace(/\*\*(.+?)\*\*/g, '<b style="color:#111114">$1</b>').replace(/\r?\n/g, '<br>');
