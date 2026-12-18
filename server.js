@@ -3139,7 +3139,8 @@ function dmPrev(m) {
   // Şifreli mesaj: içeriği sunucu bilmez; şifreli hali gider, telefon kendi anahtarıyla açıp önizlemeyi kendisi yazar
   return { a: m.author || null, t: t ? String(t).slice(0, 90) : null, e: m.enc ? 1 : 0, ...(m.enc ? { em: { id: m.id, author: m.author, enc: m.enc, fc: m.fc } } : {}) };
 }
-function dmsFor(name) {
+// tum = kapatılanlar da (arkadaş önerisi, istek kutusu); normalde kişinin kapattığı sohbet, sonrasında yeni mesaj gelene kadar listede yok (u.dmKapat {id: zaman})
+function dmsFor(name, tum = false) {
   const dms = Object.keys(msgRaw)
     .filter(k => k.startsWith('dm:') && dmPeers(k).includes(name) && msgRaw[k].length)
     .map(k => { const w = dmPeers(k).find(n => n !== name) || name, last = msgRaw[k].at(-1).time, req = dmReqFor(name, k);
@@ -3147,7 +3148,16 @@ function dmsFor(name) {
     .filter(d => !d.sil).map(({ sil, ...d }) => d);
   const groups = Object.values(db.groups || {}).filter(g => g.members.includes(name))
     .map(g => ({ id: 'g:' + g.id, group: true, name: g.name, members: g.members, owner: g.owner, ...(g.ekip ? { ekip: { emoji: g.ekip.emoji || '🎯', oyun: g.ekip.oyun || null, skor: g.skor || null } } : g.takim ? { takim: g.takim } : {}), last: msgRaw['g:' + g.id]?.at(-1)?.time || g.created, prev: dmPrev(msgRaw['g:' + g.id]?.at(-1)) }));
-  return [...dms, ...groups].sort((a, b) => b.last - a.last);
+  const kp = !tum && db.users[name]?.dmKapat;
+  return [...dms, ...groups].filter(d => !kp || !(kp[d.id] >= d.last)).sort((a, b) => b.last - a.last);
+}
+// Girişte sohbet başına okunmamış mesaj sayısı (sunucudaki okundu zamanından sonra başkasının yazdığı, en çok 99; istekler hariç)
+function dmSay(name) {
+  const read = db.users[name]?.prefs?.read || {}, o = {};
+  for (const d of dmsFor(name)) { if (d.req) continue; const l = msgRaw[d.id]; if (!l) continue; const r = read[d.id] || 0; let n = 0;
+    for (let i = l.length - 1; i >= 0 && n < 99; i--) { const m = l[i]; if (m.time <= r) break; if (m.author && m.author !== name) n++; }
+    if (n) o[d.id] = n; }
+  return o;
 }
 // Her odanın, kullanıcı dışındaki biri tarafından yazılmış son mesajının zamanı (okunmamış noktaları için)
 function lastMsgTimes(name) {
@@ -7869,7 +7879,7 @@ io.on('connection', socket => {
     save();
     return { reward, social: social(name), badgeInfo: BADGES, ice: iceServers(),
       token, user: pubUser(db.users[name]), users: allUsersFast(), online: presenceList(), voiceFlags: seenBy(flagsState(), name), myStatus: db.users[name].presence || 'online', myStatusUntil: db.users[name].presenceUntil || null, customUntil: db.users[name].statusUntil || null,
-      servers: serversFor(name).map(s => serverView(s, name, socket.data.uy === true)), dms: dmsFor(name), voice: seenBy(voiceState(), name), voiceAge: seenBy(voiceAges(), name), calls: callsFor(name), live: seenBy(liveState(), name), dinle: seenBy(dinleState(), name), lastMsg: lastMsgTimes(name), ments: pendingMents(name), prefs: db.users[name].prefs || null,
+      servers: serversFor(name).map(s => serverView(s, name, socket.data.uy === true)), dms: dmsFor(name), voice: seenBy(voiceState(), name), voiceAge: seenBy(voiceAges(), name), calls: callsFor(name), live: seenBy(liveState(), name), dinle: seenBy(dinleState(), name), lastMsg: lastMsgTimes(name), dmSay: dmSay(name), ments: pendingMents(name), prefs: db.users[name].prefs || null,
       onb: onbOf(db.users[name]), presets: PRESET_AV, ...(db.users[name]?.tema ? { tema: db.users[name].tema } : {}),
       ...(geriDondu ? { geriDondu } : {}), ...((() => { const d = bhDurum(db.users[name]); return d && !d.bitti ? { bh: d } : {}; })()),
       ...(Date.now() - (db.users[name]?.createdAt || 0) < 864e5 ? { yeniHesap: true, ilkOda: (srvById('s1') && sysKanal(srvById('s1'))?.id) || null } : {}),
@@ -8807,6 +8817,17 @@ io.on('connection', socket => {
     cb({ ok: true });
   });
   const readSon = new Map(); // bu bağlantıda son okundu zamanları: aynı sohbet için 1 sn içinde tekrar gelirse yok say
+  // Sohbeti listeden kapat (silmez): yeni mesaj gelince geri gelir; ac = yeniden aç (kapalı sohbet profilden açılınca)
+  socket.on('dmKapat', ({ id, ac } = {}, cb = () => {}) => {
+    const u = db.users[me]; if (!u || typeof id !== 'string') return cb({ error: 'Geçersiz' });
+    if (limited('dmKapat|' + me, 60, 60e3)) return cb({ error: 'Biraz bekle' });
+    const uye = id.startsWith('dm:') ? dmPeers(id).includes(me) : id.startsWith('g:') ? !!db.groups?.[id.slice(2)]?.members?.includes(me) : false;
+    if (!uye) return cb({ error: 'Sohbet bulunamadı' });
+    u.dmKapat ||= {};
+    if (ac) { if (!(id in u.dmKapat)) return cb({ ok: true }); delete u.dmKapat[id]; }
+    else { u.dmKapat[id] = Date.now(); const ks = Object.keys(u.dmKapat); if (ks.length > 300) for (const k of ks.sort((a, b) => u.dmKapat[a] - u.dmKapat[b]).slice(0, ks.length - 300)) delete u.dmKapat[k]; }
+    save(); io.to('user:' + me).emit('dms', dmsFor(me)); cb({ ok: true });
+  });
   socket.on('read', id => { // okundu bilgisi her cihazda aynı olsun
     const u = db.users[me]; if (!u || typeof id !== 'string' || id.length > 80) return;
     { const now = Date.now(), l = readSon.get(id); if (l && now - l < 1000) return; readSon.set(id, now); if (readSon.size > 200) readSon.clear(); if (limited('read|' + me, 120, 10e3)) return; }
@@ -9544,7 +9565,7 @@ io.on('connection', socket => {
     const u = me && db.users[me]; if (!u) return cb({ error: 'Giriş yap' });
     if (act === 'hepsiniSil') {
       const now = Date.now(); u.dmSil ||= {};
-      for (const d of dmsFor(me)) if (d.req) u.dmSil[d.id] = now;
+      for (const d of dmsFor(me, true)) if (d.req) u.dmSil[d.id] = now;
       save(); io.to('user:' + me).emit('dms', dmsFor(me)); return cb({ ok: true });
     }
     if (typeof chId !== 'string' || !chId.startsWith('dm:')) return cb({ error: 'İstek bulunamadı' });
@@ -10516,7 +10537,7 @@ io.on('connection', socket => {
     const minor = isMinor(u), skip = new Set([me, BOT_NAME, ...(u.friends || []), ...(u.reqOut || []), ...(u.reqIn || []), ...(u.blocked || []), ...(u.fsHide || [])]);
     const ok = n => { const x = db.users[n]; return !minor && !!x && !x.bot && !skip.has(n) && !(x.blocked || []).includes(me) && !x.banned && !isMinor(x); }; // 18 altı hesap kimseye önerilmez, 18 altına da öneri yapılmaz
     const chatted = [];
-    for (const d of dmsFor(me)) if (!d.group && ok(d.with)) { const l = msgRaw[d.id] || []; const both = l.some(m => m.author === me) && l.some(m => m.author === d.with); if (both) chatted.push({ name: d.with, last: d.last, n: l.length }); }
+    for (const d of dmsFor(me, true)) if (!d.group && ok(d.with)) { const l = msgRaw[d.id] || []; const both = l.some(m => m.author === me) && l.some(m => m.author === d.with); if (both) chatted.push({ name: d.with, last: d.last, n: l.length }); }
     chatted.sort((a, b) => b.last - a.last);
     const servers = new Map(), friendsOf = new Map();
     for (const sv of db.servers) if (!sv.public && sv.members.includes(me) && sv.members.length <= 2000) for (const n of sv.members) if (ok(n)) (servers.get(n) || servers.set(n, []).get(n)).push({ id: sv.id, ad: sv.name });
