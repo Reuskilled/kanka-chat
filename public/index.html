@@ -18675,7 +18675,8 @@ function sesBekci(sid, pc, st) {
   if (pc.connectionState === 'connected') { delete sesIlk[ad]; if (w.down) { w.down = 0; w.taze = 0; w.bil = 0; w.pkAt = now; } }
   else { if (!w.down) w.down = now; sesIlk[ad] ||= w.down; }
   const bildir = tur => { const y = new Set(), u = new Set(); st.forEach(r => { if (r.type === 'local-candidate') y.add(r.candidateType); if (r.type === 'remote-candidate') u.add(r.candidateType); });
-    socket.emit('sesSorun', { sid, tur, plat: SES_PLAT, yerel: [...y], uzak: [...u], turn: (ICE.iceServers || []).some(x => [].concat(x.urls).some(v => /^turns?:/.test(v))) }); };
+    socket.emit('sesSorun', { sid, tur, plat: SES_PLAT, yerel: [...y], uzak: [...u], turn: (ICE.iceServers || []).some(x => [].concat(x.urls).some(v => /^turns?:/.test(v))),
+      topla: [...(pc._ice?.t || [])], gelen: [...(pc._ice?.r || [])], hata: pc._ice?.h || {} }); };
   if (w.down) {
     if (now - w.down > 20e3 && !w.taze) { w.taze = 1; iceTazele(pc); }
     if (now - sesIlk[ad] > 45e3 && !w.bil) { w.bil = 1; bildir('baglanamadi'); if (!sesUyardi.has(ad)) { sesUyardi.add(ad); toast(`🔇 ${esc(dn(peerNames[sid] || '?'))} ile ses bağlantısı kurulamıyor. Kendiliğinden düzeltmeye çalışıyoruz, ekibe de otomatik bildirildi.`); } }
@@ -18793,6 +18794,12 @@ function makePeer(sid) {
   const pc = new RTCPeerConnection(ICE);
   Object.assign(pc, { _sid: sid, _polite: socket.id < sid, _making: false, _ignore: false, _re: true });
   peers[sid] = pc;
+  // Teşhis (ses sağlık bekçisi bildirir): getStats sadece eşleşen adayları gösterir; burada toplanan bütün aday türleri, karşıdan gelenler
+  // ve ses sunucusunun hata kodu (701 ulaşılamadı, 401 kimlik reddedildi, 486 röle kotası dolu) tutulur.
+  pc._ice = { t: new Set(), r: new Set(), h: {} };
+  pc.addEventListener('icecandidate', e => { const m = / typ (\w+)/.exec(e.candidate?.candidate || ''); if (m) pc._ice.t.add(m[1]); });
+  pc.addEventListener('icecandidateerror', e => { const u = String(e.url || ''), p = /^turns:/.test(u) ? 'turns' : /^turn:/.test(u) ? (/transport=tcp/.test(u) ? 'turn-tcp' : 'turn-udp') : /^stun:/.test(u) ? 'stun' : '';
+    if (p && e.errorCode && !(e.errorCode === 701 && pc._ice.h[p] && pc._ice.h[p] !== 701)) pc._ice.h[p] = e.errorCode; });
   const isBotPeer = sid.startsWith('~'); // müzik botu: sadece dinleriz. Mikrofonumuzu bota göndermek yükleme hattını boşuna dolduruyor, sesi bozuyordu
   if (isBotPeer) pc.addTransceiver('audio', { direction: 'recvonly' });
   else { const rt = bgRaw ? rawTrack() : null; localStream.getTracks().forEach(t => pc.addTrack(rt && t.kind === 'audio' ? rt : t, localStream)); }
@@ -18877,6 +18884,7 @@ socket.on('signal', async ({ from, data }) => {
       await pc.setRemoteDescription(boostSdp(data.sdp));
       if (data.sdp.type === 'offer') { await pc.setLocalDescription(); socket.emit('signal', { to: from, data: { sdp: pc.localDescription } }); }
     } else if (data.ice) {
+      const tm = / typ (\w+)/.exec(data.ice.candidate || ''); if (tm) pc._ice?.r.add(tm[1]);
       try { await pc.addIceCandidate(data.ice); } catch (e) { if (!pc._ignore) console.warn(e); }
     }
   } catch (e) { console.warn('ses bağlantısı', e); }
@@ -29017,6 +29025,19 @@ function admPartners(B) {
   });
   B.innerHTML = '<p class="hint">Yükleniyor…</p>'; draw();
 }
+// Ses sunucusu panelindeki tek sorun satırı. Yeni istemci: topla (cihazın topladığı bütün adaylar), gelen (karşıdan gelenler), hata (ses sunucusu kodu).
+// Eski istemci sadece getStats'taki eşleşen adayları (yerel) gönderir: röle eşleşmediyse "röle alamadı" yanlış olabilir.
+const SES_KOD = { 701: 'sunucuya ulaşamadı', 401: 'kimlik reddedildi', 403: 'izin verilmedi', 437: 'eşleşme hatası', 486: 'röle kotası dolu', 508: 'sunucu dolu' };
+function sesSorunSatir(x) {
+  const kir = t => `<span style="color:#ff6b6b">${t}</span>`, saat = new Date(x.at).toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' });
+  let cihaz;
+  if (x.topla) {
+    const kod = [x.hata?.['turn-udp'], x.hata?.['turn-tcp'], x.hata?.turns].filter(Boolean), kodT = [...new Set(kod)].map(k => `${k} ${SES_KOD[k] || ''}`.trim()).join(', ');
+    cihaz = `topladı: ${esc(x.topla.join('/') || 'hiç aday yok')}${x.topla.includes('relay') ? '' : x.turn ? ' ' + kir(`(röle alamadı${kodT ? ': ' + esc(kodT) : ''})`) : ' (röle tanımsız)'}${!x.topla.includes('srflx') && x.hata?.stun ? ' ' + kir(`(STUN ${x.hata.stun})`) : ''}`
+      + ` · karşıdan: ${x.gelen?.length ? esc(x.gelen.join('/')) : kir('aday gelmedi')}`;
+  } else cihaz = `cihaz: ${esc(x.yerel.join('/') || 'aday yok')}${x.yerel.includes('relay') ? '' : x.turn ? ' ' + kir('(röle eşleşmedi)') : ' (röle tanımsız)'}`;
+  return `${saat} · ${esc(x.kim)} ↔ ${esc(x.ile)} · ${x.tur === 'tek-yon' ? 'tek yönlü' : 'bağlanamadı'} · ${esc(x.plat || '?')}${x.arama ? ' · arama' : ''} · ${cihaz}`;
+}
 function adminPanel(el, sub = 'overview') {
   const R = S.staff, A = ['owner', 'admin'].includes(R), I = sCan('isbirligi'), M = sCan('reports');
   // Her rütbe sadece işlem yapabildiği bölümleri görür. İş Birliği Sorumlusu: partnerler, sunucu rozetleri, botlar, bot geliştiriciler
@@ -29189,7 +29210,7 @@ function adminPanel(el, sub = 'overview') {
       <div class="rowb" style="justify-content:flex-start"><label class="btns2" style="cursor:pointer">${ic('upload')} Play hizmet hesabı JSON'u seç<input type="file" id="mp-play" accept=".json,application/json" hidden></label></div>
       <h5 class="ax-h" style="margin-top:18px">Ses sunucusu (ayrı VDS, coturn)</h5>
       ${r.turnExt ? `<p class="hint">Bağlı: <b>${esc(r.turnExt.host)}</b> · ${r.turnExt.ping?.ok ? `<span style="color:#3ddc97">ulaşılıyor (${r.turnExt.ping.ms} ms)</span>` : `<span style="color:#ff6b6b">ulaşılamıyor: ${esc(r.turnExt.ping?.error || '')}</span>`}${r.turnExt.role ? ` · röle ${r.turnExt.role.ok ? `<span style="color:#3ddc97">çalışıyor</span>` : `<span style="color:#ff6b6b">çalışmıyor: ${esc(r.turnExt.role.error || '')}</span>${r.turnExt.kullanimda ? '' : ' (yedek iç TURN veriliyor)'}`}` : ' · röle denetleniyor…'} <button class="btns2" id="mp-tex" style="margin-left:8px">Kaldır</button></p>` : `<p class="hint">Girilene kadar ses ana sunucudaki TURN'den gider.</p>`}
-      ${r.sesSorun ? `<p class="hint">Son 24 saat: ${r.sesSorun.baglanamadi || r.sesSorun.tekYon ? `<span style="color:#ff6b6b"><b>${r.sesSorun.baglanamadi}</b> çift bağlanamadı · <b>${r.sesSorun.tekYon}</b> çiftte tek yönlü ses</span>` : '<span style="color:#3ddc97">ses bağlantı sorunu bildirilmedi</span>'}${r.sesSorun.yedek ? ' · yedek röle de dağıtılıyor' : ''}</p>${r.sesSorun.son?.length ? `<div class="hint" style="font-size:12px;line-height:1.6">${r.sesSorun.son.map(x => `${new Date(x.at).toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' })} · ${esc(x.kim)} ↔ ${esc(x.ile)} · ${x.tur === 'tek-yon' ? 'tek yönlü' : 'bağlanamadı'} · ${esc(x.plat || '?')}${x.arama ? ' · arama' : ''} · cihaz: ${esc(x.yerel.join('/') || 'aday yok')}${x.yerel.includes('relay') ? '' : x.turn ? ' <span style="color:#ff6b6b">(röle alamadı)</span>' : ' (röle tanımsız)'}`).join('<br>')}</div>` : ''}` : ''}
+      ${r.sesSorun ? `<p class="hint">Son 24 saat: ${r.sesSorun.baglanamadi || r.sesSorun.tekYon ? `<span style="color:#ff6b6b"><b>${r.sesSorun.baglanamadi}</b> çift bağlanamadı · <b>${r.sesSorun.tekYon}</b> çiftte tek yönlü ses</span>` : '<span style="color:#3ddc97">ses bağlantı sorunu bildirilmedi</span>'}${r.sesSorun.yedek ? ' · yedek röle de dağıtılıyor' : ''}${r.sesSorun.ortak?.length ? `<br><span style="color:#f6c445">Ortak kişi: <b>${r.sesSorun.ortak.map(o => `${esc(o.ad)} (${o.n} kişiyle)`).join(', ')}</b> · sorun büyük ihtimalle bu kişinin bağlantısında (VPN, okul/iş ağı, güvenlik duvarı)</span>` : ''}</p>${r.sesSorun.son?.length ? `<div class="hint" style="font-size:12px;line-height:1.6">${r.sesSorun.son.map(sesSorunSatir).join('<br>')}</div>` : ''}` : ''}
       <ol class="steps"><li>Ses VDS'inde <b>vds/coturn-kur.sh</b> betiğini çalıştır; sonunda bir gizli anahtar yazar.</li><li>IP'yi ve o anahtarı buraya gir. Kaydederken ana sunucu ses sunucusuna ulaşabiliyor mu diye dener.</li></ol>
       <div class="rowb" style="justify-content:flex-start;gap:8px;flex-wrap:wrap"><input class="field" id="mp-teh" placeholder="IP (ör. 45.74.177.173)" style="max-width:200px" autocomplete="off"><input class="field" id="mp-tes" placeholder="Gizli anahtar" style="max-width:300px" autocomplete="off" type="password"><button class="primary" id="mp-tet" style="width:auto;padding:11px 20px">Kaydet ve dene</button></div>
       <h5 class="ax-h" style="margin-top:18px">Last.fm (telefonda dinlenen Spotify)</h5>
