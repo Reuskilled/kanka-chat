@@ -1,0 +1,186 @@
+<!DOCTYPE html>
+<html lang="tr"><head><meta charset="utf-8">
+<!-- "VPN'e gerek yok" döngülü Shorts: 12 sn, 1080×1920, 120 BPM (6 ölçü), son kare = ilk kare.
+     Döngü cümlesi: "Arkadaşlarınla konuşmak için / VPN'E GEREK YOK." (son sahne baştaki cümlenin ilk yarısına bağlanır).
+     Kanca: açık VPN anahtarı kapanır → kurulum yok, tarayıcıya kankahq.com → gerçek sesli oda dolar (AÇ. GİR. KONUŞ.) →
+     gerçek ekranlar (sohbet, oyun, yayın, telefon) → HEPSİ ÜCRETSİZ. → kankahq.com → anahtar yeniden belirir, başa sarar.
+     Rakip uygulama adı/logosu/rengi yok (README kuralı). Ekranlar k/sesoda, k/d-chat, k/d-arena, k/m-chat (yerel test sunucusu).
+     Ses: python3 mixvpn.py out/vpn-marks.json out/vpn.wav -->
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+html,body{width:1080px;height:1920px;overflow:hidden;background:#0c0d10;font-family:'Inter Display','Inter',sans-serif;color:#fff}
+#bg{position:absolute;inset:0}
+.L{position:absolute;inset:0;display:none}
+#fl{position:absolute;inset:0;background:#fff;opacity:0;pointer-events:none;z-index:60}
+.stk{-webkit-text-stroke:16px #000;paint-order:stroke fill}
+#wmk{position:absolute;left:0;right:0;top:150px;text-align:center;font:800 34px 'Inter';color:#ffffffa0;letter-spacing:1px;z-index:55}
+#capT{position:absolute;left:40px;right:40px;top:300px;text-align:center;font:900 76px/1.05 'Inter Display';letter-spacing:-1px;text-transform:uppercase;z-index:50}
+#cap{position:absolute;left:30px;right:30px;z-index:50;text-align:center;font:900 132px/1.0 'Inter Display';letter-spacing:-3px;text-transform:uppercase}
+#cap span{display:inline-block;margin:0 16px}#cap span.y{color:#D4FF00}#cap br{display:block}
+/* kanca: VPN anahtarı */
+#card{position:absolute;left:100px;top:760px;width:880px;height:230px;border-radius:56px;background:#17181d;border:2px solid #ffffff17;box-shadow:0 40px 90px #0009}
+#shield{position:absolute;left:44px;top:50px;width:130px;height:130px;border-radius:36px;display:grid;place-items:center}
+#shield svg{width:78px;height:78px}
+#vpnl{position:absolute;left:206px;top:44px;font:800 92px 'Inter Display';letter-spacing:-1px}
+#vpns{position:absolute;left:210px;top:144px;font:700 40px 'Inter'}
+#sw{position:absolute;right:44px;top:59px;width:206px;height:112px;border-radius:56px}
+#knob{position:absolute;top:8px;width:96px;height:96px;border-radius:50%;background:#fff;box-shadow:0 6px 16px #0006}
+#tap{position:absolute;width:120px;height:120px;border-radius:50%;border:8px solid #fff;opacity:0;z-index:5}
+#fing{position:absolute;width:86px;height:86px;border-radius:50%;background:#ffffffd9;opacity:0;z-index:6;box-shadow:0 0 0 10px #ffffff33}
+/* tarayıcı */
+#bar{position:absolute;left:70px;top:820px;width:940px;height:150px;border-radius:75px;background:#1c1d22;border:3px solid #ffffff1f;display:flex;align-items:center;padding-left:56px;gap:28px;box-shadow:0 40px 90px #0009}
+#bar svg{width:56px;height:56px;flex:none}
+#url{font:700 72px 'Inter';letter-spacing:-1px;white-space:nowrap}
+#caret{display:inline-block;width:6px;height:72px;background:#D4FF00;margin-left:6px;vertical-align:-10px}
+#pg{position:absolute;left:70px;top:1010px;width:940px;height:20px}
+/* kırpılmış ekran kartları */
+.crop{position:absolute;overflow:hidden;border-radius:34px;border:3px solid #ffffff1c;box-shadow:0 40px 100px #000c;background:#000}
+.crop img{position:absolute;left:0;top:0;transform-origin:0 0}
+.cov{position:absolute;background:#070709;border:4px dashed #ffffff22;border-radius:14px}
+.ring{position:absolute;border:6px solid #3ddc84;border-radius:16px;opacity:0;box-shadow:0 0 40px #3ddc84,inset 0 0 30px #3ddc8455}
+#phone{position:absolute;left:290px;top:250px;width:500px;height:1050px;border-radius:72px;background:#000;border:14px solid #26272c;box-shadow:0 40px 100px #000c;overflow:hidden}
+#phone img{position:absolute;left:0;top:0;width:472px}
+/* ücretsiz */
+#free{position:absolute;left:0;right:0;top:680px;text-align:center;font:900 150px/0.98 'Inter Display';letter-spacing:-4px;text-transform:uppercase}
+#free .y{color:#D4FF00}
+#burst{position:absolute;left:540px;top:860px;width:10px;height:10px;border-radius:50%;border:12px solid #D4FF00;opacity:0;transform:translate(-50%,-50%)}
+/* CTA */
+#logo{position:absolute;left:390px;top:470px;width:300px;height:300px;border-radius:72px;box-shadow:0 30px 90px #D4FF0033}
+#urlc{position:absolute;left:0;right:0;top:850px;text-align:center;font:900 136px 'Inter Display';letter-spacing:-4px}
+#ul{position:absolute;top:1010px;height:12px;border-radius:6px;background:#D4FF00}
+#sub{position:absolute;left:0;right:0;top:1080px;text-align:center;font:900 66px 'Inter Display';letter-spacing:2px;color:#D4FF00}
+#chips{position:absolute;left:0;right:0;top:1200px;display:flex;justify-content:center;gap:22px}
+#chips span{font:700 40px 'Inter';padding:16px 30px;border-radius:40px;background:#ffffff12;border:2px solid #ffffff22;color:#e8e8ea}
+</style></head><body>
+<canvas id="bg" width="1080" height="1920"></canvas>
+<div id="wmk">kankahq.com</div>
+<div id="capT" class="stk">Arkadaşlarınla konuşmak için</div>
+
+<div id="hook" class="L">
+  <div id="card">
+    <div id="shield"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2.5 4.5 5.5v6c0 4.6 3.1 8.6 7.5 10 4.4-1.4 7.5-5.4 7.5-10v-6z"/><path id="shk" d="m8.6 12 2.4 2.4 4.6-4.8"/></svg></div>
+    <div id="vpnl">VPN</div><div id="vpns">Bağlı</div>
+    <div id="sw"><div id="knob"></div></div>
+  </div>
+  <div id="tap"></div><div id="fing"></div>
+</div>
+
+<div id="br" class="L">
+  <div id="bar"><svg viewBox="0 0 24 24" fill="none" stroke="#9a9aa3" stroke-width="2.4" stroke-linecap="round"><rect x="5" y="10.5" width="14" height="10" rx="2.5"/><path d="M8 10.5V8a4 4 0 0 1 8 0v2.5"/></svg><div><span id="url"></span><span id="caret"></span></div></div>
+</div>
+
+<div id="vr" class="L">
+  <div id="vrc" class="crop"><img id="vri" src="k/sesoda/1-izgara.jpg" width="2560" height="1600">
+    <div class="cov" id="c0"></div><div class="cov" id="c1"></div><div class="cov" id="c2"></div><div class="cov" id="c3"></div>
+    <div class="ring" id="r0"></div><div class="ring" id="r2"></div>
+  </div>
+</div>
+
+<div id="ft" class="L">
+  <div id="f0" class="crop"><img src="k/d-chat.jpg" width="2160" height="1350"></div>
+  <div id="f1" class="crop"><img src="k/d-arena.jpg" width="2160" height="1350"></div>
+  <div id="f2" class="crop"><img src="k/sesoda/2-yayin.jpg" width="2560" height="1600"></div>
+  <div id="phone"><img src="k/m-chat.jpg"></div>
+</div>
+
+<div id="fr" class="L"><div id="burst"></div><div id="free" class="stk">Hepsi<br><span class="y">ücretsiz.</span></div></div>
+
+<div id="cta" class="L">
+  <img id="logo" src="k/logo.png">
+  <div id="urlc" class="stk">kankahq.com</div><div id="ul"></div>
+  <div id="sub" class="stk">VPN'SİZ SESLİ SOHBET</div>
+  <div id="chips"><span>Ücretsiz</span><span>Tarayıcıdan</span><span>Telefondan</span></div>
+</div>
+
+<div id="cap" class="stk"></div>
+<div id="fl"></div>
+<script>
+const TOT=12, $=id=>document.getElementById(id);
+const cl=(x,a=0,b=1)=>Math.max(a,Math.min(b,x)), eo=x=>1-Math.pow(1-cl(x),3), eio=x=>{x=cl(x);return x<.5?4*x*x*x:1-Math.pow(-2*x+2,3)/2};
+const back=x=>{x=cl(x);const c=1.9;return 1+(c+1)*Math.pow(x-1,3)+c*Math.pow(x-1,2)};
+const shake=(t,t0,a,d=.2)=>t>=t0&&t<t0+d?Math.sin((t-t0)*95)*a*(1-(t-t0)/d):0;
+// sahne zamanları (120 BPM: vuruş 0,5 sn)
+const TAP=.30, SLAM=.50, BR=2.0, TY=2.25, ENTER=3.25, VR=3.5, FT=6.5, FREE=8.5, CTA=9.0, RET=11.0;
+const URL='kankahq.com', TYD=.065;
+// kırpma: (sx,sy,sw,sh) bölgesini cw genişliğinde karta sığdır
+function crop(box,img,sx,sy,sw,sh,cw,left,top){const k=cw/sw;box.style.left=left+'px';box.style.top=top+'px';box.style.width=cw+'px';box.style.height=Math.round(sh*k)+'px';
+  img.style.transform=`translate(${-sx*k}px,${-sy*k}px) scale(${k})`;return k}
+// sesli oda: ızgara + üst çubuk + alt kontroller; döşemeler (orijinal piksel)
+const VRR=[720,40,1820,1540], TILES=[[744,274,1614,760],[1642,274,2512,760],[744,788,1614,1274],[1642,788,2512,1274]], JOIN=[3.5,3.75,4.0,4.25];
+const vk=crop($('vrc'),$('vri'),...VRR,1000,40,330);
+TILES.forEach((r,i)=>{const s=e=>{e.style.left=((r[0]-VRR[0])*vk)+'px';e.style.top=((r[1]-VRR[1])*vk)+'px';e.style.width=((r[2]-r[0])*vk)+'px';e.style.height=((r[3]-r[1])*vk)+'px'};
+  s($('c'+i));if($('r'+i))s($('r'+i))});
+const RING={0:[4.5,5.5,6.0],2:[5.0,6.25]};
+// özellikler: [resim, sx, sy, sw, sh, yazı]
+const FEAT=[[540,360,1220,820],[280,460,1600,820],[711,261,1837,1066],null];
+FEAT.forEach((f,i)=>{if(!f)return;const b=$('f'+i);crop(b,b.querySelector('img'),...f,1000,40,0);b.style.top=(800-parseFloat(b.style.height)/2)+'px'});
+// büyük yazılar: [başlangıç, [[kelime, an]], y]  ('!' = yeşil, '|' = alt satır)
+const CAP=[[SLAM,[["VPN'E",SLAM],['|',SLAM],['!GEREK YOK.',SLAM+.06]],1130,140],[BR,[['KURULUM YOK.',BR+.02],['|',BR+.5],['!TARAYICIDAN',BR+.5],['|',BR+.5],['!GİR.',BR+.62]],1080,112],
+  [VR,[],0],[4.5,[['AÇ.',4.5],['GİR.',5.0],['!KONUŞ.',5.5]],1290],[FT,[['!SOHBET',FT]],1300],[FT+.5,[['!OYUN',FT+.5]],1300],[FT+1,[['!YAYIN',FT+1]],1300],[FT+1.5,[['TELEFONDA',FT+1.5],['!DA',FT+1.62]],1380,112],[FREE,[],0]];
+function capAt(t){let g=null;for(const c of CAP)if(t>=c[0])g=c;const el=$('cap');if(!g||!g[1].length){el.innerHTML='';return}el.style.top=g[2]+'px';el.style.fontSize=(g[3]||132)+'px';
+  el.innerHTML=g[1].filter(w=>t>=w[1]).map(w=>{if(w[0]==='|')return'<br>';const y=w[0][0]==='!',s=back((t-w[1])/.14);return `<span class="${y?'y':''}" style="transform:scale(${s})">${y?w[0].slice(1):w[0]}</span>`}).join('')}
+const bx=$('bg').getContext('2d');
+function drawBg(t){const a=2*Math.PI*t/TOT,x=540+220*Math.sin(a),y=900+160*Math.cos(a);bx.fillStyle='#0c0d10';bx.fillRect(0,0,1080,1920);
+  const g=bx.createRadialGradient(x,y,0,x,y,900);g.addColorStop(0,'#D4FF0024');g.addColorStop(.5,'#D4FF0008');g.addColorStop(1,'#0c0d1000');bx.fillStyle=g;bx.fillRect(0,0,1080,1920);
+  bx.fillStyle='#ffffff0d';for(let i=0;i<14;i++)for(let j=0;j<25;j++){const px=40+i*80,py=((40+j*80+t*40)%2000)-40;bx.fillRect(px,py,4,4)}}
+const MARKS=[{t:TAP,k:'tap'},{t:SLAM,k:'hook'},{t:1.75,k:'cut'},{t:ENTER,k:'enter'},{t:3.35,k:'cut'},{t:FREE,k:'stamp'},{t:CTA,k:'hit'},{t:9.5,k:'ping'},{t:10.4,k:'rise'},{t:RET+.05,k:'cut'}];
+for(let i=0;i<URL.length;i++)MARKS.push({t:TY+i*TYD,k:'type',i});
+JOIN.forEach((t,i)=>MARKS.push({t,k:'pop',i}));[4.5,5.0,5.5].forEach((t,i)=>MARKS.push({t,k:'word',i}));[FT,FT+.5,FT+1,FT+1.5].forEach((t,i)=>MARKS.push({t,k:'feat',i}));
+function setT(t){
+  t=((t%TOT)+TOT)%TOT;
+  let fl=0;const flash=(t0,a,d=.1)=>{const x=t-t0;if(x>=0&&x<d)fl=Math.max(fl,a*(1-x/d))};
+  const show=(id,on)=>{$(id).style.display=on?'block':'none'};
+  drawBg(t);
+  // üst cümle: dönüşte belirir, kancada kalır, tarayıcıya geçerken söner
+  const ct=t>=RET?cl((t-11.35)/.4):1-cl((t-1.6)/.3);$('capT').style.opacity=ct;$('capT').style.transform=`translateY(${(1-ct)*-30}px)`;
+  $('wmk').style.opacity=t>=CTA&&t<RET+.6?0:1;
+  // kanca: VPN anahtarı
+  const hk=t<BR||t>=RET;show('hook',hk);
+  if(hk){const on=t>=RET||t<TAP+.02, x=t>=RET?1:1-eo((t-TAP)/.15);
+    const card=$('card');let sc=1,op=1,ty=6*Math.sin(2*Math.PI*t/2);
+    if(t>=RET){const r=eo((t-RET-.25)/.45);sc=.72+.28*r;op=r}else if(t>1.7){const r=eio((t-1.7)/.3);sc=1-.15*r;op=1-r;ty-=120*r}
+    card.style.transform=`translate(${shake(t,SLAM,20)}px,${ty}px) scale(${sc})`;card.style.opacity=op;
+    $('knob').style.left=(8+102*x)+'px';$('sw').style.background=x>.5?'#34c759':'#3a3b40';
+    $('shield').style.background=x>.5?'#34c75933':'#ff3b5c2e';$('shk').setAttribute('d',x>.5?'m8.6 12 2.4 2.4 4.6-4.8':'m9 9 6 6M15 9l-6 6');$('shield').querySelector('svg').setAttribute('stroke',x>.5?'#34c759':'#ff5c7a');
+    $('vpns').textContent=x>.5?'Bağlı':'Kapalı';$('vpns').style.color=x>.5?'#34c759':'#8b8b93';
+    // parmak + dalga (anahtarın ortası: kart 100+880-44-103, 760+59+56)
+    const fx=100+880-44-103+(x>.5?50:-50)*0, fy=760+115+ty;const f=$('fing'),r=$('tap');
+    const fv=t<BR&&t>=TAP-.15&&t<TAP+.25;f.style.opacity=fv?cl((t-(TAP-.15))/.08)*(1-cl((t-TAP-.12)/.13)):0;f.style.left=(fx-43)+'px';f.style.top=(fy-43)+'px';f.style.transform=`scale(${t<TAP?1:.82})`;
+    const rv=t-TAP;r.style.opacity=t<BR&&rv>=0&&rv<.4?(1-rv/.4)*.9:0;r.style.left=(fx-60)+'px';r.style.top=(fy-60)+'px';r.style.transform=`scale(${1+rv*5})`}
+  flash(SLAM,.28);
+  // tarayıcı: kankahq.com yazılır, Enter
+  show('br',t>=BR&&t<VR);
+  if(t>=BR&&t<VR){const n=cl(Math.floor((t-TY)/TYD)+1,0,URL.length);$('url').textContent=t<TY?'':URL.slice(0,n);$('caret').style.opacity=Math.floor(t*4)%2||t<ENTER?1:0;
+    const e=eo((t-BR)/.16),z=t>=3.3?1+eio((t-3.3)/.2)*2.2:1;$('bar').style.transform=`translateY(${(1-e)*80}px) scale(${(.92+.08*e)*z})`;$('bar').style.opacity=t>=3.3?1-cl((t-3.38)/.12):e;
+    $('bar').style.borderColor=t>=ENTER?'#D4FF00':'#ffffff1f'}
+  flash(BR,.12);
+  // gerçek sesli oda: kişiler sırayla katılır, konuşanlar yanar
+  show('vr',t>=VR&&t<FT);
+  if(t>=VR&&t<FT){const e=eo((t-VR)/.22),k=(1.12-.12*e)*(1+.05*eio((t-VR-.3)/2.7));$('vrc').style.transform=`scale(${k})`;$('vrc').style.opacity=e;
+    JOIN.forEach((j,i)=>{$('c'+i).style.opacity=1-cl((t-j)/.12)});
+    for(const i in RING){let a=0;for(const b of RING[i])if(t>=b)a=Math.max(a,Math.exp(-(t-b)*4));const r=$('r'+i);r.style.opacity=a;r.style.transform=`scale(${1+.02*a})`}}
+  JOIN.forEach(j=>flash(j,.06));
+  // gerçek ekranlar
+  show('ft',t>=FT&&t<FREE);
+  if(t>=FT&&t<FREE){const i=cl(Math.floor((t-FT)/.5),0,3),a=t-FT-i*.5,f=FEAT[i];
+    [0,1,2].forEach(j=>{$('f'+j).style.display=j===i?'block':'none'});$('phone').style.display=f?'none':'block';
+    if(f){$('f'+i).style.transform=`scale(${1.08-.08*back(a/.16)}) rotate(${(i%2?1:-1)*(1-eo(a/.2))*2}deg)`}
+    else{$('phone').style.transform=`translateY(${(1-eo(a/.18))*120}px) rotate(${(1-eo(a/.2))*-4}deg)`}}
+  [FT,FT+.5,FT+1,FT+1.5].forEach(x=>flash(x,.14));
+  // HEPSİ ÜCRETSİZ.
+  show('fr',t>=FREE&&t<CTA);
+  if(t>=FREE&&t<CTA){const a=t-FREE;$('free').style.transform=`scale(${2.1-1.1*eo(a/.14)}) rotate(-3deg)`;const b=$('burst'),d=80+1500*eo(a/.45);b.style.opacity=cl(1-a/.45)*.9;b.style.width=d+'px';b.style.height=d+'px'}
+  flash(FREE,.3);
+  // kankahq.com
+  const cv=t>=CTA;show('cta',cv);
+  if(cv){const a=t-CTA,ex=t>=RET?eio((t-RET)/.25):0;$('cta').style.opacity=1-ex;$('cta').style.transform=`scale(${1-.25*ex})`;
+    $('logo').style.transform=`scale(${back(a/.25)}) rotate(${(1-eo(a/.35))*-18}deg)`;
+    const u=$('urlc');u.style.opacity=cl((a-.22)/.1);u.style.transform=`translateY(${(1-eo((a-.22)/.2))*40}px)`;
+    const w=880*eio((a-.5)/.4);$('ul').style.left=(100)+'px';$('ul').style.width=w+'px';
+    $('sub').style.opacity=cl((a-.75)/.12);$('sub').style.transform=`scale(${a<.75?.8:back((a-.75)/.2)})`;
+    $('chips').style.opacity=cl((a-1.0)/.15);$('chips').style.transform=`translateY(${(1-eo((a-1)/.2))*30}px)`}
+  flash(CTA,.22);
+  capAt(t);$('fl').style.opacity=fl;
+}
+setT(0);
+</script></body></html>
