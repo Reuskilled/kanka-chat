@@ -3617,6 +3617,16 @@
   .dm-tx { display: grid; min-width: 0; line-height: 1.2; }
   .dm-tx .st, .dm-tx .act-line { font-size: 11.5px; font-weight: 600; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; margin-top: 1px; }
   .room.dmoff:not(.active):not(.unread) .av { opacity: .5; } .room.dmoff:not(.active):not(.unread) .dm-tx { opacity: .62; }
+  /* Sohbetler: okunmamış sayısı rozeti + üzerine gelince × (sohbeti kapat, silmez; yeni mesaj gelince geri gelir) */
+  #side-list .room[data-id] .dm-say { position: relative; z-index: 2; margin-left: auto; flex: none; min-width: 20px; height: 20px; padding: 0 6px; border-radius: 10px; background: var(--red); color: #fff; font: 800 12px/20px 'Inter', sans-serif; text-align: center; box-shadow: 0 0 0 3px var(--bg2, #111216); }
+  #side-list .room[data-id] .dm-say:empty { min-width: 10px; width: 10px; height: 10px; padding: 0; }
+  #side-list .room[data-id] .dm-x { position: relative; z-index: 2; display: none; margin-left: auto; flex: none; width: 26px; height: 26px; border: 0; border-radius: 7px; background: transparent; color: var(--muted); place-items: center; cursor: pointer; padding: 0; }
+  #side-list .room[data-id] .dm-x svg { width: 15px; height: 15px; }
+  #side-list .room[data-id] .dm-x:hover { color: #fff; background: #ffffff1a; }
+  #side-list .room[data-id]:hover .dm-x, #side-list .room[data-id]:focus-within .dm-x { display: grid; }
+  #side-list .room[data-id]:hover .dm-say { display: none; }
+  #side-list .room[data-id].unread .dm-tx, #side-list .room[data-id].unread .nb-dmn { color: #fff; font-weight: 800; }
+  @media (hover: none) { #side-list .room[data-id] .dm-x { display: none !important; } }
   .nb-dmn { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .nb-bg { position: absolute; inset: 0; z-index: 0; pointer-events: none; background-size: 160% 100%; opacity: .28; transition: opacity .26s ease, filter .26s ease; }
   .nb-scrim { position: absolute; inset: 0; z-index: 1; pointer-events: none; background: linear-gradient(90deg, rgba(13,13,17,.96) 0%, rgba(13,13,17,.84) 56%, rgba(13,13,17,.22) 100%); transition: opacity .24s ease; }
@@ -9082,7 +9092,7 @@ function onAuth(res) {
   else if (!S.onb.seen && !S.onb.done && !S.onb.dismissed) setTimeout(showOnbWelcome, 650);
   if (res.prefs?.at) { applyServerPrefs(res.prefs); if (!res.prefs.emoji && (eFav.length || Object.keys(eUse).length)) syncPrefs(); } // emoji favorileri eski hesaba ilk kez taşınır
   else socket.emit('prefs', prefsNow()); // sunucuda yoksa bu cihazın ayarlarını yükle
-  initReadState(res); S.calls = res.calls || {};
+  initReadState(res); for (const [id, n] of Object.entries(res.dmSay || {})) if (S.unread.has(id)) dmCnt[id] = Math.max(dmCnt[id] || 0, n); S.calls = res.calls || {};
   pushSync(); setTimeout(pushNudge, 4000); setTimeout(wrNudge, 2500); setTimeout(() => pullBackup(), 15000);
   socket.emit('vis', document.visibilityState === 'visible');
   // Bildirimden açıldı (?ac=): son sunucu önce açılıp sonra sohbete geçmesin, doğrudan o sohbet açılır (aşağıda, yönlendirmeden önce)
@@ -14058,6 +14068,7 @@ function openDMChannel(id, other) {
   document.body.classList.remove('discover', 'vview', 'drawer', 'forumv'); renderPip();
   S.view = 'dm';
   S.channel = { id, with: other, dm: true };
+  if (!S.dms.some(d => d.id === id)) socket.emit('dmKapat', { id, ac: true }); // kapatılmış sohbet profilden açıldı: listeye geri gelsin
   S.unread.delete(id); delete dmCnt[id]; if (!S.dms.some(d => S.unread.has(d.id))) S.unreadDM = false; updTitle();
   renderRail(); // sol çubuktaki mesaj atan profili hemen kalksın
   if (other === 'Kanka Bot') { setHeader(`${ic('chat')} Kanka Bot <span class="botbadge">BOT</span>`, 'Kanka bildirimleri', false);
@@ -14072,9 +14083,19 @@ function openDMChannel(id, other) {
   rqBar(); renderDMSide(); renderMembers();
 }
 const groupName = g => g.name || g.members.filter(n => n !== S.me).slice(0, 3).join(', ') + (g.members.length > 4 ? '…' : '');
-function openGroup(id) {
+// Sohbeti listeden kapat: okundu yapılır, sunucu yeni mesaj gelene kadar listede göstermez (her cihazda); toast'a dokununca geri alınır
+function dmKapat(id) {
+  if (S.unread.has(id) || dmCnt[id]) markRead(id);
+  S.unread.delete(id); delete dmCnt[id]; if (!S.dms.some(d => d.id !== id && S.unread.has(d.id))) S.unreadDM = false;
+  S.dms = S.dms.filter(d => d.id !== id); updTitle(); renderRail(); renderDMSide?.();
+  if (S.channel?.id === id) showFriends('home');
+  socket.emit('dmKapat', { id }, r => { if (r?.error) toast(r.error, null, false, { type: 'err' }); });
+  toast('Sohbet kapatıldı · yeni mesaj gelince geri gelir. Geri almak için dokun.', () => socket.emit('dmKapat', { id, ac: true }), false, { type: 'info' });
+}
+function openGroup(id, tekrar) {
   document.body.classList.remove('discover', 'vview', 'forumv'); renderPip();
-  const g = S.dms.find(d => d.id === id); if (!g) return;
+  const g = S.dms.find(d => d.id === id);
+  if (!g) { if (!tekrar) socket.emit('dmKapat', { id, ac: true }, () => setTimeout(() => S.dms.some(d => d.id === id) && openGroup(id, true), 250)); return; }
   document.body.classList.remove('drawer');
   $('#compose')?.classList.remove('ro-bot');
   S.view = 'dm';
@@ -14130,10 +14151,15 @@ function renderDMSide() {
     const dnb = !d.group ? nbOf(S.users[d.with]) : null, on = !d.group && (S.online.has(d.with) || d.with === BOT_NAME); // Kanka Bot hep açık
     // Discord gibi: çevrimiçiyse oyun/müzik ya da özel durum yazısı adın altında; çevrimdışıysa (ya da görünmezse) gösterilmez
     const sub = on ? actLine(d.with) || (S.users[d.with]?.status ? `<span class="st">${esc(S.users[d.with].status)}</span>` : '') : '';
-    return `<div class="room ${d.id === S.channel?.id ? 'active' : ''} ${S.unread.has(d.id) ? 'unread' : ''} ${S.calls?.[d.id]?.length ? 'incall' : ''}${!d.group && !on ? ' dmoff' : ''}${dnb ? ' has-nb nb-' + dnb : ''}" data-id="${esc(d.id)}" data-w="${esc(d.with || '')}">${dnb ? nbLayers(dnb) : ''}${d.group ? `${d.ekip ? `<span class="gav ek">${esc(d.ekip.emoji || '🎯')}</span>` : `<span class="gav">${ic('users')}</span>`}<span style="min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(groupName(d))}<small style="display:block;font-size:11px;color:var(--muted)">${d.members.length} üye</small></span>` : `${av(d.with, on)}<span class="dm-tx"><span class="nb-dmn">${styledNameHTML(d.with, S.users[d.with]?.nameStyle)}</span>${sub}</span>`}</div>`;
+    return `<div class="room ${d.id === S.channel?.id ? 'active' : ''} ${S.unread.has(d.id) ? 'unread' : ''} ${S.calls?.[d.id]?.length ? 'incall' : ''}${!d.group && !on ? ' dmoff' : ''}${dnb ? ' has-nb nb-' + dnb : ''}" data-id="${esc(d.id)}" data-w="${esc(d.with || '')}">${dnb ? nbLayers(dnb) : ''}${d.group ? `${d.ekip ? `<span class="gav ek">${esc(d.ekip.emoji || '🎯')}</span>` : `<span class="gav">${ic('users')}</span>`}<span style="min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(groupName(d))}<small style="display:block;font-size:11px;color:var(--muted)">${d.members.length} üye</small></span>` : `${av(d.with, on)}<span class="dm-tx"><span class="nb-dmn">${styledNameHTML(d.with, S.users[d.with]?.nameStyle)}</span>${sub}</span>`}${S.unread.has(d.id) && d.id !== S.channel?.id ? `<span class="dm-say">${dmCnt[d.id] ? (dmCnt[d.id] > 99 ? '99+' : dmCnt[d.id]) : ''}</span>` : ''}<button class="dm-x" data-kapat="${esc(d.id)}" title="Sohbeti kapat" aria-label="Sohbeti kapat">${ic('x')}</button></div>`;
   }).join('')
     : `<p style="padding:6px 20px;color:var(--muted);font-size:14px">Henüz sohbet yok.</p>`);
-  $('#side-list').querySelectorAll('.room[data-id]').forEach(r => r.onclick = () => alreadyIn(r.dataset.id) || openChat(r.dataset.id, r.dataset.w));
+  $('#side-list').querySelectorAll('.room[data-id]').forEach(r => {
+    r.onclick = e => { if (e.target.closest('.dm-x')) { e.stopPropagation(); return dmKapat(r.dataset.id); } alreadyIn(r.dataset.id) || openChat(r.dataset.id, r.dataset.w); };
+    r.oncontextmenu = e => { e.preventDefault(); const id = r.dataset.id, w = r.dataset.w;
+      ctxMenu(e.clientX, e.clientY, [...(S.unread.has(id) ? [{ t: 'Okundu olarak işaretle', icon: 'check', act: () => { markRead(id); S.unread.delete(id); if (!S.dms.some(d => S.unread.has(d.id))) S.unreadDM = false; updTitle(); renderRail(); renderDMSide?.(); } }] : []),
+        ...(w && !id.startsWith('g:') ? [{ t: 'Profil', icon: 'users', act: () => showProfile(w) }] : []), { t: 'Sohbeti kapat', icon: 'x', act: () => dmKapat(id) }]); };
+  });
   $('#mk-link').onclick = () => { document.body.classList.remove('drawer'); showFriends('market'); };
   $('#rq-link').onclick = () => { document.body.classList.remove('drawer'); showFriends('istek'); };
   $('#kd-link').onclick = () => { document.body.classList.remove('drawer'); showFriends('kayit'); };
