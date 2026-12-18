@@ -1735,17 +1735,32 @@ function sesSorunEkle(o) {
   if (cift.size < 3) return;
   if (turnInfo && extIce() && now - iceYedekAt > 2 * 3600e3) { iceYedekAt = now; console.error('Ses: ' + cift.size + ' çift bağlanamadı, iç TURN 2 saat yedek veriliyor'); try { iceHerkese(); } catch {} }
   if (now - sesAlarmAt < 6 * 3600e3) return; sesAlarmAt = now;
-  const roleYok = son.filter(x => !x.yerel.includes('relay')).length;
+  const roleYok = son.filter(x => !sesRoleVar(x)).length, ortak = sesOrtak(son);
+  const kodSay = k => son.filter(x => sesRoleKod(x).includes(k)).length; // bildirim sayısı (bir bildirimde UDP + TCP iki kod olabilir)
+  const ipucu = kodSay(486) ? `\n• **${kodSay(486)} bildirimde röle kotası dolu (486):** ses sunucusundaki ayar eski. Ses sunucusunda kurulum betiğini yeniden çalıştır (kişi başı röle 12 → 64).` :
+    kodSay(401) ? `\n• **${kodSay(401)} bildirimde kimlik reddedildi (401):** ses sunucusundaki gizli anahtar Kanka'daki ayarla aynı değil.` :
+    kodSay(701) ? `\n• **${kodSay(701)} bildirimde cihaz ses sunucusuna hiç ulaşamadı (701):** o kişinin ağı 3478 portunu engelliyor olabilir (VPN, okul/iş ağı).` : '';
   const txt = `Son 30 dakikada **${cift.size} farklı çift** sesli odada birbirine bağlanamadı (birbirini duymuyorlar, başkalarını duyuyorlar).\n\n` +
     `• Ses sunucusu: ${!extIce() ? 'dış sunucu tanımlı değil' : extRelay ? (extRelay.ok ? 'röle denetimi başarılı' : 'röle çalışmıyor: ' + extRelay.error) : 'röle henüz denetlenmedi'}\n` +
-    `• ${roleYok ? `${roleYok} bildirimde cihaz röle adresi hiç alamamış (ses sunucusuna ulaşılamıyor ya da kimlik reddediliyor)` : 'cihazlar röle adresi alabiliyor'}\n` +
+    `• ${roleYok ? `${roleYok} bildirimde cihaz röle adresi hiç alamamış` : 'cihazlar röle adresi alabiliyor'}${ipucu}\n` +
+    (ortak.length ? `• Çiftlerde ortak kişi: **${ortak.map(o => `${o.ad} (${o.n} kişiyle)`).join(', ')}**. Sorun büyük ihtimalle bu kişinin bağlantısında (VPN, okul/iş ağı, güvenlik duvarı).\n` : '') +
     `${turnInfo && extIce() ? '• Önlem: 2 saat boyunca yedek röle de dağıtılıyor, odadakiler otomatik yeniden bağlanıyor.\n' : ''}\nAyrıntı: Yönetim › Mobil bildirimler › Ses sunucusu.`;
   for (const n of siteAdmins()) try { botDm(n, { title: '🔇 Ses bağlantı sorunu', tone: 'warn', text: txt }); } catch {}
 }
 function sesSorunOzet() {
   const now = Date.now(), g = sesSorunlar.filter(x => now - x.at < 864e5), cift = t => new Set(g.filter(x => x.tur === t).map(x => [x.kim, x.ile].sort().join('|'))).size;
-  return { baglanamadi: cift('baglanamadi'), tekYon: cift('tek-yon'), yedek: now - iceYedekAt < 2 * 3600e3, son: g.slice(-8).reverse() };
+  return { baglanamadi: cift('baglanamadi'), tekYon: cift('tek-yon'), yedek: now - iceYedekAt < 2 * 3600e3, son: g.slice(-8).reverse(), ortak: sesOrtak(g) };
 }
+// Bağlanamayan çiftlerin çoğunda aynı kişi varsa sorun büyük ihtimalle onun ağında (VPN, okul/iş ağı, güvenlik duvarı): en az 2 farklı kişiyle
+// (Bağlanamadığı kişiler birbirine bağlanabiliyorsa: herkes herkesle bağlanamıyorsa sorun ortak kişide değil, ses sunucusunda.)
+function sesOrtak(liste) {
+  const es = {}; for (const x of liste) if (x.tur === 'baglanamadi') { (es[x.kim] ||= new Set()).add(x.ile); (es[x.ile] ||= new Set()).add(x.kim); }
+  const birbiri = s => [...s].some(a => [...s].some(b => a < b && es[a]?.has(b)));
+  return Object.entries(es).filter(([, s]) => s.size >= 2 && !birbiri(s)).sort((a, b) => b[1].size - a[1].size).slice(0, 3).map(([ad, s]) => ({ ad, n: s.size }));
+}
+// Bildirimde röle var mı: yeni istemci topladığı adayları gönderir (getStats'taki "yerel" sadece eşleşenler, röle eşleşmediyse görünmez)
+const sesRoleVar = x => (x.topla || x.yerel).includes('relay');
+const sesRoleKod = x => [x.hata?.['turn-udp'], x.hata?.['turn-tcp'], x.hata?.turns].filter(Boolean);
 const iceServers = () => {
   const e = extIce(); if (e) return turnInfo && (extOk !== true || Date.now() - iceYedekAt < 2 * 3600e3) ? [...e, turnInfo] : e;
   return turnInfo ? [{ urls: [turnInfo.urls[0].replace(/^turn:/, 'stun:').replace(/\?transport=udp$/, '')] }, turnInfo] : [{ urls: ['stun:stun.l.google.com:19302', 'stun:stun1.l.google.com:19302'] }];
@@ -11783,7 +11798,10 @@ io.on('connection', socket => {
     if (!me || !myVoice || !o || typeof o !== 'object' || !kovaAl('ss|' + me, 6, 1 / 60)) return;
     const sid = String(o.sid || ''), ile = online.get(sid); if (!ile || ile === me || !voice.get(myVoice)?.has(sid)) return;
     const tip = a => [...new Set((Array.isArray(a) ? a : []).filter(x => ['host', 'srflx', 'prflx', 'relay'].includes(x)))];
-    sesSorunEkle({ at: Date.now(), kim: me, ile, tur: o.tur === 'tek-yon' ? 'tek-yon' : 'baglanamadi', plat: String(o.plat || '').replace(/[^a-z]/g, '').slice(0, 10), yerel: tip(o.yerel), uzak: tip(o.uzak), turn: !!o.turn, arama: myVoice.startsWith('call:') });
+    // topla/gelen/hata: yeni istemciler (toplanan bütün adaylar, karşıdan gelenler, ses sunucusu hata kodları); eskilerde yok
+    const hata = {}; if (o.hata && typeof o.hata === 'object') for (const [p, k] of Object.entries(o.hata).slice(0, 6)) if (['stun', 'turn-udp', 'turn-tcp', 'turns'].includes(p) && Number.isInteger(k) && k > 0 && k < 1000) hata[p] = k;
+    sesSorunEkle({ at: Date.now(), kim: me, ile, tur: o.tur === 'tek-yon' ? 'tek-yon' : 'baglanamadi', plat: String(o.plat || '').replace(/[^a-z]/g, '').slice(0, 10), yerel: tip(o.yerel), uzak: tip(o.uzak), turn: !!o.turn, arama: myVoice.startsWith('call:'),
+      ...(Array.isArray(o.topla) ? { topla: tip(o.topla), gelen: tip(o.gelen), hata } : {}) });
   });
   socket.on('iceIste', cb => { if (typeof cb === 'function' && me && kovaAl('ii|' + me, 10, 1 / 30)) cb(iceServers()); });
   socket.on('vflags', ({ m, d } = {}) => {
