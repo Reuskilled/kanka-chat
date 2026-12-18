@@ -11778,6 +11778,7 @@ io.on('connection', socket => {
     const hex = (v, d) => typeof v === 'string' && /^#[0-9a-f]{6}$/i.test(v) ? v.toLowerCase() : d;
     const pick = (v, arr, d) => arr.includes(v) ? v : d;
     u.odaAv = {
+      face: pick(o.face, ['m', 'f'], 'm'),
       skin: hex(o.skin, '#e3b191'), hair: hex(o.hair, '#252036'),
       hairStyle: pick(o.hairStyle, ['messy', 'spiky', 'long', 'short', 'straight', 'wavy', 'curtain', 'afro', 'bandana', 'sidepart'], 'messy'),
       hat: pick(o.hat, ['none', 'fur', 'beanie', 'headphones', 'crown', 'tophat', 'antlers', 'onimask', 'clips', 'halo'], 'headphones'),
