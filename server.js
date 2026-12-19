@@ -4445,7 +4445,7 @@ const voice = new Map();             // kanal id -> Map(socket.id -> ad)
 const turnVar = () => iceServers().some(x => [].concat(x.urls || []).some(u => /^turns?:/.test(u)));
 // Ses sunucusunun bağlantı başına hız sınırı (coturn max-bps, Mbit/sn). Röleden giden yayın bunun altında tutulur, yoksa coturn fazlasını atar ve
 // görüntü donar/bozulur (20 Aralık 2026: IP koruması bütün yayınları röleye aldı, eski kurulum 200000 B/sn = 1,6 Mbit). Yönetimden değişir.
-const turnMbit = () => { try { const t = npCfg.turnExt; return t?.host ? (+t.mbit > 0 ? +t.mbit : 1.6) : null; } catch { return null; } };
+const turnMbit = () => { try { const t = npCfg.turnExt; return t?.host ? (+t.mbit > 0 ? +t.mbit : 32) : null; } catch { return null; } }; // varsayılan 32: coturn-kur.sh max-bps=4000000 (20 Aralık 2026'da ses VDS'inde de güncellendi)
 function ipKorunur(a, b) {
   if (!turnVar()) return false;
   const k = n => { const u = n && db.users[n]; return !u || u.bot ? false : privCfgOf(u).ipGizle !== false; };
