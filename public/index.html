@@ -9279,6 +9279,7 @@ function onAuth(res) {
   S.social = res.social || S.social; S.badgeInfo = res.badgeInfo || S.badgeInfo;
   if (res.ageGate) return showAgeGate(res.ageGate === 'u15' ? { u15: res.u15 } : res.ageGate === 'locked'); // doğum tarihi girilene kadar uygulama açılmaz
   if (res.ice?.length) { ICE.iceServers = res.ice; try { iceUygula(res.ice); } catch {} }
+  S.turnMbit = res.turnMbit || null;
   S.gifHosts = res.gifHosts || S.gifHosts || []; E2E.boot(S.me); S.botDmOff = !!res.botDmOff; S.wrapOff = !!res.wrapOff; S.tagDefs = res.tagDefs || {}; S.tagCan = res.tagCan || []; S.tagCfg = res.tagCfg || null; setTimeout(tagIntro, 6000); S.arenaRooms = res.arenaRooms || {}; S.entrySound = res.entrySound || null; S.matchOff = !!res.matchOff;
   { const be = new URLSearchParams(location.search).get('botekle'); if (be) { const iz = new URLSearchParams(location.search).get('izin') || ''; history.replaceState(history.state, '', APP_PATH); setTimeout(() => showBotAuthorize(be, iz.split(',').filter(Boolean)), 900); } }
   if (window.kankaDesktop) socket.emit('presenceKey', {}, r => window.kankaDesktop.setPresenceKey(r.key));
@@ -18907,6 +18908,12 @@ const SES_PLAT = window.kankaDesktop ? 'masaustu' : /Android/i.test(navigator.us
 // IP koruması (Gizlilik › "IP adresimi gizle", varsayılan açık): ses sunucusu (TURN) varsa sadece röle üzerinden bağlan; karşı taraf gerçek IP'ni göremez.
 // Sunucu da korunan çiftlerde röle dışı adayları iletmez (eski uygulamalar için); bu taraf ayrıca doğrudan bağlantı denemesi bile yapmaz.
 const iceTurnlu = l => (l || []).some(x => [].concat(x.urls || []).some(v => /^turns?:/.test(v)));
+// Röleden giden yayın ses sunucusunun bağlantı başına sınırını (S.turnMbit) aşmasın: aşınca coturn fazlasını atar, görüntü donar/bozulur.
+// Sesin ve ek yükün payı düşülür; Chrome bit hızına göre çözünürlüğü kendi ayarlar.
+const roleKbps = pc => { const m = S.turnMbit; if (!m || !(pc._relay ?? (pc.getConfiguration?.().iceTransportPolicy === 'relay'))) return Infinity; return Math.max(300, Math.round(m * 1000 * 0.85) - 160); };
+async function yolDenetle(pc) { try { const st = await pc.getStats(); let pair; st.forEach(x => { if (x.type === 'transport' && x.selectedCandidatePairId) pair = st.get(x.selectedCandidatePairId); }); if (!pair) return;
+  const r = st.get(pair.localCandidateId)?.candidateType === 'relay' || st.get(pair.remoteCandidateId)?.candidateType === 'relay'; if (pc._relay !== r) { pc._relay = r; if (pc._vsender?.track) tuneSender(pc); } } catch {} }
+socket.on('turnMbit', v => { S.turnMbit = +v || null; for (const pc of Object.values(peers)) if (pc._vsender?.track) tuneSender(pc); });
 const iceAyar = (l = ICE.iceServers) => ({ ...ICE, iceServers: l, iceTransportPolicy: S.privCfg?.ipGizle !== false && iceTurnlu(l) ? 'relay' : 'all' });
 function iceUygula(l, hep) { for (const pc of Object.values(peers)) { try { const eski = pc.getConfiguration().iceTransportPolicy, y = iceAyar(l); pc.setConfiguration({ ...pc.getConfiguration(), iceServers: l, iceTransportPolicy: y.iceTransportPolicy }); if (hep || pc.connectionState !== 'connected' || eski !== y.iceTransportPolicy) pc.restartIce?.(); } catch {} } }
 function iceTazele(pc) { socket.emit('iceIste', l => { if (Array.isArray(l) && l.length) { ICE.iceServers = l; iceUygula(l); } else try { pc.restartIce?.(); } catch {} }); }
@@ -19078,7 +19085,7 @@ function makePeer(sid) {
   };
   // Bağlantı koparsa kendiliğinden toparla: kısa kopmada 3 sn bekle, sonra yeni yol ara
   pc.onconnectionstatechange = () => {
-    clearTimeout(pc._rt);
+    clearTimeout(pc._rt); if (pc.connectionState === 'connected') { yolDenetle(pc); setTimeout(() => yolDenetle(pc), 4000); }
     if (pc.connectionState === 'failed') pc.restartIce?.();
     else if (pc.connectionState === 'disconnected') pc._rt = setTimeout(() => pc.connectionState === 'disconnected' && pc.restartIce?.(), 3000);
     vqTick();
@@ -22210,8 +22217,8 @@ function tuneSender(pc, tries = 0) {
   const snd = pc._vsender; if (!snd?.track) return;
   const p = snd.getParameters();
   if (!p.encodings?.length) { if (tries < 12) setTimeout(() => tuneSender(pc, tries + 1), 500); return; }
-  if (videoKind === 'screen') { const [, , fps, kbps] = GO_Q[goCur?.q] || GO_Q['1080p30']; const a = pc._ad || { scale: 1, fps }; p.encodings[0].maxBitrate = kbps * 1000; p.encodings[0].maxFramerate = a.fps; p.encodings[0].scaleResolutionDownBy = a.scale; p.encodings[0].priority = p.encodings[0].networkPriority = 'low'; p.degradationPreference = goCur?.motion ? 'maintain-framerate' : 'maintain-resolution'; }
-  else { p.encodings[0].maxBitrate = 1500e3; p.encodings[0].maxFramerate = 30; p.encodings[0].priority = p.encodings[0].networkPriority = 'low'; }
+  if (videoKind === 'screen') { const [, , fps, kbps] = GO_Q[goCur?.q] || GO_Q['1080p30']; const a = pc._ad || { scale: 1, fps }; p.encodings[0].maxBitrate = Math.min(kbps, roleKbps(pc)) * 1000; p.encodings[0].maxFramerate = a.fps; p.encodings[0].scaleResolutionDownBy = a.scale; p.encodings[0].priority = p.encodings[0].networkPriority = 'low'; p.degradationPreference = goCur?.motion ? 'maintain-framerate' : 'maintain-resolution'; }
+  else { p.encodings[0].maxBitrate = Math.min(1500, roleKbps(pc)) * 1000; p.encodings[0].maxFramerate = 30; p.encodings[0].priority = p.encodings[0].networkPriority = 'low'; }
   snd.setParameters(p).catch(() => {});
 }
 async function startVideo(kind) {
@@ -30033,6 +30040,7 @@ function adminPanel(el, sub = 'overview') {
       <h5 class="ax-h" style="margin-top:18px">Ses sunucusu (ayrı VDS, coturn)</h5>
       ${r.turnExt ? `<p class="hint">Bağlı: <b>${esc(r.turnExt.host)}</b> · ${r.turnExt.ping?.ok ? `<span style="color:#3ddc97">ulaşılıyor (${r.turnExt.ping.ms} ms)</span>` : `<span style="color:#ff6b6b">ulaşılamıyor: ${esc(r.turnExt.ping?.error || '')}</span>`}${r.turnExt.role ? ` · röle ${r.turnExt.role.ok ? `<span style="color:#3ddc97">çalışıyor</span>` : `<span style="color:#ff6b6b">çalışmıyor: ${esc(r.turnExt.role.error || '')}</span>${r.turnExt.kullanimda ? '' : ' (yedek iç TURN veriliyor)'}`}` : ' · röle denetleniyor…'} <button class="btns2" id="mp-tex" style="margin-left:8px">Kaldır</button></p>` : `<p class="hint">Girilene kadar ses ana sunucudaki TURN'den gider.</p>`}
       ${r.sesSorun ? `<p class="hint">Son 24 saat: ${r.sesSorun.baglanamadi || r.sesSorun.tekYon ? `<span style="color:#ff6b6b"><b>${r.sesSorun.baglanamadi}</b> çift bağlanamadı · <b>${r.sesSorun.tekYon}</b> çiftte tek yönlü ses</span>` : '<span style="color:#3ddc97">ses bağlantı sorunu bildirilmedi</span>'}${r.sesSorun.yedek ? ' · yedek röle de dağıtılıyor' : ''}${r.sesSorun.ortak?.length ? `<br><span style="color:#f6c445">Ortak kişi: <b>${r.sesSorun.ortak.map(o => `${esc(o.ad)} (${o.n} kişiyle)`).join(', ')}</b> · sorun büyük ihtimalle bu kişinin bağlantısında (VPN, okul/iş ağı, güvenlik duvarı)</span>` : ''}</p>${r.sesSorun.son?.length ? `<div class="hint" style="font-size:12px;line-height:1.6">${r.sesSorun.son.map(sesSorunSatir).join('<br>')}</div>` : ''}` : ''}
+      ${r.turnExt ? `<div class="st-field"><label>Bağlantı başına hız sınırı (Mbit/sn)</label><div class="rowb" style="justify-content:flex-start;gap:8px"><input class="field" id="mp-tmb" type="number" min="0.5" max="1000" step="0.1" value="${r.turnExt.mbit || 1.6}" style="max-width:120px"><button class="btns2" id="mp-tmbk">Kaydet</button></div><p class="hint">Ses sunucusundaki coturn ayarı (max-bps × 8 ÷ 1.000.000). Yayınlar bunun altında tutulur. Eski kurulum 1,6; betiği yeniden çalıştırdıysan 32 yaz.</p></div>` : ''}
       <ol class="steps"><li>Ses VDS'inde <b>vds/coturn-kur.sh</b> betiğini çalıştır; sonunda bir gizli anahtar yazar.</li><li>IP'yi ve o anahtarı buraya gir. Kaydederken ana sunucu ses sunucusuna ulaşabiliyor mu diye dener.</li></ol>
       <div class="rowb" style="justify-content:flex-start;gap:8px;flex-wrap:wrap"><input class="field" id="mp-teh" placeholder="IP (ör. 45.74.177.173)" style="max-width:200px" autocomplete="off"><input class="field" id="mp-tes" placeholder="Gizli anahtar" style="max-width:300px" autocomplete="off" type="password"><button class="primary" id="mp-tet" style="width:auto;padding:11px 20px">Kaydet ve dene</button></div>
       <h5 class="ax-h" style="margin-top:18px">Last.fm (telefonda dinlenen Spotify)</h5>
@@ -30057,6 +30065,7 @@ function adminPanel(el, sub = 'overview') {
     if ($('#mp-apx')) $('#mp-apx').onclick = () => socket.emit('adminMobilPush', { clear: 'apns' }, done);
     $('#mp-tet').onclick = () => { const host = $('#mp-teh').value.trim(), secret = $('#mp-tes').value.trim(); if (!host || !secret) return; $('#mp-tet').disabled = true; $('#mp-tet').textContent = 'Deneniyor…'; socket.emit('adminMobilPush', { turnExt: { host, secret } }, x => { if (!x.error) toast('Ses sunucusu bağlandı', null, false, { type: 'ok' }); else if ($('#mp-tet')) { $('#mp-tet').disabled = false; $('#mp-tet').textContent = 'Kaydet ve dene'; } done(x); }); };
     if ($('#mp-tex')) $('#mp-tex').onclick = () => socket.emit('adminMobilPush', { clear: 'turnExt' }, done);
+    if ($('#mp-tmbk')) $('#mp-tmbk').onclick = () => socket.emit('adminMobilPush', { turnMbit: +$('#mp-tmb').value }, x => { if (x?.error) return toast(x.error); toast('Hız sınırı kaydedildi, yayınlar buna göre ayarlanıyor'); done(x); });
     $('#mp-lfs').onclick = () => { const k = $('#mp-lfk').value.trim(); if (k) socket.emit('adminMobilPush', { lastfm: k }, done); };
     if ($('#mp-lfx')) $('#mp-lfx').onclick = () => socket.emit('adminMobilPush', { clear: 'lastfm' }, done);
     $('#mp-yts').onclick = () => { const k = $('#mp-ytk').value.trim(); if (k) socket.emit('adminMobilPush', { youtube: k }, x => { if (!x.error) S.ytAra = true; done(x); }); };
