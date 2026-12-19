@@ -3349,6 +3349,8 @@
   .pav.fr-buzalev::before { background: radial-gradient(circle, rgba(103,232,249,.36), transparent 72%) !important; inset: calc(var(--s) * -.14) !important; animation: catGlow 3.2s ease-in-out infinite; }
   .pav.fr-isikgolge::before { background: radial-gradient(circle, rgba(192,132,252,.38), transparent 72%) !important; inset: calc(var(--s) * -.14) !important; animation: catGlow 3.5s ease-in-out infinite; }
   .pav.fr-zamancark::before { background: radial-gradient(circle, rgba(232,184,88,.36), transparent 72%) !important; inset: calc(var(--s) * -.14) !important; animation: catGlow 3.4s ease-in-out infinite; }
+  .pav[class*="fr-"]::before { animation-play-state: paused; }
+  :is(.pav:hover, :is(.frames button, .vp-avw, .bh-fr):hover .pav)[class*="fr-"]::before { animation-play-state: running; }
   :is(.pav.fr-gecekedi, .pav.fr-kitsune, .pav.fr-sakuramoon, .pav.fr-minikhayalet, .pav.fr-kankaasit, .pav.fr-ikizkoi, .pav.fr-altinas, .pav.fr-kozmik, .pav.fr-korcelik, .pav.fr-yinyang, .pav.fr-gunesay, .pav.fr-buzalev, .pav.fr-isikgolge, .pav.fr-zamancark) .av { border: 0 !important; background-clip: padding-box; box-shadow: 0 4px 16px rgba(0,0,0,.55); }
   .pav:is(.fr-gecekedi, .fr-kitsune, .fr-sakuramoon, .fr-minikhayalet, .fr-kankaasit, .fr-ikizkoi, .fr-altinas, .fr-kozmik, .fr-korcelik, .fr-yinyang, .fr-gunesay, .fr-buzalev, .fr-isikgolge, .fr-zamancark)::after {
     content: ''; position: absolute; left: -36%; top: -36%; width: 172%; height: 172%;
@@ -3357,19 +3359,33 @@
     filter: drop-shadow(0 4px 10px rgba(0,0,0,.5));
     transition: transform .22s cubic-bezier(.34,1.56,.64,1), filter .22s ease;
   }
-  .pav.fr-kitsune::after { background-image: url('/effects/kitsune_frame.webp?v=1'); }
-  .pav.fr-sakuramoon::after { background-image: url('/effects/sakura_frame.webp?v=1'); }
-  .pav.fr-minikhayalet::after { background-image: url('/effects/ghost_frame.webp?v=1'); }
-  .pav.fr-kankaasit::after { background-image: url('/effects/acid_frame.webp?v=1'); }
-  .pav.fr-ikizkoi::after { background-image: url('/effects/koi_frame.webp?v=1'); }
-  .pav.fr-altinas::after { background-image: url('/effects/gold_ace_frame.webp?v=1'); }
-  .pav.fr-kozmik::after { background-image: url('/effects/cosmic_frame.webp?v=1'); }
-  .pav.fr-korcelik::after { background-image: url('/effects/ember_frame.webp?v=1'); }
-  .pav.fr-yinyang::after { background-image: url('/effects/yinyang_frame.webp?v=1'); }
-  .pav.fr-gunesay::after { background-image: url('/effects/sunmoon_frame.webp?v=1'); }
-  .pav.fr-buzalev::after { background-image: url('/effects/frostflame_frame.webp?v=1'); }
-  .pav.fr-isikgolge::after { background-image: url('/effects/lightshadow_frame.webp?v=1'); }
-  .pav.fr-zamancark::after { background-image: url('/effects/chrono_frame.webp?v=1'); }
+  .pav.fr-kitsune::after { background-image: url('/effects/kitsune_frame.png?v=1'); }
+  .pav.fr-sakuramoon::after { background-image: url('/effects/sakura_frame.png?v=1'); }
+  .pav.fr-minikhayalet::after { background-image: url('/effects/ghost_frame.png?v=1'); }
+  .pav.fr-kankaasit::after { background-image: url('/effects/acid_frame.png?v=1'); }
+  .pav.fr-ikizkoi::after { background-image: url('/effects/koi_frame.png?v=1'); }
+  .pav.fr-altinas::after { background-image: url('/effects/gold_ace_frame.png?v=1'); }
+  .pav.fr-kozmik::after { background-image: url('/effects/cosmic_frame.png?v=1'); }
+  .pav.fr-korcelik::after { background-image: url('/effects/ember_frame.png?v=1'); }
+  .pav.fr-yinyang::after { background-image: url('/effects/yinyang_frame.png?v=1'); }
+  .pav.fr-gunesay::after { background-image: url('/effects/sunmoon_frame.png?v=1'); }
+  .pav.fr-buzalev::after { background-image: url('/effects/frostflame_frame.png?v=1'); }
+  .pav.fr-isikgolge::after { background-image: url('/effects/lightshadow_frame.png?v=1'); }
+  .pav.fr-zamancark::after { background-image: url('/effects/chrono_frame.png?v=1'); }
+  /* Hareketli çerçeve ve parıltı sadece üzerine gelince (stüdyo ızgarasında 30 hareketli çerçeve aynı anda dönüyordu) */
+  :is(.pav:hover, :is(.frames button, .vp-avw, .bh-fr):hover .pav).fr-kitsune::after { background-image: url('/effects/kitsune_frame.webp?v=1'); }
+  :is(.pav:hover, :is(.frames button, .vp-avw, .bh-fr):hover .pav).fr-sakuramoon::after { background-image: url('/effects/sakura_frame.webp?v=1'); }
+  :is(.pav:hover, :is(.frames button, .vp-avw, .bh-fr):hover .pav).fr-minikhayalet::after { background-image: url('/effects/ghost_frame.webp?v=1'); }
+  :is(.pav:hover, :is(.frames button, .vp-avw, .bh-fr):hover .pav).fr-kankaasit::after { background-image: url('/effects/acid_frame.webp?v=1'); }
+  :is(.pav:hover, :is(.frames button, .vp-avw, .bh-fr):hover .pav).fr-ikizkoi::after { background-image: url('/effects/koi_frame.webp?v=1'); }
+  :is(.pav:hover, :is(.frames button, .vp-avw, .bh-fr):hover .pav).fr-altinas::after { background-image: url('/effects/gold_ace_frame.webp?v=1'); }
+  :is(.pav:hover, :is(.frames button, .vp-avw, .bh-fr):hover .pav).fr-kozmik::after { background-image: url('/effects/cosmic_frame.webp?v=1'); }
+  :is(.pav:hover, :is(.frames button, .vp-avw, .bh-fr):hover .pav).fr-korcelik::after { background-image: url('/effects/ember_frame.webp?v=1'); }
+  :is(.pav:hover, :is(.frames button, .vp-avw, .bh-fr):hover .pav).fr-yinyang::after { background-image: url('/effects/yinyang_frame.webp?v=1'); }
+  :is(.pav:hover, :is(.frames button, .vp-avw, .bh-fr):hover .pav).fr-gunesay::after { background-image: url('/effects/sunmoon_frame.webp?v=1'); }
+  :is(.pav:hover, :is(.frames button, .vp-avw, .bh-fr):hover .pav).fr-buzalev::after { background-image: url('/effects/frostflame_frame.webp?v=1'); }
+  :is(.pav:hover, :is(.frames button, .vp-avw, .bh-fr):hover .pav).fr-isikgolge::after { background-image: url('/effects/lightshadow_frame.webp?v=1'); }
+  :is(.pav:hover, :is(.frames button, .vp-avw, .bh-fr):hover .pav).fr-zamancark::after { background-image: url('/effects/chrono_frame.webp?v=1'); }
   .pav.fr-gecekedi:hover::after { transform: scale(1.06); filter: drop-shadow(0 5px 14px rgba(216,172,255,.55)); }
   .pav.fr-kitsune:hover::after { transform: scale(1.06); filter: drop-shadow(0 5px 14px rgba(0,229,255,.58)); }
   .pav.fr-sakuramoon:hover::after { transform: scale(1.06); filter: drop-shadow(0 5px 14px rgba(249,168,212,.58)); }
@@ -3404,31 +3420,31 @@
   .av.fr-prizma > .av-fr { background: conic-gradient(#ffc2d4, #c1f0ff, #e2d1ff, #fff3b8, #c4ffe3, #ffc2d4); }
   .av.fr-kuzey > .av-fr { background: conic-gradient(#22d3ee, #a3e635, #c084fc, #22d3ee); }
   :is(.mem, .room, .row, .vuser, .frow, #me-av, .mk-card):hover .av.fr-kuzey > .av-fr,
-  :is(.mk-fr-av, .mk-setmod) .av.fr-kuzey > .av-fr,
+  :is(.mk-fr-av, .mk-setmod):hover .av.fr-kuzey > .av-fr,
   .av.fr-kuzey:hover > .av-fr { animation: spin 7s linear infinite; filter: drop-shadow(0 0 4px rgba(163,230,53,.55)); }
   .av.fr-karadelik > .av-fr { background: conic-gradient(#0b0b14, #6d28d9, #0b0b14, #f97316, #0b0b14); }
   :is(.mem, .room, .row, .vuser, .frow, #me-av, .mk-card):hover .av.fr-karadelik > .av-fr,
-  :is(.mk-fr-av, .mk-setmod) .av.fr-karadelik > .av-fr,
+  :is(.mk-fr-av, .mk-setmod):hover .av.fr-karadelik > .av-fr,
   .av.fr-karadelik:hover > .av-fr { animation: spin 2.8s linear infinite; filter: drop-shadow(0 0 4px rgba(109,40,217,.7)); }
   .av.fr-efsane > .av-fr { background: conic-gradient(#D4FF00, #ff5c7a, #2ee6d6, #a66bff, #D4FF00); }
   :is(.mem, .room, .row, .vuser, .frow, #me-av, .mk-card):hover .av.fr-efsane > .av-fr,
-  :is(.mk-fr-av, .mk-setmod) .av.fr-efsane > .av-fr,
+  :is(.mk-fr-av, .mk-setmod):hover .av.fr-efsane > .av-fr,
   .av.fr-efsane:hover > .av-fr { animation: spin 2.5s linear infinite; filter: drop-shadow(0 0 4px rgba(212,255,0,.65)); }
   .av.fr-elmas > .av-fr { background: conic-gradient(#e0fbff, #7dd3fc, #ffffff, #a5b4fc, #67e8f9, #e0fbff); }
   :is(.mem, .room, .row, .vuser, .frow, #me-av, .mk-card):hover .av.fr-okyanus > .av-fr,
-  :is(.mk-fr-av, .mk-setmod) .av.fr-okyanus > .av-fr,
+  :is(.mk-fr-av, .mk-setmod):hover .av.fr-okyanus > .av-fr,
   .av.fr-okyanus:hover > .av-fr { animation: spin 5s linear infinite; filter: drop-shadow(0 0 4px rgba(34,211,238,.55)); }
   :is(.mem, .room, .row, .vuser, .frow, #me-av, .mk-card):hover .av.fr-zumrut > .av-fr,
-  :is(.mk-fr-av, .mk-setmod) .av.fr-zumrut > .av-fr,
+  :is(.mk-fr-av, .mk-setmod):hover .av.fr-zumrut > .av-fr,
   .av.fr-zumrut:hover > .av-fr { filter: drop-shadow(0 0 4px rgba(16,185,129,.55)); }
   :is(.mem, .room, .row, .vuser, .frow, #me-av, .mk-card):hover .av.fr-geceyarisi > .av-fr,
-  :is(.mk-fr-av, .mk-setmod) .av.fr-geceyarisi > .av-fr,
+  :is(.mk-fr-av, .mk-setmod):hover .av.fr-geceyarisi > .av-fr,
   .av.fr-geceyarisi:hover > .av-fr { animation: spin 3.5s linear infinite; filter: drop-shadow(0 0 4px rgba(168,85,247,.6)); }
   :is(.mem, .room, .row, .vuser, .frow, #me-av, .mk-card):hover .av.fr-prizma > .av-fr,
-  :is(.mk-fr-av, .mk-setmod) .av.fr-prizma > .av-fr,
+  :is(.mk-fr-av, .mk-setmod):hover .av.fr-prizma > .av-fr,
   .av.fr-prizma:hover > .av-fr { animation: spin 6s linear infinite; filter: drop-shadow(0 0 4px rgba(255,255,255,.5)); }
   :is(.mem, .room, .row, .vuser, .frow, #me-av, .mk-card):hover .av.fr-elmas > .av-fr,
-  :is(.mk-fr-av, .mk-setmod) .av.fr-elmas > .av-fr,
+  :is(.mk-fr-av, .mk-setmod):hover .av.fr-elmas > .av-fr,
   .av.fr-elmas:hover > .av-fr { animation: spin 4s linear infinite; filter: drop-shadow(0 0 4px rgba(125,211,252,.7)); }
   .av.fr-kurucu > .av-fr { background: conic-gradient(#ff8a4c, #ffb347, #ff6b3d, #ff8a4c); }
   /* Boşta 0 GPU/CPU: liste ve sohbet çerçeveleri statik durur; sadece fare üstüne gelince (veya Market/profil vitrininde) canlanır */
@@ -3452,54 +3468,54 @@
   .av.fr-isikgolge > .av-fr { background-image: url('/effects/lightshadow_frame.png?v=1'); }
   .av.fr-zamancark > .av-fr { background-image: url('/effects/chrono_frame.png?v=1'); }
   :is(.mem, .room, .row, .vuser, .frow, #me-av, .mk-card):hover .av.fr-gokkusagi > .av-fr,
-  :is(.mk-fr-av, .mk-setmod) .av.fr-gokkusagi > .av-fr,
+  :is(.mk-fr-av, .mk-setmod):hover .av.fr-gokkusagi > .av-fr,
   .av.fr-gokkusagi:hover > .av-fr { animation: spin 4s linear infinite; }
   :is(.mem, .room, .row, .vuser, .frow, #me-av, .mk-card):hover .av.fr-ates > .av-fr,
-  :is(.mk-fr-av, .mk-setmod) .av.fr-ates > .av-fr,
+  :is(.mk-fr-av, .mk-setmod):hover .av.fr-ates > .av-fr,
   .av.fr-ates:hover > .av-fr { animation: spin 2.4s linear infinite; filter: drop-shadow(0 0 4px rgba(255,109,0,.65)); }
   :is(.mem, .room, .row, .vuser, .frow, #me-av, .mk-card):hover .av.fr-neon > .av-fr,
-  :is(.mk-fr-av, .mk-setmod) .av.fr-neon > .av-fr,
+  :is(.mk-fr-av, .mk-setmod):hover .av.fr-neon > .av-fr,
   .av.fr-neon:hover > .av-fr { animation: spin 3s linear infinite; filter: drop-shadow(0 0 4px rgba(0,229,255,.6)); }
   :is(.mem, .room, .row, .vuser, .frow, #me-av, .mk-card):hover .av.fr-gecekedi > .av-fr,
-  :is(.mk-fr-av, .mk-hero-live, .mk-bundle-stage, .mk-setmod) .av.fr-gecekedi > .av-fr,
+  :is(.mk-fr-av, .mk-hero-live, .mk-bundle-stage, .mk-setmod):hover .av.fr-gecekedi > .av-fr,
   :is(.mem, .room, .row, .vuser, .frow, #me-av, .mk-card):hover .av.fr-kitsune > .av-fr,
-  :is(.mk-fr-av, .mk-hero-live, .mk-bundle-stage, .mk-setmod) .av.fr-kitsune > .av-fr,
+  :is(.mk-fr-av, .mk-hero-live, .mk-bundle-stage, .mk-setmod):hover .av.fr-kitsune > .av-fr,
   .av.fr-kitsune:hover > .av-fr { background-image: url('/effects/kitsune_frame.webp?v=1'); }
   :is(.mem, .room, .row, .vuser, .frow, #me-av, .mk-card):hover .av.fr-sakuramoon > .av-fr,
-  :is(.mk-fr-av, .mk-hero-live, .mk-bundle-stage, .mk-setmod) .av.fr-sakuramoon > .av-fr,
+  :is(.mk-fr-av, .mk-hero-live, .mk-bundle-stage, .mk-setmod):hover .av.fr-sakuramoon > .av-fr,
   .av.fr-sakuramoon:hover > .av-fr { background-image: url('/effects/sakura_frame.webp?v=1'); }
   :is(.mem, .room, .row, .vuser, .frow, #me-av, .mk-card):hover .av.fr-minikhayalet > .av-fr,
-  :is(.mk-fr-av, .mk-hero-live, .mk-bundle-stage, .mk-setmod) .av.fr-minikhayalet > .av-fr,
+  :is(.mk-fr-av, .mk-hero-live, .mk-bundle-stage, .mk-setmod):hover .av.fr-minikhayalet > .av-fr,
   .av.fr-minikhayalet:hover > .av-fr { background-image: url('/effects/ghost_frame.webp?v=1'); }
   :is(.mem, .room, .row, .vuser, .frow, #me-av, .mk-card):hover .av.fr-kankaasit > .av-fr,
-  :is(.mk-fr-av, .mk-hero-live, .mk-bundle-stage, .mk-setmod) .av.fr-kankaasit > .av-fr,
+  :is(.mk-fr-av, .mk-hero-live, .mk-bundle-stage, .mk-setmod):hover .av.fr-kankaasit > .av-fr,
   .av.fr-kankaasit:hover > .av-fr { background-image: url('/effects/acid_frame.webp?v=1'); }
   :is(.mem, .room, .row, .vuser, .frow, #me-av, .mk-card):hover .av.fr-ikizkoi > .av-fr,
-  :is(.mk-fr-av, .mk-hero-live, .mk-bundle-stage, .mk-setmod) .av.fr-ikizkoi > .av-fr,
+  :is(.mk-fr-av, .mk-hero-live, .mk-bundle-stage, .mk-setmod):hover .av.fr-ikizkoi > .av-fr,
   .av.fr-ikizkoi:hover > .av-fr { background-image: url('/effects/koi_frame.webp?v=1'); }
   :is(.mem, .room, .row, .vuser, .frow, #me-av, .mk-card):hover .av.fr-altinas > .av-fr,
-  :is(.mk-fr-av, .mk-hero-live, .mk-bundle-stage, .mk-setmod) .av.fr-altinas > .av-fr,
+  :is(.mk-fr-av, .mk-hero-live, .mk-bundle-stage, .mk-setmod):hover .av.fr-altinas > .av-fr,
   .av.fr-altinas:hover > .av-fr { background-image: url('/effects/gold_ace_frame.webp?v=1'); }
   :is(.mem, .room, .row, .vuser, .frow, #me-av, .mk-card):hover .av.fr-kozmik > .av-fr,
-  :is(.mk-fr-av, .mk-hero-live, .mk-bundle-stage, .mk-setmod) .av.fr-kozmik > .av-fr,
+  :is(.mk-fr-av, .mk-hero-live, .mk-bundle-stage, .mk-setmod):hover .av.fr-kozmik > .av-fr,
   .av.fr-kozmik:hover > .av-fr { background-image: url('/effects/cosmic_frame.webp?v=1'); }
   :is(.mem, .room, .row, .vuser, .frow, #me-av, .mk-card):hover .av.fr-korcelik > .av-fr,
-  :is(.mk-fr-av, .mk-hero-live, .mk-bundle-stage, .mk-setmod) .av.fr-korcelik > .av-fr,
+  :is(.mk-fr-av, .mk-hero-live, .mk-bundle-stage, .mk-setmod):hover .av.fr-korcelik > .av-fr,
   .av.fr-korcelik:hover > .av-fr { background-image: url('/effects/ember_frame.webp?v=1'); }
   :is(.mem, .room, .row, .vuser, .frow, #me-av, .mk-card):hover .av.fr-yinyang > .av-fr,
-  :is(.mk-fr-av, .mk-hero-live, .mk-bundle-stage, .mk-setmod) .av.fr-yinyang > .av-fr,
+  :is(.mk-fr-av, .mk-hero-live, .mk-bundle-stage, .mk-setmod):hover .av.fr-yinyang > .av-fr,
   .av.fr-yinyang:hover > .av-fr { background-image: url('/effects/yinyang_frame.webp?v=1'); }
   :is(.mem, .room, .row, .vuser, .frow, #me-av, .mk-card):hover .av.fr-gunesay > .av-fr,
-  :is(.mk-fr-av, .mk-hero-live, .mk-bundle-stage, .mk-setmod) .av.fr-gunesay > .av-fr,
+  :is(.mk-fr-av, .mk-hero-live, .mk-bundle-stage, .mk-setmod):hover .av.fr-gunesay > .av-fr,
   .av.fr-gunesay:hover > .av-fr { background-image: url('/effects/sunmoon_frame.webp?v=1'); }
   :is(.mem, .room, .row, .vuser, .frow, #me-av, .mk-card):hover .av.fr-buzalev > .av-fr,
-  :is(.mk-fr-av, .mk-hero-live, .mk-bundle-stage, .mk-setmod) .av.fr-buzalev > .av-fr,
+  :is(.mk-fr-av, .mk-hero-live, .mk-bundle-stage, .mk-setmod):hover .av.fr-buzalev > .av-fr,
   .av.fr-buzalev:hover > .av-fr { background-image: url('/effects/frostflame_frame.webp?v=1'); }
   :is(.mem, .room, .row, .vuser, .frow, #me-av, .mk-card):hover .av.fr-isikgolge > .av-fr,
-  :is(.mk-fr-av, .mk-hero-live, .mk-bundle-stage, .mk-setmod) .av.fr-isikgolge > .av-fr,
+  :is(.mk-fr-av, .mk-hero-live, .mk-bundle-stage, .mk-setmod):hover .av.fr-isikgolge > .av-fr,
   .av.fr-isikgolge:hover > .av-fr { background-image: url('/effects/lightshadow_frame.webp?v=1'); }
   :is(.mem, .room, .row, .vuser, .frow, #me-av, .mk-card):hover .av.fr-zamancark > .av-fr,
-  :is(.mk-fr-av, .mk-hero-live, .mk-bundle-stage, .mk-setmod) .av.fr-zamancark > .av-fr,
+  :is(.mk-fr-av, .mk-hero-live, .mk-bundle-stage, .mk-setmod):hover .av.fr-zamancark > .av-fr,
   .av.fr-zamancark:hover > .av-fr { background-image: url('/effects/chrono_frame.webp?v=1'); }
   :is(.mem, .room, .row, .vuser, .frow, #me-av):hover :is(.av.fr-gecekedi, .av.fr-kitsune, .av.fr-sakuramoon, .av.fr-minikhayalet, .av.fr-kankaasit, .av.fr-ikizkoi, .av.fr-altinas, .av.fr-kozmik, .av.fr-korcelik, .av.fr-yinyang, .av.fr-gunesay, .av.fr-buzalev, .av.fr-isikgolge, .av.fr-zamancark) > .av-fr,
   :is(.av.fr-gecekedi, .av.fr-kitsune, .av.fr-sakuramoon, .av.fr-minikhayalet, .av.fr-kankaasit, .av.fr-ikizkoi, .av.fr-altinas, .av.fr-kozmik, .av.fr-korcelik, .av.fr-yinyang, .av.fr-gunesay, .av.fr-buzalev, .av.fr-isikgolge, .av.fr-zamancark):hover > .av-fr { transform: scale(1.06); }
@@ -3829,6 +3845,9 @@
   .dn-st.ns-a-shimmer { background-image: linear-gradient(110deg, var(--ns1) 0%, var(--ns2) 38%, #ffffff 50%, var(--ns1) 62%, var(--ns2) 100%); background-size: 240% 100%; animation: nsShimmer 2.8s ease-in-out infinite; }
   .dn-st.ns-a-rainbow { background-image: linear-gradient(90deg, #ff4d6d, #ffb703, #d4ff00, #00f5d4, #4cc9f0, #a855f7, #ff4d6d); background-size: 260% 100%; animation: nsFlow 4s linear infinite; }
   .dn-st.ns-a-glow { animation: nsGlow 2.4s ease-in-out infinite; }
+  /* Hareketli isim ve gökkuşağı yazı sadece satırın üzerine gelince oynar (her mesajda sürekli boyama yapıyordu) */
+  .dn-st:is(.ns-a-flow, .ns-a-shimmer, .ns-a-rainbow, .ns-a-glow), .rk.rk-rb { animation-play-state: paused; }
+  :is(.row, .mem, .room, .vuser, .frow, .tile, .vpop, .pf-side, .dmp, .ns-box, .dn-st):hover :is(.dn-st, .rk-rb), .dn-st:hover { animation-play-state: running; }
   @keyframes nsFlow { from { background-position: 0% 50%; } to { background-position: 220% 50%; } }
   @keyframes nsShimmer { 0% { background-position: 200% 50%; } 100% { background-position: -40% 50%; } }
   @keyframes nsGlow { 0%, 100% { filter: drop-shadow(0 0 3px var(--nsg)) drop-shadow(0 0 8px color-mix(in srgb, var(--nsg) 55%, transparent)); } 50% { filter: drop-shadow(0 0 6px var(--nsg)) drop-shadow(0 0 16px var(--nsg)); } }
@@ -5523,11 +5542,11 @@ body.has-tb.has-eb #toasts{top:86px}
   /* Kanka'ya özgü 3 etiket çerçeve stili + 4 hafif CSS mikro-efekt */
   .stag.st-neon { background: color-mix(in srgb, var(--tc) 10%, #0b0b0f); border: 1px solid var(--tc); box-shadow: 0 0 10px color-mix(in srgb, var(--tc) 32%, transparent), inset 0 0 6px color-mix(in srgb, var(--tc) 18%, transparent); }
   .stag.st-duo { background: linear-gradient(115deg, color-mix(in srgb, var(--tc) 24%, transparent), color-mix(in srgb, var(--tc2) 24%, transparent)); border: 1px solid color-mix(in srgb, var(--tc) 50%, var(--tc2)); }
-  /* Parıltı ve nabız sadece etiketin üzerine gelince (ve önizlemelerde) oynar: listede her etiket sürekli oynayınca sayfa kasıyordu */
+  /* Parıltı ve nabız sadece etiketin (ya da önizlemenin) üzerine gelince oynar: listede her etiket sürekli oynayınca sayfa kasıyordu */
   .stag.fx-shimmer::after { content: ''; position: absolute; inset: 0; background: linear-gradient(110deg, transparent 25%, rgba(255,255,255,.3) 50%, transparent 75%); transform: translateX(-140%); pointer-events: none; }
-  :is(.stag:hover, .stag:focus-visible, .tag-preview .stag, #stagcard .stag, .ti-prev .stag, .tagpick button:hover .stag, .mk-px-stage:hover .stag).fx-shimmer::after { animation: tagShimmer 1.6s ease-in-out infinite; }
+  :is(.stag:hover, .stag:focus-visible, .tag-preview:hover .stag, #stagcard:hover .stag, .ti-prev:hover .stag, .tagpick button:hover .stag, .mk-px-stage:hover .stag).fx-shimmer::after { animation: tagShimmer 1.6s ease-in-out infinite; }
   @keyframes tagShimmer { 0% { transform: translateX(-140%); } 65%, 100% { transform: translateX(140%); } }
-  :is(.stag:hover, .stag:focus-visible, .tag-preview .stag, #stagcard .stag, .ti-prev .stag, .tagpick button:hover .stag, .mk-px-stage:hover .stag).fx-pulse :is(.px-svg, i) { animation: tagPulse 1.4s ease-in-out infinite; }
+  :is(.stag:hover, .stag:focus-visible, .tag-preview:hover .stag, #stagcard:hover .stag, .ti-prev:hover .stag, .tagpick button:hover .stag, .mk-px-stage:hover .stag).fx-pulse :is(.px-svg, i) { animation: tagPulse 1.4s ease-in-out infinite; }
   @keyframes tagPulse { 0%, 100% { transform: scale(1); filter: drop-shadow(0 0 0 transparent); } 50% { transform: scale(1.13); filter: drop-shadow(0 0 4px var(--tc)); } }
   .stag.fx-bounce:hover .px-svg, .stag.fx-bounce:hover i { animation: tagHop .45s cubic-bezier(.34,1.56,.64,1); }
   @keyframes tagHop { 0% { transform: translateY(0) rotate(0deg); } 45% { transform: translateY(-3px) rotate(-8deg); } 100% { transform: translateY(0) rotate(0deg); } }
@@ -26637,31 +26656,59 @@ function showSchedule() {
 // ================= Performans: arka planda çizim yapma, hareketli avatarlar üstüne gelince oynasın =================
 { const calm = () => document.body.classList.toggle('calm', document.hidden || !document.hasFocus());
   addEventListener('blur', calm); addEventListener('focus', calm); document.addEventListener('visibilitychange', calm); calm(); }
-// Hareketli (GIF) avatar ve sunucu simgeleri listelerde durağan görünür, satırın üstüne gelince oynar.
-// Yüzlerce GIF'in sürekli kare çözmesi işlemciyi en çok yoran şeylerden biriydi.
+// Hareketli resimler (GIF ve hareketli WebP: avatar, sunucu simgesi, özel emoji, rol simgesi) her yerde durağan görünür,
+// üzerine gelince oynar. Yüzlerce hareketli resmin sürekli kare çözmesi işlemciyi en çok yoran şeylerden biriydi.
+// Eskiden sadece listelerdeydi; profil kartı, Görünüm Stüdyosu, Market, emoji paneli gibi yerlerde hep oynuyordu.
 const gifStill = new Map(); // gif adresi -> ilk karenin resmi
 function stillOf(img) {
   const src = img.getAttribute('src'); if (gifStill.has(src)) return gifStill.get(src);
   try { const w = img.naturalWidth, h = img.naturalHeight; if (!w || !h) return null; const c = document.createElement('canvas'), k = Math.min(1, 128 / Math.max(w, h)); c.width = Math.round(w * k); c.height = Math.round(h * k);
     c.getContext('2d').drawImage(img, 0, 0, c.width, c.height); const d = c.toDataURL('image/png'); gifStill.set(src, d); return d; } catch { gifStill.set(src, null); return null; } // başka siteden gelen resim: dokunma
 }
-function freezeGifs(root) {
-  root.querySelectorAll('img[src$=".gif"]:not([data-gif]), img[src*=".gif?"]:not([data-gif])').forEach(img => {
-    if (!img.closest('.av, .srv, .gav, .tav')) return;
-    const go = () => { const d = stillOf(img); if (d) { img.dataset.gif = img.getAttribute('src'); img.src = d; } else img.dataset.gif = ''; };
-    img.complete && img.naturalWidth ? go() : img.addEventListener('load', go, { once: true });
-  });
+const GIF_SEC = 'img[src$=".gif"], img[src*=".gif?"], img[src^="/uploads/"][src$=".webp"]';
+const GIF_YER = '.av, .srv, .gav, .tav, .ricon, .cemoji, .chi-grid, .pl-ic, .stc-ic, .ep-row, .ep-rsv'; // süs resimleri (mesajdaki resim ve GIF'ler değil)
+const GIF_EV = '.mem, .row, .room, .srv, .tile, .frow, .yv-act, .vuser, .pav, .frames button, .vp-avw, .bh-fr, .mk-card, .lb-row, .reacts button, .chi-grid button, .ep-row button, .ep-rsv, .dmp-av-btn';
+// Yüklenen WebP'lerin çoğu durağan (resimler WebP'ye çevrilerek kaydediliyor): sadece hareketli olanı dondur. İlk 32 bayta bakılır, sonuç saklanır.
+const webpAnim = (() => {
+  let m = {}; try { m = JSON.parse(localStorage.getItem('kanka-wpa') || '{}') || {}; } catch {}
+  const bek = new Map(); let yazT = 0;
+  const yaz = () => { yazT ||= setTimeout(() => { yazT = 0; try { const k = Object.keys(m); if (k.length > 800) for (const x of k.slice(0, k.length - 600)) delete m[x]; localStorage.setItem('kanka-wpa', JSON.stringify(m)); } catch {} }, 2000); };
+  return src => {
+    if (src in m) return Promise.resolve(m[src]); if (bek.has(src)) return bek.get(src);
+    const p = fetch(src, { headers: { Range: 'bytes=0-31' } }).then(r => r.ok ? r.arrayBuffer() : null).then(buf => {
+      const u = buf && new Uint8Array(buf.slice(0, 32)), v = !!u && u.length > 20 && String.fromCharCode(...u.slice(12, 16)) === 'VP8X' && !!(u[20] & 2);
+      if (buf) { m[src] = v; yaz(); } return v; }).catch(() => false).finally(() => bek.delete(src));
+    bek.set(src, p); return p;
+  };
+})();
+// Resmi kapsayan bir öğenin üzerinde miyiz? (ör. mesaj satırı, stüdyodaki çerçeve kutusu, profil avatarı)
+const gifAcik = img => { for (let e = img.parentElement?.closest(GIF_EV); e; e = e.parentElement?.closest(GIF_EV)) if (e.matches(':hover')) return true; return false; };
+function gifDondur(img) {
+  if ('gif' in img.dataset || img.dataset.gb || !img.closest(GIF_YER)) return;
+  const src = img.getAttribute('src'); img.dataset.gb = '1';
+  const yap = () => { delete img.dataset.gb; if (img.getAttribute('src') !== src || 'gif' in img.dataset) return;
+    const d = stillOf(img); img.dataset.gif = d ? src : ''; if (!d) return;
+    if (gifAcik(img)) img.dataset.st = d; else img.src = d; };
+  const hazir = () => gifStill.has(src) || (img.complete && img.naturalWidth) ? yap() : img.addEventListener('load', yap, { once: true });
+  if (/\.webp$/.test(src)) webpAnim(src).then(a => { if (a) hazir(); else { delete img.dataset.gb; img.dataset.gif = ''; } });
+  else hazir();
 }
-{ let t = null; const roots = ['#members', '#messages', '#side-list', '#rail', '#stage', '#thread'];
+function freezeGifs(root) { if (root.matches?.(GIF_SEC)) gifDondur(root); root.querySelectorAll?.(GIF_SEC).forEach(gifDondur); }
+{ let t = null; const yeni = new Set();
   // Sadece yeni eklenen öğelere bakılır (eskiden her DOM değişiminde, saniyelik sayaçlar dahil, bütün listeler baştan taranıyordu)
-  const yeni = new Set(), SEC = roots.join(', ');
   const run = () => { t = null; if (document.body.classList.contains('nofreeze')) { yeni.clear(); return; }
-    for (const n of yeni) if (n.isConnected && (n.matches?.(SEC) || n.closest?.(SEC))) n.tagName === 'IMG' ? freezeGifs(n.parentNode || n) : freezeGifs(n);
+    for (const n of yeni) if (n.isConnected) freezeGifs(n);
     yeni.clear(); };
-  new MutationObserver(recs => { for (const r of recs) for (const n of r.addedNodes) if (n.nodeType === 1 && (n.tagName === 'IMG' || n.firstElementChild)) yeni.add(n); if (yeni.size) t ||= setTimeout(run, 120); }).observe(document.body, { childList: true, subtree: true });
-  const ROW = '.mem, .row, .room, .srv, .tile, .frow, .yv-act';
-  document.addEventListener('mouseover', e => { const r = e.target.closest?.(ROW); if (!r) return; r.querySelectorAll('img[data-gif]:not([data-gif=""])').forEach(i => { if (!i.dataset.st) { i.dataset.st = i.src; i.src = i.dataset.gif; } }); });
-  document.addEventListener('mouseout', e => { const r = e.target.closest?.(ROW); if (!r || r.contains(e.relatedTarget)) return; r.querySelectorAll('img[data-gif][data-st]').forEach(i => { i.src = i.dataset.st; delete i.dataset.st; }); }); }
+  new MutationObserver(recs => { for (const r of recs) for (const n of r.addedNodes) if (n.nodeType === 1 && (n.tagName === 'IMG' || n.firstElementChild)) yeni.add(n); if (yeni.size) t ||= setTimeout(run, 60); }).observe(document.body, { childList: true, subtree: true });
+  freezeGifs(document.body);
+  // Üzerine gelince oynat, çıkınca dondur. :hover durumu olay sırasında henüz güncellenmemiş olabilir: bir sonraki karede bakılır.
+  const ust = el => { let top = null; for (let e = el?.closest?.(GIF_EV); e; e = e.parentElement?.closest(GIF_EV)) top = e; return top; };
+  const esle = top => { if (!top.isConnected) return; top.querySelectorAll('img[data-gif]:not([data-gif=""])').forEach(i => { const on = gifAcik(i);
+    if (on && !i.dataset.st) { i.dataset.st = i.src; i.src = i.dataset.gif; } else if (!on && i.dataset.st) { i.src = i.dataset.st; delete i.dataset.st; } }); };
+  const bek = new Set(); let raf = 0;
+  const sira = el => { const top = ust(el); if (!top) return; bek.add(top); raf ||= requestAnimationFrame(() => { raf = 0; for (const x of bek) esle(x); bek.clear(); }); };
+  document.addEventListener('mouseover', e => sira(e.target));
+  document.addEventListener('mouseout', e => sira(e.target)); }
 // "Animasyonları azalt" ayarı: tüm hareketler ve bulanık arka planlar kapanır (zayıf bilgisayarlar ve oyun sırasında)
 // ---- Kanka emojileri: sayfadaki emoji karakterlerini Twemoji resmiyle gösterir (her cihazda aynı, bayraklar dahil) ----
 // Karakter DOM'da kalır (rengi şeffaf, arkasında resim): kopyalama, arama ve metni okuyan kodlar aynen çalışır.
