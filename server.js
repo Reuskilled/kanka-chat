@@ -11218,14 +11218,16 @@ io.on('connection', socket => {
   }
   socket.on('voiceLeave', leaveVoice);
   // ----- Kanka Wrapped (yıl özeti) -----
-  // Yıl sonunda (31 Aralık, Türkiye saati) herkese açılır; site yöneticileri "şimdiye kadar" önizlemesini her zaman görebilir.
+const WR_AC_GUN = 19; // Kanka Yılı her yıl bu Aralık gününde açılır
+  // Yıl sonunda (WR_AC_GUN Aralık'tan itibaren, Türkiye saati) herkese açılır; site yöneticileri "şimdiye kadar" önizlemesini her zaman görebilir.
+  // 19 Aralık 2026: kullanıcı kararıyla 31 Aralık yerine 19 Aralık'ta açıldı (istemcideki WR_AC ile aynı tutulmalı).
   socket.on('wrapped', ({ year, server } = {}, cb = () => {}) => {
     if (typeof cb !== 'function') return; const u = db.users[me]; if (!u) return cb({ error: 'Giriş yap' });
     if (!STAT.on()) return cb({ error: 'Yıl özeti şu an hazırlanamıyor' });
     if (limited('wr|' + me, 20, 60e3)) return cb({ error: 'Biraz bekle' });
-    const now = new Date(Date.now() + 3 * 3600e3), cy = now.getUTCFullYear(), y = Number.isInteger(year) ? year : cy;
-    const open = y < cy || (now.getUTCMonth() === 11 && now.getUTCDate() >= 31), preview = !open && siteAdmin(me);
-    if (y > cy || y < 2026 || (!open && !preview)) return cb({ error: `${y} özetin 31 Aralık'ta açılacak`, opensAt: `${y}-12-31` });
+    const now = new Date(Date.now() + 3 * 3600e3), cy = now.getUTCFullYear(), y = Number.isInteger(year) ? year : now.getUTCMonth() === 0 ? cy - 1 : cy;
+    const open = y < cy || (now.getUTCMonth() === 11 && now.getUTCDate() >= WR_AC_GUN), preview = !open && siteAdmin(me);
+    if (y > cy || y < 2026 || (!open && !preview)) return cb({ error: `${y} özetin ${WR_AC_GUN} Aralık'ta açılacak`, opensAt: `${y}-12-${WR_AC_GUN}` });
     const A = STAT.all(server ? '#' + server : me, y), top = (pre, n = 5, f = x => x) => Object.entries(A).filter(([k]) => k.startsWith(pre)).map(([k, v]) => ({ k: k.slice(pre.length), v: Math.round(v) })).sort((a, b) => b.v - a.v).map(f).filter(Boolean).slice(0, n);
     const chName = id => { const f = findChannel(id); return f ? { id, ad: f.c.name, sv: f.s.name } : null; };
     const svName = id => { const s = srvById(id); return s && s.members.includes(me) ? { id, ad: s.name, simge: s.icon || null, simgeImg: s.iconImg || null } : null; };
