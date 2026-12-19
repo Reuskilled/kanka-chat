@@ -21494,7 +21494,10 @@ function wrStartFx(canvas, s, isPaused) {
 function openWrapped(opts = {}) {
   const y = opts.year || wrYil();
   socket.emit('wrapped', { year: y, server: opts.server || undefined }, d => {
+    // Sayfa yeni, sunucu henüz yeniden başlamadıysa eski açılış gününü söyler: bu durumda "birazdan" de
+    if (d?.opensAt && wrOpen(y)) return toast('Kanka Yılı birkaç dakika içinde açılıyor, az sonra tekrar dene ✨');
     if (!d || d.error) return toast(d?.error || 'Özet hazırlanamadı');
+    opts.onOk?.();
     const slides = wrSlides(d);
     let i = 0, t0 = 0, raf = 0, paused = false, userPaused = false, muted = store.get('kanka-wr-mute') === '1';
     let stopFx = () => {}, stopCnt = () => {}, downAt = 0, downX = 0, downY = 0;
@@ -21783,10 +21786,10 @@ function wrNudge() {
   $('#updbar').classList.add('on'); document.body.classList.add('has-ub'); ubYerlestir();
 }
 function wrSeritKapat(goster) {
-  const y = wrSeritYil; wrSeritYil = null; store.set('kanka-wr-' + y, '1');
+  const y = wrSeritYil; wrSeritYil = null; if (!goster) store.set('kanka-wr-' + y, '1'); // gösterilirse ancak özet gerçekten açılınca kaydedilir
   $('#updbar').classList.remove('on', 'wr'); document.body.classList.remove('has-ub', 'ub-yan');
   if (ubSimge) $('#updbar .ui').innerHTML = ubSimge;
-  if (goster) openWrapped({ year: y });
+  if (goster) openWrapped({ year: y, onOk: () => store.set('kanka-wr-' + y, '1') });
 }
 // ================= Sunucu etiketi =================
 // İsmin yanında küçük etiket: [piksel rozet / emoji + KHQ]. Tıklayınca sunucu kartı açılır.
