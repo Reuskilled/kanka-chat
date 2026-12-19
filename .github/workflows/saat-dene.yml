@@ -5,8 +5,14 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - run: |
-          for i in 1 2 3; do
-            yerel=$(date -u +%s); h=$(curl -sI https://kankahq.com/api/surum | tr -d '\r' | grep -i '^date:' | cut -d' ' -f2-)
-            uzak=$(date -u -d "$h" +%s); echo "runner $(date -u +%T)  sunucu $h  fark $((uzak - yerel)) sn"; sleep 2
-          done
-          chronyc tracking 2>/dev/null | head -4 || timedatectl 2>/dev/null | head -6
+          python3 - <<'PY'
+          import socket, os, time
+          s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM); s.settimeout(4)
+          tid = os.urandom(12); req = b'\x00\x01\x00\x00\x21\x12\xa4\x42' + tid
+          t0 = time.time()
+          try:
+              s.sendto(req, ('45.74.177.173', 3478)); d, a = s.recvfrom(2048)
+              print('SES SUNUCUSU (coturn) CEVAP VERDI', round((time.time()-t0)*1000), 'ms', 'tip', d[:2].hex())
+          except Exception as e: print('SES SUNUCUSU CEVAP YOK', e)
+          PY
+          curl -s https://kankahq.com/api/surum | head -c 600; echo
