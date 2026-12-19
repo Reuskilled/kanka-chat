@@ -11940,6 +11940,26 @@ setInterval(() => {
   if (ch) save();
 }, 60e3);
 migrateUids();
+// Eski adres düzeltmesi (19 Aralık 2026, kullanıcı: "metni kopyala deyince https://185-208-172-60.sslip.io/davet/… geliyor"):
+// alan adından önce davet ve bağlantılar eski sunucunun sslip.io / IP adresiyle yazılmıştı. Eski sunucu kapanınca bunlar ölü link.
+// Bir kez (db.eskiAdresV) bütün mesajlarda, hesaplarda ve sunucularda kankahq.com'a çevrilir; değişen kanal/satır kendiliğinden kaydedilir.
+const ESKI_ADRES_RE = /https?:\/\/(?:[\w-]+\.)*sslip\.io(?::\d+)?|https?:\/\/185\.208\.172\.60(?::\d+)?/gi;
+const eskiAdres = t => typeof t === 'string' && /sslip\.io|185\.208\.172\.60/i.test(t) ? t.replace(ESKI_ADRES_RE, 'https://kankahq.com') : t;
+function eskiAdresDuzelt() {
+  if (db.eskiAdresV === 1) return;
+  const t0 = Date.now(); let ms = 0, kn = 0, us = 0, sv = 0;
+  const duz = o => { const j = JSON.stringify(o); if (!/sslip\.io|185\.208\.172\.60/i.test(j)) return null; return JSON.parse(j.replace(ESKI_ADRES_RE, 'https://kankahq.com')); };
+  for (const ch of Object.keys(msgRaw)) {
+    const l = msgRaw[ch]; if (!Array.isArray(l)) continue; let deg = false;
+    for (let i = 0; i < l.length; i++) { const y = duz(l[i]); if (y) { l[i] = y; ms++; deg = true; } }
+    if (deg) { kn++; db.messages[ch] = l; } // Proxy üzerinden yaz: SQLite'a gitsin
+  }
+  for (const n of Object.keys(db.users)) { const u = db.users[n], y = duz(u); if (!y) continue; us++; for (const k of Object.keys(y)) if (JSON.stringify(u[k]) !== JSON.stringify(y[k])) u[k] = y[k]; }
+  for (const x of db.servers) { const y = duz(x); if (!y) continue; sv++; for (const k of Object.keys(y)) if (JSON.stringify(x[k]) !== JSON.stringify(y[k])) x[k] = y[k]; }
+  db.eskiAdresV = 1; save();
+  console.log(`Eski adres düzeltmesi: ${ms} mesaj (${kn} kanal), ${us} hesap, ${sv} sunucu, ${Date.now() - t0} ms`);
+}
+try { eskiAdresDuzelt(); } catch (e) { console.error('Eski adres düzeltmesi:', e.message); }
 // En sonda: başka hiçbir sayfa/dosya eşleşmediyse kankahq.com/isim → o sunucunun daveti
 app.get(/^\/([a-z0-9](?:[a-z0-9-]{1,22}[a-z0-9]))\/?$/i, (req, res, next) => { const s = vanityOf(req.params[0]); if (!s) return next(); res.redirect('/app?davet=' + encodeURIComponent(s.invite)); });
 
