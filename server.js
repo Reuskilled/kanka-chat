@@ -4220,6 +4220,7 @@ function bhDenet(u) {
 }
 // ---- Kanka'da neler değişti: geri dönenlere "sen yokken" penceresi ve geri çağırma kampanyası (en yeni üstte; t = yayın günü, m ≤ 120 karakter) ----
 const YENILIK_LOG = [
+  { t: '2026-12-20', ad: '@burada etiketi', m: '@burada (ya da @here) sadece o an çevrimiçi olanlara bildirim gönderir; @herkes herkese.' },
   { t: '2026-12-20', ad: 'IP adresin gizli', m: 'Sesli odalarda ve aramalarda ses Kanka\'nın ses sunucusundan geçer; kimse gerçek IP adresini göremez.' },
   { t: '2026-12-16', ad: 'Takım Bul 2', m: 'Takım dolunca "Hazır mısın?" sorulur, herkes hazırsa arama kendiliğinden başlar. Takım alarmı ve ekipler geldi.' },
   { t: '2026-12-15', ad: 'Takım Bul', m: 'Oyun arkadaşı bul, tek tıkla sesli takım kur.' },
@@ -4707,7 +4708,7 @@ function notifyUser(name, n) {
   io.to('user:' + name).emit('notify', n);
   const ie = db.users[name] ? inboxAdd(name, n) : null;
   const many = n.dm && ie?.n > 1 ? ie.n : 0; // aynı sohbetten üst üste gelenler tek bildirimde toplanır ("Mert · 3 yeni mesaj"), eskisinin yerine geçer
-  const title0 = n.kind === 'hatirlat' ? '⏰ Hatırlatma' : n.friend ? n.from : n.dm && n.channelId?.startsWith('g:') ? `${n.from} · ${n.where}` : n.dm ? n.from : n.kind === 'reply' ? `${n.from} sana yanıt verdi` : n.kind === 'everyone' ? `${n.from} · @everyone` : n.kind === 'role' ? `${n.from} rolünü etiketledi` : `${n.from} seni etiketledi`;
+  const title0 = n.kind === 'hatirlat' ? '⏰ Hatırlatma' : n.friend ? n.from : n.dm && n.channelId?.startsWith('g:') ? `${n.from} · ${n.where}` : n.dm ? n.from : n.kind === 'reply' ? `${n.from} sana yanıt verdi` : n.kind === 'everyone' ? `${n.from} · ${n.here ? '@burada' : '@everyone'}` : n.kind === 'role' ? `${n.from} rolünü etiketledi` : `${n.from} seni etiketledi`;
   const title = many ? `${title0} · ${many} yeni mesaj` : title0;
   sendPush(name, { direct: !!n.mention, title, body: n.friend ? 'sana arkadaşlık isteği gönderdi' : rkSil(n.text || '').slice(0, 160) + (n.dm ? '' : n.where ? `\n${n.where}` : ''),
     tag: n.channelId || (n.friend ? 'friends' : 'kanka'), ch: n.channelId || null, from: n.from, dm: !!n.dm, friend: !!n.friend, mid: n.mid || undefined, badge: badgeOf(db.users[name] || {}),
@@ -5075,7 +5076,7 @@ function postGate(me, chId, text) {
   { const sb = secBlock(f.s, me); if (sb) return sb; }
   if (timedOut(f.s, me)) return 'Susturuldun';
   if (!chPerm(f.s, f.c, me, 'send')) return 'Bu odaya yazma iznin yok';
-  if (/@(everyone|herkes)\b/i.test(text || '') && !chPerm(f.s, f.c, me, 'mention')) return '@herkes etiketleme iznin yok';
+  if (/@(everyone|herkes|here|burada)\b/i.test(text || '') && !chPerm(f.s, f.c, me, 'mention')) return '@herkes / @burada etiketleme iznin yok';
   return automod(f.s, chId, me, text) || null;
 }
 function postMessage(me, chId, p = {}) {
@@ -5191,13 +5192,15 @@ function postMessage(me, chId, p = {}) {
     const how = new Map(); const put = (n, k) => { const o = { direct: 3, role: 2, everyone: 1 }; if ((o[k] || 0) > (o[how.get(n)] || 0)) how.set(n, k); };
     for (const m of noUrl.matchAll(/@([\p{L}\p{N}_.-]+)/gu)) put(m[1], 'direct');
     if (/@(everyone|herkes)\b/i.test(noUrl) && can(f.s, me, 'mentionEveryone')) { membersOf(f.s).forEach(n => put(n, 'everyone')); msg.everyone = true; }
+    // @burada / @here (20 Aralık 2026, Discord gibi): sadece o an çevrimiçi ve görünür olan üyelere; bildirimi @herkes gibi (aynı izin, aynı "bastır" ayarı)
+    else if (/@(here|burada)\b/i.test(noUrl) && can(f.s, me, 'mentionEveryone')) { for (const n of onlineNames()) if ((f.s.public || isMember(f.s, n)) && db.users[n] && db.users[n].presence !== 'invisible') put(n, 'everyone'); msg.here = true; } // herkese açık sunucuda üye listesi yok (membersOf = herkes)
     for (const r of f.s.customRoles || []) if (noUrl.includes('@' + r.name) && (r.mentionable !== false || can(f.s, me, 'mentionEveryone'))) for (const [n, rs] of Object.entries(f.s.memberRoles)) if (rs.includes(r.id)) put(n, 'role');
     const ra = msg.replyTo?.author; if (ra && ra !== me && !how.has(ra) && f.s.members.includes(ra)) how.set(ra, 'reply');
     for (const [n, k] of how) {
       if (n === me || !db.users[n] || !canAccess(n, chId)) continue;
       const sp = prefsOf(db.users[n]).srv?.[f.s.id] || {};
       if ((k === 'everyone' && sp.ev) || (k === 'role' && sp.rol)) continue;
-      notifyUser(n, { from: me, text: preview, channelId: chId, where, mention: true, kind: k, mid: msg.id, sid: f.s.id });
+      notifyUser(n, { from: me, text: preview, channelId: chId, where, mention: true, kind: k, mid: msg.id, sid: f.s.id, ...(k === 'everyone' && msg.here && !msg.everyone ? { here: true } : {}) });
     }
   }
   onbFlag(me, 'msg');
@@ -9058,7 +9061,7 @@ io.on('connection', socket => {
     if (srv && timedOut(srv, me)) return cb({ error: `Susturuldun. ${Math.ceil((srv.timeouts[me] - Date.now()) / 60000)} dakika sonra yazabilirsin.` });
     if (srv && !chPerm(srv, findChannel(cur).c, me, 'send')) return cb({ error: 'Bu odaya yazma iznin yok' });
     const chObj = srv && findChannel(cur).c;
-    if (srv && /@(everyone|herkes)\b/i.test(p.text || '') && !chPerm(srv, chObj, me, 'mention')) return cb({ error: '@herkes etiketleme iznin yok' });
+    if (srv && /@(everyone|herkes|here|burada)\b/i.test(p.text || '') && !chPerm(srv, chObj, me, 'mention')) return cb({ error: '@herkes / @burada etiketleme iznin yok' });
     if (srv && (p.image || p.audio || (Array.isArray(p.files) && p.files.length)) && !chPerm(srv, chObj, me, 'attach')) return cb({ error: 'Bu odada dosya ve resim gönderme iznin yok' });
     if (srv && p.gif && !chPerm(srv, chObj, me, 'embed')) return cb({ error: 'Bu odada GIF gönderme iznin yok' });
     if (srv && ['poll', 'plan', 'dice', 'coin', 'xox', 'song'].includes(p.kind) && !chPerm(srv, chObj, me, 'apps')) return cb({ error: 'Bu odada anket, plan ve oyun kullanma iznin yok' });

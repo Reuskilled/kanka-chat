@@ -1321,7 +1321,7 @@
   .bpf-all svg { width: 14px; height: 14px; }
   .pf-dev { background: none; padding: 0; font: inherit; color: var(--accent); cursor: pointer; }
   .pf-dev:hover { text-decoration: underline; }
-  #suggest .sg-rol { margin-left: auto; font-size: 11px; font-weight: 800; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; }
+  #suggest .sg-rol { margin-left: auto; font-size: 11px; font-weight: 800; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; white-space: nowrap; padding-left: 10px; }
   #suggest .rdot { width: 12px; height: 12px; border-radius: 50%; flex: none; margin: 0 4px; }
   #img-dl { position: fixed; z-index: 2147483000; width: 32px; height: 32px; border-radius: 9px; display: grid; place-items: center; background: #111114e6; color: #fff; border: 1px solid #ffffff26; box-shadow: 0 4px 14px #0008; opacity: 0; pointer-events: none; transform: scale(.9); transition: opacity .12s, transform .12s; cursor: pointer; }
   #img-dl.on { opacity: 1; pointer-events: auto; transform: none; }
@@ -8783,7 +8783,7 @@ const PERM_TXT = { administrator: ['Yönetici', 'Her yetkiye sahip olur ve odala
   pinMessages: ['Mesaj sabitle', 'Mesaj silme yetkisi olmadan her odada mesaj sabitleyip kaldırır'], slowBypass: ['Yavaş moddan etkilenme', 'Yavaş mod açık odalarda beklemeden yazar'],
   manageServer: ['Sunucuyu yönet', 'Ad, simge, afiş, filtre, yavaş mod ve hoş geldin ekranını değiştirir'], manageRoles: ['Rolleri yönet', 'Kendinden düşük rolleri oluşturur, düzenler ve üyelere verir'],
   manageChannels: ['Odaları yönet', 'Oda ve kategori açar, siler, düzenler, izinlerini ayarlar'], manageEmojis: ['Emojileri yönet', 'Sunucuya özel emoji ekler ve siler'], viewAudit: ['Kayıtları görüntüle', 'Sunucuda kimin ne değiştirdiğini görür'],
-  manageMessages: ['Mesajları yönet', 'Başkalarının mesajını siler, sabitler, salt okunur odalara yazar'], mentionEveryone: ['@herkes ve tüm rolleri etiketle', '@herkes kullanır, etiketlenemez rolleri de etiketler'],
+  manageMessages: ['Mesajları yönet', 'Başkalarının mesajını siler, sabitler, salt okunur odalara yazar'], mentionEveryone: ['@herkes, @burada ve tüm rolleri etiketle', '@herkes kullanır, etiketlenemez rolleri de etiketler'],
   kick: ['Üye at', 'Üyeleri sunucudan çıkarır (geri gelebilirler)'], ban: ['Üye yasakla', 'Üyeleri kalıcı olarak yasaklar'], timeout: ['Sustur (yazı)', 'Üyeleri bir süre yazamaz ve seslere giremez yapar, uyarı verir'],
   voiceMute: ['Seste sustur', 'Sesli odadaki birinin mikrofonunu kapatır, o açamaz'], voiceMove: ['Seste taşı ve çıkar', 'Sesli odadakileri başka odaya taşır ya da bağlantısını keser'], manageSounds: ['Ses panelini yönet', 'Ses paneline ses ekler, herkesin eklediği sesleri düzenler ve siler'], manageMusic: ['Müziği yönet', 'Birlikte dinlede oylamasız atlar, durdurur, başkalarının şarkısını sıradan çıkarır (DJ)'] };
 const PERM_GROUPS = [['Genel', 'gear', ['administrator', 'manageServer', 'manageRoles', 'manageChannels', 'manageEmojis', 'manageWebhooks', 'viewAudit']], ['Sohbet', 'chat', ['manageMessages', 'pinMessages', 'slowBypass', 'mentionEveryone']],
@@ -8860,7 +8860,7 @@ function inlineFmt(t) {
     return `\u0000${codes.push(msgLinkChip(u) || `<a href="${u}" target="_blank" rel="noopener">${u}</a>`) - 1}\u0000${t}`; });
   // Rol etiketi: boşluk ve emoji içeren rol adları da (en uzunu önce, "@Gölge Nova", "@✦ ASTRO ✦")
   h = roleMentionFmt(h, codes)
-    .replace(/@([\p{L}\p{N}_.-]+)/gu, (m, n) => mentionable(n) || /^(everyone|herkes)$/i.test(n) ? `<span class="mention${n === S.me || /^(everyone|herkes)$/i.test(n) ? ' me' : ''}"${mentionable(n) ? ` data-u="${n}" role="button" tabindex="0"` : ''}>@${n}</span>` : (S.server?.customRoles || []).find(r => r.name === n) ? `<span class="mention" style="color:${(S.server.customRoles.find(r => r.name === n)).color}">@${n}</span>` : m)
+    .replace(/@([\p{L}\p{N}_.-]+)/gu, (m, n) => mentionable(n) || /^(everyone|herkes|here|burada)$/i.test(n) ? `<span class="mention${n === S.me || /^(everyone|herkes|here|burada)$/i.test(n) ? ' me' : ''}"${mentionable(n) ? ` data-u="${n}" role="button" tabindex="0"` : ''}>@${n}</span>` : (S.server?.customRoles || []).find(r => r.name === n) ? `<span class="mention" style="color:${(S.server.customRoles.find(r => r.name === n)).color}">@${n}</span>` : m)
     .replace(/(^|[\s(\[*_~>.,!?;])#([^\s<#\u0000]+)/gu, (m, pre, tok) => { const c = chByName(tok); return c ? `${pre}<a class="chref" data-goch="${c.c.id}" data-gosv="${c.s.id}"${c.s.id !== S.server?.id || S.view !== 'server' ? ` title="${esc(c.s.name)}"` : ''}>#${c.t}</a>${tok.slice(c.t.length)}` : m; })
     .replace(/\*\*([^*\n]+)\*\*/g, '<b>$1</b>')
     .replace(/(^|[^*\w])\*([^*\n]+)\*(?!\w)/g, '$1<i>$2</i>')
@@ -16231,7 +16231,8 @@ function renderSuggest() {
   }
   $('#suggest').innerHTML = suggCh
     ? sugg.map((n, i) => { const c = S.server?.channels.find(x => x.name === n); return `<button type="button" class="${i === suggI ? 'sel' : ''}" data-n="${esc(n)}"><span class="sgch">${c ? roomIcon(c) : '#'}</span>${esc(n)}</button>`; }).join('')
-    : sugg.map((n, i) => { const r = n.startsWith('r:') && S.server?.customRoles?.find(x => x.id === n.slice(2)); return r ? `<button type="button" class="${i === suggI ? 'sel' : ''}" data-n="${esc(n)}"><span class="rdot" style="background:${esc(r.color || '#99a')}"></span>${esc(r.name)}<small class="sg-rol">rol</small></button>` : `<button type="button" class="${i === suggI ? 'sel' : ''}" data-n="${esc(n)}">${av(n)}${esc(n)}</button>`; }).join('');
+    : sugg.map((n, i) => { if (n.startsWith('e:')) { const k = n.slice(2); return `<button type="button" class="${i === suggI ? 'sel' : ''}" data-n="${esc(n)}"><span class="sgch">${ic(k === 'herkes' ? 'users' : 'activity')}</span>@${k}<small class="sg-rol">${k === 'herkes' ? 'herkese' : 'çevrimiçilere'}</small></button>`; }
+      const r = n.startsWith('r:') && S.server?.customRoles?.find(x => x.id === n.slice(2)); return r ? `<button type="button" class="${i === suggI ? 'sel' : ''}" data-n="${esc(n)}"><span class="rdot" style="background:${esc(r.color || '#99a')}"></span>${esc(r.name)}<small class="sg-rol">rol</small></button>` : `<button type="button" class="${i === suggI ? 'sel' : ''}" data-n="${esc(n)}">${av(n)}${esc(n)}</button>`; }).join('');
   $('#cmdhint').style.display = 'none';
   $('#suggest').style.display = 'block';
   $('#suggest').querySelectorAll('button').forEach(b => b.onclick = () => { suggI = sugg.indexOf(b.dataset.n); pickSuggestion(); });
@@ -16239,7 +16240,7 @@ function renderSuggest() {
 function pickSuggestion() {
   if (!sugg.length) return false;
   if (suggCmd) { const inp = $('#input'), d = cmdDef(sugg[suggI]); inp.value = sugg[suggI] + (d?.[4]?.length ? ' ' : ''); inp.setSelectionRange(inp.value.length, inp.value.length); hideSuggest(); inp.focus(); cmdHint(); return true; }
-  const inp = $('#input'), pos = inp.selectionStart, pk = sugg[suggI], rl = pk.startsWith('r:') && S.server?.customRoles?.find(x => x.id === pk.slice(2)), before = suggCh ? inp.value.slice(0, pos).replace(/#[^\s#]*$/u, '#' + pk + ' ') : inp.value.slice(0, pos).replace(/@[\p{L}\p{N}_.-]*$/u, () => '@' + (rl ? rl.name : pk) + ' ');
+  const inp = $('#input'), pos = inp.selectionStart, pk = sugg[suggI], rl = pk.startsWith('r:') && S.server?.customRoles?.find(x => x.id === pk.slice(2)), before = suggCh ? inp.value.slice(0, pos).replace(/#[^\s#]*$/u, '#' + pk + ' ') : inp.value.slice(0, pos).replace(/@[\p{L}\p{N}_.-]*$/u, () => '@' + (rl ? rl.name : pk.startsWith('e:') ? pk.slice(2) : pk) + ' ');
   inp.value = before + inp.value.slice(pos); inp.setSelectionRange(before.length, before.length);
   hideSuggest(); inp.focus(); return true;
 }
@@ -16282,6 +16283,7 @@ $('#input').addEventListener('input', () => {
     const sade = x => x.normalize('NFKD').toLocaleLowerCase('tr').replace(/[^\p{L}\p{N}]/gu, ''), q = sade(m[1]), mine = perm(S.server, 'mentionEveryone');
     const rs = (S.server.customRoles || []).filter(r => !r.managed && (r.mentionable !== false || mine) && (!q || sade(r.name).includes(q))).slice(0, 4);
     sugg = [...sugg.slice(0, 6 - Math.min(rs.length, 3)), ...rs.map(r => 'r:' + r.id)];
+    if (mine) { const es = ['herkes', 'burada'].filter(k => k.startsWith(q) || (q && ({ herkes: 'everyone', burada: 'here' })[k].startsWith(q))); sugg = [...sugg.slice(0, 8 - es.length), ...es.map(k => 'e:' + k)]; }
   }
   renderSuggest();
 });
