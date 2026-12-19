@@ -9256,6 +9256,7 @@ function onAuth(res) {
   if (res.error) { vcResume = null; forgetToken(store.get('kanka-token')); store.set('kanka-token', null); showAuth(); return setTimeout(() => $('#auth-err') && authErr(res), 0); }
   if (location.pathname !== APP_PATH && !location.pathname.startsWith('/kanal/')) try { history.replaceState(history.state, '', APP_PATH + location.search); } catch {}
   if (vcHold) setTimeout(voiceRejoin, 150); else if (vcResume) setTimeout(resumeVoice, 300);
+  if (!devirGizli) setTimeout(saatDenetle, 6000);
   if (AR.lobby) setTimeout(() => AR.lobby && arOpenLobby(AR.lobby.id), 600); // güncellemeden sonra açık oyuna yeniden bağlan
   S.minor = !!res.minor; S.ytAra = !!res.ytAra; S.ytKapali = !!res.ytKapali; if (PLAY_BILL) setTimeout(() => playRestore(false), 4000); if (res.needVeli) setTimeout(veliGate, 1500); S.inboxUnseen = res.inboxUnseen || 0; setTimeout(() => { try { mtabsSync(); } catch {} }, 0);
   store.set('kanka-token', res.token);
@@ -26862,6 +26863,43 @@ function urlSync() {
   try { history.replaceState(history.state, '', p + (p === APP_PATH ? location.search : '')); } catch {}
 }
 setInterval(urlSync, 700); // gezinme birçok yerden olur: adresi düzenli eşitle (sadece fark varsa yazar)
+// Gezinme geçmişi (19 Aralık 2026, topluluk/AxoSever: "Windows uygulamasında farenin yan tuşları çalışmıyor", ileri/geri):
+// masaüstünde adres geçmişi yok (oda değişimi replaceState), tarayıcının geri/ileri'si de uygulamadan çıkarıyordu. Discord gibi:
+// farenin yan tuşları ve Alt+←/→ son gezilen sunucu/oda/sohbet arasında gidip gelir. Bir modal açıksa önce onu kapatır.
+const GZ = { y: [], i: -1, git: 0 };
+function gzKaydet() {
+  if (!authed || ($('#auth') && $('#auth').style.display !== 'none')) return;
+  const p = viewPath();
+  if (GZ.git && Date.now() - GZ.git < 1500) { if (GZ.y[GZ.i] !== p) GZ.y[GZ.i] = p; return; } // geri/ileri sonucu: yeni kayıt değil (gidilemediyse yerini düzelt)
+  GZ.git = 0; if (GZ.y[GZ.i] === p) return;
+  GZ.y = GZ.y.slice(0, GZ.i + 1); GZ.y.push(p); if (GZ.y.length > 60) GZ.y.shift(); GZ.i = GZ.y.length - 1;
+}
+setInterval(gzKaydet, 250);
+function gzAc(p) {
+  if (p === APP_PATH) { openDMHome(); return; }
+  const m = /^\/kanal\/@me\/([^/]+)$/.exec(p), d = m && S.dms?.find(x => x.id === urlDec(m[1]));
+  if (d?.group) { openGroup(d.id); return; }
+  try { history.replaceState(history.state, '', p); } catch {}
+  if (!routeOpen()) openDMHome();
+}
+function gzGit(yon) { // yön: -1 geri, 1 ileri; gidildiyse true
+  gzKaydet();
+  if ($('#modal')?.classList.contains('open') && yon < 0) { closeModal(); return true; }
+  if (mobileNav && yon < 0 && ovDepth() > 0) { history.back(); return true; } // dar pencere: önce açık katman
+  const j = GZ.i + yon; if (j < 0 || j >= GZ.y.length) return false;
+  GZ.i = j; GZ.git = Date.now(); gzAc(GZ.y[j]); return true;
+}
+// Fare: yan tuşlar 3 (geri) / 4 (ileri). Kısayol atanmışsa ona bırak. Tarayıcıda gidecek yer yoksa tarayıcının kendi geri'si çalışsın.
+document.addEventListener('mouseup', e => {
+  if (e.button !== 3 && e.button !== 4) return;
+  const f = KS_FARE[e.button]; if (ksPicking || !S.me || ksFind(ksOf(e, f))) return;
+  if (gzGit(e.button === 3 ? -1 : 1) || window.kankaDesktop) { e.preventDefault(); e.stopPropagation(); }
+}, true);
+document.addEventListener('keydown', e => {
+  if (!e.altKey || e.ctrlKey || e.metaKey || e.shiftKey || (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') || !S.me) return;
+  if (YS_MAC && e.target.closest?.('input, textarea, [contenteditable="true"]')) return; // Mac'te Option+ok yazıda kelime atlar
+  if (gzGit(e.key === 'ArrowLeft' ? -1 : 1) || window.kankaDesktop) e.preventDefault();
+}, true);
 function routeOpen() {
   const m = /^\/kanal\/([^/]+)(?:\/([^/]+))?(?:\/([^/]+))?\/?$/.exec(location.pathname); if (!m) return false;
   const a = urlDec(m[1]), b = m[2] ? urlDec(m[2]) : null, c = m[3] ? urlDec(m[3]) : null; if (!a || (m[2] && !b)) return false;
@@ -27047,6 +27085,20 @@ async function verDenetle() {
   try { const j = await (await fetch('/api/surum', { cache: 'no-store' })).json(); if (j?.kjs && j.kjs !== BEN_JS && !pendingBuild) { pendingAt = Date.now(); pendingBuild = j.kjs; if (!updKind) showUpdate('web', false); } } catch {}
 }
 setInterval(verDenetle, 10 * 60e3); document.addEventListener('visibilitychange', () => { if (!document.hidden) verDenetle(); });
+// Bilgisayar saati kaymış mı (19 Aralık 2026, topluluk/AxoSever: "makina saati 1 dakika ileride"; sunucu saati doğru çıktı):
+// sunucunun Date başlığıyla (1 sn çözünürlük) karşılaştır, 45 sn'den fazlaysa günde bir kez nasıl düzelteceğini söyle.
+async function saatDenetle() {
+  try {
+    const t0 = Date.now(), r = await fetch('/api/surum', { cache: 'no-store' }), t1 = Date.now(), h = Date.parse(r.headers.get('date') || '');
+    if (!h || t1 - t0 > 4000) return;
+    const fark = Math.round(((t0 + t1) / 2 - (h + 500)) / 1000); window.saatFark = fark; // + = bilgisayar ileride
+    if (Math.abs(fark) < 45 || store.get('kanka-saat-uyari') === new Date().toDateString()) return;
+    store.set('kanka-saat-uyari', new Date().toDateString());
+    const ne = Math.abs(fark) >= 55 ? `${Math.round(Math.abs(fark) / 60)} dakika` : `${Math.abs(fark)} saniye`;
+    const yol = YS_MAC ? 'Sistem Ayarları › Genel › Tarih ve Saat › "Otomatik ayarla"yı aç' : /Android|iPhone|iPad/i.test(navigator.userAgent) ? 'telefonun Ayarlar › Tarih ve saat › "Otomatik"i aç' : 'Windows Ayarlar › Saat ve dil › Tarih ve saat › "Saati otomatik ayarla"yı açıp "Şimdi eşitle"ye bas';
+    toast(`🕒 <b>Bilgisayarının saati ${ne} ${fark > 0 ? 'ileride' : 'geride'}</b><br><small>Mesaj saatleri ve hatırlatıcılar kayık görünebilir. Düzeltmek için: ${esc(yol)}.</small>`, null, true, { ttl: 15000 });
+  } catch {}
+}
 
 // ================= Sesler =================
 let actx = null;
