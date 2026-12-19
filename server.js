@@ -11964,7 +11964,7 @@ try { eskiAdresDuzelt(); } catch (e) { console.error('Eski adres düzeltmesi:', 
 // En sonda: başka hiçbir sayfa/dosya eşleşmediyse kankahq.com/isim → o sunucunun daveti
 // Kısa davet linki (19 Aralık 2026, kullanıcı: "/davet gözükmesin, direkt davet linki olsun"): kankahq.com/KOD da çalışır (süresi dolmuşsa uygulama söyler)
 app.get(/^\/([a-z0-9](?:[a-z0-9-]{1,22}[a-z0-9]))\/?$/i, (req, res, next) => { const s = vanityOf(req.params[0]); if (s) return res.redirect('/app?davet=' + encodeURIComponent(s.invite));
-  const r = /^[A-Za-z0-9]{6,16}$/.test(req.params[0]) ? resolveInvite(req.params[0]) : null; if (!r) return next(); res.redirect('/app?davet=' + encodeURIComponent(r.code || req.params[0])); });
+  const r = /^[A-Za-z0-9]{6,16}$/.test(req.params[0]) ? resolveInvite(req.params[0]) : null; if (!r) return next(); res.redirect('/davet/' + encodeURIComponent(r.code || req.params[0])); }); // /davet/ üzerinden: telefonda uygulama yüklüyse Android uygulama linki yönlendirmede açılabilsin
 
 // ---------- Birleşik Hata Sayfaları (404 / 403 / 429 / 500 / 503) ----------
 const errEsc = t => String(t == null ? '' : t).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
