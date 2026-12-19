@@ -8795,6 +8795,8 @@ const badge = r => r === 'admin' ? '<span class="badge admin">Yönetici</span>' 
 const notifOn = () => store.get('kanka-notif') !== 'off';
 // Paylaşılan linkler her zaman kankahq.com olsun (masaüstü uygulaması eski IP adresinden açılıyor olsa bile)
 const PUB = /sslip\.io$|^\d+\.\d+\.\d+\.\d+$/.test(location.hostname) ? 'https://kankahq.com' : location.origin;
+// Eski sunucunun sslip.io / IP adresiyle yazılmış bağlantılar (alan adından önceki davetler): görünürken ve kopyalarken kankahq.com (sunucu da kayıtları bir kez düzeltir)
+const eskiAdres = t => typeof t === 'string' && /sslip\.io|185\.208\.172\.60/i.test(t) ? t.replace(/https?:\/\/(?:[\w-]+\.)*sslip\.io(?::\d+)?|https?:\/\/185\.208\.172\.60(?::\d+)?/gi, 'https://kankahq.com') : t;
 const ownHost = h => h === location.host || h === 'kankahq.com' || h === 'www.kankahq.com';
 const ytId = u => (/(?:youtu\.be\/|[?&]v=|shorts\/|embed\/)([\w-]{11})/.exec(u) || [])[1];
 let fmtEmo = null; // o an çizilen bot mesajının kendi emojileri
@@ -8846,7 +8848,7 @@ function roleMentionFmt(h, codes) {
 }
 function inlineFmt(t) {
   const codes = [];
-  let h = esc(t)
+  let h = esc(eskiAdres(t))
     .replace(/```(?:\w+\n)?([\s\S]+?)```/g, (_, c) => `\u0000${codes.push(`<pre><code>${c.replace(/^\n/, '')}</code></pre>`) - 1}\u0000`)
     .replace(/`([^`\n]+)`/g, (_, c) => `\u0000${codes.push(`<code>${c}</code>`) - 1}\u0000`);
   h = h.replace(/@kanka\s?bot\b/gi, () => `\u0000${codes.push('<span class="mention bot">@Kanka Bot</span>') - 1}\u0000`);
@@ -11597,7 +11599,7 @@ function runMsgAct(m, a) {
   if (a === 'reply') startReply(m);
   if (a === 'pin') socket.emit('pin', m.id);
   if (a === 'thread') openThread(m.id);
-  if (a === 'copy') navigator.clipboard?.writeText(m.text || m.bot?.text || '').then(() => toast('Kopyalandı'));
+  if (a === 'copy') navigator.clipboard?.writeText(eskiAdres(m.text || m.bot?.text || '')).then(() => toast('Kopyalandı'));
   if (a === 'mlink') { const u = msgLinkOf(m); if (u) navigator.clipboard?.writeText(u).then(() => toast('Mesaj bağlantısı kopyalandı. Sadece bu mesajı görebilenler açabilir.')); }
   if (a === 'fwd') openForward(m);
   if (a === 'edit') form('Mesajı düzenle', '', [{ k: 'text', p: 'Mesaj', v: m.text }], v => editMsg(m, v.text));
