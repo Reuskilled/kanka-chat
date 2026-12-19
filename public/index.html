@@ -1829,6 +1829,10 @@
   .fs-ui .fs-pill button.on { background: var(--accent); border-color: var(--accent); color: #1a0f0a; }
   .fs-ui .fs-pill button.leave { width: 60px; border-radius: 999px; background: #e5484d; border-color: #e5484d; }
   .fs-ui .fs-pill .sep { width: 1px; height: 28px; background: rgba(255,255,255,.12); }
+  /* İzlemeyi bırak / Yayını bitir: kırmızı ayrıl tuşuyla karışmasın diye yazılı ve nötr (20 Aralık 2026) */
+  .fs-ui .fs-pill button.unw { width: auto; display: flex; align-items: center; gap: 7px; padding: 0 16px 0 13px; border-radius: 999px; font: 800 13px/1 inherit; white-space: nowrap; background: rgba(255,255,255,.12); }
+  .fs-ui .fs-pill button.unw:hover { background: rgba(255,255,255,.2); } .fs-ui .fs-pill button.unw.ben { background: rgba(229,72,77,.22); border-color: rgba(229,72,77,.5); }
+  .fs-ui .fs-pill button.unw[hidden] { display: none; }
   @media (max-width: 480px) {
     .fs-ui .fs-top { padding: 10px 10px 32px; gap: 6px; }
     .fs-ui button { width: 38px; height: 38px; }
@@ -5186,6 +5190,10 @@
     /* büyük yayında ses çubuğu görüntünün üstünü kapatmasın: dokununca görünür, 2-3 sn sonra kaybolur (yan çevirince yayının üçte birini örtüyordu) */
     body.vview.vfs #vdock { transition: opacity .18s, transform .18s; }
     body.vview.vfs:not(.vfsui) #vdock { opacity: 0; pointer-events: none; transform: translate(-50%, 24px); }
+    /* telefonda alttaki ses çubuğu (#vdock) tam ekran hapını örtüyor: haptan sadece İzlemeyi bırak / Yayını bitir kalır, çubuğun hemen üstünde */
+    .fs-ui .fs-pill { bottom: calc(92px + env(safe-area-inset-bottom)); padding: 0; gap: 0; background: none; border: 0; box-shadow: none; backdrop-filter: none; -webkit-backdrop-filter: none; }
+    .fs-ui .fs-pill > :not(.unw) { display: none !important; }
+    .fs-ui .fs-pill button.unw { height: 42px; background: rgba(20,13,10,.82); border-color: rgba(255,255,255,.16); }
     body.vview.vfs #app { padding: 0 !important; gap: 0 !important; } body.vview.vfs #chat { border-radius: 0 !important; border: 0 !important; }
     #stage.vfs .tile.focus .tbadge { top: calc(64px + env(safe-area-inset-top)); left: max(14px, env(safe-area-inset-left)); flex-wrap: wrap; }
     body.invoice:not(.vview) #messages { padding-bottom: 76px; }
@@ -22841,6 +22849,8 @@ function fsSync() {
   const cn = el.querySelector('[data-fs="cin"]'); if (cn) { cn.classList.toggle('on', cinema); cn.title = cinema ? 'Sinema modundan çık (T)' : 'Sinema modu (T)'; }
   const ro = el.querySelector('[data-fs="rot"]'); if (ro) { ro.classList.toggle('on', rotOn); ro.title = ro.ariaLabel = rotOn ? 'Dik hâle dön' : 'Yan çevir'; }
   const po = el.querySelector('[data-fs="pop"]'); if (po) po.hidden = !(focusSid && focusSid === watching);
+  const uw = el.querySelector('[data-fs="unw"]'); if (uw) { const ben = focusSid === 'me' && videoKind === 'screen', t = ben ? 'Yayını bitir' : 'İzlemeyi bırak';
+    uw.hidden = !(ben || (focusSid && focusSid === watching)); uw.classList.toggle('ben', ben); uw.title = uw.ariaLabel = t; uw.querySelector('span').textContent = t; }
 }
 function vcSync() { // alttaki kontrol çubuğunu mikrofon / kamera / ekran / kulaklık durumuyla eşitle
   const c = $('#stage .vv-ctl'); if (!c) return;
@@ -25669,7 +25679,7 @@ function renderStage() {
   if (!fsu) {
     fsu = document.createElement('div'); fsu.className = 'fs-ui';
     fsu.innerHTML = `<div class="fs-top">${canRotate() ? `<button data-fs="rot" title="Yan çevir" aria-label="Yan çevir">${ic('rotate')}</button>` : ''}${canPopout() ? `<button data-fs="pop" title="Ayrı pencerede aç" aria-label="Ayrı pencerede aç">${ic('popout')}</button><button data-fs="cin" title="Sinema modu (T)" aria-label="Sinema modu">${ic('cinema')}</button>` : ''}<button data-fs="mem" title="Üyeleri göster" aria-label="Üyeleri göster">${ic('eye')}</button><button data-fs="chat" title="Oda sohbeti" aria-label="Oda sohbeti">${ic('chat')}</button><button data-fs="back" title="Geri dön" aria-label="Geri dön">${ic('x')}</button></div>
-      <div class="fs-pill"><button data-fs="mic" title="Mikrofon"></button><button data-fs="cam" title="Kamera" aria-label="Kamera">${ic('video')}</button><button data-fs="scr" title="Ekran paylaş" aria-label="Ekran paylaş">${ic('screen')}</button><span class="sep"></span><button data-fs="leave" class="leave" title="Aramadan ayrıl" aria-label="Aramadan ayrıl">${ic('hangup')}</button></div>`;
+      <div class="fs-pill"><button data-fs="mic" title="Mikrofon"></button><button data-fs="cam" title="Kamera" aria-label="Kamera">${ic('video')}</button><button data-fs="scr" title="Ekran paylaş" aria-label="Ekran paylaş">${ic('screen')}</button><span class="sep"></span><button data-fs="unw" class="unw" hidden>${ic('eyeOff')}<span>İzlemeyi bırak</span></button><button data-fs="leave" class="leave" title="Odadan ayrıl" aria-label="Odadan ayrıl">${ic('hangup')}</button></div>`;
     fsu.addEventListener('click', e => {
       const b = e.target.closest('[data-fs]'); if (!b) return;
       e.stopPropagation();
@@ -25684,6 +25694,7 @@ function renderStage() {
       else if (k === 'cam') $('#vcam').click();
       else if (k === 'scr') $('#vscreen').click();
       else if (k === 'leave') $('#vleave').click();
+      else if (k === 'unw') { if (focusSid === 'me') stopVideo(); else if (focusSid && focusSid === watching) watchStream(focusSid, false); }
     });
     st.appendChild(fsu);
   }
