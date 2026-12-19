@@ -2180,6 +2180,8 @@
   body.has-ab #app { height: calc(100vh - 40px); margin-top: 40px; }
   body.has-ab #toasts { top: 52px; }
   @media (max-width: 760px) { body.has-ab #appbar .ab-more { display: none; } }
+  body.has-ub #updbar.wr { background: linear-gradient(90deg, var(--card), color-mix(in srgb, #b07cff 22%, var(--card)) 35%, color-mix(in srgb, #ff6b9a 18%, var(--card)) 65%, var(--card)); border-color: color-mix(in srgb, #b07cff 45%, transparent); }
+  #updbar.wr .ui, #updbar.wr .go { background: linear-gradient(135deg, #b07cff, #ff6b9a); } #updbar.wr .ui .ic, #updbar.wr .go { color: #fff; } #updbar.wr .ui .ic { fill: currentColor; stroke: none; }
   #updbar .ui { width: 24px; height: 24px; border-radius: 7px; background: var(--mine); display: grid; place-items: center; flex: none; }
   #updbar .ui .ic { width: 14px; height: 14px; color: var(--on-accent); }
   #updbar .ub-t { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--muted); }
@@ -11298,7 +11300,7 @@ function toggleSrvMenu() {
     '<hr>' +
     item('info', 'Sunucu bilgisi', 'info') +
     item('lb', 'Liderlik tablosu', 'trophy') +
-    (!s.public && wrCanSee() ? item('wrapped', wrOpen() ? `Sunucunun ${trNow().getUTCFullYear()} yılı` : 'Sunucu yılı (önizleme)', 'sparkle') : '') +
+    (!s.public && wrCanSee() ? item('wrapped', wrOpen() ? `Sunucunun ${wrYil()} yılı` : 'Sunucu yılı (önizleme)', 'sparkle') : '') +
     (s.welcome?.enabled ? item('welcome', 'Hoş geldin ekranı', 'sparkle') : '') +
     (s.picks ? item('picks', 'İlgi alanlarım', 'check') : '') +
     (!s.public && s.partnerCamp ? item('partner', 'Partner paneli', 'star') : '') +
@@ -21251,7 +21253,9 @@ function arenaCardHTML(m) {
 // ================= Kanka Wrapped 2.0 (Sinematik Animasyonlu Yıl Özeti) =================
 // 9:16 animasyonlu hikâye kartları: dokun/kaydır → geç, basılı tut → duraklat, her kart 1080x1920 poster olarak paylaşılabilir.
 const trNow = () => new Date(Date.now() + 3 * 3600e3);
-const wrOpen = (y = trNow().getUTCFullYear()) => { const n = trNow(); return y < n.getUTCFullYear() || (n.getUTCMonth() === 11 && n.getUTCDate() >= 31); };
+const WR_AC = 19; // Kanka Yılı her yıl bu Aralık gününde herkese açılır (sunucudaki WR_AC_GUN ile aynı)
+const wrYil = () => { const n = trNow(); return n.getUTCFullYear() - (n.getUTCMonth() === 0 ? 1 : 0); }; // Ocak'ta hâlâ geçen yılın özeti
+const wrOpen = (y = wrYil()) => { const n = trNow(); return y < n.getUTCFullYear() || (n.getUTCMonth() === 11 && n.getUTCDate() >= WR_AC); };
 const wrCanSee = y => wrOpen(y) || S.siteAdmin;
 const fmtN = n => Number(n || 0).toLocaleString('tr-TR');
 const hrs = dk => dk >= 60 ? `${fmtN(Math.round(dk / 60))} saat` : `${fmtN(dk)} dakika`;
@@ -21488,7 +21492,7 @@ function wrStartFx(canvas, s, isPaused) {
 }
 
 function openWrapped(opts = {}) {
-  const y = opts.year || trNow().getUTCFullYear();
+  const y = opts.year || wrYil();
   socket.emit('wrapped', { year: y, server: opts.server || undefined }, d => {
     if (!d || d.error) return toast(d?.error || 'Özet hazırlanamadı');
     const slides = wrSlides(d);
@@ -21762,15 +21766,27 @@ async function wrShare(s, d) {
   const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 4000); toast('Poster indirildi, hikâyende paylaşabilirsin ✨');
 }
 
-// Yıl sonu: holografik biletli davet modalı
+// Yıl sonu: güncelleme şeridiyle aynı ince şerit (eskiden ortada büyük pencere). Açılış gününden 20 Ocak'a kadar,
+// "Yılımı göster"e basana ya da X ile kapatana kadar her girişte çıkar. Güncelleme şeridi gelirse o öncelikli.
+const WR_SIMGE = '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9z"/><path d="M19 16l.8 2.2L22 19l-2.2.8L19 22l-.8-2.2L16 19l2.2-.8z"/></svg>';
+let wrSeritYil = null, ubSimge = null;
 function wrNudge() {
-  if (S.yeniHesap) return;
-  const n = trNow(), y = n.getUTCMonth() === 11 ? n.getUTCFullYear() : n.getUTCFullYear() - 1, inWin = (n.getUTCMonth() === 11 && n.getUTCDate() >= 31) || (n.getUTCMonth() === 0 && n.getUTCDate() <= 20);
-  if (!inWin || y < 2026 || store.get('kanka-wr-' + y) || $('#modal').classList.contains('open')) return;
-  store.set('kanka-wr-' + y, '1');
-  modal(`<div class="wr-nudge"><div class="wr-nudge-art"><div class="wr-nudge-top"><span>KANKA WRAPPED</span><span>✦</span></div><div class="wr-nudge-bot"><b>${y}</b><span>Kanka Yılı</span></div></div><h3>Kanka yılın hazır ✨</h3><p class="hint">Seste kaç saat kaldın, en çok kiminle takıldın, yılın şarkın ve oyunun, Arena galibiyetlerin ve yılın kişiliğin… Hepsi animasyonlu bir hikâyede.</p>
-    <div class="actions"><button class="btns2" id="wrn-no">Sonra</button><button class="primary" id="wrn-go">Yılımı göster</button></div></div>`, 'wrn');
-  $('#wrn-no').onclick = closeModal; $('#wrn-go').onclick = () => { closeModal(); openWrapped({ year: y }); };
+  if (S.yeniHesap || updKind || wrSeritYil) return; // yeni hesabın özeti boş olur; güncelleme şeridi açıksa onu bozma
+  const n = trNow(), y = wrYil(), inWin = (n.getUTCMonth() === 11 && n.getUTCDate() >= WR_AC) || (n.getUTCMonth() === 0 && n.getUTCDate() <= 20);
+  if (!inWin || y < 2026 || store.get('kanka-wr-' + y)) return;
+  wrSeritYil = y; // updKind'e dokunulmaz: güncelleme uyarısı ve sessiz yenileme eskisi gibi çalışsın
+  const ui = $('#updbar .ui'); ubSimge ??= ui.innerHTML; ui.innerHTML = WR_SIMGE;
+  $('#updbar').classList.add('wr');
+  $('#upd-t').textContent = `Kanka Yılı ${y} hazır ✨`;
+  $('#upd-s').textContent = 'Seste kaç saat kaldın, en çok kiminle takıldın, yılın şarkın ve oyunun';
+  $('#upd-go').textContent = 'Yılımı göster'; $('#upd-go').disabled = false;
+  $('#updbar').classList.add('on'); document.body.classList.add('has-ub'); ubYerlestir();
+}
+function wrSeritKapat(goster) {
+  const y = wrSeritYil; wrSeritYil = null; store.set('kanka-wr-' + y, '1');
+  $('#updbar').classList.remove('on', 'wr'); document.body.classList.remove('has-ub', 'ub-yan');
+  if (ubSimge) $('#updbar .ui').innerHTML = ubSimge;
+  if (goster) openWrapped({ year: y });
 }
 // ================= Sunucu etiketi =================
 // İsmin yanında küçük etiket: [piksel rozet / emoji + KHQ]. Tıklayınca sunucu kartı açılır.
@@ -26761,6 +26777,7 @@ document.body.classList.toggle('lowfx', lowFx());
 let myBuild = null, updKind = null;
 function showUpdate(kind, quiet, big) {
   if (updKind === 'app') return; // masaüstü güncellemesi öncelikli
+  if (wrSeritYil) { wrSeritYil = null; $('#updbar').classList.remove('wr'); if (ubSimge) $('#updbar .ui').innerHTML = ubSimge; } // Kanka Yılı şeridi sonraki girişte yine çıkar
   updKind = kind;
   $('#upd-t').textContent = kind === 'app' ? 'Yeni masaüstü sürümü hazır' : big ? 'Büyük güncelleme geldi 🎉' : 'Kanka Chat güncellendi';
   $('#upd-s').textContent = kind === 'app' ? 'İstersen şimdi yeniden başlat, yoksa Kanka boştayken kendiliğinden kurulur' : `${big ? 'Yeni özellikleri görmek için yenile' : 'Yeni özellikler ve düzeltmeler için yenile'}${myVoice ? ', sesli odaya kendiliğinden geri dönersin' : ''}`;
@@ -26780,6 +26797,7 @@ function ubYerlestir() {
 }
 addEventListener('resize', () => { if (document.body.classList.contains('has-ub')) ubYerlestir(); });
 $('#upd-go').onclick = () => {
+  if (wrSeritYil && !updKind) return wrSeritKapat(true);
   if (updKind === 'app') { $('#upd-go').textContent = 'Kuruluyor…'; window.kankaDesktop.installUpdate(); }
   else if (DEV_API && devirUygun(false)) { $('#upd-go').disabled = true; $('#upd-go').textContent = 'Güncelleniyor…'; devirBaslat().then(ok => { if (!ok) safeReload(); }); }
   else safeReload();
@@ -26794,7 +26812,7 @@ async function safeReload() {
   }
   if (btn) { btn.disabled = false; btn.textContent = 'Yenile'; } toast('Sunucuya ulaşılamadı, birazdan tekrar dene');
 }
-$('#upd-later').onclick = () => { $('#updbar').classList.remove('on'); document.body.classList.remove('has-ub', 'ub-yan'); const k = updKind; updKind = null; if (k === 'web') pendingAt = Date.now(); }; // sessiz yenileme beklemeye devam eder, 45 dk sonra tekrar hatırlatır
+$('#upd-later').onclick = () => { if (wrSeritYil && !updKind) return wrSeritKapat(false); $('#updbar').classList.remove('on'); document.body.classList.remove('has-ub', 'ub-yan'); const k = updKind; updKind = null; if (k === 'web') pendingAt = Date.now(); }; // sessiz yenileme beklemeye devam eder, 45 dk sonra tekrar hatırlatır
 // Sayfa yenilenince kaldığın yere dön (sessiz güncelleme ve "Yenile" düğmesi için)
 function saveView() { try { sessionStorage.setItem('kanka-geri', JSON.stringify({ v: S.view, sid: S.server?.id || null, cid: S.channel?.id || null, w: S.channel?.with || null, ft: typeof friendTab !== 'undefined' ? friendTab : null, at: Date.now() })); } catch {} }
 // ---- Adres çubuğu: Discord gibi her yerin kendi adresi ----
@@ -29356,7 +29374,7 @@ function accountPageHTML(u) {
     <p class="hint" style="margin-top:0">Yıl sonunda açılan <b style="color:var(--ink)">Kanka Yılı</b> için sadece sayılar tutulur: seste kaç dakika kaldığın, en çok dinlediğin sanatçılar, oynadığın oyunlar, en çok konuştuğun kankaların. Mesajlarının içeriği tutulmaz.</p>
     <div class="pc-sec"><label class="switch">Yıl özetim için sayılsın (Kanka Yılı)<input type="checkbox" id="acc-wrap" ${S.wrapOff ? '' : 'checked'}></label>
       <label class="switch">Müzik ve oyun zevkime göre kişilere önerileyim, profilde uyum yüzdesi görünsün<input type="checkbox" id="acc-match" ${S.matchOff ? '' : 'checked'}></label></div>
-    <div class="st-field" style="display:flex;gap:8px;flex-wrap:wrap"><button class="btns2" id="acc-wr" ${wrCanSee() ? '' : 'disabled'}>${ic('sparkle')} ${wrOpen() ? `${trNow().getUTCFullYear()} özetimi aç` : S.siteAdmin ? `${trNow().getUTCFullYear()} şimdiye kadar (önizleme)` : `${trNow().getUTCFullYear()} özetin 31 Aralık'ta açılır`}</button><button class="btns2" id="acc-wipe">${ic('trash')} Bu yılın sayılarını sıfırla</button></div>
+    <div class="st-field" style="display:flex;gap:8px;flex-wrap:wrap"><button class="btns2" id="acc-wr" ${wrCanSee() ? '' : 'disabled'}>${ic('sparkle')} ${wrOpen() ? `${wrYil()} özetimi aç` : S.siteAdmin ? `${wrYil()} şimdiye kadar (önizleme)` : `${wrYil()} özetin ${WR_AC} Aralık'ta açılır`}</button><button class="btns2" id="acc-wipe">${ic('trash')} Bu yılın sayılarını sıfırla</button></div>
     <div class="st-sec danger">Tehlikeli bölge</div>
     <div class="acc-danger"><span><b>Hesabı kalıcı olarak sil</b>Profilin, mesajların ve özel mesajların silinir. Kurduğun sunucular en yetkili üyeye devredilir. Geri alınamaz.</span><button class="danger-btn" id="acc-del">Hesabı sil</button></div></div>`;
 }
