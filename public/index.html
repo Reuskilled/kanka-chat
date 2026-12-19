@@ -11230,7 +11230,7 @@ function userMenu(n, x, y) {
   m.onclick = e => {
     const vmv = e.target.closest('[data-vmove]'); if (vmv) { closeUMenu(); return socket.emit('voiceMod', { serverId: srv.id, name: n, action: 'move', to: vmv.dataset.vmove }, r => r.error ? toast(r.error) : toast(`${n} taşındı`)); }
     const inv = e.target.closest('[data-inv]');
-    if (inv) { const s = S.servers.find(x => x.id === inv.dataset.inv); closeUMenu(); openDM(n); return setTimeout(() => { $('#input').value = `${PUB}/davet/${s.invite}`; $('#input').focus(); toast('Davet linki mesaj kutusuna kondu, göndermen yeterli'); }, 400); }
+    if (inv) { const s = S.servers.find(x => x.id === inv.dataset.inv); closeUMenu(); openDM(n); return setTimeout(() => { $('#input').value = `${PUB}/${s.invite}`; $('#input').focus(); toast('Davet linki mesaj kutusuna kondu, göndermen yeterli'); }, 400); }
     const t = e.target.closest('[data-u]'); if (!t) return;
     const a = t.dataset.u; e.stopPropagation();
     if (a === 'invsub') { t.classList.toggle('open'); $('#u-inv').classList.toggle('open'); return place(); }
@@ -12338,7 +12338,7 @@ function showServerSettings(s, tab, focus) {
           <label class="switch">Karşılama satırında "👋 Selam ver" düğmesi<input type="checkbox" id="sys-wave" ${y.wave !== false ? 'checked' : ''}></label>
           <div class="sysj sysj-prev" aria-hidden="true">${ic('arrowRight')}<span><b>${esc(dn(S.me))}</b> geldi, herkes bir selam çaksın!</span></div>
           <p class="hint" style="margin-top:6px">Gelen herkese rastgele, kısa bir karşılama satırı düşer; kimseyi etiketlemez, bildirim göndermez. Aynı odada Kanka Bot'un karşılama kartı açıksa satır gönderilmez.</p></div>`; })()}
-        ${s.public ? '' : `<div class="st-field"><label>Davet linki</label><div style="display:flex;gap:8px"><input class="field" readonly value="${s.vanity ? `${PUB}/${esc(s.vanity)}` : `${PUB}/davet/${esc(s.invite)}`}" style="margin:0" onclick="this.select()"><button class="lrow" id="sv-copy" style="margin:0">${ic('link')}Kopyala</button></div></div>`}
+        ${s.public ? '' : `<div class="st-field"><label>Davet linki</label><div style="display:flex;gap:8px"><input class="field" readonly value="${s.vanity ? `${PUB}/${esc(s.vanity)}` : `${PUB}/${esc(s.invite)}`}" style="margin:0" onclick="this.select()"><button class="lrow" id="sv-copy" style="margin:0">${ic('link')}Kopyala</button></div></div>`}
         ${!s.public && s.owner === S.me ? `<div class="st-sec danger" style="margin-top:22px">Tehlikeli bölge</div>
           <div class="acc-danger"><span><b>Sahipliği devret</b>Sunucuyu başka bir üyeye verirsin. Sen yönetici olarak kalmazsın, istersen yeni sahip sana rol verir.</span><button class="btns2" id="sv-xfer">Devret</button></div>
           <div class="acc-danger" style="margin-top:8px"><span><b>Sunucuyu sil</b>Sunucu herkesten kaldırılır ve 7 gün boyunca çöp kutusunda durur. Bu sürede Ayarlar → Hesap'tan geri getirebilirsin, sonra kalıcı silinir.</span><button class="danger-btn btns2" id="sv-del">Sunucuyu sil</button></div>` : ''}</div>`;
@@ -12385,7 +12385,7 @@ function showServerSettings(s, tab, focus) {
         $('#sys-join').onchange = e => sysS({ join: e.target.checked }); $('#sys-apps').onchange = e => sysS({ apps: e.target.checked });
         $('#sys-wave').onchange = e => sysS({ wave: e.target.checked }); $('#sys-ch').onchange = e => sysS({ ch: e.target.value || null }); }
       $('#sv-slow').onchange = e => socket.emit('updateServer', { serverId: s.id, slow: +e.target.value }, r => r.error ? toast(r.error) : toast('Yavaş mod güncellendi'));
-      if ($('#sv-copy')) $('#sv-copy').onclick = () => navigator.clipboard?.writeText(s.vanity ? `${PUB}/${s.vanity}` : `${PUB}/davet/${s.invite}`).then(() => toast('Link kopyalandı'));
+      if ($('#sv-copy')) $('#sv-copy').onclick = () => navigator.clipboard?.writeText(s.vanity ? `${PUB}/${s.vanity}` : `${PUB}/${s.invite}`).then(() => toast('Link kopyalandı'));
     },
     levels: () => {
       main.innerHTML = `<div class="st-page"><h3>Seviyeler</h3><p class="hint">Üyeler bu sunucuda sohbet ettikçe ve seste kaldıkça sunucuya özel seviye kazanır. Belli seviyelere rol ödülü koyarak aktif üyeleri öne çıkarabilirsin. Spam XP getirmez: mesaj XP'si dakikada birdir.</p><div id="lv-root"><p class="hint">Yükleniyor…</p></div></div>`;
@@ -12614,7 +12614,7 @@ function showServerSettings(s, tab, focus) {
     invites: () => {
       const EXP = [[1800, '30 dakika'], [3600, '1 saat'], [21600, '6 saat'], [43200, '12 saat'], [86400, '1 gün'], [604800, '7 gün'], [0, 'Süresiz']];
       const MAX = [[0, 'Sınırsız'], [1, '1 kişi'], [5, '5 kişi'], [10, '10 kişi'], [25, '25 kişi'], [50, '50 kişi'], [100, '100 kişi']];
-      const link = c => `${PUB}/davet/${c}`, left = t => { const m = Math.round((t - Date.now()) / 60e3); return m <= 0 ? 'süresi doldu' : m < 60 ? `${m} dk kaldı` : m < 1440 ? `${Math.round(m / 60)} saat kaldı` : `${Math.round(m / 1440)} gün kaldı`; };
+      const link = c => `${PUB}/${c}`, left = t => { const m = Math.round((t - Date.now()) / 60e3); return m <= 0 ? 'süresi doldu' : m < 60 ? `${m} dk kaldı` : m < 1440 ? `${Math.round(m / 60)} saat kaldı` : `${Math.round(m / 1440)} gün kaldı`; };
       main.innerHTML = `<div class="st-page"><h3>Davetler</h3><p class="hint">Ana link hep çalışır. Belirli bir süre ya da kişi sayısı için ayrı linkler oluşturabilir, istediğini tek tek iptal edebilirsin.</p><div id="iv-body"><p class="hint">Yükleniyor…</p></div></div>`;
       socket.emit('invList', s.id, r => {
         if (!$('#iv-body')) return; if (r.error) { $('#iv-body').innerHTML = `<p class="hint">${esc(r.error)}</p>`; return; }
@@ -14879,22 +14879,23 @@ let stickBottom = false, stickForce = 0; // stickForce: odaya girdikten sonraki 
 }
 const whenTxt = t => { const d = new Date(t), n = new Date(), y = new Date(n - 864e5); return d.toDateString() === n.toDateString() ? hm(t) : d.toDateString() === y.toDateString() ? 'Dün ' + hm(t) : d.toLocaleDateString('tr-TR') + ' ' + hm(t); };
 // ---- Davet kartı: mesajdaki /davet/kod linki sunucu kartı olarak görünür, tek tıkla katılınır ----
-const INV_RE = /(?:https?:\/\/[^\s/]+)?\/davet\/([A-Za-z0-9]{6,16})\b|[?&]davet=([A-Za-z0-9]{6,16})\b/g;
-const invCodes = t => [...new Set([...String(t || '').matchAll(INV_RE)].map(x => x[1] || x[2]))].slice(0, 3);
+// Davet linki: kankahq.com/KOD (19 Aralık 2026'dan beri kısa biçim; kodda en az bir rakam ya da büyük harf var, site sayfaları ve özel linkler küçük harf), eski kankahq.com/davet/KOD, ?davet=KOD
+const INV_RE = /(?:https?:\/\/[^\s/]+)?\/davet\/([A-Za-z0-9]{6,16})\b|[?&]davet=([A-Za-z0-9]{6,16})\b|(?:https?:\/\/)?(?:www\.)?kankahq\.com\/((?=[a-z]*[0-9A-Z])[A-Za-z0-9]{6,16})(?![\w./?#-])/g;
+const invCodes = t => [...new Set([...String(t || '').matchAll(INV_RE)].map(x => x[1] || x[2] || x[3]))].slice(0, 3);
 // Profildeki davet linkleri (kankahq.com/isim özel linkleri dahil) katıl kartı olarak görünür
 const VAN_RE = /(?:https?:\/\/)?(?:www\.)?kankahq\.com\/(?:s\/)?([a-z0-9][a-z0-9-]{1,38}[a-z0-9])(?![\w./?#-])/gi;
 // Sitedeki sayfalar özel link sayılmaz (kankahq.com/gizlilik gibi)
 const SITE_PATHS = new Set(['takim', 'android-test', 'partner', 'partnerlik', 'kanal', 'app', 'davet', 'gizlilik', 'kosullar', 'destek', 'hesap-silme', 'hesap-sil', 'gelistirici', 'beta', 'indir', 'uploads', 'api', 'sesli-sohbet', 'guvenli', 'bot-ekle', 'marka', 'sdk', 'vendor', 'arena', 'avatar', 'effects', 'ses-paneli', 'index', 'manifest', 'sw', 'logo', 'favicon', 'legal']);
 const vanCodes = t => [...new Set([...String(t || '').matchAll(VAN_RE)].map(x => x[1].toLowerCase()).filter(x => !SITE_PATHS.has(x)).map(x => 's:' + x))];
-const allInvCodes = t => [...new Set([...invCodes(t), ...vanCodes(t)])].slice(0, 3);
-const BIO_INV_STRIP = /(?:https?:\/\/[^\s/]+)?\/davet\/[A-Za-z0-9]{6,16}\b|(?:https?:\/\/)?(?:www\.)?kankahq\.com\/s\/[a-z0-9-]{2,40}\b|\S*[?&]davet=[A-Za-z0-9]{6,16}\b/gi;
+const allInvCodes = t => { const ic = invCodes(t), low = new Set(ic.map(c => 's:' + c.toLowerCase())); return [...new Set([...ic, ...vanCodes(t).filter(v => !low.has(v))])].slice(0, 3); };
+const BIO_INV_STRIP = /(?:https?:\/\/[^\s/]+)?\/davet\/[A-Za-z0-9]{6,16}\b|(?:https?:\/\/)?(?:www\.)?kankahq\.com\/(?=[a-z]*[0-9A-Z])[A-Za-z0-9]{6,16}(?![\w./?#-])|(?:https?:\/\/)?(?:www\.)?kankahq\.com\/s\/[a-z0-9-]{2,40}\b|\S*[?&]davet=[A-Za-z0-9]{6,16}\b/gi;
 const bioInvCodes = t => allInvCodes(t).slice(0, 2);
 const bioFmt = t => {
   const codes = bioInvCodes(t);
   const clean = codes.length ? String(t || '').replace(BIO_INV_STRIP, '').replace(/[ \t]+\n/g, '\n').replace(/\n{3,}/g, '\n\n').trim() : String(t || '').trim();
   return (clean ? `<div class="bio-txt">${fmt(clean)}</div>` : '') + codes.map(invCardHTML).join('');
 };
-const invOnly = t => invCodes(t).length === 1 && /^\s*(?:https?:\/\/\S+?)?(?:\/davet\/[A-Za-z0-9]{6,16}|[^\s]*[?&]davet=[A-Za-z0-9]{6,16})\s*$/.test(t || '');
+const invOnly = t => invCodes(t).length === 1 && /^\s*(?:(?:https?:\/\/\S+?)?(?:\/davet\/[A-Za-z0-9]{6,16}|[^\s]*[?&]davet=[A-Za-z0-9]{6,16})|(?:https?:\/\/)?(?:www\.)?kankahq\.com\/[A-Za-z0-9]{6,16})\s*$/.test(t || '');
 const invCache = {}; let invAsk = new Set(), invT = null;
 function invCardHTML(code) {
   const v = invCache[code];
@@ -27658,7 +27659,7 @@ function tip(key, sel, title, text, place = 'top', tries = 0) {
 // --- Davet penceresi (Discord tarzı arkadaş listesi + tek tıkla DM davet + hızlı link) ---
 function showInvite(s) {
   if (!s?.invite) return toast('Bu sunucunun davet linki yok.');
-  const link = s.vanity ? `${PUB}/${s.vanity}` : `${PUB}/davet/${s.invite}`, text = `${s.name} sunucusuna gel, Kanka Chat'te buluşalım!`;
+  const link = s.vanity ? `${PUB}/${s.vanity}` : `${PUB}/${s.invite}`, text = `${s.name} sunucusuna gel, Kanka Chat'te buluşalım!`;
   const mark = () => socket.emit('onbMark', { k: 'invite', serverId: s.id }, () => {});
   const enc = encodeURIComponent, memSet = new Set(s.members || []);
   const curCh = S.view === 'server' && S.server?.id === s.id ? S.channel : null;
@@ -29735,7 +29736,7 @@ function admPartners(B) {
   const draw = () => socket.emit('partnerList', null, x => {
     if (!x?.ok) { B.innerHTML = `<p class="hint">${esc(x?.error || 'Açılamadı')}</p>`; return; }
     B.innerHTML = `<div class="sect"><h4>Yeni kampanya</h4><p class="hint">Partnerin sunucu davet linkini yapıştır. Kampanyayı sadece Kanka yönetimi başlatır ve bitirir; sunucu sahibi sadece analizi görür (sunucu menüsü › Partner paneli).</p>
-      <div style="display:flex;gap:8px"><input class="field" id="ptn-q" placeholder="kankahq.com/davet/… ya da davet kodu"><button class="primary" id="ptn-find" style="width:auto;padding:0 18px">Bul</button></div><div id="ptn-new"></div></div>
+      <div style="display:flex;gap:8px"><input class="field" id="ptn-q" placeholder="kankahq.com/… ya da davet kodu"><button class="primary" id="ptn-find" style="width:auto;padding:0 18px">Bul</button></div><div id="ptn-new"></div></div>
       <div class="sect"><h4>Partnerler (${x.list.length})</h4>${x.list.length ? `<div style="overflow-x:auto"><table class="pt-tbl"><thead><tr><th>Sunucu</th><th>Sahibi</th><th>Kampanya</th><th>Aktif / katılan</th><th>Tutar</th><th></th></tr></thead><tbody>${x.list.map(p => `<tr><td><b>${esc(p.name)}</b>${p.partner ? '' : ' <small style="color:var(--muted)">(rozetsiz)</small>'}</td><td>${esc(p.owner || '')}</td><td>${p.camp ? `${new Date(p.camp.start).toLocaleDateString('tr-TR')} – ${new Date(p.camp.end).toLocaleDateString('tr-TR')} ${p.ended ? '<small style="color:var(--muted)">bitti</small>' : '<small style="color:var(--green)">sürüyor</small>'}` : '—'}</td><td>${p.sum ? p.sum.paid + ' / ' + p.sum.joined : '—'}</td><td>${p.sum ? ptTL(p.sum.total) : '—'}</td><td><button class="lrow" data-pd="${esc(p.id)}" style="margin:0;padding:6px 10px">${p.camp ? 'Aç' : 'Kampanya başlat'}</button></td></tr><tr class="pt-det" data-pdr="${esc(p.id)}" style="display:none"><td colspan="6"></td></tr>`).join('')}</tbody></table></div>` : '<p class="hint">Henüz partner yok.</p>'}</div>`;
     const find = () => socket.emit('partnerFind', $('#ptn-q').value, r => {
       const box = $('#ptn-new'); if (!r?.ok) { box.innerHTML = `<p class="hint">${esc(r?.error || 'Bulunamadı')}</p>`; return; }

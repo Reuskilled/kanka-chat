@@ -4140,11 +4140,12 @@ const spamMap = new Map();
 const STAFF_PERMS = ['administrator', 'manageServer', 'manageRoles', 'manageChannels', 'manageMessages', 'kick', 'ban', 'timeout'];
 const isStaff = (s, n) => s.owner === n || isMod(s, n) || STAFF_PERMS.some(p => can(s, n, p));
 const LINK_RE = /https?:\/\/|www\.[^\s]+\.[a-z]{2,}/i, INV_RE = /discord\.(gg|com\/invite)\/|\/davet\/[a-z0-9]+|[?&]davet=/i;
+const INV_KISA_RE = /kankahq\.com\/(?=[a-z]*[0-9A-Z])[A-Za-z0-9]{6,16}(?![\w./-])/i; // kısa davet linki kankahq.com/KOD (otomatik moderasyon atlatılmasın)
 function automod(s, chId, me, text) {
   const m = s.bot?.mod; if (!m?.on || isStaff(s, me)) return null;
   text = String(text || '');
   const block = (why, label) => { modLog(s, { title: 'Otomatik moderasyon', text: `${me} adlı üyenin mesajı engellendi: ${label}`, tone: 'warn', fields: [['Oda', '#' + (s.channels.find(c => c.id === chId)?.name || '?')], ['Mesaj', text.slice(0, 110) || '—']] }); return 'Kanka Bot: ' + why; };
-  if (m.invites && INV_RE.test(text) && !text.includes('/davet/' + s.invite)) return block('Bu sunucuda başka sunucuların davet linkleri paylaşılamaz.', 'davet linki');
+  if (m.invites && (INV_RE.test(text) || INV_KISA_RE.test(text)) && !text.includes('/' + s.invite)) return block('Bu sunucuda başka sunucuların davet linkleri paylaşılamaz.', 'davet linki');
   if (m.links && LINK_RE.test(text)) return block('Bu sunucuda link paylaşmak kapalı.', 'link');
   if (m.mentions && (text.match(/@[\p{L}\p{N}_.-]+/gu) || []).length > 5) return block('Bir mesajda en fazla 5 kişiyi etiketleyebilirsin.', 'toplu etiket');
   if (m.caps) { const L = text.replace(/[^\p{L}]/gu, ''); if (L.length >= 12 && L.replace(/[^\p{Lu}]/gu, '').length / L.length > .75) return block('Lütfen BÜYÜK HARFLE bağırma 🙂', 'büyük harf'); }
@@ -11961,7 +11962,9 @@ function eskiAdresDuzelt() {
 }
 try { eskiAdresDuzelt(); } catch (e) { console.error('Eski adres düzeltmesi:', e.message); }
 // En sonda: başka hiçbir sayfa/dosya eşleşmediyse kankahq.com/isim → o sunucunun daveti
-app.get(/^\/([a-z0-9](?:[a-z0-9-]{1,22}[a-z0-9]))\/?$/i, (req, res, next) => { const s = vanityOf(req.params[0]); if (!s) return next(); res.redirect('/app?davet=' + encodeURIComponent(s.invite)); });
+// Kısa davet linki (19 Aralık 2026, kullanıcı: "/davet gözükmesin, direkt davet linki olsun"): kankahq.com/KOD da çalışır (süresi dolmuşsa uygulama söyler)
+app.get(/^\/([a-z0-9](?:[a-z0-9-]{1,22}[a-z0-9]))\/?$/i, (req, res, next) => { const s = vanityOf(req.params[0]); if (s) return res.redirect('/app?davet=' + encodeURIComponent(s.invite));
+  const r = /^[A-Za-z0-9]{6,16}$/.test(req.params[0]) ? resolveInvite(req.params[0]) : null; if (!r) return next(); res.redirect('/app?davet=' + encodeURIComponent(r.code || req.params[0])); });
 
 // ---------- Birleşik Hata Sayfaları (404 / 403 / 429 / 500 / 503) ----------
 const errEsc = t => String(t == null ? '' : t).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
