@@ -3126,6 +3126,25 @@ function canAccess(name, chId) {
   return !!f && (f.c.type === 'text' || f.c.type === 'forum' || voiceLike(f.c.type)) && (f.s.public || isMember(f.s, name)) && !f.s.bans?.[name] && seesChannel(f.s, f.c, name);
 }
 // Mesaj silinince/temizlenince okunmamış sayaçlarını geri al: silinenlerin zamanları + kanalda kalan son mesajın zamanı
+// Silinen mesajın izleri (19 Aralık 2026, kullanıcı: biri özel eklentiyle ("KankaForge") silinen mesajları gösteriyordu):
+// mesajın kendisi tamamen silinir ve herkese sadece kimliği gider (ekrana gelmiş kopyayı saklayan eklenti engellenemez, ekran görüntüsü gibi).
+// Ama yazısı başka yerlerde kalıyordu: ona verilen yanıtların alıntısı (herkese, sonradan gelene de), bildirim kutusu, Kaydedilenler.
+const SIL_YANIT = 'Orijinal mesaj silindi';
+function silIz(chId, ids, yazar) {
+  ids = new Set([].concat(ids || []).filter(Boolean)); if (!ids.size && !yazar) return;
+  const l = db.messages[chId]; let n = 0;
+  if (l) for (const m of l) if (m?.replyTo && !m.replyTo.sil && (ids.has(m.replyTo.id) || (yazar && m.replyTo.author === yazar))) {
+    m.replyTo = { id: m.replyTo.id, author: m.replyTo.author, text: SIL_YANIT, sil: 1 }; n++; if (!yazar) io.to(chId).emit('update', { channelId: chId, msg: m });
+  }
+  if (ids.size) { const R = unwrap(dbRaw.users) || {};
+    for (const k in R) { const x = R[k]; if (!x) continue;
+      const ib = x.inbox?.some?.(e => e && ids.has(e.mid)), sv = x.saved?.some?.(e => e && ids.has(e.mid)); if (!ib && !sv) continue;
+      const u = db.users[k]; n++;
+      if (ib) { const gid = u.inbox.filter(e => ids.has(e.mid)).map(e => e.id); u.inbox = u.inbox.filter(e => !ids.has(e.mid)); for (const id of gid) io.to('user:' + k).emit('inboxDel', id); }
+      if (sv) { u.saved = u.saved.map(e => ids.has(e.mid) ? { ...e, snap: null, sil: 1 } : e); io.to('user:' + k).emit('savedChanged'); }
+    } }
+  if (n) save(); return n;
+}
 function unActivity(chId, gone) {
   const times = (gone || []).map(m => m?.time || 0), last = (msgRaw[chId] || []).at(-1)?.time || 0;
   if (!times.length) return;
@@ -5646,7 +5665,7 @@ function deleteUserData(name) {
   }
   for (const k of Object.keys(db.messages)) {
     if (k.startsWith('dm:') && dmPeers(k).includes(name)) { delete db.messages[k]; continue; }
-    db.messages[k] = db.messages[k].filter(m => m.author !== name);
+    db.messages[k] = db.messages[k].filter(m => m.author !== name); silIz(k, [], name); // silinen hesaba verilen yanıtların alıntısı da gitsin
   }
   for (const g of Object.values(db.groups || {})) { g.members = g.members.filter(n => n !== name); if (g.owner === name) g.owner = g.members[0] || null; }
   for (const u of Object.values(db.users)) for (const f of ['friends', 'reqIn', 'reqOut', 'blocked']) if (Array.isArray(u[f])) u[f] = u[f].filter(n => n !== name);
@@ -7407,7 +7426,7 @@ api.delete('/odalar/:cid/mesajlar/:mid', R((a, req) => {
   const list = db.messages[cid] || [], m = list.find(x => x.id === req.params.mid); if (!m) return { error: 'Mesaj yok', code: 404 };
   if (m.author !== a.bot && (f.dm || !can(f.s, a.bot, 'manageMessages'))) return { error: 'Başkasının mesajını silmek için "Mesajları yönet" izni gerekli', code: 403 };
   db.messages[cid] = list.filter(x => !sameObj(x, m)); if (m.author !== a.bot && !f.dm) audit(f.s, a.bot, 'Mesaj sildi (bot)', m.author || '');
-  save(); io.to(cid).emit('remove', { channelId: cid, msgId: m.id }); unActivity(cid, [m]); return { ok: true };
+  save(); io.to(cid).emit('remove', { channelId: cid, msgId: m.id }); unActivity(cid, [m]); silIz(cid, m.id); return { ok: true };
 }));
 api.put('/odalar/:cid/mesajlar/:mid/tepkiler/:emoji', R((a, req) => {
   const cid = req.params.cid, f = botChan(a, cid, cid.startsWith('dm:') ? 'view' : 'react'); if (f.error) return f;
@@ -7561,7 +7580,7 @@ api.post('/odalar/:cid/mesajlar/toplu-sil', R((a, req) => {
   if (!cand.length) return { silinen: 0 };
   const del = new Set(cand); db.messages[cid] = list.filter(m => !del.has(m));
   audit(f.s, a.bot, 'Toplu mesaj sildi (bot)', `${cand.length} mesaj${kim ? ' · ' + kim : ''}`); save();
-  for (const m of cand) io.to(cid).emit('remove', { channelId: cid, msgId: m.id });
+  for (const m of cand) io.to(cid).emit('remove', { channelId: cid, msgId: m.id }); silIz(cid, cand.map(m => m.id));
   unActivity(cid, cand); return { silinen: cand.length };
 }));
 // Komutlar: tamamını tek seferde yaz (PUT) ya da oku (GET); her yerde geçerli ya da tek sunucuya özel
@@ -8247,7 +8266,7 @@ io.on('connection', socket => {
       const list = db.messages[r.chId] || [], i = list.findIndex(m => m.id === r.msg?.id);
       if (i >= 0) {
         if (!site && !(s && s.channels.some(c => c.id === r.chId))) return cb({ error: 'Bu mesajı silemezsin' });
-        const [gm] = list.splice(i, 1); io.to(r.chId).emit('remove', { channelId: r.chId, msgId: r.msg.id }); unActivity(r.chId, [gm]);
+        const [gm] = list.splice(i, 1); io.to(r.chId).emit('remove', { channelId: r.chId, msgId: r.msg.id }); unActivity(r.chId, [gm]); silIz(r.chId, r.msg.id);
         if (s) audit(s, me, 'Şikayet üzerine mesaj sildi', `${r.target}: ${(r.msg.text || '').slice(0, 60)}`);
       }
       close('Mesaj silindi');
@@ -8792,7 +8811,7 @@ io.on('connection', socket => {
   });
   socket.on('vping', cb => { if (typeof cb === 'function') cb({ t: Date.now(), lag: loopLag.ort, lagMax: loopLag.max, kayitMs: Math.round(lastSaveCost) }); }); // ses bağlantısı penceresi: Kanka sunucusuna gecikme
   // Kaydedilenler: { id, ch, mid, at, remind?, fired?, snap }
-  const savedOut = u => (u.saved || []).filter(x => canAccess(me, x.ch)).map(x => { const m = findMsg(x.ch, x.mid); return { ...x, snap: m ? savedSnap(m) : x.snap, gone: !m || !!m.deleted, where: chanLabel(x.ch, me) }; });
+  const savedOut = u => (u.saved || []).filter(x => canAccess(me, x.ch)).map(x => { const m = findMsg(x.ch, x.mid); return { ...x, snap: m ? savedSnap(m) : null, gone: !m || !!m.deleted, where: chanLabel(x.ch, me) }; });
   socket.on('savedList', (_, cb = () => {}) => { const u = me && db.users[me]; if (typeof cb === 'function') cb(u ? { list: savedOut(u) } : { error: 'Giriş yap' }); });
   socket.on('savedAdd', ({ ch, mid, remind } = {}, cb = () => {}) => {
     if (typeof cb !== 'function') cb = () => {};
@@ -9139,7 +9158,7 @@ io.on('connection', socket => {
       if (!can(s, me, 'manageMessages') && !chPerm(s, c, me, 'manage')) return W({ title: 'Yetkin yok', tone: 'warn', text: 'Mesaj silmek için mesaj yönetme yetkin olmalı.' });
       const k = Math.min(Math.max(parseInt(rest[0]) || 0, 1), 100); if (!parseInt(rest[0])) return W({ title: 'Kullanım', tone: 'warn', text: '/temizle 20 (en çok 100)' });
       const list = db.messages[cur] || [], gone = list.splice(Math.max(0, list.length - k), k);
-      for (const m of gone) io.to(cur).emit('remove', { channelId: cur, msgId: m.id });
+      for (const m of gone) io.to(cur).emit('remove', { channelId: cur, msgId: m.id }); silIz(cur, gone.map(m => m.id));
       unActivity(cur, gone);
       if (db.playlists[cur]) { const ids = new Set(gone.map(m => m.id)); db.playlists[cur] = db.playlists[cur].filter(x => !ids.has(x.id)); io.to(cur).emit('playlist', { channelId: cur, playlist: db.playlists[cur] }); }
       audit(s, me, 'Mesajları temizledi', `#${c?.name} · ${gone.length} mesaj`); save();
@@ -9343,7 +9362,7 @@ io.on('connection', socket => {
       io.to(cur).emit('playlist', { channelId: cur, playlist: db.playlists[cur] });
     }
     save();
-    io.to(cur).emit('remove', { channelId: cur, msgId }); unActivity(cur, gm);
+    io.to(cur).emit('remove', { channelId: cur, msgId }); unActivity(cur, gm); silIz(cur, msgId);
   });
 
   socket.on('planToggle', msgId => {
@@ -11960,6 +11979,14 @@ function eskiAdresDuzelt() {
   db.eskiAdresV = 1; save();
   console.log(`Eski adres düzeltmesi: ${ms} mesaj (${kn} kanal), ${us} hesap, ${sv} sunucu, ${Date.now() - t0} ms`);
 }
+function silIzEski() { // 2000 mesaj sınırına ulaşmış odada çok eski mesaja verilen yanıt (asıl mesaj sınırdan düşmüş olabilir) atlanır
+  if (db.silIzV === 1) return; let kn = 0, yn = 0;
+  for (const ch of Object.keys(msgRaw)) { const l = msgRaw[ch]; if (!Array.isArray(l)) continue; const ids = new Set(l.map(m => m?.id)); let deg = false;
+    l.forEach((m, k) => { if (m?.replyTo?.id && !m.replyTo.sil && !m.replyTo.enc && !ids.has(m.replyTo.id) && (l.length < 1990 || k >= 300)) { m.replyTo = { id: m.replyTo.id, author: m.replyTo.author, text: SIL_YANIT, sil: 1 }; deg = true; yn++; } });
+    if (deg) { kn++; db.messages[ch] = l; } }
+  db.silIzV = 1; save(); console.log(`Silinen mesaj alıntıları temizlendi: ${yn} yanıt (${kn} oda)`);
+}
+try { silIzEski(); } catch (e) { console.error('silIzEski', e); }
 try { eskiAdresDuzelt(); } catch (e) { console.error('Eski adres düzeltmesi:', e.message); }
 // En sonda: başka hiçbir sayfa/dosya eşleşmediyse kankahq.com/isim → o sunucunun daveti
 // Kısa davet linki (19 Aralık 2026, kullanıcı: "/davet gözükmesin, direkt davet linki olsun"): kankahq.com/KOD da çalışır (süresi dolmuşsa uygulama söyler)
