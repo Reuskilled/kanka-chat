@@ -1,0 +1,255 @@
+<!DOCTYPE html><html lang="tr"><head><meta charset="utf-8">
+<!-- Yorumlarla Kanka #4, SESLENDİRMELİ (yk4s): yk4.html ile aynı sahneler, zaman seslendirmeye göre esnetilir (yk4s-zaman.js, VO_A).
+     Seslendirme ElevenLabs (Murat Albayrak), repoda yok. Yorumlarla Kanka #4: seste oyun sesi kısılıyor (cumartesi akşamı). Yorum gerçek: ocaksöndüren59, topluluk, 16 Aralık 2026
+     ("arkadaşım kankadayken oyunun sesini aşırı az alıyor"); bonus da onun isteği (kısayollar arka planda + farenin yan tuşları).
+     Ekranlar k/kisma/: yerel test sunucusundan Playwright ile 2x (Windows tarayıcı kimliği, masaüstü köprüsü taklit edildi).
+     Windows ayar kartı kendi çizimimiz (logo yok). yk3.html motorundan türedi. -->
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+html,body{width:1080px;height:1920px;overflow:hidden;background:#060608;font-family:'Inter Display','Inter',sans-serif;color:#f4f4f6}
+.L{position:absolute;inset:0}
+.blob{position:absolute;border-radius:50%;filter:blur(110px)}
+#bR{width:1000px;height:1000px;background:#ff2e88;opacity:.16}
+#bB{width:1000px;height:1000px;background:#3df5ff;opacity:.14}
+#bG{width:800px;height:800px;background:#d4ff00;opacity:.07}
+#grid{background-image:linear-gradient(#ffffff07 2px,transparent 2px),linear-gradient(90deg,#ffffff07 2px,transparent 2px);background-size:96px 96px;-webkit-mask-image:radial-gradient(900px 1400px at 50% 50%,#000 25%,transparent 75%)}
+#grain{background-image:radial-gradient(#ffffff0b 1px,transparent 1px);background-size:4px 4px;opacity:.6;z-index:90;pointer-events:none}
+#vign{background:radial-gradient(1200px 1800px at 50% 50%,transparent 55%,#000d 100%);z-index:89;pointer-events:none}
+#mute{background:#05060a;opacity:0;z-index:88;pointer-events:none;mix-blend-mode:multiply}
+#flash{background:#fff;opacity:0;z-index:95;pointer-events:none}
+#lflash{background:radial-gradient(circle at 50% 60%,#e8ff6a,#d4ff00 30%,#d4ff0000 75%);opacity:0;z-index:94;pointer-events:none;mix-blend-mode:screen}
+#stage{position:absolute;inset:0}
+.sc{position:absolute;inset:0;opacity:0}
+.kick{position:absolute;left:0;right:0;text-align:center;font-weight:800;font-size:32px;letter-spacing:8px;color:#d4ff00}
+.h{position:absolute;left:40px;right:40px;text-align:center;font-weight:900;font-size:104px;letter-spacing:-4px;line-height:1}
+.h .w{display:inline-block;overflow:hidden;vertical-align:bottom;padding:0 6px 10px}
+.h .w>span{display:inline-block}
+.lime{color:#d4ff00}.red{color:#ff3b5c}
+.slam{position:absolute;left:0;right:0;text-align:center;font-weight:900;letter-spacing:-6px;line-height:.92;text-transform:uppercase}
+.sub{position:absolute;left:90px;right:90px;text-align:center;font-weight:600;font-size:40px;color:#a8a8b4;line-height:1.3}
+.chip{position:absolute;display:flex;align-items:center;gap:16px;padding:22px 34px;border-radius:999px;background:#15151b;border:2px solid #ffffff18;font-weight:800;font-size:40px;white-space:nowrap;box-shadow:0 20px 60px #000a}
+.chip.l{background:#d4ff00;color:#0b0b0e;border-color:#d4ff00;box-shadow:0 20px 60px #d4ff0040}
+/* oyun sesi göstergesi */
+.vol{position:absolute;left:80px;right:80px;border-radius:44px;background:#15151b;border:2px solid #ffffff16;padding:40px 48px 46px;box-shadow:0 50px 140px #000d}
+.vol .hd{display:flex;align-items:center;gap:22px;font-weight:800;font-size:48px}
+.vol .ico{width:96px;height:96px;border-radius:28px;background:#22222a;display:grid;place-items:center;font-size:56px}
+.vol .nm small{display:block;font-size:28px;font-weight:700;color:#7a7a86;margin-top:4px}
+.vol .pc{margin-left:auto;font-size:92px;font-weight:900;letter-spacing:-3px;font-variant-numeric:tabular-nums}
+.vol .tr{position:relative;height:54px;border-radius:27px;background:#ffffff0e;margin-top:30px;overflow:hidden}
+.vol .fl{position:absolute;left:0;top:0;bottom:0;border-radius:27px}
+.vol .tr::after{content:'';position:absolute;inset:0;background:repeating-linear-gradient(90deg,transparent 0 34px,#15151b 34px 40px)}
+.vol.mini{padding:30px 40px 34px;border-radius:36px}.vol.mini .ico{width:76px;height:76px;font-size:44px;border-radius:22px}.vol.mini .hd{font-size:40px}.vol.mini .pc{font-size:72px}.vol.mini .tr{height:40px;margin-top:22px}
+.badge{position:absolute;display:flex;align-items:center;gap:14px;padding:18px 30px;border-radius:999px;background:#1d1d24;border:2px solid #ffffff1c;font-weight:800;font-size:36px;white-space:nowrap;box-shadow:0 20px 60px #000b}
+.badge i{width:18px;height:18px;border-radius:50%;background:#3fcf8e;box-shadow:0 0 16px #3fcf8e}
+.stamp{position:absolute;padding:14px 40px;border:10px solid #ff3b5c;border-radius:26px;color:#ff3b5c;font-weight:900;font-size:120px;letter-spacing:-3px;background:#ff3b5c18;box-shadow:0 0 80px #ff3b5c55;opacity:0;white-space:nowrap}
+/* Kanka mesajı olarak yorum */
+.cmt{position:absolute;left:60px;right:60px;border-radius:40px;background:#16161b;border:2px solid #ffffff14;padding:46px 44px 40px;box-shadow:0 50px 140px #000d}
+.cmt .rp{position:absolute;left:44px;top:-40px;background:#d4ff00;color:#0b0b0e;font-weight:900;font-size:30px;padding:14px 26px;border-radius:18px;letter-spacing:1px;box-shadow:0 14px 40px #0008}
+.cmt .row{display:flex;gap:26px}
+.cmt .av{flex:none;width:100px;height:100px;border-radius:50%;background:linear-gradient(135deg,#ff8a3d,#ff2e88);display:grid;place-items:center;font-size:50px;font-weight:900;color:#fff}
+.cmt .u{font-size:34px;font-weight:800;color:#f4f4f6;margin-bottom:10px}
+.cmt .t{font-size:50px;font-weight:600;line-height:1.22;letter-spacing:-.5px;color:#e6e6ea}
+.cmt .t mark{background:none;color:#ff5f7a;font-weight:800}
+/* Windows ayarı (kendi çizimimiz) */
+.ws{position:absolute;left:70px;right:70px;border-radius:30px;background:#202027;border:2px solid #ffffff18;padding:38px 44px 30px;box-shadow:0 50px 140px #000d}
+.ws .tt{font-size:34px;font-weight:800;color:#c9c9d2;margin-bottom:22px}.ws .tt b{color:#f4f4f6}
+.ws .op{display:flex;align-items:center;gap:24px;padding:20px 22px;border-radius:20px;font-size:42px;font-weight:600;color:#9a9aa6}
+.ws .op i{flex:none;width:40px;height:40px;border-radius:50%;border:4px solid #6c6c78;position:relative}
+.ws .op.on{background:#ff3b5c1c;color:#fff;box-shadow:inset 0 0 0 3px #ff3b5c}
+.ws .op.on i{border-color:#ff3b5c}.ws .op.on i::after{content:'';position:absolute;inset:6px;border-radius:50%;background:#ff3b5c}
+.ws .op em{margin-left:auto;font-style:normal;font-size:26px;font-weight:900;letter-spacing:2px;color:#ff3b5c;background:#ff3b5c22;padding:8px 16px;border-radius:12px}
+/* gerçek ekran kartları */
+.shot{position:absolute;border-radius:28px;overflow:hidden;background:#0c0c10;box-shadow:0 0 0 3px #ffffff16,0 50px 140px #000d}
+.shot img{display:block;width:100%}
+.shot .b{position:absolute;inset:0}
+.cur{position:absolute;width:64px;height:64px;z-index:20;opacity:0;filter:drop-shadow(0 8px 18px #000c)}
+.ring{position:absolute;width:120px;height:120px;margin:-60px 0 0 -60px;border-radius:50%;border:6px solid #d4ff00;opacity:0;z-index:19}
+/* fare */
+.mouse{position:absolute;width:300px;height:460px;border-radius:150px 150px 140px 140px;background:linear-gradient(160deg,#2a2a33,#141419);box-shadow:0 0 0 3px #ffffff14,0 50px 120px #000d,inset 0 2px 0 #ffffff14}
+.mouse::before{content:'';position:absolute;left:50%;top:0;width:3px;height:170px;margin-left:-1.5px;background:#0a0a0e}
+.mouse .wh{position:absolute;left:50%;top:60px;width:34px;height:78px;margin-left:-17px;border-radius:17px;background:#3a3a46;box-shadow:inset 0 0 0 3px #0a0a0e}
+.mouse .sb{position:absolute;left:-14px;width:30px;height:84px;border-radius:14px;background:#33333d;box-shadow:0 0 0 3px #0a0a0e}
+.mouse .lab{position:absolute;right:360px;padding:14px 24px;border-radius:999px;background:#d4ff00;color:#0b0b0e;font-weight:900;font-size:32px;white-space:nowrap;opacity:0}
+.logo{position:absolute;left:50%;width:240px;height:240px;margin-left:-120px;border-radius:68px;background:#0d0d11;display:grid;place-items:center;box-shadow:0 0 0 3px #ffffff14,0 40px 120px #000,0 0 160px #d4ff0030}
+.logo img{width:180px;height:180px}
+.url{position:absolute;left:0;right:0;text-align:center;font-weight:900;font-size:118px;letter-spacing:-4px}
+.url .c,.inp .c{display:inline-block;width:8px;background:#d4ff00;margin-left:8px}
+.inp{position:absolute;left:80px;right:80px;border-radius:999px;background:#16161c;border:3px solid #d4ff00;padding:34px 48px;font-size:44px;font-weight:600;color:#f4f4f6;box-shadow:0 0 80px #d4ff0030}
+.inp .ph{color:#777784}
+.top{position:absolute;top:96px;left:0;right:0;display:flex;justify-content:center;z-index:80}
+.tag{display:flex;align-items:center;gap:14px;padding:14px 28px;border-radius:999px;background:#111116cc;border:2px solid #ffffff18;font-weight:900;font-size:30px;letter-spacing:4px;color:#f4f4f6}
+.tag img{width:40px;height:40px}.tag i{font-style:normal;color:#d4ff00}
+.prog{position:absolute;left:80px;right:80px;bottom:90px;height:8px;border-radius:6px;background:#ffffff12;overflow:hidden;z-index:80}
+.prog i{display:block;height:100%;background:#d4ff00;box-shadow:0 0 14px #d4ff00}
+.spark{position:absolute;width:14px;height:14px;border-radius:3px;background:#d4ff00;z-index:60}
+</style></head><body>
+<div class="L"><div class="blob" id="bR"></div><div class="blob" id="bB"></div><div class="blob" id="bG"></div></div>
+<div class="L" id="grid"></div>
+<div id="stage">
+<div class="sc" id="s1">
+  <div class="slam" id="w1" style="top:210px;font-size:150px">OYUNA GİRDİN</div>
+  <div class="slam lime" id="w2" style="top:370px;font-size:150px">SESE GİRDİN</div>
+  <div class="vol" id="v1" style="top:620px"><div class="hd"><div class="ico" id="v1i">🔊</div><div class="nm">Oyun sesi<small>Cumartesi maçı 🎮</small></div><div class="pc" id="v1p">%100</div></div><div class="tr"><div class="fl" id="v1f"></div></div></div>
+  <div class="badge" id="bd1" style="left:50%;top:528px"><i></i>Sesli sohbet başladı</div>
+  <div class="stamp" id="st1" style="left:50%;top:790px">SES GİTTİ</div>
+  <div class="cmt" id="cmt" style="top:1110px"><div class="rp">@ocaksöndüren59 yorumuna yanıt</div>
+    <div class="row"><div class="av">O</div><div><div class="u">ocaksöndüren59</div><div class="t">arkadaşım kankadayken <mark>oyunun sesini aşırı az</mark> alıyor</div></div></div></div>
+</div>
+<div class="sc" id="s2">
+  <div class="slam" id="t1" style="top:540px;font-size:150px">Tamam kanka.</div>
+  <div class="slam lime" id="t2" style="top:800px;font-size:280px">YAPTIK.</div>
+  <div class="sub" id="t3" style="top:1180px;font-size:44px;color:#cfcfd6">🎮 Seste oyun sesi artık kısılmıyor</div>
+</div>
+<div class="sc" id="s3">
+  <div class="kick" style="top:230px">SEBEP BULUNDU</div>
+  <div class="h" style="top:290px" id="s3h"><span class="w"><span>Suçlu</span></span> <span class="w"><span>Kanka</span></span> <span class="w"><span>değil.</span></span><br><span class="w"><span class="red">Windows.</span></span></div>
+  <div class="ws" id="ws3" style="top:620px"><div class="tt">Windows · <b>sesli sohbet başlayınca:</b></div>
+    <div class="op">  <i></i>Diğer sesleri tamamen sustur</div>
+    <div class="op on" id="op80"><i></i>Diğer sesleri %80 kıs<em>VARSAYILAN</em></div>
+    <div class="op"><i></i>Diğer sesleri %50 kıs</div>
+    <div class="op" id="opy"><i></i>Hiçbir şey yapma</div></div>
+  <div class="chip" id="c3a" style="left:50%;top:1330px">🔉 Her sesli sohbette, sessizce</div>
+  <div class="chip l" id="c3b" style="left:50%;top:1480px">Kanka bunu senin yerine kapatıyor</div>
+</div>
+<div class="sc" id="s4">
+  <div class="kick" style="top:230px">ÇÖZÜM · TEK TIK</div>
+  <div class="h" style="top:290px" id="s4h"><span class="w"><span>Kanka</span></span> <span class="w"><span>sorar,</span></span><br><span class="w"><span class="lime">sen</span></span> <span class="w"><span class="lime">kapat.</span></span></div>
+  <div class="shot" id="tst" style="left:150px;top:560px;width:780px;border-radius:30px"><img src="k/kisma/toast.jpg"></div>
+  <div class="shot" id="krt" style="left:50px;top:900px;width:980px"><img src="k/kisma/kart-once.jpg"><img src="k/kisma/kart-sonra.jpg" id="krt2" class="b" style="opacity:0"></div>
+  <div class="shot" id="tok" style="left:160px;top:1150px;width:760px;border-radius:26px"><img src="k/kisma/toast-ok.jpg"></div>
+  <div class="vol mini" id="v4" style="top:1360px"><div class="hd"><div class="ico" id="v4i">🔈</div><div class="nm">Oyun sesi</div><div class="pc" id="v4p">%20</div></div><div class="tr"><div class="fl" id="v4f"></div></div></div>
+  <svg class="cur" id="cur" viewBox="0 0 24 24"><path d="M4 2l16 9-7 1.6L9.6 20z" fill="#fff" stroke="#0b0b0e" stroke-width="1.4" stroke-linejoin="round"/></svg>
+  <div class="ring" id="rg1"></div><div class="ring" id="rg2"></div>
+</div>
+<div class="sc" id="s5">
+  <div class="kick" style="top:230px">BONUS · BİR YORUM DAHA</div>
+  <div class="h" style="top:290px" id="s5h"><span class="w"><span>Kısayollar</span></span><br><span class="w"><span class="lime">oyunda</span></span> <span class="w"><span class="lime">da</span></span> <span class="w"><span class="lime">çalışır.</span></span></div>
+  <div class="shot" id="ks" style="left:50px;top:620px;width:980px"><img src="k/kisma/ks.jpg"></div>
+  <div class="mouse" id="ms" style="left:560px;top:930px"><div class="wh"></div><div class="sb" id="sb1" style="top:200px"></div><div class="sb" id="sb2" style="top:300px"></div>
+    <div class="lab" id="lb1" style="top:210px">🎤 Mikrofon</div><div class="lab" id="lb2" style="top:310px">🎧 Kulaklık</div></div>
+  <div class="chip" id="c5a" style="left:50%;top:1470px">🖱️ Farenin yan tuşlarını ata</div>
+  <div class="chip l" id="c5b" style="left:50%;top:1620px">🎮 Kanka arkadayken bile</div>
+</div>
+<div class="sc" id="s6">
+  <div class="logo" id="lg" style="top:300px"><img src="k/logo.png"></div>
+  <div class="h" style="top:600px;font-size:106px" id="s6h"><span class="w"><span>Cumartesi</span></span> <span class="w"><span>gecesi</span></span><br><span class="w"><span class="lime">oyun</span></span> <span class="w"><span class="lime">sesi</span></span> <span class="w"><span class="lime">tam.</span></span></div>
+  <div class="url" id="url" style="top:870px"><span id="ut"></span><span class="c" id="uc" style="height:100px;vertical-align:-8px"></span></div>
+  <div class="sub" id="pc6" style="top:1015px;font-size:38px">💻 Masaüstü uygulamasında tek tık · ücretsiz</div>
+  <div class="kick" style="top:1150px;color:#f4f4f6;letter-spacing:4px;font-size:40px" id="nx">SIRADAKİ BÖLÜM SENİN YORUMUN 👇</div>
+  <div class="inp" id="inp" style="top:1250px"><span id="it"></span><span class="c" id="ic" style="height:50px;vertical-align:-8px"></span></div>
+</div>
+</div>
+<div id="sparks"></div>
+<div class="top" id="top"><div class="tag"><img src="k/logo.png">YORUMLARLA KANKA <i>#4</i></div></div>
+<div class="prog"><i id="progi"></i></div>
+<div class="L" id="mute"></div>
+<div class="L" id="lflash"></div><div class="L" id="flash"></div>
+<div class="L" id="vign"></div><div class="L" id="grain"></div>
+<script src="yk4s-zaman.js"></script>
+<script>
+const $=s=>document.querySelector(s);
+const cl=(x,a=0,b=1)=>Math.max(a,Math.min(b,x)), seg=(t,a,b)=>cl((t-a)/(b-a));
+const eo=x=>1-Math.pow(1-x,3), eio=x=>x<.5?4*x*x*x:1-Math.pow(-2*x+2,3)/2, eb=x=>{const c1=1.7,c3=c1+1;return 1+c3*Math.pow(x-1,3)+c1*Math.pow(x-1,2)};
+const B=60/128, bt=n=>+(n*B).toFixed(3);
+// sahneler: kanca (ses gider), YAPTIK, sebep, çözüm (ses geri gelir = düşüş), bonus kısayollar, kapanış
+const SC=[['s1',0,bt(6)],['s2',bt(6),bt(10)],['s3',bt(10),bt(16)],['s4',bt(16),bt(26)],['s5',bt(26),bt(32)],['s6',bt(32),bt(42)]];
+const TOT=bt(42);
+const DUCK=bt(2), TAP1=bt(18), KLIK=bt(21), GO=bt(22), SB1=bt(28), SB2=bt(29);
+const MARKS={whoosh:[],pop:[],type:[],slam:[0,bt(1),DUCK+.15,bt(8)],duck:[DUCK],go:[GO],hit:[bt(6),GO,bt(32)],tap:[TAP1,KLIK],glitch:[DUCK+.1],muf:[DUCK,GO]};
+SC.forEach(([,a])=>{if(a>0)MARKS.whoosh.push(a)});
+[bt(1.4),bt(13),bt(14.5),bt(16.5),bt(19),bt(21.5),SB1,SB2,bt(29.5),bt(30.5),bt(35.3),bt(36.5),bt(37)].forEach(x=>MARKS.pop.push(x));
+const URL='kankahq.com', UT=bt(34); for(let i=0;i<URL.length;i++)MARKS.type.push(UT+i*.08);
+const CM='#5 ne olsun? yaz, yapalım 🔥', CT=bt(38); for(let i=0;i<[...CM].length;i++)MARKS.type.push(CT+i*.06);
+const SP=[];for(let i=0;i<60;i++){const e=document.createElement('div');e.className='spark';$('#sparks').appendChild(e);const a=Math.random()*Math.PI*2,v=600+Math.random()*1500;SP.push({e,vx:Math.cos(a)*v,vy:Math.sin(a)*v-500,r:Math.random()*720,s:.6+Math.random()*1.6})}
+function words(id,t,a,step=.08){document.querySelectorAll('#'+id+' .w>span').forEach((s,i)=>{const k=eo(seg(t,a+i*step,a+i*step+.4));s.style.transform=`translateY(${(1-k)*110}%)`})}
+function pop(el,t,a,base=''){const k=seg(t,a,a+.38),b=eb(k);el.style.opacity=cl(k*3);el.style.transform=`${base} scale(${.3+.7*b})`}
+function slam(el,t,a){const k=seg(t,a,a+.16);el.style.opacity=k>0?1:0;el.style.transform=`scale(${3.2-2.2*eo(k)})`;el.style.filter=k<1?`blur(${(1-k)*14}px)`:'none'}
+function rise(el,t,a,extra=''){const k=eo(seg(t,a,a+.6));el.style.transform=`perspective(2400px) translateY(${(1-k)*700}px) rotateX(${(1-k)*22}deg) ${extra}`;el.style.opacity=cl(k*2)}
+const af=(t,h,d,g=1)=>t>=h&&t<h+d?(1-(t-h)/d)*g:0;
+const mix=(a,b,k)=>a.map((x,i)=>Math.round(x+(b[i]-x)*k));
+// ses göstergesi: v 0..1 (1 = %100); düşükken kırmızı
+function vol(p,v){const f=$('#'+p+'f');const c=mix([255,59,92],[212,255,0],cl((v-.2)/.8));const c2=mix([255,120,90],[157,255,58],cl((v-.2)/.8));
+  f.style.width=(v*100)+'%';f.style.background=`linear-gradient(90deg,rgb(${c}),rgb(${c2}))`;f.style.boxShadow=`0 0 30px rgba(${c},.5)`;
+  const pc=$('#'+p+'p');pc.textContent='%'+Math.round(v*100);pc.style.color=`rgb(${c})`;$('#'+p+'i').textContent=v>.6?'🔊':v>.3?'🔉':'🔈'}
+function setT(t){
+  const muf=t>=DUCK&&t<GO?1:0;
+  $('#bR').style.transform=`translate(${-300+Math.sin(t*.6)*200}px,${200+Math.cos(t*.5)*300}px)`;
+  $('#bB').style.transform=`translate(${400+Math.cos(t*.55)*200}px,${800+Math.sin(t*.45)*300}px)`;
+  $('#bG').style.transform=`translate(${150+Math.sin(t*.4)*200}px,${500+Math.cos(t*.35)*300}px)`;
+  const ph=Math.floor(t/(B/2))%2, en=muf?.25:(t<DUCK?1:.55);
+  $('#bR').style.opacity=.08+.2*en*(ph?1:.3); $('#bB').style.opacity=.08+.18*en*(ph?.3:1);
+  $('#grid').style.backgroundPosition=`0 ${t*40}px`;
+  // ses gittiğinde ekran da biraz kararır (müzik boğuk); GO'da geri gelir
+  $('#mute').style.opacity=muf?.18*seg(t,DUCK,DUCK+.3):0;
+  $('#progi').style.width=(t/TOT*100)+'%';
+  $('#top').style.opacity=t<bt(6)?0:cl((t-bt(6))/.4)*(t>bt(32)?cl(1-(t-bt(32))/.4):1);
+  SC.forEach(([id,a,b],i)=>{const e=$('#'+id);if(t<a-.01||t>b+.01){e.style.opacity=0;return}
+    const vin=i===0?1:seg(t,a,a+.22),vout=i===SC.length-1?0:seg(t,b-.2,b);
+    e.style.opacity=Math.min(vin,1-vout);e.style.transform=`translateY(${-eo(vout)*240}px) scale(${1+(1-eo(vin))*.2+vout*.06})`;
+    const bl=(1-vin)*16+vout*20;e.style.filter=bl>.3?`blur(${bl}px)`:'none'});
+  let fl=Math.max(af(t,0,.2,.6),af(t,bt(1),.15,.35),af(t,DUCK,.2,.3),af(t,bt(6),.2,.4),af(t,bt(8),.18,.3),af(t,GO,.35,.9),af(t,bt(32),.25,.5),af(t,KLIK,.12,.15));
+  SC.forEach(([,a])=>{if(a>bt(7))fl=Math.max(fl,af(t,a,.2,.15))});
+  $('#flash').style.opacity=fl; $('#lflash').style.opacity=af(t,GO,1.1,1);
+  let sk=Math.max(af(t,0,.3,1),af(t,bt(1),.25,.8),af(t,DUCK+.15,.35,1.1),af(t,bt(8),.3,.8),af(t,GO,.8,1.4));
+  $('#stage').style.transform=sk>0?`translate(${Math.sin(t*97)*26*sk}px,${Math.cos(t*83)*26*sk}px) rotate(${Math.sin(t*61)*1.2*sk}deg)`:'none';
+  // 1: kanca: oyuna gir, sese gir, oyun sesi %20'ye düşer
+  if(t<bt(6)+.05){slam($('#w1'),t,0);slam($('#w2'),t,bt(1));
+    rise($('#v1'),t,.05);pop($('#bd1'),t,bt(1.4),'translateX(-50%)');
+    const d=eio(seg(t,DUCK,DUCK+.4));vol('v1',1-.8*d);
+    const gl=af(t,DUCK+.1,.3);if(gl>0)$('#v1').style.transform+=` translateX(${Math.sin(t*180)*20*gl}px) skewX(${Math.sin(t*140)*6*gl}deg)`;
+    const sk2=seg(t,DUCK+.15,DUCK+.31);const s=$('#st1');s.style.opacity=sk2>0?1:0;s.style.transform=`translateX(-50%) rotate(-8deg) scale(${3-2*eo(sk2)})`;s.style.filter=sk2<1?`blur(${(1-sk2)*12}px)`:'none';
+    const k=seg(t,bt(3),bt(3)+.35),b=eb(k);const c=$('#cmt');c.style.opacity=cl(k*3);c.style.transform=`translateY(${(1-b)*300}px) rotate(${(1-b)*-8+Math.sin(t*3)*.6}deg) scale(${.7+.3*b})`;}
+  // 2: YAPTIK
+  if(t>bt(6)-.05&&t<bt(10)+.05){const L=t-bt(6);
+    const k=eo(seg(L,0,.3));$('#t1').style.opacity=k;$('#t1').style.transform=`translateY(${(1-k)*60}px)`;
+    slam($('#t2'),t,bt(8));if(t>=bt(8))$('#t2').style.transform+=` rotate(-4deg)`;
+    $('#t3').style.opacity=seg(t,bt(8.6),bt(9.2));}
+  // 3: sebep: Windows'un %80 kısma ayarı
+  if(t>bt(10)-.05&&t<bt(16)+.05){words('s3',t,bt(10)+.05);rise($('#ws3'),t,bt(10)+.25,`rotateY(${Math.sin(t*.8)*2}deg)`);
+    const p=af(t,bt(12),.6,1);$('#op80').style.boxShadow=`inset 0 0 0 3px #ff3b5c,0 0 ${p*70}px #ff3b5c`;
+    pop($('#c3a'),t,bt(13),'translateX(-50%)');pop($('#c3b'),t,bt(14.5),'translateX(-50%)');
+    ['#c3a','#c3b'].forEach((s,i)=>$(s).style.transform+=` translateY(${Math.sin(t*2+i)*7}px)`);}
+  // 4: çözüm: bildirim → ayar kartı → Kısmayı kapat → ses geri gelir (GO)
+  if(t>bt(16)-.05&&t<bt(26)+.05){words('s4',t,bt(16)+.05);
+    const tk=eb(seg(t,bt(16.5),bt(16.5)+.45));const ts=$('#tst');ts.style.opacity=cl(tk*3);ts.style.transform=`translateY(${(1-tk)*-260}px) scale(${1-af(t,TAP1,.2,.04)})`;
+    rise($('#krt'),t,bt(19));$('#krt2').style.opacity=seg(t,KLIK+.05,KLIK+.3);
+    $('#krt').style.transform+=` scale(${1+af(t,KLIK,.25,.02)})`;
+    const ok=eb(seg(t,bt(21.5),bt(21.5)+.4));const to=$('#tok');to.style.opacity=cl(ok*3);to.style.transform=`translateY(${(1-ok)*120}px) scale(${.8+.2*ok})`;
+    rise($('#v4'),t,bt(19.4));
+    const up=eio(seg(t,GO,GO+.5));vol('v4',.2+.8*up);$('#v4').style.transform+=` scale(${1+af(t,GO,.5,.07)})`;
+    $('#v4').style.boxShadow=up>0?`0 0 ${up*120}px #d4ff0055,0 50px 140px #000d`:'0 50px 140px #000d';
+    // imleç: bildirime dokun, sonra Kısmayı kapat düğmesi (kart içinde ~%70,%73)
+    const cu=$('#cur');const P=[[900,760],[620,700],[720,1040],[740,1062]];
+    let x,y;const a1=eio(seg(t,bt(17.2),TAP1-.05)),a2=eio(seg(t,bt(19.6),KLIK-.05));
+    if(t<bt(19.6)){x=P[0][0]+(P[1][0]-P[0][0])*a1;y=P[0][1]+(P[1][1]-P[0][1])*a1}else{x=P[1][0]+(P[3][0]-P[1][0])*a2;y=P[1][1]+(P[3][1]-P[1][1])*a2}
+    const prs=Math.max(af(t,TAP1,.2),af(t,KLIK,.2));cu.style.opacity=seg(t,bt(17),bt(17.3))*(1-seg(t,bt(23),bt(23.4)));cu.style.transform=`translate(${x}px,${y}px) scale(${1-prs*.15})`;
+    [['#rg1',TAP1,P[1]],['#rg2',KLIK,P[3]]].forEach(([s,a,[px,py]])=>{const r=$(s),q=seg(t,a,a+.5);r.style.left=(px+8)+'px';r.style.top=(py+8)+'px';r.style.opacity=q>0&&q<1?1-q:0;r.style.transform=`scale(${.3+q*1.2})`});}
+  const g=t-GO;SP.forEach(p=>{if(g<0||g>1.6){p.e.style.opacity=0;return}p.e.style.opacity=1-g/1.6;p.e.style.transform=`translate(${540+p.vx*g}px,${1420+p.vy*g+900*g*g}px) rotate(${p.r*g}deg) scale(${p.s})`});
+  // 5: bonus: kısayollar + farenin yan tuşları
+  if(t>bt(26)-.05&&t<bt(32)+.05){words('s5',t,bt(26)+.05);rise($('#ks'),t,bt(26)+.25);
+    const m=eo(seg(t,bt(27),bt(27)+.6));$('#ms').style.opacity=cl(m*2);$('#ms').style.transform=`translateY(${(1-m)*500}px) rotate(${-14+(1-m)*-20}deg)`;
+    [['#sb1','#lb1',SB1],['#sb2','#lb2',SB2]].forEach(([b,l,a])=>{const on=t>=a,p=af(t,a,.3,1);
+      $(b).style.background=on?'#d4ff00':'#33333d';$(b).style.boxShadow=on?`0 0 ${20+p*40}px #d4ff00,0 0 0 3px #0a0a0e`:'0 0 0 3px #0a0a0e';$(b).style.transform=`translateX(${p*6}px)`;
+      const q=eb(seg(t,a,a+.35));$(l).style.opacity=cl(q*3);$(l).style.transform=`translateX(${(1-q)*60}px) rotate(14deg) scale(${.6+.4*q})`});
+    pop($('#c5a'),t,bt(29.5),'translateX(-50%)');pop($('#c5b'),t,bt(30.5),'translateX(-50%)');
+    ['#c5a','#c5b'].forEach((s,i)=>$(s).style.transform+=` translateY(${Math.sin(t*2+i)*7}px)`);}
+  // 6: kapanış
+  if(t>bt(32)-.05){const L=t-bt(32);
+    const k=eb(seg(L,0,.45));$('#lg').style.transform=`scale(${k}) rotate(${(1-k)*-20}deg)`;$('#lg').style.opacity=cl(L*4);
+    words('s6',t,bt(32)+.2,.1);
+    const n=Math.floor(seg(t,UT,UT+URL.length*.08)*URL.length);$('#ut').innerHTML=URL.slice(0,n).replace('kankahq','kanka<span class="lime">hq</span>');
+    $('#uc').style.opacity=(Math.floor(t*2.4)%2===0&&t<CT)?1:0;$('#url').style.opacity=seg(t,UT-.1,UT);
+    pop($('#pc6'),t,bt(35.3));pop($('#nx'),t,bt(36.5));pop($('#inp'),t,bt(37));
+    const m=[...CM];const q=Math.floor(seg(t,CT,CT+m.length*.06)*m.length);$('#it').innerHTML=q?m.slice(0,q).join(''):'<span class="ph">Yorum ekle…</span>';
+    $('#ic').style.opacity=(Math.floor(t*2.4)%2===0)&&t>=CT?1:0;
+    const out=seg(t,TOT-.5,TOT);document.body.style.filter=out>0?`brightness(${1-out})`:'none';
+  } else document.body.style.filter='none';
+}
+// zaman esnetme: yeni zaman → yk4 zamanı (parça parça doğrusal); efekt zamanları ters çevrilir
+const wInt=(t,A,i,j)=>{for(let k=1;k<A.length;k++)if(t<=A[k][i]){const a=A[k-1],b=A[k];return a[j]+(b[j]-a[j])*(t-a[i])/(b[i]-a[i])}return A[A.length-1][j]};
+const TOT2=VO_A[VO_A.length-1][0], setT0=setT;
+setT=t=>setT0(wInt(t,VO_A,0,1));
+for(const k in MARKS)MARKS[k]=MARKS[k].map(x=>+wInt(x,VO_A,1,0).toFixed(3));
+MARKS.g2=[+wInt(bt(10),VO_A,1,0).toFixed(3)];MARKS.riser=[+wInt(bt(19),VO_A,1,0).toFixed(3)];MARKS.cta=[+wInt(bt(32),VO_A,1,0).toFixed(3)];
+setT(0);
+</script></body></html>

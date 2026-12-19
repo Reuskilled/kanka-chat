@@ -17,7 +17,7 @@ def add(sig, at, g=1.0, pan=0.0): put(L, R, sig, at, g, pan)      # efektler (he
 def env(n, a=.005, d=.2): x = np.arange(n) / SR; return np.minimum(1, x / a) * np.exp(-x / d)
 def lp(x, c): return lfilter([c], [1, c - 1], x)
 B = 60 / 128; bt = lambda n: n * B
-DUCK = K['duck'][0]; GO = K['go'][0]; CTA = bt(32)
+DUCK = K['duck'][0]; GO = K['go'][0]; CTA = K.get('cta', [bt(32)])[0]; G2 = K.get('g2', [bt(10)])[0]; RIS = K.get('riser', [bt(19)])[0]  # yk4s: esnetilmiş zamanlar
 def kick(g=1):
     n = int(.34 * SR); x = np.arange(n) / SR; f = 45 + 120 * np.exp(-x * 26)
     return np.tanh(2.2 * np.sin(2 * np.pi * np.cumsum(f) / SR) * env(n, .001, .18)) * g + rng.standard_normal(n) * env(n, .0004, .004) * .3
@@ -81,12 +81,12 @@ def groove(a, b, arp=True, hard=False, kg=.95):
                 addm((np.sign(np.sin(2 * np.pi * f * x)) * .4 + np.sin(2 * np.pi * f * x)) * env(m, .002, .05), a2, .07, .5 if q % 2 else -.5)
         i += 1
 # kanca: tam enerjiyle başlar (oyun sesi gibi), DUCK'ta boğuklaşır
-groove(0, bt(10), arp=True, kg=1.0)
+groove(0, G2, arp=True, kg=1.0)
 for a in K['slam']: add(impact(), a, .55, rng.uniform(-.2, .2))
 for a in K.get('glitch', []): add(glitch(), a, .2, rng.uniform(-.3, .3))
 add(boom(), 0, .6); add(sesgitti(), DUCK, .55)
-groove(bt(10), GO, arp=False)
-add(riser(GO - bt(19) - .02), bt(19), .55)
+groove(G2, GO, arp=False)
+add(riser(GO - RIS - .02), RIS, .55)
 # GO: kısma kapandı, müzik tam sesiyle döner
 add(boom(3), GO, 1.0); add(impact(), GO, .7)
 n = int(2.5 * SR); w = rng.standard_normal(n); add((w - lp(w, .5)) * np.exp(-np.arange(n) / SR * 1.8), GO, .3)
