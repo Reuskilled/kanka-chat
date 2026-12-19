@@ -4220,6 +4220,7 @@ function bhDenet(u) {
 }
 // ---- Kanka'da neler değişti: geri dönenlere "sen yokken" penceresi ve geri çağırma kampanyası (en yeni üstte; t = yayın günü, m ≤ 120 karakter) ----
 const YENILIK_LOG = [
+  { t: '2026-12-20', ad: 'IP adresin gizli', m: 'Sesli odalarda ve aramalarda ses Kanka\'nın ses sunucusundan geçer; kimse gerçek IP adresini göremez.' },
   { t: '2026-12-16', ad: 'Takım Bul 2', m: 'Takım dolunca "Hazır mısın?" sorulur, herkes hazırsa arama kendiliğinden başlar. Takım alarmı ve ekipler geldi.' },
   { t: '2026-12-15', ad: 'Takım Bul', m: 'Oyun arkadaşı bul, tek tıkla sesli takım kur.' },
   { t: '2026-12-13', ad: 'Telefon uygulaması', m: 'Kanka Chat telefona geliyor. Android testine katıl: kankahq.com/android-test' },
@@ -4436,6 +4437,36 @@ const shownBadges = u => { const h = new Set(u.hideBadges || []); return badgesO
 // ---------- Çevrimiçi ve ses durumu ----------
 const online = new Map();            // socket.id -> kullanıcı adı
 const voice = new Map();             // kanal id -> Map(socket.id -> ad)
+// IP koruması (20 Aralık 2026, kullanıcı: "gmail veya ip kazma yok demi"; KankaForge gibi bir eklenti silinen mesajları gösteriyordu):
+// ses eşten eşe, sunucu ICE adaylarını olduğu gibi iletiyordu → aynı odadaki/aramadaki biri herkesin gerçek IP'sini görebiliyordu
+// (srflx adayı + doğrudan bağlantı denemeleri). Çiftten biri korunuyorsa (Gizlilik › "IP adresimi gizle", varsayılan açık) iki yöne de
+// sadece röle (TURN) adayı iletilir, raddr silinir, SDP'deki adres satırları sıfırlanır: TURN izinleri karşının gerçek IP'sinden gelen
+// paketi zaten almaz, ses sunucusu üzerinden gider. TURN yoksa (yerel deneme) dokunulmaz, ses çalışsın.
+const turnVar = () => iceServers().some(x => [].concat(x.urls || []).some(u => /^turns?:/.test(u)));
+function ipKorunur(a, b) {
+  if (!turnVar()) return false;
+  const k = n => { const u = n && db.users[n]; return !u || u.bot ? false : privCfgOf(u).ipGizle !== false; };
+  return k(a) || k(b);
+}
+const RADDR_RE = / raddr \S+ rport \d+/;
+function adayGizle(c) { // null = iletme
+  const t = typeof c === 'string' ? c : c?.candidate; if (typeof t !== 'string') return null;
+  if (!t) return c; // aday listesi bitti
+  if (!/ typ relay( |$)/.test(t)) return null;
+  const y = t.replace(RADDR_RE, ' raddr 0.0.0.0 rport 0'); return typeof c === 'string' ? y : { ...c, candidate: y };
+}
+function sdpGizle(sdp) {
+  return String(sdp).split(/\r\n|\n/).filter(l => !/^a=candidate:/.test(l) || / typ relay( |$)/.test(l)).map(l =>
+    /^a=candidate:/.test(l) ? l.replace(RADDR_RE, ' raddr 0.0.0.0 rport 0')
+    : /^c=IN IP[46] /.test(l) ? l.replace(/^c=IN (IP[46]) \S+/, (m, v) => `c=IN ${v} ${v === 'IP6' ? '::' : '0.0.0.0'}`)
+    : /^a=rtcp:\d+ IN IP[46] /.test(l) ? l.replace(/ IN (IP[46]) \S+$/, (m, v) => ` IN ${v} ${v === 'IP6' ? '::' : '0.0.0.0'}`) : l).join('\r\n');
+}
+function sinyalGizle(data) {
+  if (!data || typeof data !== 'object') return data;
+  if (data.ice) { const c = adayGizle(data.ice); return c ? { ...data, ice: c } : null; }
+  if (data.sdp?.sdp) return { ...data, sdp: { ...data.sdp, sdp: sdpGizle(data.sdp.sdp) } };
+  return data;
+}
 const voicePass = new Map();         // socket.id -> { ch, until }: yetkili taşımasıyla kilitli odaya geçici giriş izni
 const onlineNames = () => [...new Set(online.values())];
 let onSetCache = { t: 0, set: new Set() }; // listelerde her kişi için tüm bağlantıları taramamak için kısa önbellek
@@ -5433,7 +5464,7 @@ function minorGate(a, b) {
 // dm: herkes | ortak (ortak özel sunucu) | arkadas · istek: arkadaş olmayanların mesajı "Mesaj istekleri"ne düşsün
 // bulanik: isteklerdeki resimler bulanık · fr*: arkadaşlık isteği (herkes / arkadaşlarımın arkadaşları / ortak sunucudakiler)
 // grup: herkes | arkadas · arama: herkes (yazıştığım herkes) | arkadas
-const PRIV_DEF = { dm: 'herkes', istek: true, bulanik: true, frHerkes: true, frArk: true, frOrtak: true, grup: 'herkes', arama: 'herkes', youtube: true }; // youtube: false = Birlikte dinle/izle YouTube oynatıcısı hiç yüklenmez
+const PRIV_DEF = { dm: 'herkes', istek: true, bulanik: true, frHerkes: true, frArk: true, frOrtak: true, grup: 'herkes', arama: 'herkes', youtube: true, ipGizle: true }; // youtube: false = Birlikte dinle/izle YouTube oynatıcısı hiç yüklenmez
 const privCfgOf = u => ({ ...PRIV_DEF, ...(u?.privCfg || {}) });
 // Herkese açık sunucular (Kanka HQ gibi) herkesi üye saydığı için "ortak" sayılmaz
 const ortakSunucu = (a, b) => db.servers.some(s => !s.public && s.members.includes(a) && s.members.includes(b) && !s.bans?.[a] && !s.bans?.[b]);
@@ -9571,7 +9602,7 @@ io.on('connection', socket => {
     if (limited('priv|' + me, 40, 10e3)) return cb({ error: 'Biraz yavaş kanka' });
     const c = privCfgOf(u);
     if (['herkes', 'ortak', 'arkadas'].includes(p.dm)) c.dm = p.dm;
-    for (const k of ['istek', 'bulanik', 'frHerkes', 'frArk', 'frOrtak', 'youtube']) if (typeof p[k] === 'boolean') c[k] = p[k];
+    for (const k of ['istek', 'bulanik', 'frHerkes', 'frArk', 'frOrtak', 'youtube', 'ipGizle']) if (typeof p[k] === 'boolean') c[k] = p[k];
     if (['herkes', 'arkadas'].includes(p.grup)) c.grup = p.grup;
     if (['herkes', 'arkadas'].includes(p.arama)) c.arama = p.arama;
     const d = {}; for (const k of Object.keys(PRIV_DEF)) if (c[k] !== PRIV_DEF[k]) d[k] = c[k];
@@ -11858,6 +11889,7 @@ const WR_AC_GUN = 19; // Kanka Yılı her yıl bu Aralık gününde açılır
     const pv = voiceFlags.get(socket.id) || {}; voiceFlags.set(socket.id, { m: !!m, d: !!d }); if (!!pv.m !== !!m || !!pv.d !== !!d) pushFlags(); });
   socket.on('signal', ({ to, data } = {}) => {
     if (!myVoice || !voice.get(myVoice)?.has(to)) return;
+    if (ipKorunur(me, voice.get(myVoice).get(to))) { data = sinyalGizle(data); if (!data) return; }
     if (botVoice.has(to)) { const bv = botVoice.get(to); if (data && typeof data === 'object' && JSON.stringify(data).length < 20000) gwSend(bv.conn, { op: 0, t: 'SES_SINYAL', d: { kimden: socket.id, veri: data, oda: bv.ch, sunucu: bv.srv, sid: to } }); return; }
     io.to(to).emit('signal', { from: socket.id, data });
   });

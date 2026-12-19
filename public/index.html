@@ -18904,7 +18904,11 @@ const vqHist = {}; // kişi başına son gecikme ölçümleri
 // Yeni ses sunucusu listesi açık bağlantılara da uygulanır (eskiden sadece yeni bağlantılar alıyordu: sunucu yedeğe geçse de
 // odadakiler çıkıp girene kadar bozuk listeyle kalıyordu). Bağlı olmayanlar hemen yeni yol arar.
 const SES_PLAT = window.kankaDesktop ? 'masaustu' : /Android/i.test(navigator.userAgent) ? 'android' : /iPhone|iPad/i.test(navigator.userAgent) ? 'ios' : 'web';
-function iceUygula(l) { for (const pc of Object.values(peers)) { try { pc.setConfiguration({ ...pc.getConfiguration(), iceServers: l }); if (pc.connectionState !== 'connected') pc.restartIce?.(); } catch {} } }
+// IP koruması (Gizlilik › "IP adresimi gizle", varsayılan açık): ses sunucusu (TURN) varsa sadece röle üzerinden bağlan; karşı taraf gerçek IP'ni göremez.
+// Sunucu da korunan çiftlerde röle dışı adayları iletmez (eski uygulamalar için); bu taraf ayrıca doğrudan bağlantı denemesi bile yapmaz.
+const iceTurnlu = l => (l || []).some(x => [].concat(x.urls || []).some(v => /^turns?:/.test(v)));
+const iceAyar = (l = ICE.iceServers) => ({ ...ICE, iceServers: l, iceTransportPolicy: S.privCfg?.ipGizle !== false && iceTurnlu(l) ? 'relay' : 'all' });
+function iceUygula(l, hep) { for (const pc of Object.values(peers)) { try { const eski = pc.getConfiguration().iceTransportPolicy, y = iceAyar(l); pc.setConfiguration({ ...pc.getConfiguration(), iceServers: l, iceTransportPolicy: y.iceTransportPolicy }); if (hep || pc.connectionState !== 'connected' || eski !== y.iceTransportPolicy) pc.restartIce?.(); } catch {} } }
 function iceTazele(pc) { socket.emit('iceIste', l => { if (Array.isArray(l) && l.length) { ICE.iceServers = l; iceUygula(l); } else try { pc.restartIce?.(); } catch {} }); }
 // Kişi başına: 20 sn bağlanamazsa taze listeyle yeniden dener, 45 sn'de hâlâ yoksa kullanıcıya bir kez söyler ve ekibe bildirir.
 // Bağlıyken 9 sn hiç ses paketi gelmiyorsa (susturulmuşken de sessizlik paketi gelir) tek yönlü ses: yeni yol arar ve bildirir.
@@ -19032,7 +19036,7 @@ async function micRecover(msg) {
 }
 window.addEventListener('online', () => { Object.values(peers).forEach(pc => pc.restartIce?.()); setTimeout(vqTick, 1500); });
 function makePeer(sid) {
-  const pc = new RTCPeerConnection(ICE);
+  const pc = new RTCPeerConnection(iceAyar());
   Object.assign(pc, { _sid: sid, _polite: socket.id < sid, _making: false, _ignore: false, _re: true });
   peers[sid] = pc;
   // Teşhis (ses sağlık bekçisi bildirir): getStats sadece eşleşen adayları gösterir; burada toplanan bütün aday türleri, karşıdan gelenler
@@ -30518,6 +30522,8 @@ function wirePrivPage() {
         <div class="pv-opts two" role="radiogroup">${radio('grup', 'herkes', 'Herkes', 'Engellemediğin herkes', 'users')}${radio('grup', 'arkadas', 'Sadece arkadaşlarım', 'Tanımadığın grupların içine düşmezsin', 'usercheck')}</div></div>
       <div class="axp pv-sec"><h4>${ic('phoneCall')}Aramalar</h4><p class="pv-q">Beni kim arayabilir?</p>
         <div class="pv-opts two" role="radiogroup">${radio('arama', 'herkes', 'Mesajlaştığım herkes', 'İsteği kabul edilmemiş biri asla arayamaz', 'chat')}${radio('arama', 'arkadas', 'Sadece arkadaşlarım', 'Sohbet açık olsa da arkadaş değilse arayamaz', 'usercheck')}</div></div>
+      <div class="axp pv-sec"><h4>${ic('shield')}Sesli odalar ve aramalar</h4>
+        ${tg('ipGizle', 'IP adresimi gizle', 'Ses ve yayın Kanka\'nın ses sunucusu üzerinden gider; aynı odadakiler ya da seni arayan biri gerçek IP adresini göremez. Kapatırsan bazı kişilerle bağlantı biraz daha hızlı olabilir ama IP\'n görünebilir. Bütün cihazlarında geçerli.')}</div>
       <div class="axp pv-sec"><h4>${ic('tv')}YouTube</h4>
         ${tg('youtube', 'YouTube içerikleri', 'Birlikte dinle, /çal ve Birlikte izle YouTube\'un resmi oynatıcısıyla çalışır; YouTube/Google bu sırada cihazından veri alabilir. Kapatırsan oynatıcı hiç yüklenmez, sesli odada çalan müziği duymazsın. Bütün cihazlarında geçerli.')}</div>
       <div class="axp pv-sec"><h4>${ic('eye')}Diğer</h4>
@@ -30527,6 +30533,7 @@ function wirePrivPage() {
     const set = p => socket.emit('privCfgSet', p, draw);
     root.querySelectorAll('.pv-opt').forEach(b => b.onclick = () => c[b.dataset.k] !== b.dataset.v && set({ [b.dataset.k]: b.dataset.v }));
     root.querySelectorAll('input[data-t]').forEach(i => i.onchange = () => set({ [i.dataset.t]: i.checked }));
+    root.querySelector('input[data-t="ipGizle"]')?.addEventListener('change', () => setTimeout(() => { try { iceUygula(ICE.iceServers, true); } catch {} }, 600)); // açık ses bağlantıları yeni kurala geçsin
     $('#pv-bot').onchange = e => socket.emit('setBotDm', e.target.checked, x => { S.botDmOff = !x?.on; toast(x?.on ? 'Botlar sana özel mesaj atabilir' : 'Botlardan özel mesaj almayacaksın'); });
     root.querySelectorAll('[data-go]').forEach(b => b.onclick = () => { const g = b.dataset.go; if (g === 'act' || g === 'account') return showSettings(g); closeModal(); showFriends(g); });
   };
