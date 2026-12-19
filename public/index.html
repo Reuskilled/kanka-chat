@@ -1502,6 +1502,8 @@
   .tile .tbadge span { padding: 2px 7px; border-radius: 6px; background: rgba(0,0,0,.6); color: #fff; font-size: 11px; font-weight: 900; display: flex; align-items: center; gap: 4px; }
   .tile .tbadge .red { background: #f23f43; } .tile .tbadge .sendq.warn, .tile .tbadge .fpsx.warn { background: rgba(240,178,50,.92); color: #1a0f0a; }
   .tile .tbadge .ic { width: 12px; height: 12px; }
+  .tile .tbadge .ysx { background: rgba(240,178,50,.92); color: #1a0f0a; } .tile .tbadge .ysx.off { cursor: pointer; } .tile .tbadge .ysx.off:hover { background: #f0b232; }
+  .tile .tctl button.ysm.on { background: rgba(242,63,67,.85); }
   .tile .tctl { position: absolute; right: 6px; bottom: 6px; z-index: 3; display: flex; gap: 6px; align-items: center; opacity: 0; transition: opacity .15s; }
   .tile:hover .tctl, .tile.focus .tctl { opacity: 1; }
   .tile .tctl button { width: 32px; height: 32px; border-radius: 9px; background: rgba(0,0,0,.6); color: #fff; display: flex; align-items: center; justify-content: center; }
@@ -22295,7 +22297,7 @@ async function goLive(o, sourceId) {
   gcStart(sourceId, stream);
   feedAll(); sendMedia(); updateVoiceBtns(); renderStage(); thumbLoop(true); blackWatchSend();
   playSound('live');
-  toast(`Yayındasın · ${GO_Q[o.q][4]} ${GO_Q[o.q][5]}${o.audio && !screenAudio ? '<br><small>Ses paylaşılamadı, sadece görüntü gidiyor.</small>' : ''}`);
+  toast(`Yayındasın · ${GO_Q[o.q][4]} ${GO_Q[o.q][5]}${o.audio && !screenAudio ? `<br><small>Ses gitmiyor: ${esc(ysNeden())}</small>` : ''}`, null, true, o.audio && !screenAudio ? { ttl: 10000 } : {});
 }
 // ---- Tam ekran oyun: yayında siyah görüntü ----
 // Windows, "özel tam ekran" açılan oyunların görüntüsünü pencere yakalamaya vermiyor: yayında sadece siyah (ve imleç) gidiyordu,
@@ -22454,12 +22456,31 @@ function stopVideo(silent) {
   if (!silent) sendMedia();
   updateVoiceBtns(); renderStage();
 }
+// Yayın sesi durumu (izleyen için): 'yok' yayıncı ses paylaşmıyor, 'kapali' ben kapattım (sağ tık / kaydırıcı 0; kalıcı), 'acik'
+// (19 Aralık 2026, topluluk: "arkadaşım ekran paylaşıyor ama ses gelmiyor": bir kez kapatılan yayın sesi kalıcıydı, kutuda hiçbir işaret yoktu, kaydırıcı açmıyordu)
+const ysDurum = sid => { const nm = peerNames[sid]; return !peerMedia[sid]?.audio ? 'yok' : smuted.has(nm) || (svol[nm] ?? 1) === 0 ? 'kapali' : 'acik'; };
+const YS_MAC = /Mac/i.test(navigator.platform || navigator.userAgent);
+// Yayın kutusunda ses çipi: izlediğim yayında ses yok / kapalı, kendi yayınımda ses gitmiyor
+function ysCip(t) {
+  if (t.sid === 'me') return videoKind === 'screen' && !screenAudio ? `<span class="ysx" title="${goCur?.audio ? esc(ysNeden()) : 'Yayını açarken &quot;Bilgisayar sesini de paylaş&quot; kapalıydı'}">${ic('volumeoff')}Sessiz yayın</span>` : '';
+  if (t.sid !== watching) return '';
+  const d = ysDurum(t.sid);
+  return d === 'yok' ? `<span class="ysx" title="Yayıncı bilgisayar sesini paylaşmıyor. Telefondan açılan yayında ses gitmez; bilgisayarda yayını açarken &quot;Bilgisayar sesini de paylaş&quot; işaretli olmalı.">${ic('volumeoff')}Yayında ses yok</span>`
+    : d === 'kapali' ? `<span class="ysx off" data-ysac title="Bu yayının sesini sen kapatmıştın. Açmak için dokun.">${ic('volumeoff')}Ses kapalı · aç</span>` : '';
+}
+// Yayıncıya: istenen ses neden gelmedi
+const ysNeden = () => window.kankaDesktop ? (YS_MAC ? 'Mac\'te bilgisayar sesi yayına eklenemiyor, sadece görüntü gidiyor.' : 'Bilgisayar sesi alınamadı, sadece görüntü gidiyor.')
+  : (videoStream?.getVideoTracks()[0]?.getSettings?.().displaySurface === 'window' ? 'Tarayıcı pencere paylaşımında ses vermiyor. Sesli yayın için "Tüm ekran"ı seçip "Sistem sesini de paylaş"ı işaretle ya da Kanka masaüstü uygulamasını kullan.'
+    : 'Seçim penceresinde "Sistem sesini de paylaş" (sekmede "Sekme sesini de paylaş") işaretli değildi. Yayını kapatıp tekrar açarken işaretle.');
+function ysAc(sid) { const nm = peerNames[sid]; if (!nm) return; smuted.delete(nm); store.set('kanka-smute', JSON.stringify([...smuted])); if ((svol[nm] ?? 1) === 0) { svol[nm] = 1; store.set('kanka-svol', JSON.stringify(svol)); }
+  const a = document.getElementById('as-' + sid); if (a) { a.volume = Math.min(1, (svol[nm] ?? 1) * ovol()); a.muted = watching !== sid; } renderStage(); }
 function watchStream(sid, on = true) {
   if (on && watching && watching !== sid && peers[watching]) socket.emit('streamWatch', { to: watching, on: false });
   if (on) { watching = sid; focusSid = sid; } else { if (watching === sid) watching = null; if (focusSid === sid) focusSid = null; }
   socket.emit('streamWatch', { to: sid, on });
   if (on) [800, 2500, 6000].forEach(ms => setTimeout(() => watching === sid && smoothRecv(sid), ms));
   const a = document.getElementById('as-' + sid); if (a) a.muted = !on || smuted.has(peerNames[sid]);
+  if (on && ysDurum(sid) === 'kapali') toast(`${dn(peerNames[sid])} yayınının sesini daha önce kapatmıştın · açmak için dokun`, () => ysAc(sid), false, { ttl: 8000 });
   renderStage(); pushOverlay();
 }
 socket.on('streamWatch', ({ from, name, on }) => {
@@ -22994,7 +23015,7 @@ $('#stage').addEventListener('contextmenu', e => {
   else if (watch) {
     if (a) items.push({ t: muted ? 'Yayının sesini aç' : 'Yayının sesini kapat', icon: 'volume', on: muted, act: () => {
       muted ? smuted.delete(name) : smuted.add(name); store.set('kanka-smute', JSON.stringify([...smuted]));
-      a.muted = !watch || smuted.has(name); toast(muted ? `${dn(name)} yayınının sesi açıldı` : `${dn(name)} yayınının sesi kapatıldı`); } });
+      a.muted = !watch || smuted.has(name); renderStage(); toast(muted ? `${dn(name)} yayınının sesi açıldı` : `${dn(name)} yayınının sesi kapatıldı`); } });
     items.push({ t: document.fullscreenElement ? 'Tam ekrandan çık' : 'Tam ekran', icon: 'expand', act: fs });
     if (canPopout()) items.push(popSid === sid && popOpen() ? { t: 'Ana pencereye geri al', icon: 'popin', act: () => popIn(true) } : { t: 'Ayrı pencerede aç', icon: 'popout', act: () => popOut(sid) });
     if (canPopout()) items.push({ t: cinema ? 'Sinema modunu kapat' : 'Sinema modu', icon: 'cinema', on: cinema, act: () => { setCinema(!cinema); if (focusSid !== sid && !(popSid === sid && popOpen())) { focusSid = sid; if (!vview()) setVView(true); else renderStage(); } } });
@@ -23012,7 +23033,7 @@ $('#stage').addEventListener('contextmenu', e => {
     const r = row.querySelector('input');
     r.oninput = () => { const x = +r.value; svol[name] = x; store.set('kanka-svol', JSON.stringify(svol)); a.volume = Math.min(1, x * ovol());
       if (x > 0 && smuted.has(name)) { smuted.delete(name); store.set('kanka-smute', JSON.stringify([...smuted])); a.muted = false; }
-      row.querySelector('b').textContent = '%' + Math.round(x * 100); const ti = el.querySelector('.tctl input'); if (ti) ti.value = x; };
+      row.querySelector('b').textContent = '%' + Math.round(x * 100); const ti = el.querySelector('.tctl input'); if (ti) ti.value = x; renderStage(); };
     r.onclick = ev => ev.stopPropagation();
     const H = innerHeight, h = m.offsetHeight; if (m.offsetTop + h > H - 8) m.style.top = Math.max(8, H - h - 8) + 'px';
   }
@@ -25737,7 +25758,8 @@ function renderStage() {
     const tic = (tf.d || tf.sd) ? `<span class="tn-ic${tf.sd ? ' srv' : ''}" title="${tf.sd ? 'Yetkili sağırlaştırdı' : 'Kulaklığı kapalı'}">${ic('headsetoff')}</span>` : (tf.m || tf.sm) ? `<span class="tn-ic${tf.sm ? ' srv' : ''}" title="${tf.sm ? 'Yetkili susturdu' : 'Mikrofonu kapalı'}">${ic('micoff')}</span>` : '';
     el.querySelector('.tname').innerHTML = tic + styledNameHTML(dn(t.name), S.users[t.name]?.nameStyle) + (t.sid === 'me' ? ' <small style="opacity:.75;font-weight:700">(sen)</small>' : '');
     const viewers = t.sid === 'me' ? watchers.size : t.m?.viewers || 0, q = GO_Q[t.sid === 'me' ? goCur?.q : t.m?.q];
-    el.querySelector('.tbadge').innerHTML = live ? `<span class="red">${ic('live')}CANLI</span><span title="İzleyen">${ic('eye')}${viewers}</span>${q && t.sid !== watching ? `<span>${q[4]} · ${q[5]}</span>` : ''}${t.sid === watching ? '<span class="fpsx" hidden></span>' : ''}${t.sid === 'me' ? '<span class="sendq" hidden></span>' : ''}` : '';
+    el.querySelector('.tbadge').innerHTML = live ? `<span class="red">${ic('live')}CANLI</span><span title="İzleyen">${ic('eye')}${viewers}</span>${q && t.sid !== watching ? `<span>${q[4]} · ${q[5]}</span>` : ''}${t.sid === watching ? '<span class="fpsx" hidden></span>' : ''}${t.sid === 'me' ? '<span class="sendq" hidden></span>' : ''}${ysCip(t)}` : '';
+    const yc = el.querySelector('.tbadge [data-ysac]'); if (yc) yc.onclick = e => { e.stopPropagation(); ysAc(t.sid); };
     const ov = el.querySelector('.live-ov');
     const popped = live && popSid === t.sid && watching === t.sid && popOpen();
     ov.hidden = !(live && t.sid !== 'me' && (watching !== t.sid || popped));
@@ -25748,13 +25770,18 @@ function renderStage() {
     } else ov.dataset.k = '';
     const ctl = el.querySelector('.tctl');
     if (t.sid !== 'me' && watching === t.sid) {
-      if (!ctl.dataset.f) {
-        ctl.dataset.f = '1';
-        ctl.innerHTML = `${t.m?.audio ? `<input type="range" min="0" max="1" step="0.05" title="Yayın sesi" aria-label="Yayın sesi" value="${svol[t.name] ?? 1}">` : ''}${canPopout() ? `<button data-pop title="Ayrı pencerede aç" aria-label="Ayrı pencerede aç">${ic('popout')}</button>` : ''}<button data-fs title="Tam ekran" aria-label="Tam ekran">${ic('expand')}</button><button class="stop" data-stop>Yayından ayrıl</button>`;
+      const yd = ysDurum(t.sid);
+      if (ctl.dataset.f !== 'w' + yd) {
+        ctl.dataset.f = 'w' + yd;
+        ctl.innerHTML = `${yd !== 'yok' ? `<button class="ysm ${yd === 'kapali' ? 'on' : ''}" data-ysm title="${yd === 'kapali' ? 'Yayının sesini aç' : 'Yayının sesini kapat'}" aria-label="${yd === 'kapali' ? 'Yayının sesini aç' : 'Yayının sesini kapat'}">${ic(yd === 'kapali' ? 'volumeoff' : 'volume')}</button><input type="range" min="0" max="1" step="0.05" title="Yayın sesi" aria-label="Yayın sesi" value="${svol[t.name] ?? 1}">` : ''}${canPopout() ? `<button data-pop title="Ayrı pencerede aç" aria-label="Ayrı pencerede aç">${ic('popout')}</button>` : ''}<button data-fs title="Tam ekran" aria-label="Tam ekran">${ic('expand')}</button><button class="stop" data-stop>Yayından ayrıl</button>`;
         const pb = ctl.querySelector('[data-pop]'); if (pb) pb.onclick = e => { e.stopPropagation(); popOut(t.sid); };
         ctl.querySelector('[data-fs]').onclick = e => { e.stopPropagation(); document.fullscreenElement ? document.exitFullscreen() : el.requestFullscreen?.(); };
         ctl.querySelector('[data-stop]').onclick = e => { e.stopPropagation(); watchStream(t.sid, false); };
-        const sv = ctl.querySelector('input'); if (sv) sv.oninput = e => { svol[t.name] = +e.target.value; store.set('kanka-svol', JSON.stringify(svol)); const a = document.getElementById('as-' + t.sid); if (a) a.volume = +e.target.value; };
+        const sv = ctl.querySelector('input'); if (sv) { sv.onclick = e => e.stopPropagation(); sv.oninput = e => { const x = +e.target.value; svol[t.name] = x; store.set('kanka-svol', JSON.stringify(svol)); const a = document.getElementById('as-' + t.sid); if (a) a.volume = Math.min(1, x * ovol());
+          if (x > 0 && smuted.has(t.name)) { smuted.delete(t.name); store.set('kanka-smute', JSON.stringify([...smuted])); if (a) a.muted = watching !== t.sid; }
+          if ((x === 0) !== (ctl.dataset.f === 'wkapali')) renderStage(); }; }
+        const mb = ctl.querySelector('[data-ysm]'); if (mb) mb.onclick = e => { e.stopPropagation(); if (ysDurum(t.sid) === 'kapali') return ysAc(t.sid);
+          smuted.add(t.name); store.set('kanka-smute', JSON.stringify([...smuted])); const a = document.getElementById('as-' + t.sid); if (a) a.muted = true; renderStage(); };
       }
     } else if (t.sid === 'me' && live) {
       if (ctl.dataset.f !== 'me') { ctl.dataset.f = 'me'; ctl.innerHTML = `<button class="stop" data-stop>Yayını bitir</button>`; ctl.querySelector('[data-stop]').onclick = e => { e.stopPropagation(); stopVideo(); }; }
