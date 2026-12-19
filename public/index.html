@@ -5523,9 +5523,11 @@ body.has-tb.has-eb #toasts{top:86px}
   /* Kanka'ya özgü 3 etiket çerçeve stili + 4 hafif CSS mikro-efekt */
   .stag.st-neon { background: color-mix(in srgb, var(--tc) 10%, #0b0b0f); border: 1px solid var(--tc); box-shadow: 0 0 10px color-mix(in srgb, var(--tc) 32%, transparent), inset 0 0 6px color-mix(in srgb, var(--tc) 18%, transparent); }
   .stag.st-duo { background: linear-gradient(115deg, color-mix(in srgb, var(--tc) 24%, transparent), color-mix(in srgb, var(--tc2) 24%, transparent)); border: 1px solid color-mix(in srgb, var(--tc) 50%, var(--tc2)); }
-  .stag.fx-shimmer::after { content: ''; position: absolute; inset: 0; background: linear-gradient(110deg, transparent 25%, rgba(255,255,255,.3) 50%, transparent 75%); transform: translateX(-140%); animation: tagShimmer 2.8s ease-in-out infinite; pointer-events: none; }
-  @keyframes tagShimmer { 0%, 55% { transform: translateX(-140%); } 100% { transform: translateX(140%); } }
-  .stag.fx-pulse .px-svg, .stag.fx-pulse i { animation: tagPulse 2.2s ease-in-out infinite; }
+  /* Parıltı ve nabız sadece etiketin üzerine gelince (ve önizlemelerde) oynar: listede her etiket sürekli oynayınca sayfa kasıyordu */
+  .stag.fx-shimmer::after { content: ''; position: absolute; inset: 0; background: linear-gradient(110deg, transparent 25%, rgba(255,255,255,.3) 50%, transparent 75%); transform: translateX(-140%); pointer-events: none; }
+  :is(.stag:hover, .stag:focus-visible, .tag-preview .stag, #stagcard .stag, .ti-prev .stag, .tagpick button:hover .stag, .mk-px-stage:hover .stag).fx-shimmer::after { animation: tagShimmer 1.6s ease-in-out infinite; }
+  @keyframes tagShimmer { 0% { transform: translateX(-140%); } 65%, 100% { transform: translateX(140%); } }
+  :is(.stag:hover, .stag:focus-visible, .tag-preview .stag, #stagcard .stag, .ti-prev .stag, .tagpick button:hover .stag, .mk-px-stage:hover .stag).fx-pulse :is(.px-svg, i) { animation: tagPulse 1.4s ease-in-out infinite; }
   @keyframes tagPulse { 0%, 100% { transform: scale(1); filter: drop-shadow(0 0 0 transparent); } 50% { transform: scale(1.13); filter: drop-shadow(0 0 4px var(--tc)); } }
   .stag.fx-bounce:hover .px-svg, .stag.fx-bounce:hover i { animation: tagHop .45s cubic-bezier(.34,1.56,.64,1); }
   @keyframes tagHop { 0% { transform: translateY(0) rotate(0deg); } 45% { transform: translateY(-3px) rotate(-8deg); } 100% { transform: translateY(0) rotate(0deg); } }
