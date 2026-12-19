@@ -45,10 +45,12 @@ fingerprint
 min-port=50000
 max-port=60000
 # Kötüye kullanım sınırları. Kanka her bağlantıya ayrı kullanıcı adı verir; kota o ad başına sayılır. Sesli odada herkes herkese
-# bağlandığı için (15 kişilik odada 14 bağlantı × UDP+TCP) kişi başı 64, toplam 4000 röle (röle portu 10.000); ~1,5 Mbit/sn
+# bağlandığı için (15 kişilik odada 14 bağlantı × UDP+TCP) kişi başı 64, toplam 4000 röle (röle portu 10.000).
+# max-bps: bağlantı başına bayt/sn. IP koruması bütün ses ve yayınları röleden geçirdiği için yayına yetmeli: 4.000.000 B/sn = 32 Mbit/sn
+# (1080p60 8, 4K60 25 Mbit). Değiştirirsen Kanka Yönetim › Mobil bildirimler › Ses sunucusu › hız sınırını da güncelle (Mbit/sn).
 user-quota=64
 total-quota=4000
-max-bps=200000
+max-bps=4000000
 stale-nonce=600
 # İç ağlara ve kendine röle yapma (sunucunun içine sızmak için kullanılmasın)
 no-multicast-peers

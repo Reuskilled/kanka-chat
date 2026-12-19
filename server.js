@@ -4443,6 +4443,9 @@ const voice = new Map();             // kanal id -> Map(socket.id -> ad)
 // sadece röle (TURN) adayı iletilir, raddr silinir, SDP'deki adres satırları sıfırlanır: TURN izinleri karşının gerçek IP'sinden gelen
 // paketi zaten almaz, ses sunucusu üzerinden gider. TURN yoksa (yerel deneme) dokunulmaz, ses çalışsın.
 const turnVar = () => iceServers().some(x => [].concat(x.urls || []).some(u => /^turns?:/.test(u)));
+// Ses sunucusunun bağlantı başına hız sınırı (coturn max-bps, Mbit/sn). Röleden giden yayın bunun altında tutulur, yoksa coturn fazlasını atar ve
+// görüntü donar/bozulur (20 Aralık 2026: IP koruması bütün yayınları röleye aldı, eski kurulum 200000 B/sn = 1,6 Mbit). Yönetimden değişir.
+const turnMbit = () => { try { const t = npCfg.turnExt; return t?.host ? (+t.mbit > 0 ? +t.mbit : 1.6) : null; } catch { return null; } };
 function ipKorunur(a, b) {
   if (!turnVar()) return false;
   const k = n => { const u = n && db.users[n]; return !u || u.bot ? false : privCfgOf(u).ipGizle !== false; };
@@ -7928,7 +7931,7 @@ io.on('connection', socket => {
     const token = sessNew(name, meta);
     if (carryH) db.sessMeta[carryH] = { ...(db.sessMeta[carryH] || {}), next: tokH(token) }; // eski anahtar, yenisi kullanılana kadar geçerli
     save();
-    return { reward, social: social(name), badgeInfo: BADGES, ice: iceServers(),
+    return { reward, social: social(name), badgeInfo: BADGES, ice: iceServers(), turnMbit: turnMbit(),
       token, user: pubUser(db.users[name]), users: allUsersFast(), online: presenceList(), voiceFlags: seenBy(flagsState(), name), myStatus: db.users[name].presence || 'online', myStatusUntil: db.users[name].presenceUntil || null, customUntil: db.users[name].statusUntil || null,
       servers: serversFor(name).map(s => serverView(s, name, socket.data.uy === true)), dms: dmsFor(name), voice: seenBy(voiceState(), name), voiceAge: seenBy(voiceAges(), name), calls: callsFor(name), live: seenBy(liveState(), name), dinle: seenBy(dinleState(), name), lastMsg: lastMsgTimes(name), dmSay: dmSay(name), ments: pendingMents(name), prefs: db.users[name].prefs || null,
       onb: onbOf(db.users[name]), presets: PRESET_AV, ...(db.users[name]?.tema ? { tema: db.users[name].tema } : {}),
@@ -8752,7 +8755,7 @@ io.on('connection', socket => {
     save(); pushUsers(); pushServers(names.filter(n => onlineNames().includes(n)));
     cb({ ok: true, accounts: out, server: sv.name });
   });
-  socket.on('adminMobilPush', async ({ fcm, apns, play, lastfm, youtube, turnExt, clear } = {}, cb = () => {}) => {
+  socket.on('adminMobilPush', async ({ fcm, apns, play, lastfm, youtube, turnExt, turnMbit: turnMbitSet, clear } = {}, cb = () => {}) => {
     if (!SA(cb)) return; if (staffRank(me) !== 'owner' && !siteAdmin(me)) return cb({ error: 'Yetkin yok' });
     if (clear === 'fcm') delete npCfg.fcm; if (clear === 'apns') delete npCfg.apns;
     if (clear === 'play') { delete npCfg.play; playTok = null; }
@@ -8764,13 +8767,14 @@ io.on('connection', socket => {
       } catch (e) { return cb({ error: 'YouTube\'a ulaşılamadı: ' + e.message }); }
       npCfg.youtube = { key: k }; ytKotaBitti = 0; }
     if (clear === 'turnExt') { delete npCfg.turnExt; extOk = null; extFail = 0; }
+    if (turnMbitSet !== undefined && npCfg.turnExt) { const v = +turnMbitSet; if (!(v >= 0.5 && v <= 1000)) return cb({ error: '0,5 ile 1000 arasında bir sayı yaz (Mbit/sn)' }); npCfg.turnExt.mbit = v; io.emit('turnMbit', v); }
     if (turnExt) {
       const host = String(turnExt.host || '').trim(), secret = String(turnExt.secret || '').trim();
       if (!/^(\d{1,3}\.){3}\d{1,3}$|^[a-z0-9.-]+\.[a-z]{2,}$/i.test(host)) return cb({ error: 'Ses sunucusunun IP adresini ya da alan adını yaz' });
       if (secret.length < 16) return cb({ error: 'Gizli anahtar en az 16 karakter olmalı (kurulum betiğinin verdiğini yapıştır)' });
       const p = await stunPing(host);
       if (!p.ok) return cb({ error: 'Ses sunucusuna ulaşılamadı: ' + p.error });
-      npCfg.turnExt = { host, secret, at: Date.now() }; extOk = true; extFail = 0; extRelay = null; extRelayAt = 0; setTimeout(extCheck, 500);
+      npCfg.turnExt = { host, secret, at: Date.now(), ...(npCfg.turnExt?.mbit ? { mbit: npCfg.turnExt.mbit } : {}) }; extOk = true; extFail = 0; extRelay = null; extRelayAt = 0; setTimeout(extCheck, 500);
     }
     if (clear === 'turnExt' || turnExt) setTimeout(() => { try { iceHerkese(); } catch {} }, 0);
     if (lastfm) { const k = String(lastfm).trim(); if (!/^[0-9a-f]{32}$/i.test(k)) return cb({ error: 'Last.fm API anahtarı 32 karakterlik bir koddur' }); npCfg.lastfm = { key: k }; }
@@ -8785,10 +8789,10 @@ io.on('connection', socket => {
       if (!/BEGIN PRIVATE KEY/.test(a.key)) return cb({ error: 'APNs anahtarı (.p8 dosyasının içeriği) gerekli' });
       try { crypto.createPrivateKey(a.key); } catch { return cb({ error: '.p8 anahtarı okunamadı' }); }
       npCfg.apns = a; apnsJwt = null; }
-    if (fcm || apns || play || lastfm || youtube || turnExt || clear) { try { fs.writeFileSync(NPUSH_FILE, JSON.stringify(npCfg), { mode: 0o600 }); } catch (e) { return cb({ error: 'Kaydedilemedi: ' + e.message }); } staffLog(me, 'Mobil bildirim ayarlarını değiştirdi', '-'); }
+    if (fcm || apns || play || lastfm || youtube || turnExt || clear || turnMbitSet !== undefined) { try { fs.writeFileSync(NPUSH_FILE, JSON.stringify(npCfg), { mode: 0o600 }); } catch (e) { return cb({ error: 'Kaydedilemedi: ' + e.message }); } staffLog(me, 'Mobil bildirim ayarlarını değiştirdi', '-'); }
     const cihaz = Object.values(db.users).reduce((a, u) => { for (const d of u.npush || []) a[d.p] = (a[d.p] || 0) + 1; return a; }, {});
     if (turnExt || clear === 'turnExt') try { iceHerkese(); } catch {} // bağlı olanlar yeni sunucuyu hemen alsın
-    cb({ ok: true, turnExt: npCfg.turnExt ? { host: npCfg.turnExt.host, ping: (await stunPing(npCfg.turnExt.host)), role: extRelay, kullanimda: extOk !== false } : null, sesSorun: sesSorunOzet(), lastfm: lfmKey() ? { env: !!process.env.LASTFM_KEY, bagli: Object.values(db.users).filter(u => u.conn?.lastfm).length } : null, youtube: ytKey() ? { env: !!process.env.YT_KEY, bugun: ytGun.gun === new Date().toISOString().slice(0, 10) ? ytGun.n : 0, onb: ytGun.gun === new Date().toISOString().slice(0, 10) ? ytGun.onb : 0, kota: Date.now() < ytKotaBitti } : null, fcm: npCfg.fcm ? { project: npCfg.fcm.project_id, email: npCfg.fcm.client_email } : null, apns: npCfg.apns ? { keyId: npCfg.apns.keyId, teamId: npCfg.apns.teamId, bundle: npCfg.apns.bundle, prod: npCfg.apns.prod } : null, cihaz, stats: npStats,
+    cb({ ok: true, turnExt: npCfg.turnExt ? { host: npCfg.turnExt.host, mbit: turnMbit(), ping: (await stunPing(npCfg.turnExt.host)), role: extRelay, kullanimda: extOk !== false } : null, sesSorun: sesSorunOzet(), lastfm: lfmKey() ? { env: !!process.env.LASTFM_KEY, bagli: Object.values(db.users).filter(u => u.conn?.lastfm).length } : null, youtube: ytKey() ? { env: !!process.env.YT_KEY, bugun: ytGun.gun === new Date().toISOString().slice(0, 10) ? ytGun.n : 0, onb: ytGun.gun === new Date().toISOString().slice(0, 10) ? ytGun.onb : 0, kota: Date.now() < ytKotaBitti } : null, fcm: npCfg.fcm ? { project: npCfg.fcm.project_id, email: npCfg.fcm.client_email } : null, apns: npCfg.apns ? { keyId: npCfg.apns.keyId, teamId: npCfg.apns.teamId, bundle: npCfg.apns.bundle, prod: npCfg.apns.prod } : null, cihaz, stats: npStats,
       play: npCfg.play ? { email: npCfg.play.client_email, rtdn: `${baseUrl()}/play/rtdn?k=${npCfg.playRtdnKey}`, abone: Object.values(db.playSubs || {}).filter(r => PLAY_ON.includes(r.st) && r.exp > Date.now()).length } : null });
   });
   socket.on('logout', token => { if (typeof token === 'string') { const m = db.sessMeta[tokH(token)]; if (m?.prev) sessDelH(m.prev); if (m?.next) sessDelH(m.next); } sessDel(token); if (socket.data.npTok && db.users[me]?.npush) db.users[me].npush = db.users[me].npush.filter(d => d.t !== socket.data.npTok); save(); });
