@@ -1,0 +1,12 @@
+name: saat-dene
+on: { push: { branches: ['saat-dene/**'] } }
+jobs:
+  olc:
+    runs-on: ubuntu-latest
+    steps:
+      - run: |
+          for i in 1 2 3; do
+            yerel=$(date -u +%s); h=$(curl -sI https://kankahq.com/api/surum | tr -d '\r' | grep -i '^date:' | cut -d' ' -f2-)
+            uzak=$(date -u -d "$h" +%s); echo "runner $(date -u +%T)  sunucu $h  fark $((uzak - yerel)) sn"; sleep 2
+          done
+          chronyc tracking 2>/dev/null | head -4 || timedatectl 2>/dev/null | head -6
