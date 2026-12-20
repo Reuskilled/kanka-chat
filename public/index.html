@@ -22442,7 +22442,7 @@ async function showGoLive() {
       <div class="gl-set" ${gear ? '' : 'hidden'}>
         <div><h4>ÇÖZÜNÜRLÜK</h4><div class="pills" id="gl-r">${Object.entries(GO_RES).filter(([k]) => k !== '4k' || go4kOk()).map(([k, v]) => `<button data-r="${k}" class="${goSplit(o.q)[0] === k ? 'on' : ''}">${v[2]}<small>${k === 'src' ? 'en fazla 1440p' : k === '4k' ? 'Ultra HD' : k === '1080p' ? 'Full HD' : 'HD'}</small></button>`).join('')}</div>
           <h4 style="margin-top:12px">KARE HIZI</h4><div class="pills" id="gl-f">${[15, 30, 60].map(f => `<button data-f="${f}" class="${goSplit(o.q)[1] === f ? 'on' : ''}">${f} FPS<small>${f === 15 ? 'sunum, kod' : f === 30 ? 'genel' : 'oyun, video'}</small></button>`).join('')}</div>
-          <p class="hint" style="margin-top:6px">Her izleyici için ~${(q[3] / 1000).toFixed(1)} Mbps yükleme gerekir. İnternetin yavaşsa 720p seç.</p></div>
+          <p class="hint" style="margin-top:6px">${S.sfu ? `~${(q[3] / 1000).toFixed(1)} Mbps yükleme yeter: görüntüyü bir kez yüklersin, Kanka yayın sunucusu izleyicilere dağıtır (izleyici sayısı internetini etkilemez).` : `Her izleyici için ~${(q[3] / 1000).toFixed(1)} Mbps yükleme gerekir.`} İnternetin yavaşsa 720p seç.</p></div>
         <div><h4>İÇERİK</h4><div class="pills" id="gl-m"><button data-m="1" class="${o.motion ? 'on' : ''}">Oyun / video<small>Akıcılık öncelikli</small></button><button data-m="0" class="${o.motion ? '' : 'on'}">Metin / kod<small>Netlik öncelikli</small></button></div>
           <label class="chk" style="margin-top:8px"><input type="checkbox" id="gl-a" ${o.audio ? 'checked' : ''}><span>Bilgisayar sesini de paylaş<small>Oyun ve video sesi yayına eklenir</small></span></label></div>
       </div>
