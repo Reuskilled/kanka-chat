@@ -950,6 +950,8 @@ setInterval(() => { // durumu bildirmeyi bırakanları temizle
   for (const u of usersWhere(u => u.auto && !u.auto.gone && Date.now() - u.auto.at > 45e3)) { u.auto.gone = true; pushActivity(u); }
 }, 15e3);
 // Yazı tipleri: değişmeyen dosyalar, uzun önbellek
+// Üçüncü parti tarayıcı kütüphaneleri (yayın istemcisi msc.js): adresinde sürüm var (?v=), uzun önbellek
+app.use('/vendor', express.static(path.join(__dirname, 'public', 'vendor'), { maxAge: '365d', immutable: true, fallthrough: false, setHeaders: res => res.set('X-Content-Type-Options', 'nosniff') }));
 app.use('/emoji', express.static(path.join(__dirname, 'public', 'emoji'), { maxAge: '365d', immutable: true, fallthrough: false, setHeaders: res => res.set({ 'X-Content-Type-Options': 'nosniff', 'Content-Security-Policy': "default-src 'none'; style-src 'unsafe-inline'; sandbox" }) })); // Twemoji (sürüm klasörlü, değişmez)
 app.use('/fonts', express.static(path.join(__dirname, 'public', 'fonts'), { maxAge: '365d', setHeaders: (res, fp) => { if (fp.endsWith('.css')) res.set('Cache-Control', 'public, max-age=86400'); } }));
 // Oyun görselleri aracısı (Steam / Riot / Valorant): tarayıcı bu servislere hiç bağlanmaz, kullanıcının IP'si yurt dışına gitmez.
@@ -1768,6 +1770,91 @@ const iceServers = () => {
 setInterval(() => { if (extIce()) try { iceHerkese(); } catch {} }, 12 * 3600e3).unref(); // 2 günlük şifreler eskimeden yenilensin
 // Bağlı herkese ses sunucusu listesi: her bağlantıya kendi kimliği (tek io.emit herkese aynı coturn kullanıcı adını veriyordu)
 function iceHerkese() { for (const so of io.of('/').sockets.values()) try { so.emit('ice', iceServers()); } catch {} }
+
+// ---- Yayın dağıtıcısı (SFU, ses VDS'inde: sfu/sunucu.js, kurulum vds/sfu-kur.sh) ----
+// Ekran yayını eşten eşe değil buradan gider: yayıncı görüntüyü bir kez yükler, SFU her izleyiciye ayrı gönderir (eşten eşe yayında
+// yayıncı her izleyici için ayrı kodlayıp ayrı yüklüyordu). Ana sunucu SFU'ya imzalı WebSocket ile bağlanır; gizli anahtar coturn'ünkiyle
+// aynı (ek ayar yok). SFU'ya ulaşılamazsa ya da istemci eskiyse yayın eskisi gibi eşten eşe gider.
+// Sunucu yeniden başlarken (her güncellemede) SFU'daki yayınlar sürer: yeni süreç SFU'daki kişileri öğrenir (sfuYetim), aynı kişi
+// voiceRejoin ile eski kimliğini getirince devralır; REKEY_ACILIS içinde dönmeyenler kapatılır.
+const SFU_PORT = +process.env.KANKA_SFU_PORT || 4443;
+let sfuWs = null, sfuOk = false, sfuSeq = 0, sfuDeneme = 0, sfuTm = null, sfuBilgi = null;
+const sfuBek = new Map(), sfuYayin = new Map(), sfuYetim = new Map(), sfuSahip = new Map(); // sfuYayin: socket.id -> {oda, kisi, v, a}; sfuSahip: SFU kişi adı -> socket.id
+const sfuHedef = () => {
+  if (npCfg.sfuKapali) return null;
+  const t = npCfg.turnExt;
+  if (process.env.KANKA_SFU) return { url: process.env.KANKA_SFU, secret: process.env.KANKA_SFU_SIR || t?.secret };
+  return t?.host && t?.secret ? { url: `ws://${t.host}:${SFU_PORT}`, secret: t.secret } : null;
+};
+function sfuIste(m, d, ms = 8000) {
+  return new Promise((res, rej) => {
+    if (!sfuWs || sfuWs.readyState !== 1) return rej(new Error('sfu-yok'));
+    const id = ++sfuSeq, tm = setTimeout(() => { sfuBek.delete(id); rej(new Error('sfu-zaman')); }, ms);
+    sfuBek.set(id, { res, rej, tm });
+    try { sfuWs.send(JSON.stringify({ id, m, d })); } catch (e) { clearTimeout(tm); sfuBek.delete(id); rej(e); }
+  });
+}
+function sfuDurum(ok) {
+  if (sfuOk === ok) return; sfuOk = ok;
+  if (!ok) { // SFU gitti: yayıncılar ve izleyiciler eşten eşe döner (istemci 'sfu' false alınca kendisi geçer)
+    for (const [sid] of sfuYayin) { const md = voiceMedia.get(sid); if (md?.sfu) { delete md.sfu; } }
+    sfuYayin.clear(); sfuYetim.clear(); sfuSahip.clear();
+  }
+  console.log(ok ? `Yayın dağıtıcısı (SFU) bağlı${sfuBilgi?.surum ? ' · ' + sfuBilgi.surum : ''}` : 'Yayın dağıtıcısı (SFU) yok: yayınlar eşten eşe');
+  io.emit('sfu', ok);
+}
+function sfuBaglan() {
+  clearTimeout(sfuTm); sfuTm = null;
+  let h = null; try { h = sfuHedef(); } catch {}
+  if (!h?.secret) { if (sfuWs) try { sfuWs.close(); } catch {} sfuDurum(false); sfuTm = setTimeout(sfuBaglan, 60e3); sfuTm.unref?.(); return; }
+  if (sfuWs && sfuWs.readyState <= 1 && sfuWs._hedef === h.url) return;
+  if (sfuWs) try { sfuWs.terminate(); } catch {}
+  const WebSocket = require('ws'), ts = Date.now();
+  const ws = new WebSocket(h.url, { headers: { 'x-kanka-imza': ts + '.' + crypto.createHmac('sha256', h.secret).update('kanka-sfu:' + ts).digest('hex') }, handshakeTimeout: 8000 });
+  ws._hedef = h.url; sfuWs = ws;
+  ws.on('open', async () => {
+    sfuDeneme = 0;
+    try { sfuBilgi = await sfuIste('durum', {}); } catch {}
+    try { // önceki süreçten kalan kişiler: voiceRejoin ile dönen devralır, dönmeyen kapatılır
+      const l = await sfuIste('liste', {});
+      for (const k of l || []) if (!sfuSahip.has(k.kisi)) sfuYetim.set(k.kisi, k);
+      if (sfuYetim.size) { const kalan = Math.max(20e3, REKEY_ACILIS - (Date.now() - BOOT_AT) + 15e3);
+        setTimeout(() => { for (const [kisi, k] of sfuYetim) { sfuYetim.delete(kisi); sfuIste('kisiKapat', { oda: k.oda, kisi }).catch(() => {}); } }, kalan).unref?.(); }
+    } catch {}
+    sfuDurum(true); sfuDevralHepsi();
+  });
+  ws.on('message', raw => {
+    let x; try { x = JSON.parse(raw); } catch { return; }
+    if (x.id) { const b = sfuBek.get(x.id); if (b) { sfuBek.delete(x.id); clearTimeout(b.tm); x.ok ? b.res(x.d) : b.rej(new Error(x.e || 'sfu')); } return; }
+    const d = x.d || {}, sid = sfuSahip.get(d.kisi);
+    if (x.n === 'tuketiciBitti' && sid) io.to(sid).emit('sfuTuketiciBitti', { cid: d.cid, neden: d.neden });
+    else if (x.n === 'tuketiciDurum' && sid) io.to(sid).emit('sfuTuketiciDurum', { cid: d.cid, dur: !!d.dur });
+  });
+  const bitti = () => {
+    if (sfuWs !== ws) return; sfuWs = null;
+    for (const b of sfuBek.values()) { clearTimeout(b.tm); b.rej(new Error('sfu-koptu')); } sfuBek.clear();
+    sfuDurum(false);
+    sfuTm = setTimeout(sfuBaglan, Math.min(60e3, 2e3 * 2 ** Math.min(5, sfuDeneme++))); sfuTm.unref?.();
+  };
+  ws.on('close', bitti); ws.on('error', () => {});
+}
+// voiceRejoin (sunucu yeniden başladı ya da bağlantı kısa koptu): eski kimliğin SFU kaydını yeni bağlantı devralır
+function sfuDevral(so, old, ch) {
+  const y0 = sfuYayin.get(old), yet = sfuYetim.get(old);
+  const kisi = y0?.kisi || (yet ? old : [...sfuSahip].find(([, sid]) => sid === old)?.[0]); if (!kisi) return false;
+  const oda = y0?.oda || yet?.oda || ch; if (oda !== ch) return false;
+  sfuYetim.delete(old); so.data.sfuKisi = kisi; so.data.sfuOda = oda; sfuSahip.set(kisi, so.id);
+  if (y0) { sfuYayin.delete(old); sfuYayin.set(so.id, y0); }
+  else if (yet) { const v = yet.ureticiler.find(p => p.kind === 'video'), a = yet.ureticiler.find(p => p.kind === 'audio'); if (v) sfuYayin.set(so.id, { oda, kisi, v: v.id, a: a?.id }); }
+  if (sfuYayin.has(so.id)) so.emit('sfuTekrar'); // yayıncı medya durumunu yeniden göndersin (izleyiciler SFU'dan izlemeye devam etsin)
+  return true;
+}
+// SFU bağlantısı istemcilerden sonra kurulduysa: çoktan dönmüş bağlantılar şimdi devralır
+function sfuDevralHepsi() { for (const so of io.of('/').sockets.values()) { const old = so.data?.vold; if (old && sfuYetim.has(old) && so.data.sesOda) sfuDevral(so, old, so.data.sesOda); } }
+setTimeout(sfuBaglan, 3e3).unref?.();
+// Sağlık yoklaması: SFU bağlı görünüp cevap vermiyorsa (süreci donmuş/işçisi bozuk) bağlantıyı yenile; 2 kez üst üste olmazsa kopmuş say
+let sfuYoklaHata = 0;
+setInterval(async () => { if (!sfuWs || sfuWs.readyState !== 1) return; try { sfuBilgi = await sfuIste('durum', {}, 6000); sfuYoklaHata = 0; } catch { if (++sfuYoklaHata >= 2) { sfuYoklaHata = 0; try { sfuWs.terminate(); } catch {} } } }, 30e3).unref?.();
 // Dış ses sunucusu ayakta mı: STUN bağlanma isteği gönderip cevap bekler (UDP 3478)
 function stunPing(host, ms = 3000) {
   return new Promise(res => {
@@ -7934,7 +8021,7 @@ io.on('connection', socket => {
     const token = sessNew(name, meta);
     if (carryH) db.sessMeta[carryH] = { ...(db.sessMeta[carryH] || {}), next: tokH(token) }; // eski anahtar, yenisi kullanılana kadar geçerli
     save();
-    return { reward, social: social(name), badgeInfo: BADGES, ice: iceServers(), turnMbit: turnMbit(),
+    return { reward, social: social(name), badgeInfo: BADGES, ice: iceServers(), turnMbit: turnMbit(), sfu: sfuOk,
       token, user: pubUser(db.users[name]), users: allUsersFast(), online: presenceList(), voiceFlags: seenBy(flagsState(), name), myStatus: db.users[name].presence || 'online', myStatusUntil: db.users[name].presenceUntil || null, customUntil: db.users[name].statusUntil || null,
       servers: serversFor(name).map(s => serverView(s, name, socket.data.uy === true)), dms: dmsFor(name), voice: seenBy(voiceState(), name), voiceAge: seenBy(voiceAges(), name), calls: callsFor(name), live: seenBy(liveState(), name), dinle: seenBy(dinleState(), name), lastMsg: lastMsgTimes(name), dmSay: dmSay(name), ments: pendingMents(name), prefs: db.users[name].prefs || null,
       onb: onbOf(db.users[name]), presets: PRESET_AV, ...(db.users[name]?.tema ? { tema: db.users[name].tema } : {}),
@@ -8758,7 +8845,7 @@ io.on('connection', socket => {
     save(); pushUsers(); pushServers(names.filter(n => onlineNames().includes(n)));
     cb({ ok: true, accounts: out, server: sv.name });
   });
-  socket.on('adminMobilPush', async ({ fcm, apns, play, lastfm, youtube, turnExt, turnMbit: turnMbitSet, clear } = {}, cb = () => {}) => {
+  socket.on('adminMobilPush', async ({ fcm, apns, play, lastfm, youtube, turnExt, turnMbit: turnMbitSet, sfuKapali, clear } = {}, cb = () => {}) => {
     if (!SA(cb)) return; if (staffRank(me) !== 'owner' && !siteAdmin(me)) return cb({ error: 'Yetkin yok' });
     if (clear === 'fcm') delete npCfg.fcm; if (clear === 'apns') delete npCfg.apns;
     if (clear === 'play') { delete npCfg.play; playTok = null; }
@@ -8792,10 +8879,13 @@ io.on('connection', socket => {
       if (!/BEGIN PRIVATE KEY/.test(a.key)) return cb({ error: 'APNs anahtarı (.p8 dosyasının içeriği) gerekli' });
       try { crypto.createPrivateKey(a.key); } catch { return cb({ error: '.p8 anahtarı okunamadı' }); }
       npCfg.apns = a; apnsJwt = null; }
-    if (fcm || apns || play || lastfm || youtube || turnExt || clear || turnMbitSet !== undefined) { try { fs.writeFileSync(NPUSH_FILE, JSON.stringify(npCfg), { mode: 0o600 }); } catch (e) { return cb({ error: 'Kaydedilemedi: ' + e.message }); } staffLog(me, 'Mobil bildirim ayarlarını değiştirdi', '-'); }
+    if (sfuKapali !== undefined) { if (sfuKapali) npCfg.sfuKapali = true; else delete npCfg.sfuKapali; }
+    if (fcm || apns || play || lastfm || youtube || turnExt || clear || turnMbitSet !== undefined || sfuKapali !== undefined) { try { fs.writeFileSync(NPUSH_FILE, JSON.stringify(npCfg), { mode: 0o600 }); } catch (e) { return cb({ error: 'Kaydedilemedi: ' + e.message }); } staffLog(me, 'Mobil bildirim ayarlarını değiştirdi', '-'); }
     const cihaz = Object.values(db.users).reduce((a, u) => { for (const d of u.npush || []) a[d.p] = (a[d.p] || 0) + 1; return a; }, {});
     if (turnExt || clear === 'turnExt') try { iceHerkese(); } catch {} // bağlı olanlar yeni sunucuyu hemen alsın
-    cb({ ok: true, turnExt: npCfg.turnExt ? { host: npCfg.turnExt.host, mbit: turnMbit(), ping: (await stunPing(npCfg.turnExt.host)), role: extRelay, kullanimda: extOk !== false } : null, sesSorun: sesSorunOzet(), lastfm: lfmKey() ? { env: !!process.env.LASTFM_KEY, bagli: Object.values(db.users).filter(u => u.conn?.lastfm).length } : null, youtube: ytKey() ? { env: !!process.env.YT_KEY, bugun: ytGun.gun === new Date().toISOString().slice(0, 10) ? ytGun.n : 0, onb: ytGun.gun === new Date().toISOString().slice(0, 10) ? ytGun.onb : 0, kota: Date.now() < ytKotaBitti } : null, fcm: npCfg.fcm ? { project: npCfg.fcm.project_id, email: npCfg.fcm.client_email } : null, apns: npCfg.apns ? { keyId: npCfg.apns.keyId, teamId: npCfg.apns.teamId, bundle: npCfg.apns.bundle, prod: npCfg.apns.prod } : null, cihaz, stats: npStats,
+    if (turnExt || clear === 'turnExt' || sfuKapali !== undefined) { if (sfuKapali || clear === 'turnExt') { try { sfuWs?.terminate(); } catch {} } setTimeout(sfuBaglan, 300); }
+    const sfuD = sfuOk ? await sfuIste('durum', {}, 4000).catch(() => sfuBilgi) : null;
+    cb({ ok: true, turnExt: npCfg.turnExt ? { host: npCfg.turnExt.host, mbit: turnMbit(), ping: (await stunPing(npCfg.turnExt.host)), role: extRelay, kullanimda: extOk !== false } : null, sesSorun: sesSorunOzet(), sfu: npCfg.turnExt ? { ok: sfuOk, kapali: !!npCfg.sfuKapali, bilgi: sfuD, yayin: sfuYayin.size } : null, lastfm: lfmKey() ? { env: !!process.env.LASTFM_KEY, bagli: Object.values(db.users).filter(u => u.conn?.lastfm).length } : null, youtube: ytKey() ? { env: !!process.env.YT_KEY, bugun: ytGun.gun === new Date().toISOString().slice(0, 10) ? ytGun.n : 0, onb: ytGun.gun === new Date().toISOString().slice(0, 10) ? ytGun.onb : 0, kota: Date.now() < ytKotaBitti } : null, fcm: npCfg.fcm ? { project: npCfg.fcm.project_id, email: npCfg.fcm.client_email } : null, apns: npCfg.apns ? { keyId: npCfg.apns.keyId, teamId: npCfg.apns.teamId, bundle: npCfg.apns.bundle, prod: npCfg.apns.prod } : null, cihaz, stats: npStats,
       play: npCfg.play ? { email: npCfg.play.client_email, rtdn: `${baseUrl()}/play/rtdn?k=${npCfg.playRtdnKey}`, abone: Object.values(db.playSubs || {}).filter(r => PLAY_ON.includes(r.st) && r.exp > Date.now()).length } : null });
   });
   socket.on('logout', token => { if (typeof token === 'string') { const m = db.sessMeta[tokH(token)]; if (m?.prev) sessDelH(m.prev); if (m?.next) sessDelH(m.next); } sessDel(token); if (socket.data.npTok && db.users[me]?.npush) db.users[me].npush = db.users[me].npush.filter(d => d.t !== socket.data.npTok); save(); });
@@ -10810,6 +10900,7 @@ io.on('connection', socket => {
       if (f && (now.cam || now.screen) && isMinor(db.users[me])) { socket.emit('toast', '18 yaşından küçükler sunucularda kamera açamaz ve yayın yapamaz'); now.cam = now.screen = false; }
       if (f && now.cam && !chPerm(f.s, f.c, me, 'video')) { socket.emit('toast', 'Bu odada kamera açma iznin yok'); now.cam = false; }
       if (f && now.screen && !chPerm(f.s, f.c, me, 'stream')) { socket.emit('toast', 'Bu odada ekran paylaşma iznin yok'); now.screen = false; } }
+    if (now.screen && st?.sfu && sfuYayin.get(socket.id)?.v) now.sfu = true; else if (!now.screen) sfuYayinKapat();
     voiceMedia.set(socket.id, now);
     if (now.screen) { const lm = liveMeta.get(socket.id) || { since: Date.now() }; Object.assign(lm, { q: clean(st?.q, 12), viewers: Math.min(+st?.viewers || 0, 99), audio: !!st?.audio }); liveMeta.set(socket.id, lm); }
     else liveMeta.delete(socket.id);
@@ -10832,9 +10923,81 @@ io.on('connection', socket => {
     cb(null);
   });
   // Yayın izleme: izleyici yayıncıya "izliyorum / bıraktım" der; yayıncı görüntüyü sadece izleyenlere gönderir
-  socket.on('streamWatch', ({ to, on } = {}) => {
+  socket.on('streamWatch', ({ to, on, sfu } = {}) => {
     if (!myVoice || !voice.get(myVoice)?.has(to)) return;
-    io.to(to).emit('streamWatch', { from: socket.id, name: me, on: !!on });
+    io.to(to).emit('streamWatch', { from: socket.id, name: me, on: !!on, sfu: !!sfu }); // sfu: izleyici görüntüyü SFU'dan alıyor, yayıncı ona ayrıca göndermez
+  });
+
+  // ---- Yayın dağıtıcısı (SFU): istemci sinyali buradan, medya doğrudan SFU'ya. Açıklama: sfuBaglan üstündeki not ----
+  const sfuKisi = () => socket.data.sfuKisi || socket.id; // SFU'daki kişi adı (sunucu yeniden başladıysa eski kimlik)
+  function sfuYayinKapat() { const y = sfuYayin.get(socket.id); if (!y) return; sfuYayin.delete(socket.id); for (const pid of [y.v, y.a]) if (pid) sfuIste('ureticiKapat', { oda: y.oda, kisi: y.kisi, pid }).catch(() => {}); }
+  function sfuBirak() {
+    if (shuttingDown) return; // güncelleme: SFU'daki yayın sürer, yeni süreç devralır
+    sfuYayinKapat();
+    if (!socket.data.sfuOda) return; const oda = socket.data.sfuOda, kisi = sfuKisi(); socket.data.sfuOda = null;
+    if (sfuSahip.get(kisi) === socket.id) sfuSahip.delete(kisi); delete socket.data.sfuKisi;
+    sfuIste('kisiKapat', { oda, kisi }).catch(() => {});
+  }
+  const sfuGir = cb => {
+    if (typeof cb !== 'function') return false;
+    if (!me || !myVoice) { cb({ error: 'Seste değilsin' }); return false; }
+    if (!sfuOk) { cb({ error: 'sfu-yok' }); return false; }
+    if (socket.data.sfuOda && socket.data.sfuOda !== myVoice) sfuBirak();
+    if (limited('sfu|' + socket.id, 80, 10e3)) { cb({ error: 'Çok hızlı' }); return false; }
+    return true;
+  };
+  const sfuHata = (cb, e) => cb({ error: String(e?.message || e || 'sfu') });
+  const nesne = x => !!x && typeof x === 'object' && !Array.isArray(x);
+  socket.on('sfuCaps', async (_, cb) => { if (!sfuGir(cb)) return; try { cb({ caps: await sfuIste('caps', { oda: myVoice }) }); } catch (e) { sfuHata(cb, e); } });
+  socket.on('sfuTasima', async ({ yon } = {}, cb) => {
+    if (!sfuGir(cb)) return; if (yon !== 'send' && yon !== 'recv') return cb({ error: 'geçersiz' });
+    if (yon === 'send' && !voiceMedia.get(socket.id)?.screen) return cb({ error: 'Yayında değilsin' });
+    const oda = myVoice, kisi = sfuKisi();
+    try { const t = await sfuIste('tasima', { oda, kisi, yon }); if (myVoice !== oda) return cb({ error: 'Oda değişti' }); socket.data.sfuOda = oda; sfuSahip.set(kisi, socket.id); cb({ t }); } catch (e) { sfuHata(cb, e); }
+  });
+  socket.on('sfuBaglan', async ({ tid, dtlsParameters } = {}, cb) => {
+    if (!sfuGir(cb)) return; if (!socket.data.sfuOda || typeof tid !== 'string' || !nesne(dtlsParameters)) return cb({ error: 'geçersiz' });
+    try { await sfuIste('baglan', { oda: socket.data.sfuOda, kisi: sfuKisi(), tid, dtlsParameters }); cb({ ok: true }); } catch (e) { sfuHata(cb, e); }
+  });
+  socket.on('sfuUret', async ({ tid, kind, rtpParameters, durdur } = {}, cb) => {
+    if (!sfuGir(cb)) return; if (!socket.data.sfuOda || typeof tid !== 'string' || (kind !== 'video' && kind !== 'audio') || !nesne(rtpParameters)) return cb({ error: 'geçersiz' });
+    if (!voiceMedia.get(socket.id)?.screen) return cb({ error: 'Yayında değilsin' });
+    const y = sfuYayin.get(socket.id) || { oda: socket.data.sfuOda, kisi: sfuKisi() }, k = kind === 'video' ? 'v' : 'a';
+    if (y[k]) sfuIste('ureticiKapat', { oda: y.oda, kisi: y.kisi, pid: y[k] }).catch(() => {});
+    try { const d = await sfuIste('uret', { oda: socket.data.sfuOda, kisi: sfuKisi(), tid, kind, rtpParameters, durdur: !!durdur, appData: { tur: kind === 'video' ? 'ekran' : 'ekranSes' } }); y[k] = d.id; sfuYayin.set(socket.id, y); cb({ id: d.id }); }
+    catch (e) { sfuHata(cb, e); }
+  });
+  // İzleyen kalmayınca yayıncı yüklemeyi durdurur, biri gelince sürdürür (izleyicisiz yayın internet yemesin)
+  socket.on('sfuDurdur', async ({ dur } = {}, cb = () => {}) => {
+    const y = sfuYayin.get(socket.id); if (typeof cb !== 'function') return; if (!y) return cb({ error: 'yayin-yok' });
+    try { await Promise.all([y.v, y.a].filter(Boolean).map(pid => sfuIste('ureticiDurum', { oda: y.oda, kisi: y.kisi, pid, dur: !!dur }))); cb({ ok: true }); } catch (e) { sfuHata(cb, e); }
+  });
+  socket.on('sfuYayinBitti', () => sfuYayinKapat());
+  socket.on('sfuTuket', async ({ sid, tid, rtpCapabilities } = {}, cb) => {
+    if (!sfuGir(cb)) return; if (!socket.data.sfuOda || typeof sid !== 'string' || typeof tid !== 'string' || !nesne(rtpCapabilities)) return cb({ error: 'geçersiz' });
+    if (!voice.get(myVoice)?.has(sid)) return cb({ error: 'Kişi odada değil' });
+    const y = sfuYayin.get(sid); if (!y?.v || y.oda !== myVoice) return cb({ error: 'yayin-yok' });
+    try {
+      const list = [];
+      for (const pid of [y.v, y.a]) if (pid) { try { list.push(await sfuIste('tuket', { oda: socket.data.sfuOda, kisi: sfuKisi(), tid, pid, rtpCapabilities })); } catch (e) { if (pid === y.v) throw e; } }
+      cb({ list });
+    } catch (e) { sfuHata(cb, e); }
+  });
+  socket.on('sfuTuketBitir', ({ cids } = {}) => { // izlemeyi bırakan: SFU ona göndermeyi keser
+    if (!socket.data.sfuOda || !Array.isArray(cids)) return;
+    for (const cid of cids.slice(0, 4)) if (typeof cid === 'string') sfuIste('tuketiciKapat', { oda: socket.data.sfuOda, kisi: sfuKisi(), cid }).catch(() => {});
+  });
+  socket.on('sfuDevam', async ({ cid } = {}, cb) => {
+    if (!sfuGir(cb)) return; if (!socket.data.sfuOda || typeof cid !== 'string') return cb({ error: 'geçersiz' });
+    try { await sfuIste('devam', { oda: socket.data.sfuOda, kisi: sfuKisi(), cid }); cb({ ok: true }); } catch (e) { sfuHata(cb, e); }
+  });
+  socket.on('sfuKatman', async ({ cid, uzam } = {}, cb = () => {}) => {
+    if (typeof cb !== 'function' || !socket.data.sfuOda || typeof cid !== 'string') return;
+    try { cb({ ok: await sfuIste('katman', { oda: socket.data.sfuOda, kisi: sfuKisi(), cid, uzam: Math.max(0, Math.min(2, +uzam || 0)) }) }); } catch (e) { sfuHata(cb, e); }
+  });
+  socket.on('sfuIstat', async ({ cid } = {}, cb) => {
+    if (typeof cb !== 'function' || !socket.data.sfuOda || typeof cid !== 'string') return; if (limited('sfuS|' + socket.id, 30, 10e3)) return cb(null);
+    try { cb(await sfuIste('istatistik', { oda: socket.data.sfuOda, kisi: sfuKisi(), cid })); } catch { cb(null); }
   });
 
   socket.on('typing', () => { if (!me || !cur || !canAccess(me, cur)) return; { const f = isPrivateChat(cur) ? null : findChannel(cur); if (f && (timedOut(f.s, me) || !chPerm(f.s, f.c, me, 'send'))) return; } if (limited('typ|' + me, 30, 10e3)) return; socket.to(cur).emit('typing', { channelId: cur, name: me }); });
@@ -11169,6 +11332,7 @@ io.on('connection', socket => {
   // ----- Sesli odalar (WebRTC sinyalleşme) -----
   function leaveVoice() {
     if (!myVoice) return;
+    sfuBirak();
     const left = myVoice;
     const room = voice.get(left);
     if (room) { room.delete(socket.id); if (!room.size) voice.delete(left); }
@@ -11178,7 +11342,7 @@ io.on('connection', socket => {
     voiceMedia.delete(socket.id); voiceFlags.delete(socket.id); delete socket.data.vold;
     dinleCikti(left, me);
     { const st = stage.get(myVoice); if (st && ![...(voice.get(myVoice)?.values() || [])].includes(me)) { st.speakers.delete(me); st.hands.delete(me); io.to('v:' + myVoice).emit('stage', { ch: myVoice, ...stageView(myVoice) }); } }
-    myVoice = null;
+    myVoice = null; socket.data.sesOda = null;
     pushVoice();
   }
   socket.on('voiceJoin', (chId, cb = () => {}) => joinVoice(chId, typeof cb === 'function' ? cb : () => {}, null));
@@ -11268,6 +11432,7 @@ io.on('connection', socket => {
     if (!old && chId.startsWith('call:g:')) try { tkGrupHazir(chId.slice(5), me); } catch {}
     socket.to('v:' + chId).emit(old ? 'voiceRekey' : 'voiceJoined', { sid: socket.id, name: me, old });
     myVoice = chId; socket.join('v:' + chId);
+    socket.data.sesOda = chId; if (old) sfuDevral(socket, old, chId);
     pushVoice();
     cb({ peers, stage: f?.c.type === 'stage' ? stageView(chId) : null, srvMuted: !!f && srvMuted.has(f.s.id + '|' + me), srvDeaf: !!f && srvDeaf.has(f.s.id + '|' + me) });
     if (!old) sbEntryPlay(chId);
