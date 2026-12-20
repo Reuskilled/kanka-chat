@@ -2164,12 +2164,27 @@ const level = xp => Math.floor(Math.sqrt((xp || 0) / 5)) + 1;
 // Mesaj: dakikada en fazla bir kez 3-6 XP (hızlı yazmak/spam avantaj değil); çok kısa ya da aynı mesaj XP vermez.
 // Ses: odada en az 2 kişi varken dakikada 2 XP (mikrofon kapalıysa 1), sağırlaştırılmış/AFK değilse; günde en fazla 240 XP.
 // XP her yerden addXp ile verilir: seviye atlanınca kişiye kutlama gider.
+// Davet ödülü: senin sunucu davet linkinle Kanka'ya kaydolan yeni kanka Seviye 5 olunca (kayıt bonuslarıyla değil, gerçekten kullanınca: ~80 XP) +50 XP.
+// Aynı cihazdan/tarayıcıdan açılmış hesap (Kanka Kalkan izleri) ödül vermez; davet eden günde en çok 10 ödül alır.
+const DAVET_SV = 5, DAVET_XP = 50, DAVET_GUN = 10;
+function davetOdulu(u) {
+  u.davetOdul = { at: Date.now() }; const by = u.davetEden, d = db.users[by];
+  if (!d || d.siteBan || by === u.name) return (u.davetOdul.yok = 'davet eden yok');
+  const iz = d.idSeen || {}, r = u.reg || {};
+  if (['d', 'n', 'f'].some(k => r[k] && (iz[k] || []).some(x => x.h === r[k]))) return (u.davetOdul.yok = 'aynı cihaz');
+  const gun = new Date(Date.now() + 3 * 3600e3).toISOString().slice(0, 10), g = (d.davetGun ||= {});
+  if (g.d !== gun) { g.d = gun; g.n = 0; }
+  if (g.n >= DAVET_GUN) return (u.davetOdul.yok = 'günlük sınır');
+  g.n++; d.davetSay = (d.davetSay || 0) + 1; u.davetOdul.ok = 1;
+  setTimeout(() => { addXp(by, DAVET_XP, 'davet'); io.to('user:' + by).emit('toast', `🎉 ${u.name} senin davetinle geldi ve Seviye ${DAVET_SV} oldu! +${DAVET_XP} XP`); }, 600);
+}
 function addXp(name, n, why, srv, chId) {
   const u = db.users[name]; if (!u || !(n > 0)) return 0;
   const b = level(u.xp); u.xp = (u.xp || 0) + n; const a = level(u.xp);
   { const gunTR = t => new Date(t + 3 * 3600e3).toISOString().slice(0, 10), d = gunTR(Date.now()), H = (u.xpGun ||= {}); if (!H[d]) { H[d] = {}; const cut = gunTR(Date.now() - 14 * 864e5); for (const k of Object.keys(H)) if (k < cut) delete H[k]; } // XP geçmişi: gün gün kaynağına göre (son 14 gün)
     const k = XP_KAYNAK.includes(why) ? why : 'diger'; H[d][k] = (H[d][k] || 0) + n; }
   if (a > b) setTimeout(() => io.to('user:' + name).emit('levelUp', { level: a, from: b, why: why || null }), 300);
+  if (a >= DAVET_SV && b < DAVET_SV && u.davetEden && !u.davetOdul) davetOdulu(u);
   if (srv && !srv.public && srv.levels?.on !== false) srvXp(srv, name, n, chId);
   return a - b;
 }
@@ -4445,6 +4460,7 @@ function bhDenet(u) {
 }
 // ---- Kanka'da neler değişti: geri dönenlere "sen yokken" penceresi ve geri çağırma kampanyası (en yeni üstte; t = yayın günü, m ≤ 120 karakter) ----
 const YENILIK_LOG = [
+  { t: '2026-12-20', ad: 'Davet et, XP kazan', m: 'Davet linkin artık sana özel: seninle gelen her yeni kanka Seviye 5 olunca +50 XP.' },
   { t: '2026-12-20', ad: '@burada etiketi', m: '@burada (ya da @here) sadece o an çevrimiçi olanlara bildirim gönderir; @herkes herkese.' },
   { t: '2026-12-20', ad: 'IP adresin gizli', m: 'Sesli odalarda ve aramalarda ses Kanka\'nın ses sunucusundan geçer; kimse gerçek IP adresini göremez.' },
   { t: '2026-12-16', ad: 'Takım Bul 2', m: 'Takım dolunca "Hazır mısın?" sorulur, herkes hazırsa arama kendiliğinden başlar. Takım alarmı ve ekipler geldi.' },
@@ -8203,7 +8219,8 @@ io.on('connection', socket => {
     db.users[name].reg = { at: Date.now(), d: dH, i: iH, f: fH, n: nH, s: sH, k: socket.handshake.auth?.app === 'mobil' ? 'm' : 'w' }; // Kanka Kalkan: kayıt anının izleri (özet)
     const sr = cleanSrc(src); if (sr) db.users[name].src = sr;
     db.users[name].dob = String(dob); db.users[name].birthday = String(dob).slice(5); if (age < 18) db.users[name].guardian = { at: Date.now(), v: 1, where: 'kayit' }; // tam tarih gizli tutulur; profilde sadece gün-ay (istersen kaldırabilirsin)
-    { const iv = clean(invite, 40).split(/[=/]/).pop(), sv = iv && findInvite(iv)?.s; if (sv) db.users[name].via = { srv: sv.id, name: clean(sv.name, 40) }; else if (gate.code) db.users[name].via = { code: 1 }; } // hangi reklamdan / kelimeden geldi (ilk ziyaret)
+    { const iv = clean(invite, 40).split(/[=/]/).pop(), fi = iv && findInvite(iv), sv = fi?.s; if (sv) db.users[name].via = { srv: sv.id, name: clean(sv.name, 40) }; else if (gate.code) db.users[name].via = { code: 1 };
+      const by = fi?.inv?.by; if (by && by !== name && db.users[by] && !gate.code) db.users[name].davetEden = by; } // davet linkinin sahibi: yeni kanka Sv 5 olunca +50 XP (davetOdulu) // hangi reklamdan / kelimeden geldi (ilk ziyaret)
     if (gate.code) {
       const c = db.codes[gate.code]; c.usedBy = name; c.usedAt = Date.now(); db.users[name].invitedBy = c.by; onbInviters?.add(c.by);
       const inv = db.users[c.by];
@@ -11353,7 +11370,17 @@ io.on('connection', socket => {
     const s = permServer(serverId, 'manageServer'); if (!s) return cb({ error: 'Yetkin yok' });
     s.invites = (s.invites || []).filter(i => invValid(i) || Date.now() - (i.exp || i.at) < 7 * 864e5); // bitenler 7 gün listede kalır
     const via = Object.values(s.joinVia || {}).filter(v => v === 'ana').length;
-    cb({ main: { code: s.invite, uses: via }, list: s.invites.map(invOut).reverse() });
+    cb({ main: { code: s.invite, uses: via }, list: s.invites.filter(i => !i.kisi).map(invOut).reverse(), kisi: s.invites.filter(i => i.kisi).length });
+  });
+  // Kişisel davet linki: sunucunun genel davetiyle aynı yere götürür ama kimin paylaştığını bilir (davet ödülü: yeni kanka Sv 5 olunca +50 XP).
+  // Sunucunun genel daveti varsa her üye alabilir (genel linki zaten paylaşabiliyor); kişi başı sunucuda tek, süresiz. Davetler listesinde görünmez.
+  socket.on('invKisi', (serverId, cb = () => {}) => {
+    if (typeof cb !== 'function' || !me) return;
+    const s = srvById(serverId); if (!s || !s.invite || !(s.public || isMember(s, me))) return cb({ error: 'Davet linki yok' });
+    if (limited('invk|' + me, 30, 600e3)) return cb({ error: 'Çok fazla istek' });
+    let i = (s.invites ||= []).find(x => x.kisi && x.by === me && invValid(x));
+    if (!i) { i = { code: newInviteCode(), by: me, at: Date.now(), exp: null, max: 0, uses: 0, temp: false, kisi: true }; s.invites.push(i); save(); }
+    cb({ code: i.code });
   });
   socket.on('invCreate', ({ serverId, exp, max, temp } = {}, cb = () => {}) => {
     const s = permServer(serverId, 'manageServer'); if (!s) return cb({ error: 'Yetkin yok' });

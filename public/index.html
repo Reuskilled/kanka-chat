@@ -1392,6 +1392,7 @@
   .umenu button, .umenu .ui { display: flex; align-items: center; justify-content: space-between; gap: 8px; width: 100%; padding: 9px 12px; border-radius: 9px; text-align: left; font-weight: 700; font-size: 14px; color: var(--ink); }
   .umenu button:hover { background: var(--accent); color: #1a120c; }
   .umenu button:disabled { opacity: .42; cursor: default; }
+  .inv-xp { display: block; margin-top: 4px; color: var(--accent); font-weight: 600; }
   .a-ts { display: flex; justify-content: center; margin: 4px 0 10px; min-height: 65px; }
   .a-ts[hidden] { display: none; }
   .umenu button:disabled:hover { background: none; color: var(--ink); }
@@ -16679,7 +16680,7 @@ const XP_YOL = [['chat', 'Sohbet et', '3-6 XP', 'Dakikada bir kez. En az 3 harf,
   ['check', 'Görevleri bitir', '10-60 XP', 'Her gün 3 günlük, her hafta 2 haftalık görev. Bitince XP kendiliğinden gelir.'],
   ['fire', 'Her gün gel', '7-25 XP', 'Günün ilk mesajında seri bonusu. Seri uzadıkça artar (10 günde en yükseğe çıkar).'],
   ['gamepad', 'Arena oyunları', '10-30 XP', 'Oyun bitince herkese 10, kazanana 30.'],
-  ['userplus', 'Arkadaşını davet et', '50 XP', 'Davet kodunla katılan her yeni kanka için.']];
+  ['userplus', 'Arkadaşını davet et', '50 XP', 'Sunucunun davet linkinle Kanka\'ya katılan her yeni kanka Seviye 5 olunca. Aynı cihazdan açılan hesaplar sayılmaz; günde en çok 10.']];
 const SV_YOL = () => [...FRAMES.filter(f => f[2] > 0).map(f => ({ L: f[2], ic: 'sparkle', fr: f[0], ad: `${f[1]} çerçevesi`, alt: 'Profil fotoğrafının çevresinde' })),
   ...LV_TIERS.filter(t => t[0] > 1).map(t => ({ L: t[0], ic: 'medal', ad: `${t[1]} kademe`, alt: 'Seviye rozetinin rengi değişir', tier: t[2] }))].sort((a, b) => a.L - b.L);
 function seviyePanel(n) {
@@ -28003,9 +28004,13 @@ function tip(key, sel, title, text, place = 'top', tries = 0) {
 }
 
 // --- Davet penceresi (Discord tarzı arkadaş listesi + tek tıkla DM davet + hızlı link) ---
-function showInvite(s) {
+function showInvite(s, kod) {
   if (!s?.invite) return toast('Bu sunucunun davet linki yok.');
-  const link = s.vanity ? `${PUB}/${s.vanity}` : `${PUB}/${s.invite}`, text = `${s.name} sunucusuna gel, Kanka Chat'te buluşalım!`;
+  if (kod === undefined) { // önce kişisel davet kodunu al (davetinle gelen yeni kanka Sv 5 olunca +50 XP); olmazsa genel link
+    let bitti = false; const git = k => { if (bitti) return; bitti = true; showInvite(s, k || null); };
+    socket.emit('invKisi', s.id, r => git(r?.code)); setTimeout(() => git(null), 1500); return;
+  }
+  const link = kod ? `${PUB}/${kod}` : s.vanity ? `${PUB}/${s.vanity}` : `${PUB}/${s.invite}`, text = `${s.name} sunucusuna gel, Kanka Chat'te buluşalım!`;
   const mark = () => socket.emit('onbMark', { k: 'invite', serverId: s.id }, () => {});
   const enc = encodeURIComponent, memSet = new Set(s.members || []);
   const curCh = S.view === 'server' && S.server?.id === s.id ? S.channel : null;
@@ -28041,7 +28046,7 @@ function showInvite(s) {
       <div class="inv-bot-t">Veya bir arkadaşına sunucu daveti bağlantısı yolla</div>
       <div class="invbox"><input id="inv" value="${esc(link)}" readonly aria-label="Davet linki"><button type="button" class="inv-cp" id="copy">Kopyala</button></div>
       <div class="inv-sub">
-        <span class="inv-sub-l">Linki açan kişi giriş yapınca sunucuna katılır.${!s.public && perm(s, 'manageServer') ? `<button type="button" class="inv-reset" id="inv-reset">Davet bağlantısını yenile.</button>` : ''}</span>
+        <span class="inv-sub-l">Linki açan kişi giriş yapınca sunucuna katılır.${kod ? ` <b class="inv-xp">Bu link sana özel: davetinle Kanka'ya gelen her yeni kanka Seviye 5 olunca +50 XP.</b>` : ''}${!s.public && perm(s, 'manageServer') ? `<button type="button" class="inv-reset" id="inv-reset">Davet bağlantısını yenile.</button>` : ''}</span>
         <span class="inv-sico">${share.map(([k, n, c, u, svg]) => `<a href="${esc(u)}" target="_blank" rel="noopener" data-sh="${k}" title="${n} ile paylaş" style="--c:${c}">${svg}</a>`).join('')}${navigator.share ? `<button type="button" data-sh="native" title="Paylaş" style="--c:var(--accent)">${shareSvg}</button>` : ''}</span>
       </div>
     </div>`, 'invm');
