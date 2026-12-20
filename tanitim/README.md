@@ -67,3 +67,6 @@ Ekrandaki her iddia gerçek kurala bağlı (`DAVET_SV`, `DAVET_XP`, `FRAMES`); k
 NODE_PATH=/opt/npm-tools/node_modules node r.js v kankani
 python3 mixkankani.py out/kankani-marks.json out/kankani.wav
 ```
+
+## Topluluğunu kur (20 Aralık 2026)
+`topluluk.html` + `mixtopluluk.py`, ekranlar `k/topluluk/`. Yerel test sunucusunda Topluluk şablonuyla "Anime Severler" gerçekten kuruldu, 9 kişi davetle katılıp kuralları kabul etti, yazdı, sese girdi (çekim betiği oturumda `/tmp/ss/topluluk.js`, `topluluk2.js`). Akış: Kendi topluluğunu kur → şablon seç → hoş geldin ekranı → kankalar gelir (canlı ses, tanışma, üye sayacı) → Kanka Bot + roller → kapanış. "10 saniyede" uygulamanın kendi metni.
