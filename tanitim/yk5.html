@@ -1,0 +1,248 @@
+<!DOCTYPE html><html lang="tr"><head><meta charset="utf-8">
+<!-- Yorumlarla Kanka #5: kayıt bot koruması (pazar akşamı). Yorum gerçek: AxoSever (Sv 40), topluluk, 20 Aralık 2026 14:41 ("Hala recaptcha yok kankada").
+     Aynı gün yapıldı: görünmez iş kanıtı (her kayıt küçük bir hesap), selde zorlaşır; bonus: IP koruması (sesli oda + önizleme resimleri, Gizlilik Sürüm 12).
+     Ekranlar k/bot/: yerel test sunucusundan Playwright ile 2x. Kancadaki bot akışı temsili (gerçek sayı değil). yk4.html motorundan türedi. -->
+<style>
+
+*{margin:0;padding:0;box-sizing:border-box}
+html,body{width:1080px;height:1920px;overflow:hidden;background:#060608;font-family:'Inter Display','Inter',sans-serif;color:#f4f4f6}
+.L{position:absolute;inset:0}
+.blob{position:absolute;border-radius:50%;filter:blur(110px)}
+#bR{width:1000px;height:1000px;background:#ff2e88;opacity:.16}
+#bB{width:1000px;height:1000px;background:#3df5ff;opacity:.14}
+#bG{width:800px;height:800px;background:#d4ff00;opacity:.07}
+#grid{background-image:linear-gradient(#ffffff07 2px,transparent 2px),linear-gradient(90deg,#ffffff07 2px,transparent 2px);background-size:96px 96px;-webkit-mask-image:radial-gradient(900px 1400px at 50% 50%,#000 25%,transparent 75%)}
+#grain{background-image:radial-gradient(#ffffff0b 1px,transparent 1px);background-size:4px 4px;opacity:.6;z-index:90;pointer-events:none}
+#vign{background:radial-gradient(1200px 1800px at 50% 50%,transparent 55%,#000d 100%);z-index:89;pointer-events:none}
+#mute{background:#05060a;opacity:0;z-index:88;pointer-events:none;mix-blend-mode:multiply}
+#flash{background:#fff;opacity:0;z-index:95;pointer-events:none}
+#lflash{background:radial-gradient(circle at 50% 60%,#e8ff6a,#d4ff00 30%,#d4ff0000 75%);opacity:0;z-index:94;pointer-events:none;mix-blend-mode:screen}
+#stage{position:absolute;inset:0}
+.sc{position:absolute;inset:0;opacity:0}
+.kick{position:absolute;left:0;right:0;text-align:center;font-weight:800;font-size:32px;letter-spacing:8px;color:#d4ff00}
+.h{position:absolute;left:40px;right:40px;text-align:center;font-weight:900;font-size:104px;letter-spacing:-4px;line-height:1}
+.h .w{display:inline-block;overflow:hidden;vertical-align:bottom;padding:0 6px 10px}
+.h .w>span{display:inline-block}
+.lime{color:#d4ff00}.red{color:#ff3b5c}
+.slam{position:absolute;left:0;right:0;text-align:center;font-weight:900;letter-spacing:-6px;line-height:.92;text-transform:uppercase}
+.sub{position:absolute;left:90px;right:90px;text-align:center;font-weight:600;font-size:40px;color:#a8a8b4;line-height:1.3}
+.chip{position:absolute;display:flex;align-items:center;gap:16px;padding:22px 34px;border-radius:999px;background:#15151b;border:2px solid #ffffff18;font-weight:800;font-size:40px;white-space:nowrap;box-shadow:0 20px 60px #000a}
+.chip.l{background:#d4ff00;color:#0b0b0e;border-color:#d4ff00;box-shadow:0 20px 60px #d4ff0040}
+/* Kanka mesajı olarak yorum */
+.cmt{position:absolute;left:60px;right:60px;border-radius:40px;background:#16161b;border:2px solid #ffffff14;padding:46px 44px 40px;box-shadow:0 50px 140px #000d}
+.cmt .rp{position:absolute;left:44px;top:-40px;background:#d4ff00;color:#0b0b0e;font-weight:900;font-size:30px;padding:14px 26px;border-radius:18px;letter-spacing:1px;box-shadow:0 14px 40px #0008}
+.cmt .row{display:flex;gap:26px}
+.cmt .av{flex:none;width:100px;height:100px;border-radius:50%;background:linear-gradient(135deg,#ff8a3d,#ff2e88);display:grid;place-items:center;font-size:50px;font-weight:900;color:#fff}
+.cmt .u{font-size:34px;font-weight:800;color:#f4f4f6;margin-bottom:10px}
+.cmt .t{font-size:50px;font-weight:600;line-height:1.22;letter-spacing:-.5px;color:#e6e6ea}
+.cmt .t mark{background:none;color:#ff5f7a;font-weight:800}
+/* gerçek ekran kartları */
+.shot{position:absolute;border-radius:28px;overflow:hidden;background:#0c0c10;box-shadow:0 0 0 3px #ffffff16,0 50px 140px #000d}
+.shot img{display:block;width:100%}
+.shot .b{position:absolute;inset:0}
+.cur{position:absolute;width:64px;height:64px;z-index:20;opacity:0;filter:drop-shadow(0 8px 18px #000c)}
+.ring{position:absolute;width:120px;height:120px;margin:-60px 0 0 -60px;border-radius:50%;border:6px solid #d4ff00;opacity:0;z-index:19}
+.logo{position:absolute;left:50%;width:240px;height:240px;margin-left:-120px;border-radius:68px;background:#0d0d11;display:grid;place-items:center;box-shadow:0 0 0 3px #ffffff14,0 40px 120px #000,0 0 160px #d4ff0030}
+.logo img{width:180px;height:180px}
+.url{position:absolute;left:0;right:0;text-align:center;font-weight:900;font-size:118px;letter-spacing:-4px}
+.url .c,.inp .c{display:inline-block;width:8px;background:#d4ff00;margin-left:8px}
+.inp{position:absolute;left:80px;right:80px;border-radius:999px;background:#16161c;border:3px solid #d4ff00;padding:34px 48px;font-size:44px;font-weight:600;color:#f4f4f6;box-shadow:0 0 80px #d4ff0030}
+.inp .ph{color:#777784}
+.top{position:absolute;top:96px;left:0;right:0;display:flex;justify-content:center;z-index:80}
+.tag{display:flex;align-items:center;gap:14px;padding:14px 28px;border-radius:999px;background:#111116cc;border:2px solid #ffffff18;font-weight:900;font-size:30px;letter-spacing:4px;color:#f4f4f6}
+.tag img{width:40px;height:40px}.tag i{font-style:normal;color:#d4ff00}
+.prog{position:absolute;left:80px;right:80px;bottom:90px;height:8px;border-radius:6px;background:#ffffff12;overflow:hidden;z-index:80}
+.prog i{display:block;height:100%;background:#d4ff00;box-shadow:0 0 14px #d4ff00}
+.spark{position:absolute;width:14px;height:14px;border-radius:3px;background:#d4ff00;z-index:60}
+.stamp{position:absolute;padding:14px 40px;border:10px solid #ff3b5c;border-radius:26px;color:#ff3b5c;font-weight:900;font-size:120px;letter-spacing:-3px;background:#ff3b5c18;box-shadow:0 0 80px #ff3b5c55;opacity:0;white-space:nowrap}
+/* kanca: sahte kayıt akışı */
+.feed{position:absolute;left:90px;right:90px;top:560px;height:560px;overflow:hidden;-webkit-mask-image:linear-gradient(#0000,#000 18%,#000 82%,#0000)}
+.feed .r{position:absolute;left:0;right:0;height:84px;display:flex;align-items:center;gap:20px;padding:0 28px;border-radius:22px;background:#16161b;border:2px solid #ff3b5c33;font-weight:700;font-size:34px;color:#d8d8de}
+.feed .r b{color:#ff5f7a;font-weight:800}.feed .r em{margin-left:auto;font-style:normal;font-size:26px;color:#7a7a86}
+.cnt{position:absolute;left:0;right:0;text-align:center;font-weight:900;font-size:190px;letter-spacing:-8px;color:#ff3b5c;font-variant-numeric:tabular-nums;text-shadow:0 0 80px #ff3b5c66}
+.cntl{position:absolute;left:0;right:0;text-align:center;font-weight:800;font-size:34px;letter-spacing:6px;color:#ff8ea0}
+/* kalkan / kapı */
+.gate{position:absolute;left:50%;width:330px;height:330px;margin-left:-165px;border-radius:50%;display:grid;place-items:center;background:radial-gradient(circle,#d4ff0022,#0c0c10 70%);box-shadow:0 0 0 10px #d4ff00,0 0 120px #d4ff0066,inset 0 0 80px #d4ff0033}
+.gate svg{width:150px;height:150px}
+.bot{position:absolute;width:118px;height:118px;margin:-59px 0 0 -59px;border-radius:34px;background:#1b1b22;border:3px solid #ff3b5c66;display:grid;place-items:center;font-size:66px;box-shadow:0 20px 50px #000b}
+.bot .x{position:absolute;inset:-10px;border-radius:38px;border:8px solid #ff3b5c;opacity:0}
+.bot .h{position:absolute;top:-30px;right:-34px;font-size:44px}
+.counter{position:absolute;left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:18px;padding:20px 36px;border-radius:999px;background:#15151b;border:2px solid #ffffff18;font-weight:800;font-size:40px;white-space:nowrap;box-shadow:0 20px 60px #000a}
+.counter b{color:#d4ff00;font-variant-numeric:tabular-nums;min-width:130px;text-align:right}
+.ok{position:absolute;display:flex;align-items:center;gap:16px;padding:22px 34px;border-radius:999px;background:#3fcf8e;color:#06140d;font-weight:900;font-size:42px;white-space:nowrap;box-shadow:0 20px 60px #3fcf8e55}
+.scan{position:absolute;left:0;right:0;height:150px;background:linear-gradient(#d4ff0000,#d4ff0040 70%,#d4ff00cc 96%,#d4ff0000);pointer-events:none;mix-blend-mode:screen}
+.ipbox{position:absolute;left:50%;transform:translateX(-50%);padding:26px 46px;border-radius:30px;background:#15151b;border:2px solid #ffffff18;font-weight:900;font-size:86px;letter-spacing:-2px;font-variant-numeric:tabular-nums;white-space:nowrap;box-shadow:0 30px 90px #000c}
+.ipbox small{display:block;font-size:28px;letter-spacing:4px;color:#7a7a86;font-weight:800;margin-bottom:6px}
+</style></head><body>
+<div class="L"><div class="blob" id="bR"></div><div class="blob" id="bB"></div><div class="blob" id="bG"></div></div>
+<div class="L" id="grid"></div>
+<div id="stage">
+<div class="sc" id="s1">
+  <div class="kick" style="top:210px;color:#ff8ea0">KAYIT KAPISI AÇIKSA</div>
+  <div class="slam red" id="w1" style="top:262px;font-size:170px">BOTLAR</div>
+  <div class="cnt" id="cnt" style="top:440px">0</div>
+  <div class="cntl" id="cntl" style="top:650px">SAHTE HESAP / DAKİKA</div>
+  <div class="feed" id="feed" style="top:720px;height:520px"></div>
+  <div class="stamp" id="st1" style="left:50%;top:830px">KAPI AÇIK</div>
+  <div class="cmt" id="cmt" style="top:1250px"><div class="rp">@AxoSever yorumuna yanıt</div>
+    <div class="row"><div class="av" style="background:linear-gradient(135deg,#3df5ff,#7c5cff)">A</div><div><div class="u">AxoSever</div><div class="t">Hala <mark>recaptcha yok</mark> kankada</div></div></div></div>
+</div>
+<div class="sc" id="s2">
+  <div class="slam" id="t1" style="top:540px;font-size:150px">Tamam kanka.</div>
+  <div class="slam lime" id="t2" style="top:800px;font-size:280px">YAPTIK.</div>
+  <div class="sub" id="t3" style="top:1180px;font-size:44px;color:#cfcfd6">🛡️ Kayıt ekranına bot koruması geldi</div>
+</div>
+<div class="sc" id="s3">
+  <div class="kick" style="top:230px">SENİN İÇİN · GÖRÜNMEZ</div>
+  <div class="h" style="top:290px;font-size:80px" id="s3h"><span class="w"><span>Robot</span></span> <span class="w"><span>değilim</span></span> <span class="w"><span>kutusu</span></span> <span class="w"><span>yok.</span></span><br><span class="w"><span class="lime">Gerek</span></span> <span class="w"><span class="lime">de</span></span> <span class="w"><span class="lime">yok.</span></span></div>
+  <div class="shot" id="frm" style="left:230px;top:530px;width:620px;height:830px"><img src="k/bot/kayit.jpg" style="transform:translateY(-270px)"><div class="scan" id="scn" style="top:-150px"></div></div>
+  <div class="ok" id="ok3" style="left:50%;top:1430px">✓ 0,3 sn · fark etmedin bile</div>
+  <div class="chip" id="c3b" style="left:50%;top:1580px">🔒 Senden hiçbir veri toplamaz</div>
+  <svg class="cur" id="cur" viewBox="0 0 24 24"><path d="M4 2l16 9-7 1.6L9.6 20z" fill="#fff" stroke="#0b0b0e" stroke-width="1.4" stroke-linejoin="round"/></svg>
+  <div class="ring" id="rg1"></div>
+</div>
+<div class="sc" id="s4">
+  <div class="kick" style="top:230px;color:#ff8ea0">BOTLAR İÇİN</div>
+  <div class="h" style="top:290px;font-size:84px" id="s4h"><span class="w"><span>Her</span></span> <span class="w"><span>hesap</span></span> <span class="w"><span>bir</span></span> <span class="w"><span>bilmece.</span></span><br><span class="w"><span class="red">Bin</span></span> <span class="w"><span class="red">hesap,</span></span> <span class="w"><span class="red">bin</span></span> <span class="w"><span class="red">bilmece.</span></span></div>
+  <div id="bots"></div>
+  <div class="gate" id="gate" style="top:740px"><svg viewBox="0 0 24 24" fill="none" stroke="#d4ff00" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2l8 3v6c0 5-3.5 9-8 11-4.5-2-8-6-8-11V5z"/><path d="M8.5 12l2.5 2.5 4.5-5"/></svg></div>
+  <div class="counter" id="ctr" style="top:1150px">🛡️ Kapıda kalan bot <b id="ctrn">0</b></div>
+  <div class="chip" id="c4a" style="left:50%;top:1320px">⚡ Saldırı olunca bilmece zorlaşır</div>
+  <div class="chip l" id="c4b" style="left:50%;top:1470px">Sen hiçbir şey fark etmezsin</div>
+</div>
+<div class="sc" id="s5">
+  <div class="kick" style="top:230px">BONUS · GİZLİLİK</div>
+  <div class="h" style="top:290px" id="s5h"><span class="w"><span>IP</span></span> <span class="w"><span>adresin</span></span><br><span class="w"><span class="lime">kimseye</span></span> <span class="w"><span class="lime">görünmez.</span></span></div>
+  <div class="ipbox" id="ip5" style="top:600px"><small>SENİN IP ADRESİN</small><span id="ipt">88.230.14.207</span></div>
+  <div class="shot" id="ipg" style="left:50px;top:880px;width:980px"><img src="k/bot/ipgizle.jpg"></div>
+  <div class="chip" id="c5a" style="left:50%;top:1240px">🔊 Sesli oda ve yayında varsayılan açık</div>
+  <div class="chip" id="c5b" style="left:50%;top:1390px">🖼️ Önizleme resimleri bizim sunucudan</div>
+  <div class="chip l" id="c5c" style="left:50%;top:1540px">📜 Hepsi kankahq.com/gizlilik'te</div>
+</div>
+<div class="sc" id="s6">
+  <div class="logo" id="lg" style="top:300px"><img src="k/logo.png"></div>
+  <div class="h" style="top:600px;font-size:106px" id="s6h"><span class="w"><span>Botlar</span></span> <span class="w"><span>kapıda,</span></span><br><span class="w"><span class="lime">kankalar</span></span> <span class="w"><span class="lime">içeride.</span></span></div>
+  <div class="url" id="url" style="top:870px"><span id="ut"></span><span class="c" id="uc" style="height:100px;vertical-align:-8px"></span></div>
+  <div class="sub" id="pc6" style="top:1015px;font-size:38px">🛡️ Ücretsiz · VPN'siz · Türkçe</div>
+  <div class="kick" style="top:1150px;color:#f4f4f6;letter-spacing:4px;font-size:40px" id="nx">SIRADAKİ BÖLÜM SENİN YORUMUN 👇</div>
+  <div class="inp" id="inp" style="top:1250px"><span id="it"></span><span class="c" id="ic" style="height:50px;vertical-align:-8px"></span></div>
+</div>
+</div>
+<div id="sparks"></div>
+<div class="top" id="top"><div class="tag"><img src="k/logo.png">YORUMLARLA KANKA <i>#5</i></div></div>
+<div class="prog"><i id="progi"></i></div>
+<div class="L" id="lflash"></div><div class="L" id="flash"></div>
+<div class="L" id="vign"></div><div class="L" id="grain"></div>
+<script>
+const $=s=>document.querySelector(s);
+const cl=(x,a=0,b=1)=>Math.max(a,Math.min(b,x)), seg=(t,a,b)=>cl((t-a)/(b-a));
+const eo=x=>1-Math.pow(1-x,3), eio=x=>x<.5?4*x*x*x:1-Math.pow(-2*x+2,3)/2, eb=x=>{const c1=1.7,c3=c1+1;return 1+c3*Math.pow(x-1,3)+c1*Math.pow(x-1,2)};
+const B=60/128, bt=n=>+(n*B).toFixed(3);
+// sahneler: kanca (bot seli), YAPTIK, sen için görünmez, botlar için bilmece (GO: kapı), bonus IP, kapanış
+const SC=[['s1',0,bt(6)],['s2',bt(6),bt(10)],['s3',bt(10),bt(18)],['s4',bt(18),bt(26)],['s5',bt(26),bt(33)],['s6',bt(33),bt(42)]];
+const TOT=bt(42);
+const STAMP=bt(2), TAP=bt(13), GO=bt(22), IPX=bt(28);
+// kanca akışı
+let RNG=7;const rnd=()=>(RNG=(RNG*16807)%2147483647)/2147483647;
+const ROWS=[];for(let i=0;i<26;i++){const e=document.createElement('div');e.className='r';e.innerHTML=`🤖 <b>bot_${1000+Math.floor(rnd()*8999)}</b> hesap açtı <em>şimdi</em>`;$('#feed').appendChild(e);ROWS.push({e,t:.25+i*.105})}
+// botlar: 1. dalga ritimde, GO'da şok dalgası, 2. dalga hızlı
+const BOTS=[];const GX=540,GY=905;
+function mkBot(at,ang,dist){const e=document.createElement('div');e.className='bot';e.innerHTML='🤖<div class="x"></div><div class="h">⏳</div>';$('#bots').appendChild(e);BOTS.push({e,at,ang,dist})}
+const ANG=()=>-.12*Math.PI+rnd()*1.24*Math.PI; // üstteki başlığa girmesinler (y aşağı pozitif)
+for(let i=0;i<6;i++)mkBot(bt(19)+i*B,ANG(),720);
+for(let i=0;i<14;i++)mkBot(GO+.45+i*.17,ANG(),760);
+const MARKS={whoosh:[],pop:[],type:[],slam:[0,STAMP,bt(8)],hit:[bt(6),GO,bt(33)],tap:[TAP],bip:[],deny:[],go:[GO],glitch:[STAMP+.1],scan:[bt(11)]};
+SC.forEach(([,a])=>{if(a>0)MARKS.whoosh.push(a)});
+ROWS.forEach(r=>{if(r.t<bt(3))MARKS.bip.push(r.t)});
+BOTS.forEach(b=>MARKS.deny.push(b.at));
+[bt(3),TAP+.3,bt(15),bt(24),bt(25),IPX,bt(29.5),bt(30.5),bt(31.5),bt(36.3),bt(37.3),bt(37.8)].forEach(x=>MARKS.pop.push(x));
+const URL='kankahq.com', UT=bt(35); for(let i=0;i<URL.length;i++)MARKS.type.push(UT+i*.08);
+const CM='#6 ne olsun? yaz, yapalım 🔥', CT=bt(38.6); for(let i=0;i<[...CM].length;i++)MARKS.type.push(CT+i*.06);
+const SP=[];for(let i=0;i<60;i++){const e=document.createElement('div');e.className='spark';$('#sparks').appendChild(e);const a=rnd()*Math.PI*2,v=600+rnd()*1500;SP.push({e,vx:Math.cos(a)*v,vy:Math.sin(a)*v-500,r:rnd()*720,s:.6+rnd()*1.6})}
+function words(id,t,a,step=.08){document.querySelectorAll('#'+id+' .w>span').forEach((s,i)=>{const k=eo(seg(t,a+i*step,a+i*step+.4));s.style.transform=`translateY(${(1-k)*110}%)`})}
+function pop(el,t,a,base=''){const k=seg(t,a,a+.38),b=eb(k);el.style.opacity=cl(k*3);el.style.transform=`${base} scale(${.3+.7*b})`}
+function slam(el,t,a){const k=seg(t,a,a+.16);el.style.opacity=k>0?1:0;el.style.transform=`scale(${3.2-2.2*eo(k)})`;el.style.filter=k<1?`blur(${(1-k)*14}px)`:'none'}
+function rise(el,t,a,extra=''){const k=eo(seg(t,a,a+.6));el.style.transform=`perspective(2400px) translateY(${(1-k)*700}px) rotateX(${(1-k)*22}deg) ${extra}`;el.style.opacity=cl(k*2)}
+const af=(t,h,d,g=1)=>t>=h&&t<h+d?(1-(t-h)/d)*g:0;
+const fmt=n=>n.toLocaleString('tr-TR');
+function setT(t){
+  $('#bR').style.transform=`translate(${-300+Math.sin(t*.6)*200}px,${200+Math.cos(t*.5)*300}px)`;
+  $('#bB').style.transform=`translate(${400+Math.cos(t*.55)*200}px,${800+Math.sin(t*.45)*300}px)`;
+  $('#bG').style.transform=`translate(${150+Math.sin(t*.4)*200}px,${500+Math.cos(t*.35)*300}px)`;
+  const ph=Math.floor(t/(B/2))%2, red=t<bt(6)?1:0;
+  $('#bR').style.opacity=.08+(red?.3:.16)*(ph?1:.3); $('#bB').style.opacity=.08+(red?.06:.18)*(ph?.3:1);
+  $('#grid').style.backgroundPosition=`0 ${t*40}px`;
+  $('#progi').style.width=(t/TOT*100)+'%';
+  $('#top').style.opacity=t<bt(6)?0:cl((t-bt(6))/.4)*(t>bt(33)?cl(1-(t-bt(33))/.4):1);
+  SC.forEach(([id,a,b],i)=>{const e=$('#'+id);if(t<a-.01||t>b+.01){e.style.opacity=0;return}
+    const vin=i===0?1:seg(t,a,a+.22),vout=i===SC.length-1?0:seg(t,b-.2,b);
+    e.style.opacity=Math.min(vin,1-vout);e.style.transform=`translateY(${-eo(vout)*240}px) scale(${1+(1-eo(vin))*.2+vout*.06})`;
+    const bl=(1-vin)*16+vout*20;e.style.filter=bl>.3?`blur(${bl}px)`:'none'});
+  let fl=Math.max(af(t,0,.2,.6),af(t,STAMP,.2,.35),af(t,bt(6),.2,.4),af(t,bt(8),.18,.3),af(t,GO,.35,.9),af(t,bt(33),.25,.5),af(t,TAP,.12,.15));
+  SC.forEach(([,a])=>{if(a>bt(7))fl=Math.max(fl,af(t,a,.2,.15))});
+  $('#flash').style.opacity=fl; $('#lflash').style.opacity=af(t,GO,.7,.85);
+  let sk=Math.max(af(t,0,.3,1),af(t,STAMP+.05,.35,1.1),af(t,bt(8),.3,.8),af(t,GO,.8,1.4));
+  BOTS.forEach(b=>{if(t>=GO)sk=Math.max(sk,af(t,b.at,.12,.25))});
+  $('#stage').style.transform=sk>0?`translate(${Math.sin(t*97)*26*sk}px,${Math.cos(t*83)*26*sk}px) rotate(${Math.sin(t*61)*1.2*sk}deg)`:'none';
+  // 1: kanca: bot seli, sayaç, KAPI AÇIK, yorum
+  if(t<bt(6)+.05){slam($('#w1'),t,0);
+    const c=eio(seg(t,.2,bt(3)));const n=Math.round(1000*c);$('#cnt').textContent=fmt(n);$('#cnt').style.opacity=seg(t,.1,.3);
+    $('#cnt').style.transform=`scale(${1+af(t,bt(3),.3,.08)})`;$('#cntl').style.opacity=seg(t,.2,.5);
+    let shown=0;ROWS.forEach(r=>{if(t>=r.t)shown++});
+    ROWS.forEach((r,i)=>{if(t<r.t){r.e.style.opacity=0;return}const k=eo(seg(t,r.t,r.t+.18));const pos=(shown-1-i);
+      r.e.style.top=(pos*96-(1-k)*96)+'px';r.e.style.opacity=pos>6?0:cl(k*2)});
+    const sk2=seg(t,STAMP,STAMP+.16);const s=$('#st1');s.style.opacity=sk2>0?1:0;s.style.transform=`translateX(-50%) rotate(-8deg) scale(${3-2*eo(sk2)})`;s.style.filter=sk2<1?`blur(${(1-sk2)*12}px)`:'none';
+    const k=seg(t,bt(3),bt(3)+.35),b=eb(k);const cm=$('#cmt');cm.style.opacity=cl(k*3);cm.style.transform=`translateY(${(1-b)*300}px) rotate(${(1-b)*-8+Math.sin(t*3)*.6}deg) scale(${.7+.3*b})`;}
+  // 2: YAPTIK
+  if(t>bt(6)-.05&&t<bt(10)+.05){const L=t-bt(6);
+    const k=eo(seg(L,0,.3));$('#t1').style.opacity=k;$('#t1').style.transform=`translateY(${(1-k)*60}px)`;
+    slam($('#t2'),t,bt(8));if(t>=bt(8))$('#t2').style.transform+=` rotate(-4deg)`;
+    $('#t3').style.opacity=seg(t,bt(8.6),bt(9.2));}
+  // 3: gerçek kayıt formu, tarama, Hesabı oluştur → 0,3 sn
+  if(t>bt(10)-.05&&t<bt(18)+.05){words('s3',t,bt(10)+.05,.07);rise($('#frm'),t,bt(10)+.25,`rotateY(${Math.sin(t*.8)*2}deg)`);
+    const sc=seg(t,bt(11),bt(12.6));$('#scn').style.top=(-150+sc*980)+'px';$('#scn').style.opacity=sc>0&&sc<1?1:0;
+    $('#frm').style.boxShadow=`0 0 0 3px ${t>=TAP+.2?'#3fcf8e':'#ffffff16'},0 0 ${af(t,TAP+.2,.8,120)}px #3fcf8e,0 50px 140px #000d`;
+    $('#frm').style.transform+=` scale(${1-af(t,TAP,.18,.02)})`;
+    const cu=$('#cur'),A=[860,1500],P=[548,1226];const a=eio(seg(t,bt(12),TAP-.05));const x=A[0]+(P[0]-A[0])*a,y=A[1]+(P[1]-A[1])*a;
+    cu.style.opacity=seg(t,bt(11.8),bt(12.1))*(1-seg(t,bt(15),bt(15.4)));cu.style.transform=`translate(${x}px,${y}px) scale(${1-af(t,TAP,.2,.15)})`;
+    const r=$('#rg1'),q=seg(t,TAP,TAP+.5);r.style.left=(P[0]+8)+'px';r.style.top=(P[1]+8)+'px';r.style.opacity=q>0&&q<1?1-q:0;r.style.transform=`scale(${.3+q*1.2})`;
+    pop($('#ok3'),t,TAP+.3,'translateX(-50%)');pop($('#c3b'),t,bt(15),'translateX(-50%)');
+    ['#ok3','#c3b'].forEach((s,i)=>$(s).style.transform+=` translateY(${Math.sin(t*2+i)*7}px)`);}
+  // 4: botlar kapıya çarpar, bilmece (⏳), kırmızı halka, geri savrulur; GO: şok dalgası
+  if(t>bt(18)-.05&&t<bt(26)+.05){words('s4',t,bt(18)+.05,.06);
+    const gk=eb(seg(t,bt(18.4),bt(18.4)+.5));let gp=af(t,GO,.6,.25);BOTS.forEach(b=>gp=Math.max(gp,af(t,b.at,.2,.07)));
+    $('#gate').style.transform=`scale(${gk*(1+gp)})`;$('#gate').style.opacity=cl(gk*2);
+    $('#gate').style.boxShadow=`0 0 0 ${10+gp*40}px #d4ff00,0 0 ${120+gp*400}px #d4ff0066,inset 0 0 80px #d4ff0033`;
+    let n=0;BOTS.forEach(b=>{const e=b.e,t0=b.at-.9;if(t<t0){e.style.opacity=0;return}
+      const R=165+59;let x,y,o=1,rot=0,sc=1;
+      if(t<b.at){const k=eio(seg(t,t0,b.at));const d=b.dist-(b.dist-R)*k;x=GX+Math.cos(b.ang)*d;y=GY+Math.sin(b.ang)*d;rot=Math.sin(t*20)*6}
+      else{n++;const g=t-b.at;const back=g<.35?R+Math.sin(g/.35*Math.PI)*-18:R+(g-.35)*900;x=GX+Math.cos(b.ang)*back;y=GY+Math.sin(b.ang)*back+(g>.35?600*(g-.35)*(g-.35):0);
+        o=1-seg(g,.5,1);rot=(g>.35?(g-.35)*540:0)*(b.ang>0?1:-1);sc=1-seg(g,.35,1)*.3}
+      e.style.left=x+'px';e.style.top=y+'px';e.style.opacity=o*seg(t,t0,t0+.15);e.style.transform=`rotate(${rot}deg) scale(${sc})`;
+      const hit=t>=b.at;e.querySelector('.x').style.opacity=hit?1-seg(t,b.at+.3,b.at+.6):0;e.querySelector('.h').style.opacity=t>b.at-.35&&t<b.at+.4?1:0;
+      e.style.borderColor=hit?'#ff3b5c':'#ff3b5c66'});
+    $('#ctrn').textContent=fmt(n);pop($('#ctr'),t,bt(19)-.1,'translateX(-50%)');$('#ctr').style.transform+=` scale(${1+af(t,GO,.4,.12)})`;
+    pop($('#c4a'),t,bt(24),'translateX(-50%)');pop($('#c4b'),t,bt(25),'translateX(-50%)');
+    ['#c4a','#c4b'].forEach((s,i)=>$(s).style.transform+=` translateY(${Math.sin(t*2+i)*7}px)`);}
+  const g=t-GO;SP.forEach(p=>{if(g<0||g>1.6){p.e.style.opacity=0;return}p.e.style.opacity=1-g/1.6;p.e.style.transform=`translate(${540+p.vx*g}px,${905+p.vy*g+900*g*g}px) rotate(${p.r*g}deg) scale(${p.s})`});
+  // 5: bonus: IP gizlenir
+  if(t>bt(26)-.05&&t<bt(33)+.05){words('s5',t,bt(26)+.05);pop($('#ip5'),t,bt(26.6),'translateX(-50%)');
+    const ip='88.230.14.207',gz='•••.•••.••.•••';const q=seg(t,IPX,IPX+.45);let s='';for(let i=0;i<ip.length;i++){s+=(i/ip.length<q)?gz[i]:(q>0&&Math.abs(i/ip.length-q)<.12?'#%&@'[Math.floor(t*30+i)%4]:ip[i])}
+    $('#ipt').textContent=s;$('#ipt').style.color=q>=1?'#d4ff00':'#f4f4f6';$('#ip5').style.boxShadow=q>=1?`0 0 ${40+af(t,IPX+.45,.6,80)}px #d4ff0055,0 30px 90px #000c`:'0 30px 90px #000c';
+    rise($('#ipg'),t,bt(27.2));
+    pop($('#c5a'),t,bt(29.5),'translateX(-50%)');pop($('#c5b'),t,bt(30.5),'translateX(-50%)');pop($('#c5c'),t,bt(31.5),'translateX(-50%)');
+    ['#c5a','#c5b','#c5c'].forEach((s,i)=>$(s).style.transform+=` translateY(${Math.sin(t*2+i)*7}px)`);}
+  // 6: kapanış
+  if(t>bt(33)-.05){const L=t-bt(33);
+    const k=eb(seg(L,0,.45));$('#lg').style.transform=`scale(${k}) rotate(${(1-k)*-20}deg)`;$('#lg').style.opacity=cl(L*4);
+    words('s6',t,bt(33)+.2,.1);
+    const n=Math.floor(seg(t,UT,UT+URL.length*.08)*URL.length);$('#ut').innerHTML=URL.slice(0,n).replace('kankahq','kanka<span class="lime">hq</span>');
+    $('#uc').style.opacity=(Math.floor(t*2.4)%2===0&&t<CT)?1:0;$('#url').style.opacity=seg(t,UT-.1,UT);
+    pop($('#pc6'),t,bt(36.3));pop($('#nx'),t,bt(37.3));pop($('#inp'),t,bt(37.8));
+    const m=[...CM];const q=Math.floor(seg(t,CT,CT+m.length*.06)*m.length);$('#it').innerHTML=q?m.slice(0,q).join(''):'<span class="ph">Yorum ekle…</span>';
+    $('#ic').style.opacity=(Math.floor(t*2.4)%2===0)&&t>=CT?1:0;
+    const out=seg(t,TOT-.5,TOT);document.body.style.filter=out>0?`brightness(${1-out})`:'none';
+  } else document.body.style.filter='none';
+}
+setT(0);
+</script></body></html>
