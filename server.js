@@ -762,6 +762,34 @@ function activitiesOf(u) {
 const lfmNow = new Map(), lfmTry = new Map(); // ad -> { at, music }, son deneme
 const lfmKey = () => String(process.env.LASTFM_KEY || npCfg.lastfm?.key || '').trim();
 const ytKey = () => String(process.env.YT_KEY || npCfg.youtube?.key || '').trim(); // Birlikte dinle'de isimle arama (YouTube Data API v3)
+// Kayıt bot koruması: (1) her zaman açık iş kanıtı (tarayıcı ~1 sn hesap yapar, anahtar gerekmez), (2) anahtar girildiyse Cloudflare Turnstile
+const tsCfg = () => ({ site: String(process.env.TURNSTILE_SITE || npCfg.turnstile?.site || '').trim(), secret: String(process.env.TURNSTILE_SECRET || npCfg.turnstile?.secret || '').trim() });
+const tsAcik = () => { const c = tsCfg(); return !!(c.site && c.secret); };
+async function tsDogrula(token, ip) {
+  const c = tsCfg(); if (!c.site || !c.secret) return { ok: true };
+  if (typeof token !== 'string' || !token || token.length > 2048) return { ok: false, neden: 'yok' };
+  try {
+    const r = await fetch('https://challenges.cloudflare.com/turnstile/v0/siteverify', { method: 'POST', body: new URLSearchParams({ secret: c.secret, response: token, ...(ip ? { remoteip: ip } : {}) }), signal: AbortSignal.timeout(8000) });
+    const j = await r.json();
+    return j.success ? { ok: true } : { ok: false, neden: (j['error-codes'] || []).join(',') || 'red' };
+  } catch (e) { console.error('turnstile', e.message); return { ok: true, ulasilamadi: true }; } // Cloudflare'e ulaşılamazsa kaydı kilitleme (iş kanıtı + hız sınırları yine çalışır)
+}
+const POW_KEY = crypto.randomBytes(32), powKullanildi = new Map(); // anahtar her açılışta yeni: yeniden başlayınca eski bilmeceler geçersiz (istemci yenisini ister)
+const kayitHiz = []; // son kayıt zamanları (sel algılama)
+const powZor = () => { const t = Date.now(); while (kayitHiz.length && t - kayitHiz[0] > 600e3) kayitHiz.shift(); return kayitHiz.length >= 15 ? 21 : kayitHiz.length >= 6 ? 19 : +process.env.POW_ZOR || 17; };
+function powVer() { const z = powZor(), exp = Date.now() + 15 * 60e3, r = crypto.randomBytes(9).toString('base64url'), b = `${r}.${exp}.${z}`; return { t: b + '.' + crypto.createHmac('sha256', POW_KEY).update(b).digest('base64url').slice(0, 22), z }; }
+function powDenetle(p) {
+  if (!p || typeof p.t !== 'string' || p.t.length > 120 || !Number.isSafeInteger(p.n) || p.n < 0) return 'Güvenlik denetimi tamamlanmadı. Sayfayı yenileyip tekrar dene.';
+  const [r, exp, z, sig] = p.t.split('.'), b = `${r}.${exp}.${z}`;
+  if (!sig || crypto.createHmac('sha256', POW_KEY).update(b).digest('base64url').slice(0, 22) !== sig) return 'Güvenlik denetiminin süresi doldu. Tekrar dene.';
+  if (+exp < Date.now()) return 'Güvenlik denetiminin süresi doldu. Tekrar dene.';
+  if (powKullanildi.has(r)) return 'Güvenlik denetimi tekrar kullanılamaz. Tekrar dene.';
+  const h = crypto.createHash('sha256').update(p.t + ':' + p.n).digest(); let bit = 0;
+  for (const x of h) { if (x === 0) { bit += 8; continue; } bit += Math.clz32(x) - 24; break; }
+  if (bit < +z) return 'Güvenlik denetimi tamamlanmadı. Tekrar dene.';
+  powKullanildi.set(r, +exp); if (powKullanildi.size > 5000) { const t = Date.now(); for (const [k, e] of powKullanildi) if (e < t) powKullanildi.delete(k); }
+  return null;
+}
 async function lfmGet(params) {
   const key = lfmKey(); if (!key) { const e = new Error('anahtar yok'); e.code = 'nokey'; throw e; }
   const r = await fetch((process.env.LASTFM_API || 'https://ws.audioscrobbler.com/2.0/') + '?' + new URLSearchParams({ ...params, api_key: key, format: 'json' }), { signal: AbortSignal.timeout(6000), headers: { 'User-Agent': 'KankaChat/1.0 (+https://kankahq.com)' } });
@@ -5603,7 +5631,7 @@ function frGate(me, n) {
   return `${n} arkadaşlık isteklerini kapattı` + (c.frArk || c.frOrtak ? ` (sadece ${[c.frArk && 'ortak arkadaşı', c.frOrtak && 'ortak sunucusu'].filter(Boolean).join(' ya da ')} olanlardan alıyor)` : '');
 }
 const chatMinorBlock = (me, chId) => { for (const n of chatMembers(chId)) { const e = minorGate(me, n); if (e) return e; } return null; };
-const AGE_FREE = new Set(['disconnect', 'auth', 'login', 'logout', 'setDob', 'vis', 'register', 'resetPw', 'forgot', 'checkReset', 'betaInfo', 'checkCode', 'waitlist']);
+const AGE_FREE = new Set(['disconnect', 'auth', 'login', 'logout', 'setDob', 'vis', 'register', 'resetPw', 'forgot', 'checkReset', 'betaInfo', 'checkCode', 'waitlist', 'kayitDenetim']);
 function ageOf(dob) {
   const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(dob || '')); if (!m) return null;
   const [y, mo, d] = [+m[1], +m[2], +m[3]], dt = new Date(Date.UTC(y, mo - 1, d));
@@ -8031,7 +8059,9 @@ io.on('connection', socket => {
     };
   }
 
-  socket.on('register', ({ name, password, email, code, invite, terms, src, dob, veli } = {}, cb = () => {}) => {
+  socket.on('kayitDenetim', (cb = () => {}) => { if (typeof cb !== 'function') return; if (limited('powv|' + ip, 40, 600e3)) return cb({ error: 'Çok fazla deneme' }); const c = tsCfg(); cb({ pow: powVer(), ts: c.site && c.secret ? c.site : null }); });
+  socket.on('register', async ({ name, password, email, code, invite, terms, src, dob, veli, pow, ts } = {}, cb = () => {}) => {
+    if (typeof cb !== 'function') return;
     name = clean(name, 20); password = String(password ?? ''); email = clean(email, 190).toLowerCase();
     if (!NAME_RE.test(name)) return cb({ error: 'Kullanıcı adı 2-20 karakter olmalı; harf, rakam, _ . - kullanabilirsin.' });
     const age = ageOf(dob);
@@ -8045,8 +8075,16 @@ io.on('connection', socket => {
     { const ev = evasionOf(dH, iH, null, nH); if (ev) { secLog('yan-hesap', name, `kayıt engellendi, askıdaki ${ev.u.name} (${ev.by === 'dev' ? 'cihaz' : 'bağlantı'})`); return cb({ error: evadeText(ev.u, ev.by) }); } }
     if (Object.values(db.users).some(u => u.email === email || (u.email && mailKey(u.email) === mailKey(email)))) return cb({ error: 'Bu e-posta ile zaten bir hesap var. Şifreni unuttuysan giriş ekranından sıfırlayabilirsin.', field: 'email' });
     const gate = betaGate(code, invite); if (gate.error) return cb({ ...gate, field: 'code' });
+    { // Bot koruması. Eski telefon uygulaması iş kanıtı göndermez: ona daha sıkı hız sınırı (uygulama güncellenince o da gönderecek)
+      const mobil = socket.handshake.auth?.app === 'mobil';
+      if (pow || !mobil) { const e = powDenetle(pow); if (e) { secLog('kayit-bot', name, 'iş kanıtı: ' + e); return cb({ error: e, pow: true }); } }
+      else if (limited('regm|' + ip, 2, 86400e3) || limited('regm', 30, 3600e3)) return cb({ error: 'Şu an bu cihazdan hesap açılamıyor. Uygulamayı güncelle ya da kankahq.com üzerinden kayıt ol.' });
+      if (!mobil || ts) { const t = await tsDogrula(ts, ip); if (!t.ok) { secLog('kayit-bot', name, 'turnstile: ' + t.neden); return cb({ error: 'Robot olmadığını doğrulayamadık. Kutuyu tekrar işaretleyip dene.', ts: true }); } }
+      if (nameTaken(name)) return cb({ error: 'Bu kullanıcı adı alınmış.', field: 'name' }); // beklerken başkası almış olabilir
+    }
     const w = limited('reg|' + ip, 5, 3600e3);
     if (w) return cb({ error: `Bu bağlantıdan çok fazla hesap açıldı. ${Math.ceil(w / 60)} dakika sonra tekrar dene.` });
+    kayitHiz.push(Date.now());
     const salt = crypto.randomBytes(16).toString('hex');
     joinReset(); db.users[name] = { name, email, terms: { v: 1, at: Date.now() }, color: COLORS[Object.keys(db.users).length % COLORS.length], salt, hash: hashPw(password, salt), xp: 0, createdAt: Date.now(), avatar: pickPresetAv(), onb: {} }; uidOf(db.users[name]);
     db.users[name].reg = { at: Date.now(), d: dH, i: iH, f: fH, n: nH, s: sH, k: socket.handshake.auth?.app === 'mobil' ? 'm' : 'w' }; // Kanka Kalkan: kayıt anının izleri (özet)
@@ -8845,12 +8883,18 @@ io.on('connection', socket => {
     save(); pushUsers(); pushServers(names.filter(n => onlineNames().includes(n)));
     cb({ ok: true, accounts: out, server: sv.name });
   });
-  socket.on('adminMobilPush', async ({ fcm, apns, play, lastfm, youtube, turnExt, turnMbit: turnMbitSet, sfuKapali, clear } = {}, cb = () => {}) => {
+  socket.on('adminMobilPush', async ({ fcm, apns, play, lastfm, youtube, turnstile, turnExt, turnMbit: turnMbitSet, sfuKapali, clear } = {}, cb = () => {}) => {
     if (!SA(cb)) return; if (staffRank(me) !== 'owner' && !siteAdmin(me)) return cb({ error: 'Yetkin yok' });
     if (clear === 'fcm') delete npCfg.fcm; if (clear === 'apns') delete npCfg.apns;
     if (clear === 'play') { delete npCfg.play; playTok = null; }
     if (clear === 'lastfm') delete npCfg.lastfm;
     if (clear === 'youtube') { delete npCfg.youtube; ytAraOnb.clear(); }
+    if (clear === 'turnstile') delete npCfg.turnstile;
+    if (turnstile) { const site = String(turnstile.site || '').trim(), secret = String(turnstile.secret || '').trim();
+      if (!/^[0-3]x[\w-]{20,40}$/.test(site) || !/^[0-3]x[\w-]{20,60}$/.test(secret)) return cb({ error: 'Turnstile anahtarları 0x ile başlar: site anahtarı ve gizli anahtar' });
+      try { const r = await fetch('https://challenges.cloudflare.com/turnstile/v0/siteverify', { method: 'POST', body: new URLSearchParams({ secret, response: 'kanka-deneme' }), signal: AbortSignal.timeout(8000) }); const j = await r.json();
+        if ((j['error-codes'] || []).includes('invalid-input-secret')) return cb({ error: 'Gizli anahtar Cloudflare tarafından kabul edilmedi' }); } catch (e) { return cb({ error: 'Cloudflare\'e ulaşılamadı: ' + e.message }); }
+      npCfg.turnstile = { site, secret }; }
     if (youtube) { const k = String(youtube).trim(); if (!/^AIza[\w-]{35}$/.test(k)) return cb({ error: 'YouTube API anahtarı AIza ile başlayan 39 karakterlik bir koddur' });
       try { const r = await fetch('https://www.googleapis.com/youtube/v3/videos?part=id&id=dQw4w9WgXcQ&key=' + encodeURIComponent(k), { signal: AbortSignal.timeout(6000) }); // 1 birim
         if (!r.ok) { const j = await r.json().catch(() => ({})); return cb({ error: 'Anahtar çalışmadı: ' + (j.error?.errors?.[0]?.reason || j.error?.message || r.status) + '. Google Cloud\'da YouTube Data API v3 açık mı?' }); }
@@ -8880,12 +8924,12 @@ io.on('connection', socket => {
       try { crypto.createPrivateKey(a.key); } catch { return cb({ error: '.p8 anahtarı okunamadı' }); }
       npCfg.apns = a; apnsJwt = null; }
     if (sfuKapali !== undefined) { if (sfuKapali) npCfg.sfuKapali = true; else delete npCfg.sfuKapali; }
-    if (fcm || apns || play || lastfm || youtube || turnExt || clear || turnMbitSet !== undefined || sfuKapali !== undefined) { try { fs.writeFileSync(NPUSH_FILE, JSON.stringify(npCfg), { mode: 0o600 }); } catch (e) { return cb({ error: 'Kaydedilemedi: ' + e.message }); } staffLog(me, 'Mobil bildirim ayarlarını değiştirdi', '-'); }
+    if (fcm || apns || play || lastfm || youtube || turnstile || turnExt || clear || turnMbitSet !== undefined || sfuKapali !== undefined) { try { fs.writeFileSync(NPUSH_FILE, JSON.stringify(npCfg), { mode: 0o600 }); } catch (e) { return cb({ error: 'Kaydedilemedi: ' + e.message }); } staffLog(me, 'Mobil bildirim ayarlarını değiştirdi', '-'); }
     const cihaz = Object.values(db.users).reduce((a, u) => { for (const d of u.npush || []) a[d.p] = (a[d.p] || 0) + 1; return a; }, {});
     if (turnExt || clear === 'turnExt') try { iceHerkese(); } catch {} // bağlı olanlar yeni sunucuyu hemen alsın
     if (turnExt || clear === 'turnExt' || sfuKapali !== undefined) { if (sfuKapali || clear === 'turnExt') { try { sfuWs?.terminate(); } catch {} } setTimeout(sfuBaglan, 300); }
     const sfuD = sfuOk ? await sfuIste('durum', {}, 4000).catch(() => sfuBilgi) : null;
-    cb({ ok: true, turnExt: npCfg.turnExt ? { host: npCfg.turnExt.host, mbit: turnMbit(), ping: (await stunPing(npCfg.turnExt.host)), role: extRelay, kullanimda: extOk !== false } : null, sesSorun: sesSorunOzet(), sfu: npCfg.turnExt ? { ok: sfuOk, kapali: !!npCfg.sfuKapali, bilgi: sfuD, yayin: sfuYayin.size } : null, lastfm: lfmKey() ? { env: !!process.env.LASTFM_KEY, bagli: Object.values(db.users).filter(u => u.conn?.lastfm).length } : null, youtube: ytKey() ? { env: !!process.env.YT_KEY, bugun: ytGun.gun === new Date().toISOString().slice(0, 10) ? ytGun.n : 0, onb: ytGun.gun === new Date().toISOString().slice(0, 10) ? ytGun.onb : 0, kota: Date.now() < ytKotaBitti } : null, fcm: npCfg.fcm ? { project: npCfg.fcm.project_id, email: npCfg.fcm.client_email } : null, apns: npCfg.apns ? { keyId: npCfg.apns.keyId, teamId: npCfg.apns.teamId, bundle: npCfg.apns.bundle, prod: npCfg.apns.prod } : null, cihaz, stats: npStats,
+    cb({ ok: true, turnExt: npCfg.turnExt ? { host: npCfg.turnExt.host, mbit: turnMbit(), ping: (await stunPing(npCfg.turnExt.host)), role: extRelay, kullanimda: extOk !== false } : null, sesSorun: sesSorunOzet(), sfu: npCfg.turnExt ? { ok: sfuOk, kapali: !!npCfg.sfuKapali, bilgi: sfuD, yayin: sfuYayin.size } : null, lastfm: lfmKey() ? { env: !!process.env.LASTFM_KEY, bagli: Object.values(db.users).filter(u => u.conn?.lastfm).length } : null, turnstile: tsAcik() ? { env: !!process.env.TURNSTILE_SECRET, site: tsCfg().site } : null, youtube: ytKey() ? { env: !!process.env.YT_KEY, bugun: ytGun.gun === new Date().toISOString().slice(0, 10) ? ytGun.n : 0, onb: ytGun.gun === new Date().toISOString().slice(0, 10) ? ytGun.onb : 0, kota: Date.now() < ytKotaBitti } : null, fcm: npCfg.fcm ? { project: npCfg.fcm.project_id, email: npCfg.fcm.client_email } : null, apns: npCfg.apns ? { keyId: npCfg.apns.keyId, teamId: npCfg.apns.teamId, bundle: npCfg.apns.bundle, prod: npCfg.apns.prod } : null, cihaz, stats: npStats,
       play: npCfg.play ? { email: npCfg.play.client_email, rtdn: `${baseUrl()}/play/rtdn?k=${npCfg.playRtdnKey}`, abone: Object.values(db.playSubs || {}).filter(r => PLAY_ON.includes(r.st) && r.exp > Date.now()).length } : null });
   });
   socket.on('logout', token => { if (typeof token === 'string') { const m = db.sessMeta[tokH(token)]; if (m?.prev) sessDelH(m.prev); if (m?.next) sessDelH(m.next); } sessDel(token); if (socket.data.npTok && db.users[me]?.npush) db.users[me].npush = db.users[me].npush.filter(d => d.t !== socket.data.npTok); save(); });
