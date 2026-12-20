@@ -1392,6 +1392,8 @@
   .umenu button, .umenu .ui { display: flex; align-items: center; justify-content: space-between; gap: 8px; width: 100%; padding: 9px 12px; border-radius: 9px; text-align: left; font-weight: 700; font-size: 14px; color: var(--ink); }
   .umenu button:hover { background: var(--accent); color: #1a120c; }
   .umenu button:disabled { opacity: .42; cursor: default; }
+  .a-ts { display: flex; justify-content: center; margin: 4px 0 10px; min-height: 65px; }
+  .a-ts[hidden] { display: none; }
   .umenu button:disabled:hover { background: none; color: var(--ink); }
   .umenu button small, .umenu .ui small { display: block; font-size: 11.5px; font-weight: 600; color: var(--muted); }
   .umenu button:hover small { color: #3a2a1c; }
@@ -8993,6 +8995,52 @@ function veliGate() {
   $('#veli-ok').onclick = () => socket.emit('veliOnay', {}, r => { if (r?.error) return toast(r.error); closeModal(); toast('Teşekkürler 🙏', null, false, { type: 'ok' }); });
 }
 const YAS_KEY = 'kanka-yas3', minorLocked = () => { const t = +store.get(YAS_KEY) || 0; return t && Date.now() - t < 864e5; }; // 15 yaş altı tarih girilince bu tarayıcıda kayıt 24 saat kapalı
+// Kayıt bot koruması: sunucunun verdiği bilmeceyi arka planda çöz (iş kanıtı, ~1 sn) + anahtar girildiyse Cloudflare Turnstile kutusu
+const KD = { pow: null, sonuc: null, ts: null, tsTok: null, tsId: null, bekle: [], no: 0 };
+const sha256 = (() => {
+  const K = new Uint32Array([0x428a2f98,0x71374491,0xb5c0fbcf,0xe9b5dba5,0x3956c25b,0x59f111f1,0x923f82a4,0xab1c5ed5,0xd807aa98,0x12835b01,0x243185be,0x550c7dc3,0x72be5d74,0x80deb1fe,0x9bdc06a7,0xc19bf174,0xe49b69c1,0xefbe4786,0x0fc19dc6,0x240ca1cc,0x2de92c6f,0x4a7484aa,0x5cb0a9dc,0x76f988da,0x983e5152,0xa831c66d,0xb00327c8,0xbf597fc7,0xc6e00bf3,0xd5a79147,0x06ca6351,0x14292967,0x27b70a85,0x2e1b2138,0x4d2c6dfc,0x53380d13,0x650a7354,0x766a0abb,0x81c2c92e,0x92722c85,0xa2bfe8a1,0xa81a664b,0xc24b8b70,0xc76c51a3,0xd192e819,0xd6990624,0xf40e3585,0x106aa070,0x19a4c116,0x1e376c08,0x2748774c,0x34b0bcb5,0x391c0cb3,0x4ed8aa4a,0x5b9cca4f,0x682e6ff3,0x748f82ee,0x78a5636f,0x84c87814,0x8cc70208,0x90befffa,0xa4506ceb,0xbef9a3f7,0xc67178f2]);
+  const W = new Uint32Array(64);
+  return str => { // ASCII metin → ilk 32 bit (öndeki sıfır bitlerini saymak yeter) ve ikinci kelime
+    const n = str.length, blk = ((n + 9 + 63) >> 6), m = new Uint32Array(blk * 16);
+    for (let i = 0; i < n; i++) m[i >> 2] |= str.charCodeAt(i) << (24 - (i & 3) * 8);
+    m[n >> 2] |= 0x80 << (24 - (n & 3) * 8); m[blk * 16 - 1] = n * 8;
+    let h0 = 0x6a09e667, h1 = 0xbb67ae85, h2 = 0x3c6ef372, h3 = 0xa54ff53a, h4 = 0x510e527f, h5 = 0x9b05688c, h6 = 0x1f83d9ab, h7 = 0x5be0cd19;
+    for (let o = 0; o < m.length; o += 16) {
+      for (let i = 0; i < 16; i++) W[i] = m[o + i];
+      for (let i = 16; i < 64; i++) { const a = W[i - 15], b = W[i - 2]; W[i] = (((a >>> 7 | a << 25) ^ (a >>> 18 | a << 14) ^ (a >>> 3)) + W[i - 16] + ((b >>> 17 | b << 15) ^ (b >>> 19 | b << 13) ^ (b >>> 10)) + W[i - 7]) | 0; }
+      let a = h0, b = h1, c = h2, d = h3, e = h4, f = h5, g = h6, h = h7;
+      for (let i = 0; i < 64; i++) {
+        const t1 = (h + ((e >>> 6 | e << 26) ^ (e >>> 11 | e << 21) ^ (e >>> 25 | e << 7)) + ((e & f) ^ (~e & g)) + K[i] + W[i]) | 0;
+        const t2 = (((a >>> 2 | a << 30) ^ (a >>> 13 | a << 19) ^ (a >>> 22 | a << 10)) + ((a & b) ^ (a & c) ^ (b & c))) | 0;
+        h = g; g = f; f = e; e = (d + t1) | 0; d = c; c = b; b = a; a = (t1 + t2) | 0;
+      }
+      h0 = (h0 + a) | 0; h1 = (h1 + b) | 0; h2 = (h2 + c) | 0; h3 = (h3 + d) | 0; h4 = (h4 + e) | 0; h5 = (h5 + f) | 0; h6 = (h6 + g) | 0; h7 = (h7 + h) | 0;
+    }
+    return [h0 >>> 0, h1 >>> 0];
+  };
+})();
+const sifirBit = ([a, b]) => a ? Math.clz32(a) : 32 + Math.clz32(b);
+function kdIste() { // yeni bilmece al, arka planda çöz
+  const no = ++KD.no; KD.sonuc = null;
+  socket.emit('kayitDenetim', r => {
+    if (no !== KD.no || !r || r.error) return;
+    KD.pow = r.pow; KD.ts = r.ts; if (r.ts) tsYukle();
+    let n = 0; const { t, z } = r.pow;
+    const adim = () => { if (no !== KD.no) return; const son = performance.now() + 12;
+      while (performance.now() < son) { for (let i = 0; i < 2000; i++, n++) if (sifirBit(sha256(t + ':' + n)) >= z) { KD.sonuc = { t, n }; KD.bekle.splice(0).forEach(f => f()); return; } }
+      setTimeout(adim, 0); };
+    adim();
+  });
+}
+const kdHazir = () => new Promise(res => { if (KD.sonuc) return res(KD.sonuc); KD.bekle.push(() => res(KD.sonuc)); if (!KD.pow) kdIste(); });
+function tsYukle() { // Cloudflare Turnstile kutusu (sadece yönetimde anahtar girildiyse)
+  const kur = () => { const el = $('#a-ts'); if (!el || !window.turnstile || !KD.ts || el.dataset.on) return; el.dataset.on = 1; el.hidden = false; KD.tsTok = null;
+    try { KD.tsId = turnstile.render(el, { sitekey: KD.ts, theme: 'dark', language: 'tr', callback: t => KD.tsTok = t, 'expired-callback': () => KD.tsTok = null, 'error-callback': () => { KD.tsTok = null; } }); } catch {} };
+  if (window.turnstile) return kur();
+  if (!document.getElementById('ts-js')) { const sc = document.createElement('script'); sc.id = 'ts-js'; sc.async = true; sc.src = 'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit'; sc.onload = kur; document.head.appendChild(sc); }
+  else document.getElementById('ts-js').addEventListener('load', kur, { once: true });
+}
+const tsSifirla = () => { KD.tsTok = null; try { if (window.turnstile && KD.tsId != null) turnstile.reset(KD.tsId); } catch {} };
 function renderAuth(mode = authMode, keep) {
   if (mode === 'register' && minorLocked()) mode = 'minor';
   authMode = mode;
@@ -9019,6 +9067,7 @@ function renderAuth(mode = authMode, keep) {
       ${dobField()}
       <label class="acheck" id="af-a-terms"><input type="checkbox" id="a-terms"><span class="box2"></span><span><a href="/kosullar" target="_blank">Kullanım Şartları</a>'nı ve <a href="/gizlilik" target="_blank">Gizlilik Politikası / KVKK Aydınlatma Metni</a>'ni okudum, kabul ediyorum. En az 15 yaşında olduğumu beyan ediyorum.</span></label>
       <label class="acheck" id="af-a-veli" hidden><input type="checkbox" id="a-veli"><span class="box2"></span><span><b>18 yaşından küçüğüm.</b> Kanka'yı velimin bilgisi ve izniyle kullanıyorum.</span></label>
+      <div id="a-ts" class="a-ts" hidden></div>
       <button class="primary" type="submit" id="a-btn">Hesabı oluştur</button><div id="auth-err"></div>
       ${needCode ? `<div class="await"><span>Kodun yok mu?</span><button type="button" class="alink" id="a-wait">Bekleme listesine katıl →</button></div>` : ''}`;
   }
@@ -9060,6 +9109,7 @@ function renderAuth(mode = authMode, keep) {
         o.innerHTML = r.ok ? `${ic('check')}Kod geçerli${r.by ? ` · <b>${esc(r.by)}</b> seni davet etti` : ''}` : `<span class="no">${esc(r.error)}</span>`; }), 250); };
     $('#a-code').oninput = chk; chk();
   }
+  if (mode === 'register') { if (!KD.pow) kdIste(); else if (KD.ts) tsYukle(); }
   if (mode === 'reset') socket.emit('checkReset', authQ.sifirla, r => { const w = $('#a-reset-who'); if (!w) return;
     if (r.ok) w.innerHTML = `<b>${esc(r.name)}</b> hesabı için yeni bir şifre seç.`; else { w.innerHTML = `<span style="color:var(--red)">${esc(r.error)}</span>`; $('#auth-body').querySelectorAll('.afield').forEach(x => x.remove()); const bt = $('#a-btn'); bt.type = 'button'; bt.textContent = 'Yeni link iste'; bt.onclick = () => { history.replaceState(history.state, '', APP_PATH); authQ.sifirla = null; renderAuth('forgot'); }; } });
   b.querySelectorAll('.afield input, .afield select, #a-terms').forEach(i => i.addEventListener('input', () => i.closest('.afield, .acheck')?.classList.remove('bad')));
@@ -9090,7 +9140,16 @@ $('#auth-form').onsubmit = e => {
     // 15 altı tarih çoğu zaman yanlış seçimden (yıl listesi bu yıldan başlıyor): kilitlemeden önce bir kez sor
     if (yas !== null && yas < 15 && authQ.dobOk !== dob) { authQ.dobOk = dob; return authErr({ error: `Seçtiğin tarih ${+$('#a-dd').value} ${AYLAR[+$('#a-dm').value - 1]} ${$('#a-dy').value}, yani ${yas} yaşındasın. Yanlış seçtiysen düzelt; doğruysa tekrar "Hesabı oluştur"a bas.`, field: 'dob' }); }
     if (yas !== null && yas >= 13 && yas < 18 && !$('#a-veli').checked) return authErr({ error: '18 yaşından küçüksen velinin bilgisi ve izniyle kullandığını onaylamalısın.', field: 'veli' });
-    busy(true); E2E.pend($('#a-pass').value); socket.emit('register', { name: val('a-name'), password: $('#a-pass').value, email: val('a-mail'), code: val('a-code'), invite: authQ.davet, terms: true, src: firstSrc, dob, veli: $('#a-veli').checked }, r => { busy(false); if (r.minor) { store.set(YAS_KEY, String(Date.now())); return renderAuth('minor'); } r.error ? authErr(r) : onAuth(r); });
+    if (KD.ts && !KD.tsTok) return authErr({ error: 'Robot olmadığını doğrulamak için kutuyu işaretle.' });
+    busy(true); E2E.pend($('#a-pass').value);
+    const kayit = { name: val('a-name'), password: $('#a-pass').value, email: val('a-mail'), code: val('a-code'), invite: authQ.davet, terms: true, src: firstSrc, dob, veli: $('#a-veli').checked };
+    const gonder = async tekrar => { const pow = await kdHazir(); socket.emit('register', { ...kayit, pow, ts: KD.tsTok || undefined }, r => {
+      if (r.pow && !tekrar) { KD.pow = null; kdIste(); return gonder(true); } // bilmecenin süresi dolmuş/kullanılmış: yenisini çözüp bir kez daha
+      if (!r.error || r.pow) { KD.pow = null; KD.sonuc = null; }
+      if (r.ts || (r.error && KD.ts)) tsSifirla();
+      if (r.error && !r.minor) kdIste();
+      busy(false); if (r.minor) { store.set(YAS_KEY, String(Date.now())); return renderAuth('minor'); } r.error ? authErr(r) : onAuth(r); }); };
+    gonder(false);
   } else if (authMode === 'forgot') {
     if (!val('a-who')) return authErr({ error: 'Kullanıcı adını ya da e-postanı yaz.' });
     busy(true); socket.emit('forgot', val('a-who'), r => { busy(false); if (r.error) return authErr(r); renderAuth('sent'); const rb = $('#a-resend'); if (rb) { let n = 60; rb.disabled = true; const tk = () => { if (!rb.isConnected) return; if (--n <= 0) { rb.disabled = false; rb.textContent = 'Tekrar gönder'; return; } rb.textContent = `Tekrar gönder (${n} sn)`; setTimeout(tk, 1000); }; tk(); } });
@@ -30250,6 +30309,10 @@ function adminPanel(el, sub = 'overview') {
       ${r.lastfm ? `<p class="hint">Açık · bağlayan üye: <b>${r.lastfm.bagli}</b>${r.lastfm.env ? ' · anahtar ortam değişkeninden (LASTFM_KEY)' : ` <button class="btns2" id="mp-lfx" style="margin-left:8px">Kaldır</button>`}</p>` : `<p class="hint">Anahtar girilene kadar üyeler Etkinlik ayarında bağlantı seçeneğini görmez.</p>`}
       <ol class="steps"><li>last.fm/api/account/create › uygulama adı "Kanka Chat", geri dönüş adresi boş kalabilir.</li><li>Çıkan <b>API key</b>'i (32 karakter) buraya yapıştır. Shared secret gerekmez.</li></ol>
       <div class="rowb" style="justify-content:flex-start;gap:8px"><input class="field" id="mp-lfk" placeholder="API key" maxlength="32" style="max-width:320px" autocomplete="off"><button class="primary" id="mp-lfs" style="width:auto;padding:11px 20px">Kaydet</button></div>
+      <h5 class="ax-h" style="margin-top:18px">Kayıt bot koruması (Cloudflare Turnstile)</h5>
+      <p class="hint">Kayıtta her zaman görünmez bir iş kanıtı çalışır (anahtar gerekmez). Turnstile anahtarı girilirse webde kayıt formuna "Robot değilim" kutusu da eklenir; çoğu kişi için tek tıkla ya da kendiliğinden geçer. ${r.turnstile ? `<b style="color:var(--green,#4ade80)">Açık</b> · site anahtarı ${esc(r.turnstile.site.slice(0, 10))}…${r.turnstile.env ? ' · ortam değişkeninden' : ` <button class="btns2" id="mp-tsx" style="margin-left:8px">Kaldır</button>`}` : 'Kapalı.'}</p>
+      <p class="hint">Anahtar: Cloudflare paneli › Turnstile › Add widget (alan adı kankahq.com, mod Managed) → Site Key ve Secret Key.</p>
+      <div class="rowb" style="justify-content:flex-start;gap:8px;flex-wrap:wrap"><input class="field" id="mp-tss" placeholder="Site anahtarı (0x…)" maxlength="60" style="max-width:240px" autocomplete="off"><input class="field" id="mp-tsg" placeholder="Gizli anahtar (0x…)" maxlength="80" style="max-width:240px" autocomplete="off" type="password"><button class="primary" id="mp-tsk" style="width:auto;padding:11px 20px">Kaydet ve dene</button></div>
       <h5 class="ax-h" style="margin-top:18px">YouTube arama (Birlikte dinle, /çal)</h5>
       ${r.youtube ? `<p class="hint">Açık · bugün <b>${r.youtube.bugun}</b> arama YouTube'a gitti, <b>${r.youtube.onb}</b> önbellekten geldi${r.youtube.kota ? ' · <span style="color:#ff6b6b">günlük kota doldu</span>' : ''}${r.youtube.env ? ' · anahtar ortam değişkeninden (YT_KEY)' : ` <button class="btns2" id="mp-ytx" style="margin-left:8px">Kaldır</button>`}</p>` : `<p class="hint">Anahtar girilene kadar üyeler sadece YouTube linki yapıştırarak şarkı ekleyebilir.</p>`}
       <ol class="steps"><li>console.cloud.google.com › yeni proje › "YouTube Data API v3"ü etkinleştir.</li><li>Kimlik bilgileri › API anahtarı oluştur; kısıtlamada sadece YouTube Data API v3 seç.</li><li>Anahtarı (AIza… diye başlar) buraya yapıştır. Ücretsiz kota günde yaklaşık 100 arama; aynı arama 24 saat önbellekten gelir.</li></ol>
@@ -30272,6 +30335,8 @@ function adminPanel(el, sub = 'overview') {
     if ($('#mp-tmbk')) $('#mp-tmbk').onclick = () => socket.emit('adminMobilPush', { turnMbit: +$('#mp-tmb').value }, x => { if (x?.error) return toast(x.error); toast('Hız sınırı kaydedildi, yayınlar buna göre ayarlanıyor'); done(x); });
     $('#mp-lfs').onclick = () => { const k = $('#mp-lfk').value.trim(); if (k) socket.emit('adminMobilPush', { lastfm: k }, done); };
     if ($('#mp-lfx')) $('#mp-lfx').onclick = () => socket.emit('adminMobilPush', { clear: 'lastfm' }, done);
+    $('#mp-tsk').onclick = () => { const site = $('#mp-tss').value.trim(), secret = $('#mp-tsg').value.trim(); if (site && secret) socket.emit('adminMobilPush', { turnstile: { site, secret } }, done); };
+    if ($('#mp-tsx')) $('#mp-tsx').onclick = () => socket.emit('adminMobilPush', { clear: 'turnstile' }, done);
     $('#mp-yts').onclick = () => { const k = $('#mp-ytk').value.trim(); if (k) socket.emit('adminMobilPush', { youtube: k }, x => { if (!x.error) S.ytAra = true; done(x); }); };
     if ($('#mp-ytx')) $('#mp-ytx').onclick = () => socket.emit('adminMobilPush', { clear: 'youtube' }, x => { if (!x.error) S.ytAra = false; done(x); });
     $('#mp-review').onclick = () => confirmBox('İnceleme hesapları hazırlansın mı? Yoksa kurulur, varsa şifreleri yenilenir; şifreler sadece bir kez gösterilir.', () => socket.emit('adminReviewAccounts', {}, x => {
