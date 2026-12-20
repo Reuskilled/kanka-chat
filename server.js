@@ -51,6 +51,48 @@ app.use((req, res, next) => {
   kovaUyar('http-seli', ip);
   res.set('Retry-After', '5').status(429).type('text/plain').end('Çok fazla istek, biraz bekle.');
 });
+// ---------- Trafik kaydı (5651 sayılı Kanun m.5/3) ----------
+// Kanka, üyelerin içeriğine yer sağladığı için "yer sağlayıcı" sayılır ve trafik bilgisini en az 1 yıl saklamakla yükümlüdür:
+// kaynak IP, bağlantı tarih-saati, istenen sayfa, işlem (GET/POST) ve sonucu. Mesaj içeriği, şifre, sorgu dizesi YAZILMAZ.
+// Günlük dosya (DATA_DIR/trafik, sadece sunucu sahibi okuyabilir), gün bitince sıkıştırılır ve bütünlük için SHA-256'sı
+// trafik-ozet.json'a yazılır. 366 günden eskiler silinir. Sadece yetkili makamların usulüne uygun talebinde açılır.
+// Kapatmak (sadece yerel deneme): KANKA_TRAFIK=0
+const TRAFIK_DIR = path.join(DATA_DIR, 'trafik'), TRAFIK_ACIK = process.env.KANKA_TRAFIK !== '0';
+const trafik = { gun: '', buf: [], ozet: null };
+const trGun = () => new Date(Date.now() + 3 * 3600e3).toISOString().slice(0, 10); // İstanbul günü
+function trafikYaz(o) { if (TRAFIK_ACIK) trafik.buf.push(JSON.stringify({ t: new Date().toISOString(), ...o })); }
+function trafikKapat(gun) { // biten günü sıkıştır, özetini yaz
+  const f = path.join(TRAFIK_DIR, `trafik-${gun}.log`); if (!fs.existsSync(f)) return;
+  try {
+    const gz = zlib.gzipSync(fs.readFileSync(f)); fs.writeFileSync(f + '.gz', gz, { mode: 0o600 }); fs.unlinkSync(f);
+    const oz = path.join(TRAFIK_DIR, 'trafik-ozet.json'); let j = {}; try { j = JSON.parse(fs.readFileSync(oz, 'utf8')); } catch {}
+    j[gun] = { sha256: crypto.createHash('sha256').update(gz).digest('hex'), boyut: gz.length, kapandi: new Date().toISOString() };
+    fs.writeFileSync(oz, JSON.stringify(j, null, 1), { mode: 0o600 });
+  } catch (e) { console.error('trafik kaydı kapatılamadı', e.message); }
+}
+function trafikBosalt() {
+  if (!TRAFIK_ACIK) return;
+  const g = trGun();
+  try {
+    if (!trafik.gun) { fs.mkdirSync(TRAFIK_DIR, { recursive: true, mode: 0o700 }); trafik.gun = g;
+      for (const n of fs.readdirSync(TRAFIK_DIR)) { const m = /^trafik-(\d{4}-\d{2}-\d{2})\.log$/.exec(n); if (m && m[1] !== g) trafikKapat(m[1]); } } // kapanmadan kalmış günler
+    if (g !== trafik.gun) { const eski = trafik.gun; trafik.gun = g; trafikKapat(eski); }
+    if (trafik.buf.length) { const satir = trafik.buf.join('\n') + '\n'; trafik.buf = []; fs.appendFileSync(path.join(TRAFIK_DIR, `trafik-${g}.log`), satir, { mode: 0o600 }); }
+  } catch (e) { console.error('trafik kaydı', e.message); }
+}
+setInterval(trafikBosalt, 2000).unref();
+process.on('exit', () => { try { trafikBosalt(); } catch {} });
+setInterval(() => { // 366 günden eski kayıtları sil (kanun: en az 1, en çok 2 yıl)
+  if (!TRAFIK_ACIK) return;
+  try { const sinir = new Date(Date.now() - 366 * 864e5).toISOString().slice(0, 10);
+    for (const n of fs.readdirSync(TRAFIK_DIR)) { const m = /^trafik-(\d{4}-\d{2}-\d{2})\.log(\.gz)?$/.exec(n); if (m && m[1] < sinir) fs.unlinkSync(path.join(TRAFIK_DIR, n)); } } catch {}
+}, 6 * 3600e3).unref();
+app.use((req, res, next) => {
+  if (!TRAFIK_ACIK || req.path.startsWith('/socket.io/')) return next(); // soket bağlantıları ayrıca (bağlantı/giriş/çıkış) yazılır
+  const ip = reqIp(req);
+  res.on('finish', () => trafikYaz({ ip, y: req.method, p: req.path.slice(0, 300), d: res.statusCode }));
+  next();
+});
 // ---------- Tarayıcı tuzağı ----------
 // İnternete açılan her sunucuyu botlar dakikalar içinde tarar: .env, .git, wp-login, phpmyadmin, .php... Bizde bu dosyalar yok
 // (statik klasör sadece public/, nokta dosyaları zaten verilmez); yine de bu yollar hiç işlenmeden 3 baytlık 404 alır.
@@ -673,7 +715,7 @@ async function linkPreview(url) {
       const title = meta('og:title') || meta('twitter:title') || unent(/<title[^>]*>([^<]{1,300})<\/title>/i.exec(html)?.[1]);
       let image = meta('og:image') || meta('twitter:image'); try { image = image ? new URL(image, r.url || url).href : null; } catch { image = null; }
       if (image && !/^https:\/\//.test(image)) image = null;
-      if (title) out = { url, title: title.slice(0, 140), desc: (meta('og:description') || meta('description') || '').slice(0, 220), image: image?.slice(0, 500) || null, site: (meta('og:site_name') || new URL(url).hostname.replace(/^www\./, '')).slice(0, 60) };
+      if (title) out = { url, title: title.slice(0, 140), desc: (meta('og:description') || meta('description') || '').slice(0, 220), image: image ? drUrl(image.slice(0, 400)) : null, site: (meta('og:site_name') || new URL(url).hostname.replace(/^www\./, '')).slice(0, 60) };
     }
   } catch {}
   if (lpCache.size > 500) lpCache.clear();
@@ -906,7 +948,7 @@ app.post('/api/webhooks/:id/:token', (req, res) => {
   const fields = (Array.isArray(e.fields) ? e.fields : []).slice(0, 8).map(f => [clean(f?.name, 60), noPing(clean(f?.value, 300))]).filter(f => f[0] || f[1]);
   if (!text && !title && !desc && !fields.length) return res.status(400).json({ error: 'Boş mesaj: content ya da embeds gerekli' });
   const color = Number.isInteger(e.color) ? '#' + (e.color >>> 0 & 0xffffff).toString(16).padStart(6, '0') : /^#[0-9a-f]{6}$/i.test(e.color || '') ? e.color : null;
-  const av = /^https:\/\/\S{8,300}$/i.test(b.avatar_url || '') ? b.avatar_url : w.avatar || null;
+  const av = /^https:\/\/\S{8,300}$/i.test(b.avatar_url || '') ? drUrl(b.avatar_url) : w.avatar || null;
   const msg = { id: id(), kind: 'bot', time: now, wh: { id: w.id, name: (n => n && !/kanka|yönetim|yonetim|admin|moderat|sistem/i.test(n) ? n : w.name)(clean(b.username, 32)), avatar: av }, bot: { title, text: [text, desc].filter(Boolean).join('\n\n'), plain: !title && !desc && !fields.length, tone: 'info', color, fields }, reactions: {} };
   const list = (db.messages[c.id] ||= []); list.push(msg); if (list.length > 2000) list.shift();
   w.uses = (w.uses || 0) + 1; w.lastAt = now; save();
@@ -1005,6 +1047,60 @@ app.get('/gimg', async (req, res) => {
     send(await job);
   } catch { res.status(404).set('Cache-Control', 'public, max-age=3600').end(); }
 });
+// ---------- Dış resim aktarıcısı ----------
+// Bağlantı önizlemesi, bot kartı ve webhook resmi başka bir sitedeyse tarayıcı onu doğrudan açınca o site izleyenin IP adresini görür
+// (bir resim adresiyle kimin mesajı gördüğü toplanabilir). Bu adresler kayıt anında imzalı /dr/ adresine çevrilir, resmi sunucumuz getirir.
+// İmza olmadan açık vekil (proxy) olarak kullanılamaz; iç ağ adreslerine gidilmez (bağlanırken denetlenir).
+const DR_DIR = path.join(DATA_DIR, 'dis-resim'); try { fs.mkdirSync(DR_DIR, { recursive: true }); } catch {}
+const drAnahtar = () => db.drKey || (db.drKey = crypto.randomBytes(32).toString('hex'));
+const drImza = u => crypto.createHmac('sha256', drAnahtar()).update('dr|' + u).digest('base64url').slice(0, 22);
+const drKendi = u => /^\/(dosya|uploads|gimg|dr|emoji|mail)\//.test(u) || u.startsWith(baseUrl() + '/');
+function drUrl(u) {
+  if (typeof u !== 'string' || !u) return u ?? null;
+  if (drKendi(u)) return u;
+  if (!/^https:\/\/[^\s<>"']{4,400}$/i.test(u)) return null;
+  return `${baseUrl()}/dr/${drImza(u)}/${Buffer.from(u).toString('base64url')}`;
+}
+const drIcAg = ip => { const net = require('net'); const v = net.isIP(ip); if (!v) return true;
+  if (v === 4) { const [a, b] = ip.split('.').map(Number); return a === 10 || a === 127 || a === 0 || (a === 169 && b === 254) || (a === 172 && b >= 16 && b <= 31) || (a === 192 && b === 168) || (a === 100 && b >= 64 && b <= 127) || a >= 224; }
+  const x = ip.toLowerCase(); return x === '::1' || x === '::' || x.startsWith('fc') || x.startsWith('fd') || x.startsWith('fe80') || x.startsWith('::ffff:') && drIcAg(x.slice(7)); };
+const drLookup = (host, opts, cb) => require('dns').lookup(host, { ...opts, all: false }, (e, addr, fam) => { if (e) return cb(e); if (drIcAg(addr)) return cb(new Error('iç ağ adresi')); cb(null, addr, fam); });
+function drGetir(u, kalan = 3) {
+  return new Promise((ok, red) => {
+    let url; try { url = new URL(u); } catch { return red(new Error('adres')); }
+    if (url.protocol !== 'https:' || (url.port && url.port !== '443')) return red(new Error('https değil'));
+    { const h = url.hostname.replace(/^\[|\]$/g, ''); if (require('net').isIP(h) && drIcAg(h)) return red(new Error('iç ağ adresi')); } // IP yazılmış adreste lookup çağrılmaz
+    const rq = require('https').get(url, { lookup: drLookup, timeout: 8000, headers: { 'User-Agent': 'KankaChat-ImageProxy (+https://kankahq.com)', Accept: 'image/*' } }, r => {
+      if ([301, 302, 303, 307, 308].includes(r.statusCode) && r.headers.location && kalan > 0) { r.resume(); try { return ok(drGetir(new URL(r.headers.location, url).href, kalan - 1)); } catch { return red(new Error('yönlendirme')); } }
+      const ct = String(r.headers['content-type'] || '').split(';')[0].trim().toLowerCase();
+      if (r.statusCode !== 200 || !/^image\/(png|jpeg|webp|gif|avif)$/.test(ct)) { r.resume(); return red(new Error('kaynak ' + r.statusCode + ' ' + ct)); }
+      if (+r.headers['content-length'] > 6 * 1024 * 1024) { r.destroy(); return red(new Error('büyük')); }
+      const par = []; let n = 0;
+      r.on('data', d => { n += d.length; if (n > 6 * 1024 * 1024) { r.destroy(); red(new Error('büyük')); } else par.push(d); });
+      r.on('end', () => ok({ ct, buf: Buffer.concat(par) })); r.on('error', red);
+    });
+    rq.on('timeout', () => rq.destroy(new Error('zaman aşımı'))); rq.on('error', red);
+  });
+}
+const drSurdu = new Map();
+app.get('/dr/:imza/:adres', async (req, res) => {
+  let u; try { u = Buffer.from(String(req.params.adres), 'base64url').toString(); } catch { return res.status(400).end(); }
+  if (u.length > 400 || req.params.imza !== drImza(u)) return res.status(403).end();
+  if (limited('dr|' + reqIp(req), 300, 60e3)) return res.status(429).end();
+  const key = crypto.createHash('sha1').update(u).digest('hex'), fp = path.join(DR_DIR, key);
+  const send = ct => { res.set({ 'Content-Type': ct, 'Cache-Control': 'public, max-age=604800', 'X-Content-Type-Options': 'nosniff', 'Content-Security-Policy': "default-src 'none'; sandbox", 'Referrer-Policy': 'no-referrer' }); res.sendFile(fp); };
+  try { const meta = JSON.parse(fs.readFileSync(fp + '.json', 'utf8')); if (meta.hata && Date.now() - meta.at < 3600e3) return res.status(404).end(); if (!meta.hata && fs.existsSync(fp)) return send(meta.ct); } catch {}
+  try {
+    let job = drSurdu.get(key);
+    if (!job) { job = drGetir(u).then(({ ct, buf }) => { fs.writeFileSync(fp, buf); fs.writeFileSync(fp + '.json', JSON.stringify({ ct, at: Date.now() })); return ct; })
+      .catch(e => { try { fs.writeFileSync(fp + '.json', JSON.stringify({ hata: String(e.message).slice(0, 60), at: Date.now() })); } catch {} throw e; })
+      .finally(() => setTimeout(() => drSurdu.delete(key), 1000)); drSurdu.set(key, job); }
+    send(await job);
+  } catch { res.status(404).set('Cache-Control', 'public, max-age=3600').end(); }
+});
+setInterval(() => { // 7 günden eski kopyaları sil (tekrar gösterilirse yeniden getirilir)
+  try { const t = Date.now() - 7 * 864e5; for (const f of fs.readdirSync(DR_DIR)) { const fp = path.join(DR_DIR, f); try { if (fs.statSync(fp).mtimeMs < t) fs.unlinkSync(fp); } catch {} } } catch {}
+}, 6 * 3600e3).unref();
 app.use(express.static(path.join(__dirname, 'public'), {
   etag: false, lastModified: false, setHeaders: res => res.set('Cache-Control', 'no-store')
 }));
@@ -1536,13 +1632,27 @@ function backup(force) {
 // E-posta sağlayıcıları ~25 MB sınırı koyar ve ek base64 ile %33 büyür: 18 MB'tan büyük yedek parçalara bölünüp ayrı e-postalarla gider
 // (en fazla 10 parça). Parçalar birleştirilince aynı .gz dosyası olur. Gönderilemezse nedeni yönetim panelinde görünür.
 const MAIL_PART = 18 * 1024 * 1024, MAIL_MAX_PARTS = 10;
-async function mailBackup(f, name) {
+// E-postaya giden kopya şifrelenir (AES-256-GCM, anahtar yöneticinin belirlediği yedek şifresinden scrypt ile): e-posta sağlayıcısı (yurt dışı)
+// içeriği okuyamaz. Anahtar data.json'da değil mobil-bildirim.json'da (yedeğin içine girmez). Şifre belirlenmeden e-postaya yedek gitmez.
+// Açmak: node scripts/yedek-ac.js kanka-data-....json.gz.enc  (şifreyi sorar)
+function yedekSifrele(f) {
+  const y = npCfg.yedek; if (!y?.key || !y?.salt) return null;
+  const iv = crypto.randomBytes(12), c = crypto.createCipheriv('aes-256-gcm', Buffer.from(y.key, 'hex'), iv);
+  const govde = Buffer.concat([c.update(fs.readFileSync(f)), c.final()]);
+  const out = f + '.enc'; fs.writeFileSync(out, Buffer.concat([Buffer.from('KANKAYDK1'), Buffer.from(y.salt, 'hex'), iv, govde, c.getAuthTag()]), { mode: 0o600 }); return out;
+}
+async function mailBackup(f0, name0) {
   if (db.backupCfg?.mail === false || !mailCfg?.ok) return false;
+  if (!npCfg.yedek?.key) { db.backupLog = { ...(db.backupLog || {}), mail: { at: Date.now(), ok: false, note: 'yedek şifresi belirlenmedi: e-postaya şifresiz yedek gönderilmez (Yönetim › Yedekler)' } }; save(); return false; }
+  const f = yedekSifrele(f0), name = name0 + '.enc'; if (!f) return false;
+  try { return await mailBackup0(f, name); } finally { try { fs.unlinkSync(f); } catch {} }
+}
+async function mailBackup0(f, name) {
   const size = fs.statSync(f).size, owner = srvById('s1')?.owner, to = db.users[owner]?.email || mailCfg.user;
   const day = name.slice(5, 15), parts = Math.max(1, Math.ceil(size / MAIL_PART)), log = r => { db.backupLog = { ...(db.backupLog || {}), mail: { at: Date.now(), to, ...r } }; save(); return r.ok; };
   if (parts > MAIL_MAX_PARTS) return log({ ok: false, note: `yedek çok büyük (${Math.round(size / 1048576)} MB): e-postayla gönderilmedi, Yönetim paneli › Yedekler'den indir` });
   if (parts === 1) {
-    const ok = await sendMail(to, `Kanka yedeği · ${day}`, mailHtml('Günlük yedek', `Kanka Chat'in ${day} tarihli veritabanı yedeği ekte (${Math.round(size / 1024)} KB). Sunucuya bir şey olursa bu dosyadan geri yüklenebilir. Bu e-postayı silme.`, null, null, null), [{ filename: 'kanka-' + name, path: f }]);
+    const ok = await sendMail(to, `Kanka yedeği · ${day}`, mailHtml('Günlük yedek', `Kanka Chat'in ${day} tarihli veritabanı yedeği ekte, yedek şifrenle şifreli (${Math.round(size / 1024)} KB). Açmak için: <code>node scripts/yedek-ac.js dosya.enc</code>. 14 günden eski yedek e-postalarını sil (gizlilik politikası). Sunucuya bir şey olursa bu dosyadan geri yüklenebilir. Bu e-postayı silme.`, null, null, null), [{ filename: 'kanka-' + name, path: f }]);
     return log({ ok });
   }
   let sent = 0;
@@ -5970,7 +6080,7 @@ function cardImg(u, alan) {
       embedWarn ||= `${alan}: "${an}" bu mesajın eklerinde yok. Dosyayı POST /dosyalar ile yükleyip ya dönen id'yi yaz ya da ekler: [id] ile birlikte gönder`; return null; }
     const m = u.match(/^(?:https:\/\/[^/]+)?\/dosya\/([a-f0-9]{24})(?:\/|$)/) || u.match(/^(?:dosya:|attachment:\/\/)?([a-f0-9]{24})$/);
     if (m && db.files?.[m[1]]) { const f = db.files[m[1]]; if (f.kind === 'image') return `/dosya/${m[1]}/${encodeURIComponent(f.name)}`; embedWarn ||= `${alan}: bu dosya resim değil`; return null; }
-    const h = httpsUrl(u); if (h) return h;
+    const h = httpsUrl(u); if (h) return drUrl(h);
     embedWarn ||= /^data:/i.test(u) ? `${alan}: base64 (data:) resim olmaz; önce POST /dosyalar ile yükle, dönen id'yi yaz` : /^http:\/\//i.test(u) ? `${alan}: adres https:// ile başlamalı` : m ? `${alan}: dosya bulunamadı (önce POST /dosyalar ile yükle)` : `${alan}: geçersiz resim adresi (https:// adresi ya da yüklediğin dosyanın id'si olmalı)`;
   } else embedWarn ||= `${alan}: resim metin (adres ya da dosya id'si) olmalı`;
   return null;
@@ -7956,6 +8066,8 @@ const EV_HEAVY = { updateProfile: 30, setStatus: 30, setCustomStatus: 30, prefs:
   hqTops: 30, leaderboard: 60, mutuals: 120, tagInfo: 60, discover: 120, arenaTop: 60, inbox: 60, savedList: 60, badgeStats: 60,
   groupUpdate: 30, createGroup: 10, createServer: 5, schedule: 20, sbEdit: 30, sbSettings: 20, tagCfgSet: 20, noteSet: 60, hideBadges: 20, matchShare: 20, appUpdate: 30 };
 io.on('connection', socket => {
+  { const ipt = clientIp(socket.handshake.address, socket.handshake.headers['x-forwarded-for'], socket.handshake.headers['cf-connecting-ip']), bas = Date.now();
+    trafikYaz({ ip: ipt, tur: 'baglanti', sid: socket.id }); socket.on('disconnect', () => trafikYaz({ ip: ipt, tur: 'cikis', sid: socket.id, ad: socket.data.trAd || undefined, sure: Math.round((Date.now() - bas) / 1000) })); }
   socket.data.uy = socket.handshake.auth?.uy === 1; // açık sunucu üye listesini kendisi kurabilen istemci (bkz. pushServers)
   socket.on('usersPatchOk', () => socket.join('up2'));
   { // bağlantı açma hızı: aynı IP'den aç-kapa seli (her yeni bağlantı girişte pahalı iş yaptırır). 60 anlık, saniyede 2 dolar (güncelleme sonrası aynı ağdan toplu yeniden bağlanma sığsın)
@@ -8035,6 +8147,7 @@ io.on('connection', socket => {
     socket.join('user:' + name);
     { const u0 = db.users[name]; if (u0 && !u0.bot && !u0.mobilOncu && mobilOncuAcik() && socket.handshake.auth?.app === 'mobil' && /^KankaApp\/\S+ \((Android|iPhone)\)/.test(String(socket.handshake.headers['user-agent'] || ''))) {
       u0.mobilOncu = Date.now(); save(); setTimeout(() => { io.to('user:' + name).emit('toast', `🎉 Yeni rozet 📱 Mobil Öncü! Mobil uygulamayı ilk deneyenlerdensin`); pushUsers(); }, 3000); } }
+    trafikYaz({ ip, tur: 'giris', sid: socket.id, ad: name }); socket.data.trAd = name;
     online.set(socket.id, name); onSetCache.t = 0; socket.join('girisli'); if (isMobileUA(socket.handshake.headers['user-agent'])) mobileSockets.add(socket.id); if (/Electron\//.test(socket.handshake.headers['user-agent'] || '')) desktopSockets.add(socket.id);
     pushPresence();
     { const ua = String(socket.handshake.headers['user-agent'] || ''), pf = /Electron\//.test(ua) ? 'app' : /iPhone|iPad|iPod/.test(ua) ? 'ios' : /Android/.test(ua) ? 'android' : /Mobi/.test(ua) ? 'mob' : 'web';
@@ -8485,12 +8598,15 @@ io.on('connection', socket => {
     save(); cb({ ok: true, sent: out });
   });
   socket.on('adminSec', (cb = () => {}) => { if (!SA(cb)) return; cb({ log: (db.secLog || []).slice(0, 100) }); });
-  socket.on('adminBackup', async ({ now, mail, pulled } = {}, cb = () => {}) => {
+  socket.on('adminBackup', async ({ now, mail, pulled, sifre } = {}, cb = () => {}) => {
     if (pulled) { if (siteAdmin(me)) { db.backupLog = { ...(db.backupLog || {}), desktop: { at: Date.now(), by: me, dir: clean(pulled.dir, 200), name: clean(pulled.name, 80) } }; save(); } return cb({ ok: true }); }
     if (!SA(cb)) return;
     if (now) await backup(true);
     if (typeof mail === 'boolean') { db.backupCfg = { ...(db.backupCfg || {}), mail }; save(); }
-    cb({ list: backupList().slice(0, 14), recovered: dbRecovered, log: db.backupLog || {}, mailOn: db.backupCfg?.mail !== false, mailReady: !!mailCfg?.ok });
+    if (typeof sifre === 'string') { if (sifre.length < 12) return cb({ error: 'Yedek şifresi en az 12 karakter olmalı' });
+      const salt = crypto.randomBytes(16); npCfg.yedek = { salt: salt.toString('hex'), key: crypto.scryptSync(sifre, salt, 32, { N: 1 << 15, r: 8, p: 1, maxmem: 64 * 1024 * 1024 }).toString('hex'), at: Date.now() };
+      try { fs.writeFileSync(NPUSH_FILE, JSON.stringify(npCfg), { mode: 0o600 }); } catch (e) { return cb({ error: 'kaydedilemedi: ' + e.message }); } }
+    cb({ list: backupList().slice(0, 14), recovered: dbRecovered, log: db.backupLog || {}, mailOn: db.backupCfg?.mail !== false, mailReady: !!mailCfg?.ok, sifreli: !!npCfg.yedek?.key, sifreAt: npCfg.yedek?.at || null });
   });
   let gifHits = [];
   socket.on('gifs', ({ q, page } = {}, cb = () => {}) => {
@@ -12236,6 +12352,25 @@ function silIzEski() { // 2000 mesaj sınırına ulaşmış odada çok eski mesa
 }
 try { silIzEski(); } catch (e) { console.error('silIzEski', e); }
 try { eskiAdresDuzelt(); } catch (e) { console.error('Eski adres düzeltmesi:', e.message); }
+// Eskiden kaydedilmiş dış resim adreslerini (bağlantı önizlemesi, bot kartı, webhook resmi) imzalı aktarıcıya çevir: IP koruması eski mesajlarda da geçerli olsun
+function disResimDuzelt() {
+  if (db.disResimV === 1) return;
+  const t0 = Date.now(); let ms = 0, kn = 0;
+  const dis = v => typeof v === 'string' && /^https:\/\//i.test(v) && !drKendi(v);
+  const gez = (o, ust) => { let d = false; if (!o || typeof o !== 'object') return false;
+    for (const k of Object.keys(o)) { const v = o[k];
+      if ((k === 'resim' || k === 'kucukResim' || (k === 'image' && ust === 'preview') || (k === 'avatar' && ust === 'wh')) && dis(v)) { o[k] = drUrl(v); d = true; }
+      else if (v && typeof v === 'object') d = gez(v, k) || d; }
+    return d; };
+  for (const ch of Object.keys(msgRaw)) {
+    const l = msgRaw[ch]; if (!Array.isArray(l)) continue; let deg = false;
+    for (const m of l) if (m && !m.enc && gez(m, null)) { ms++; deg = true; }
+    if (deg) { kn++; db.messages[ch] = l; }
+  }
+  db.disResimV = 1; save();
+  console.log(`Dış resim adresleri aktarıcıya çevrildi: ${ms} mesaj (${kn} oda), ${Date.now() - t0} ms`);
+}
+try { disResimDuzelt(); } catch (e) { console.error('disResimDuzelt', e.message); }
 // En sonda: başka hiçbir sayfa/dosya eşleşmediyse kankahq.com/isim → o sunucunun daveti
 // Kısa davet linki (19 Aralık 2026, kullanıcı: "/davet gözükmesin, direkt davet linki olsun"): kankahq.com/KOD da çalışır (süresi dolmuşsa uygulama söyler)
 app.get(/^\/([a-z0-9](?:[a-z0-9-]{1,22}[a-z0-9]))\/?$/i, (req, res, next) => { const s = vanityOf(req.params[0]); if (s) return res.redirect('/app?davet=' + encodeURIComponent(s.invite));
