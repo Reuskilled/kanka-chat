@@ -5,6 +5,11 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - run: |
-          echo "surum: $(curl -s https://kankahq.com/api/surum | head -c 300)"
-          for p in 44444 44445; do if timeout 6 bash -c "</dev/tcp/45.74.177.173/$p" 2>/dev/null; then echo "SFU medya portu $p TCP: ACIK (kurulu)"; else echo "SFU medya portu $p TCP: kapali/yanitsiz"; fi; done
-          if timeout 6 bash -c "</dev/tcp/45.74.177.173/4443" 2>/dev/null; then echo "4443: acik"; else echo "4443: kapali (sadece ana sunucuya acik olmasi normal)"; fi
+          npm i socket.io-client@4 >/dev/null 2>&1
+          cat > p.js <<'JS'
+          const { io } = require('socket.io-client');
+          const s = io('https://kankahq.com', { transports: ['websocket'] });
+          s.on('connect', () => s.emit('betaInfo', r => { console.log('betaInfo', JSON.stringify(r)); process.exit(0); }));
+          setTimeout(() => { console.log('zaman asimi'); process.exit(1); }, 15000);
+          JS
+          node p.js
