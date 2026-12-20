@@ -5,31 +5,6 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - run: |
-          python3 - <<'PY'
-          import socket, os, time, statistics
-          def stun(host, n=80, ara=0.1):
-              s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM); s.settimeout(2); rtt = []; kayip = 0
-              for i in range(n):
-                  tid = os.urandom(12); t0 = time.time()
-                  try:
-                      s.sendto(b'\x00\x01\x00\x00\x21\x12\xa4\x42' + tid, (host, 3478))
-                      while True:
-                          d, a = s.recvfrom(2048)
-                          if d[8:20] == tid: break
-                      rtt.append((time.time() - t0) * 1000)
-                  except Exception: kayip += 1
-                  time.sleep(ara)
-              if rtt: print(host, 'STUN', n, 'deneme: kayip', kayip, '| min', round(min(rtt)), 'medyan', round(statistics.median(rtt)), 'p90', round(sorted(rtt)[int(len(rtt)*.9)-1]), 'max', round(max(rtt)), 'ms')
-              else: print(host, 'STUN hic cevap yok, kayip', kayip)
-          def tcp(host, port, n=10):
-              r = []
-              for i in range(n):
-                  t0 = time.time()
-                  try: c = socket.create_connection((host, port), 3); r.append((time.time()-t0)*1000); c.close()
-                  except Exception as e: pass
-                  time.sleep(.2)
-              print(host, port, 'TCP baglanti', len(r), '/', n, 'medyan', round(statistics.median(r)) if r else '-', 'ms')
-          tcp('45.74.177.172', 443); tcp('45.74.177.173', 22)
-          stun('45.74.177.173')
-          PY
-          curl -s https://kankahq.com/api/surum | head -c 300; echo
+          echo "surum: $(curl -s https://kankahq.com/api/surum | head -c 300)"
+          for p in 44444 44445; do if timeout 6 bash -c "</dev/tcp/45.74.177.173/$p" 2>/dev/null; then echo "SFU medya portu $p TCP: ACIK (kurulu)"; else echo "SFU medya portu $p TCP: kapali/yanitsiz"; fi; done
+          if timeout 6 bash -c "</dev/tcp/45.74.177.173/4443" 2>/dev/null; then echo "4443: acik"; else echo "4443: kapali (sadece ana sunucuya acik olmasi normal)"; fi
