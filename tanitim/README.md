@@ -58,3 +58,12 @@ ffmpeg -i out/yk2-v.mp4 -i out/yk2.wav -map 0:v -map 1:a -c:v copy -c:a aac -b:a
 - `vpn.html` + `mixvpn.py`: "VPN'e gerek yok" döngülü Shorts (12 sn, 120 BPM, son kare = ilk kare). Döngü cümlesi: "Arkadaşlarınla konuşmak için" (son sahne) → "VPN'E GEREK YOK." (açık VPN anahtarı kapanır) → KURULUM YOK, tarayıcıya kankahq.com yazılır → gerçek sesli oda dolar (AÇ. GİR. KONUŞ.) → gerçek ekranlar (sohbet, oyun, yayın, telefon) → HEPSİ ÜCRETSİZ. → kankahq.com → anahtar yeniden belirir. `node r.js v vpn && python3 mixvpn.py out/vpn-marks.json out/vpn.wav`; birleştirirken `-af "volume=5.5dB,alimiter=limit=0.72:attack=2:release=60:level=false"` (-14,5 LUFS, tepe -1,3 dB).
 - `android-rozet.html` + `mixandroidrozet.py`: "Android Öncüsü rozeti" Shorts (20 sn): BU ROZET HENÜZ KİMSEDE YOK (madalya düşüşü) → gerçek rozet penceresi (Efsanevi, "Henüz kimsede yok") → üye listesinde adının yanında (yakınlaşma) → NASIL ALINIR? 3 adım (Android telefon, kankahq.com/android-test, 14 gün kullan) → 14. GÜN sayacı → ROZET SENİN (14. gün otomatik, kalıcı) → KONTENJAN DOLMADAN KATIL. Ekranlar `k/android/rozet-panel.jpg`, `uyeler.jpg` (yerel test sunucusu 432×768 @2.5, Android tarayıcı kimliği, test kullanıcısına `badges: ['android']`). "Henüz kimsede yok" ilk rozetler verilince (27 Aralık 2026'dan sonra) eskir. `node r.js v android-rozet && python3 mixandroidrozet.py out/android-rozet-marks.json out/android-rozet.wav`
   - Seslendirmeli sürüm: `voandroidrozet.py` ElevenLabs kaydını (Adam, 13 cümle parçası) sessizliklerden bölüp her parçayı sahnesine koyar, müziği konuşmanın altında ~7,5 dB kısar. Kayıt repoda yok (ElevenLabs ücretsiz planı ticari kullanım vermez). `ffmpeg -i kayit.mp3 -ar 44100 -ac 1 ses.wav && python3 voandroidrozet.py out/android-rozet.wav ses.wav out/android-rozet-vo.wav`, sonra görüntüye `-c:v copy` ile ekle.
+
+## Kankanı çağır (20 Aralık 2026)
+`kankani.html` + `mixkankani.py`, ekranlar `k/davet/` (yerel test sunucusunda gerçek: kişisel davet linki, "+50 XP" bildirimi, Seviye 10 Gümüş + Ateş kartı). 20 sn, 128 BPM.
+Akış: Sv 9, 35 XP kaldı → davet linkini kopyala → kankan gelsin, seste XP (+1 XP/dk arkadaşla) → kankan Sv 5 olunca +50 XP → Seviye 10 → çerçeve yolu → kapanış.
+Ekrandaki her iddia gerçek kurala bağlı (`DAVET_SV`, `DAVET_XP`, `FRAMES`); kural değişirse videoyu da güncelle. Yorumlarla Kanka serisinden değil (gerçek yorum yok).
+```bash
+NODE_PATH=/opt/npm-tools/node_modules node r.js v kankani
+python3 mixkankani.py out/kankani-marks.json out/kankani.wav
+```
