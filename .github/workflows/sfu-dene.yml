@@ -30,6 +30,10 @@ jobs:
           if(!caps.ok||!t.ok||!d.ok)process.exit(1);process.exit(0)});ws.on('error',e=>{console.log('HATA',e.message);process.exit(1)})"
       - name: İşçi ölünce systemd yeniden başlatır
         run: |
-          sudo pkill -9 -f mediasoup-worker; sleep 5
+          sudo pkill -9 -f '[m]ediasoup-worker'; sleep 5
           systemctl is-active kanka-sfu; systemctl show kanka-sfu -p NRestarts
           curl -fsS http://127.0.0.1:4443/saglik
+      - name: systemctl restart hızlı mı
+        run: |
+          T=$(date +%s%N); sudo systemctl restart kanka-sfu; for i in $(seq 1 30); do curl -fsS --max-time 1 http://127.0.0.1:4443/saglik >/dev/null 2>&1 && break; sleep 0.5; done
+          echo "yeniden başlatma: $(( ($(date +%s%N) - T) / 1000000 )) ms"; sudo journalctl -u kanka-sfu -n 6 --no-pager
