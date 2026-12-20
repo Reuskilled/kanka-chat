@@ -1,0 +1,230 @@
+<!DOCTYPE html><html lang="tr"><head><meta charset="utf-8">
+<!-- "Kankanı çağır" (20 Aralık 2026): davet linki → yeni kanka Seviye 5 olunca +50 XP → seviye atla. Hepsi gerçek: kişisel davet linki (invKisi),
+     davetOdulu toast'ı ve Seviye 10 kartı (Gümüş kademe + Ateş çerçevesi) yerel test sunucusunda gerçekten üretildi (k/davet/). Çerçeve halkaları kendi çizimimiz,
+     adları/seviyeleri uygulamadaki FRAMES ile aynı. yk5.html motorundan türedi. -->
+<style>
+
+
+*{margin:0;padding:0;box-sizing:border-box}
+html,body{width:1080px;height:1920px;overflow:hidden;background:#060608;font-family:'Inter Display','Inter',sans-serif;color:#f4f4f6}
+.L{position:absolute;inset:0}
+.blob{position:absolute;border-radius:50%;filter:blur(110px)}
+#bR{width:1000px;height:1000px;background:#ff2e88;opacity:.16}
+#bB{width:1000px;height:1000px;background:#3df5ff;opacity:.14}
+#bG{width:800px;height:800px;background:#d4ff00;opacity:.07}
+#grid{background-image:linear-gradient(#ffffff07 2px,transparent 2px),linear-gradient(90deg,#ffffff07 2px,transparent 2px);background-size:96px 96px;-webkit-mask-image:radial-gradient(900px 1400px at 50% 50%,#000 25%,transparent 75%)}
+#grain{background-image:radial-gradient(#ffffff0b 1px,transparent 1px);background-size:4px 4px;opacity:.6;z-index:90;pointer-events:none}
+#vign{background:radial-gradient(1200px 1800px at 50% 50%,transparent 55%,#000d 100%);z-index:89;pointer-events:none}
+#mute{background:#05060a;opacity:0;z-index:88;pointer-events:none;mix-blend-mode:multiply}
+#flash{background:#fff;opacity:0;z-index:95;pointer-events:none}
+#lflash{background:radial-gradient(circle at 50% 60%,#e8ff6a,#d4ff00 30%,#d4ff0000 75%);opacity:0;z-index:94;pointer-events:none;mix-blend-mode:screen}
+#stage{position:absolute;inset:0}
+.sc{position:absolute;inset:0;opacity:0}
+.kick{position:absolute;left:0;right:0;text-align:center;font-weight:800;font-size:32px;letter-spacing:8px;color:#d4ff00}
+.h{position:absolute;left:40px;right:40px;text-align:center;font-weight:900;font-size:104px;letter-spacing:-4px;line-height:1}
+.h .w{display:inline-block;overflow:hidden;vertical-align:bottom;padding:0 6px 10px}
+.h .w>span{display:inline-block}
+.lime{color:#d4ff00}.red{color:#ff3b5c}
+.slam{position:absolute;left:0;right:0;text-align:center;font-weight:900;letter-spacing:-6px;line-height:.92;text-transform:uppercase}
+.sub{position:absolute;left:90px;right:90px;text-align:center;font-weight:600;font-size:40px;color:#a8a8b4;line-height:1.3}
+.chip{position:absolute;display:flex;align-items:center;gap:16px;padding:22px 34px;border-radius:999px;background:#15151b;border:2px solid #ffffff18;font-weight:800;font-size:40px;white-space:nowrap;box-shadow:0 20px 60px #000a}
+.chip.l{background:#d4ff00;color:#0b0b0e;border-color:#d4ff00;box-shadow:0 20px 60px #d4ff0040}
+/* Kanka mesajı olarak yorum */
+.cmt{position:absolute;left:60px;right:60px;border-radius:40px;background:#16161b;border:2px solid #ffffff14;padding:46px 44px 40px;box-shadow:0 50px 140px #000d}
+.cmt .rp{position:absolute;left:44px;top:-40px;background:#d4ff00;color:#0b0b0e;font-weight:900;font-size:30px;padding:14px 26px;border-radius:18px;letter-spacing:1px;box-shadow:0 14px 40px #0008}
+.cmt .row{display:flex;gap:26px}
+.cmt .av{flex:none;width:100px;height:100px;border-radius:50%;background:linear-gradient(135deg,#ff8a3d,#ff2e88);display:grid;place-items:center;font-size:50px;font-weight:900;color:#fff}
+.cmt .u{font-size:34px;font-weight:800;color:#f4f4f6;margin-bottom:10px}
+.cmt .t{font-size:50px;font-weight:600;line-height:1.22;letter-spacing:-.5px;color:#e6e6ea}
+.cmt .t mark{background:none;color:#ff5f7a;font-weight:800}
+/* gerçek ekran kartları */
+.shot{position:absolute;border-radius:28px;overflow:hidden;background:#0c0c10;box-shadow:0 0 0 3px #ffffff16,0 50px 140px #000d}
+.shot img{display:block;width:100%}
+.shot .b{position:absolute;inset:0}
+.cur{position:absolute;width:64px;height:64px;z-index:20;opacity:0;filter:drop-shadow(0 8px 18px #000c)}
+.ring{position:absolute;width:120px;height:120px;margin:-60px 0 0 -60px;border-radius:50%;border:6px solid #d4ff00;opacity:0;z-index:19}
+.logo{position:absolute;left:50%;width:240px;height:240px;margin-left:-120px;border-radius:68px;background:#0d0d11;display:grid;place-items:center;box-shadow:0 0 0 3px #ffffff14,0 40px 120px #000,0 0 160px #d4ff0030}
+.logo img{width:180px;height:180px}
+.url{position:absolute;left:0;right:0;text-align:center;font-weight:900;font-size:118px;letter-spacing:-4px}
+.url .c,.inp .c{display:inline-block;width:8px;background:#d4ff00;margin-left:8px}
+.inp{position:absolute;left:80px;right:80px;border-radius:999px;background:#16161c;border:3px solid #d4ff00;padding:34px 48px;font-size:44px;font-weight:600;color:#f4f4f6;box-shadow:0 0 80px #d4ff0030}
+.inp .ph{color:#777784}
+.top{position:absolute;top:96px;left:0;right:0;display:flex;justify-content:center;z-index:80}
+.tag{display:flex;align-items:center;gap:14px;padding:14px 28px;border-radius:999px;background:#111116cc;border:2px solid #ffffff18;font-weight:900;font-size:30px;letter-spacing:4px;color:#f4f4f6}
+.tag img{width:40px;height:40px}.tag i{font-style:normal;color:#d4ff00}
+.prog{position:absolute;left:80px;right:80px;bottom:90px;height:8px;border-radius:6px;background:#ffffff12;overflow:hidden;z-index:80}
+.prog i{display:block;height:100%;background:#d4ff00;box-shadow:0 0 14px #d4ff00}
+.spark{position:absolute;width:14px;height:14px;border-radius:3px;background:#d4ff00;z-index:60}
+.stamp{position:absolute;padding:14px 40px;border:10px solid #ff3b5c;border-radius:26px;color:#ff3b5c;font-weight:900;font-size:120px;letter-spacing:-3px;background:#ff3b5c18;box-shadow:0 0 80px #ff3b5c55;opacity:0;white-space:nowrap}
+
+.lv{position:absolute;left:50%;width:300px;height:300px;margin-left:-150px;border-radius:84px;display:flex;flex-direction:column;align-items:center;justify-content:center;background:radial-gradient(circle at 50% 30%,#2a2a33,#0c0c10 75%);box-shadow:0 0 0 10px var(--c),0 0 120px color-mix(in srgb,var(--c) 45%,transparent),0 50px 120px #000d}
+.lv small{font-weight:900;font-size:40px;letter-spacing:10px;color:var(--c)}
+.lv b{font-weight:900;font-size:170px;line-height:.9;letter-spacing:-6px;font-variant-numeric:tabular-nums}
+.xpbar{position:absolute;left:90px;right:90px;height:70px;border-radius:35px;background:#ffffff10;border:2px solid #ffffff18;overflow:hidden}
+.xpbar i{position:absolute;left:0;top:0;bottom:0;border-radius:35px}
+.xpl{position:absolute;left:90px;right:90px;display:flex;justify-content:space-between;font-weight:800;font-size:36px;color:#a8a8b4}
+.xpl b{color:#f4f4f6}
+.bub{position:absolute;right:70px;max-width:760px;padding:30px 36px;border-radius:40px 40px 10px 40px;background:#d4ff00;color:#0b0b0e;font-weight:700;font-size:42px;line-height:1.25;box-shadow:0 30px 80px #000c}
+.bub small{display:block;margin-top:10px;font-size:26px;font-weight:800;opacity:.6;text-align:right}
+.room{position:absolute;left:70px;right:70px;border-radius:40px;background:#15151b;border:2px solid #ffffff16;padding:34px 40px 40px;box-shadow:0 50px 140px #000d}
+.room .rt{font-weight:800;font-size:36px;color:#c9c9d2;display:flex;align-items:center;gap:14px}.room .rt i{width:16px;height:16px;border-radius:50%;background:#3fcf8e;box-shadow:0 0 14px #3fcf8e}
+.room .ps{display:flex;justify-content:center;gap:90px;margin-top:36px}
+.pp{display:flex;flex-direction:column;align-items:center;gap:14px;font-weight:800;font-size:38px}
+.pp .a{position:relative;width:190px;height:190px;border-radius:50%;display:grid;place-items:center;font-weight:900;font-size:90px;color:#fff}
+.pp .a::after{content:'';position:absolute;inset:-12px;border-radius:50%;border:8px solid #3fcf8e;opacity:var(--sp,0)}
+.pp .sv{padding:6px 18px;border-radius:14px;background:#22222a;font-size:28px;font-weight:900;color:#d4ff00;font-variant-numeric:tabular-nums}
+.xpf{position:absolute;font-weight:900;font-size:46px;color:#d4ff00;text-shadow:0 0 30px #d4ff0088;opacity:0;white-space:nowrap}
+.lad{position:absolute;left:60px;right:60px;display:flex;justify-content:space-between}
+.rg{display:flex;flex-direction:column;align-items:center;gap:16px;font-weight:800;font-size:28px;color:#a8a8b4;width:180px;text-align:center}
+.rg .o{position:relative;width:150px;height:150px;border-radius:50%;padding:12px;background:var(--g)}
+.rg .o::before{content:'';position:absolute;inset:12px;border-radius:50%;background:#0c0c10}
+.rg .o span{position:absolute;inset:0;display:grid;place-items:center;font-size:40px;font-weight:900;color:#f4f4f6}
+.rg b{color:#f4f4f6;font-size:32px}
+.rg.lock .o{filter:saturate(.35) brightness(.55)}
+.fine{position:absolute;left:80px;right:80px;text-align:center;font-weight:600;font-size:27px;color:#7a7a86;line-height:1.35}
+</style></head><body>
+<div class="L"><div class="blob" id="bR"></div><div class="blob" id="bB"></div><div class="blob" id="bG"></div></div>
+<div class="L" id="grid"></div>
+<div id="stage">
+<div class="sc" id="s1">
+  <div class="kick" style="top:200px">LEVEL ATLAMAYA</div>
+  <div class="slam" id="w1" style="top:250px;font-size:150px">35 XP KALDI</div>
+  <div class="lv" id="lv1" style="top:500px;--c:#d08a52"><small>SEVİYE</small><b>9</b></div>
+  <div class="xpbar" id="xb1" style="top:900px"><i id="xb1i"></i></div>
+  <div class="xpl" id="xl1" style="top:990px"><span><b id="xn1">370</b> / 405 XP</span><span>Sv 10 →</span></div>
+  <div class="slam lime" id="w2" style="top:1180px;font-size:132px">TEK DAVET</div>
+  <div class="slam lime" id="w3" style="top:1320px;font-size:132px">YETER.</div>
+</div>
+<div class="sc" id="s2">
+  <div class="kick" style="top:230px">ADIM 1</div>
+  <div class="h" style="top:290px" id="s2h"><span class="w"><span>Davet</span></span> <span class="w"><span>linkini</span></span><br><span class="w"><span class="lime">kopyala.</span></span></div>
+  <div class="shot" id="inv" style="left:50px;top:640px;width:980px;height:340px"><img src="k/davet/davet.jpg" style="transform:translateY(-635px)"></div>
+  <div class="ok" id="cp" style="left:50%;top:1020px">✓ Kopyalandı · bu link sana özel</div>
+  <div class="bub" id="bub" style="top:1200px">gel kanka, seste bekliyorum 👉 kankahq.com/THqjkGxbks<small>✓✓ gönderildi</small></div>
+  <svg class="cur" id="cur" viewBox="0 0 24 24"><path d="M4 2l16 9-7 1.6L9.6 20z" fill="#fff" stroke="#0b0b0e" stroke-width="1.4" stroke-linejoin="round"/></svg>
+  <div class="ring" id="rg1"></div>
+</div>
+<div class="sc" id="s3">
+  <div class="kick" style="top:230px">ADIM 2</div>
+  <div class="h" style="top:290px" id="s3h"><span class="w"><span>Kankan</span></span> <span class="w"><span>gelsin,</span></span><br><span class="w"><span class="lime">takılın.</span></span></div>
+  <div class="room" id="rm" style="top:620px"><div class="rt"><i></i>🔊 Sohbet odası</div>
+    <div class="ps"><div class="pp"><div class="a" id="aE" style="background:linear-gradient(135deg,#7c5cff,#3df5ff)">E</div>Enes<span class="sv">Sv 9</span></div>
+      <div class="pp"><div class="a" id="aM" style="background:linear-gradient(135deg,#ff8a3d,#ff2e88)">M</div>Mert<span class="sv" id="mSv">Sv 1</span></div></div></div>
+  <div id="xpfs"></div>
+  <div class="chip" id="c3a" style="left:50%;top:1150px">🎧 Arkadaşınla seste +1 XP / dk</div>
+  <div class="chip l" id="c3b" style="left:50%;top:1300px">⭐ Mert Seviye 5 oldu</div>
+</div>
+<div class="sc" id="s4">
+  <div class="shot" id="tst" style="left:65px;top:250px;width:950px;border-radius:30px"><img src="k/davet/toast.jpg"></div>
+  <div class="lv" id="lv4" style="top:560px;--c:#d08a52"><small>SEVİYE</small><b id="lv4n">9</b></div>
+  <div class="xpbar" id="xb4" style="top:960px"><i id="xb4i"></i></div>
+  <div class="xpl" id="xl4" style="top:1050px"><span><b id="xn4">370</b> XP</span><span id="xr4">+50 XP</span></span></div>
+  <div class="shot" id="lvc" style="left:165px;top:1180px;width:750px;border-radius:34px"><img src="k/davet/lvup.jpg"></div>
+</div>
+<div class="sc" id="s5">
+  <div class="kick" style="top:230px">HER KANKA +50 XP</div>
+  <div class="h" style="top:290px" id="s5h"><span class="w"><span>Çağırdıkça</span></span><br><span class="w"><span class="lime">çerçeveler</span></span> <span class="w"><span class="lime">açılır.</span></span></div>
+  <div class="lad" id="ld1" style="top:640px">
+    <div class="rg" id="r0"><div class="o" style="--g:conic-gradient(#ff3b1f,#ffb020,#ff3b1f)"><span>10</span></div><b>Ateş</b>açıldı ✓</div>
+    <div class="rg lock" id="r1"><div class="o" style="--g:conic-gradient(#3df5ff,#ff2e88,#3df5ff)"><span>15</span></div><b>Neon</b>Sv 15</div>
+    <div class="rg lock" id="r2"><div class="o" style="--g:conic-gradient(#ffd76a,#a8741a,#ffd76a)"><span>25</span></div><b>Altın</b>Sv 25</div>
+  </div>
+  <div class="lad" id="ld2" style="top:1000px;left:200px;right:200px">
+    <div class="rg lock" id="r3"><div class="o" style="--g:conic-gradient(#bfe9ff,#6aa8ff,#ffffff,#bfe9ff)"><span>50</span></div><b>Elmas</b>Sv 50</div>
+    <div class="rg lock" id="r4"><div class="o" style="--g:conic-gradient(#d4ff00,#ff2e88,#7c5cff,#3df5ff,#d4ff00)"><span>100</span></div><b>Efsane</b>Sv 100</div>
+  </div>
+  <div class="chip" id="c5a" style="left:50%;top:1380px">🏅 Bronz → Gümüş → Altın → Elmas</div>
+  <div class="fine" id="fn5" style="top:1560px">Davet linkinle gelen yeni kanka Seviye 5 olunca. Aynı cihazdan açılan hesaplar sayılmaz, günde en çok 10.</div>
+</div>
+<div class="sc" id="s6">
+  <div class="logo" id="lg" style="top:300px"><img src="k/logo.png"></div>
+  <div class="h" style="top:600px;font-size:110px" id="s6h"><span class="w"><span>Kankanı</span></span> <span class="w"><span>çağır.</span></span><br><span class="w"><span class="lime">Birlikte</span></span> <span class="w"><span class="lime">level</span></span> <span class="w"><span class="lime">atla.</span></span></div>
+  <div class="url" id="url" style="top:880px"><span id="ut"></span><span class="c" id="uc" style="height:100px;vertical-align:-8px"></span></div>
+  <div class="sub" id="pc6" style="top:1030px;font-size:38px">Sunucun › Arkadaşlarını davet et</div>
+  <div class="chip l" id="c6" style="left:50%;top:1170px">🎁 Ücretsiz · VPN'siz · Türkçe</div>
+</div>
+</div>
+<div id="sparks"></div>
+<div class="prog"><i id="progi"></i></div>
+<div class="L" id="lflash"></div><div class="L" id="flash"></div>
+<div class="L" id="vign"></div><div class="L" id="grain"></div>
+<script>
+const $=s=>document.querySelector(s);
+const cl=(x,a=0,b=1)=>Math.max(a,Math.min(b,x)), seg=(t,a,b)=>cl((t-a)/(b-a));
+const eo=x=>1-Math.pow(1-x,3), eio=x=>x<.5?4*x*x*x:1-Math.pow(-2*x+2,3)/2, eb=x=>{const c1=1.7,c3=c1+1;return 1+c3*Math.pow(x-1,3)+c1*Math.pow(x-1,2)};
+const B=60/128, bt=n=>+(n*B).toFixed(3);
+const SC=[['s1',0,bt(6)],['s2',bt(6),bt(13)],['s3',bt(13),bt(21)],['s4',bt(21),bt(29)],['s5',bt(29),bt(35)],['s6',bt(35),bt(42)]];
+const TOT=bt(42);
+const TAP=bt(9), SEND=bt(10.5), LVM=[bt(15),bt(16),bt(17),bt(18)], GO=bt(22), UP=bt(23.2);
+let RNG=11;const rnd=()=>(RNG=(RNG*16807)%2147483647)/2147483647;
+const XPF=[];for(let i=0;i<10;i++){const e=document.createElement('div');e.className='xpf';e.textContent=i%3===2?'+3 XP':'+2 XP';$('#xpfs').appendChild(e);XPF.push({e,t:bt(14)+i*B*.45,x:i%2?860:110,dx:(rnd()-.5)*120})}
+const MARKS={whoosh:[],pop:[],type:[],slam:[0,bt(2),bt(3)],hit:[GO,UP,bt(35)],tap:[TAP],xp:XPF.map(p=>p.t),lvl:LVM,go:[GO],up:[UP],send:[SEND]};
+SC.forEach(([,a])=>{if(a>0)MARKS.whoosh.push(a)});
+[TAP+.3,bt(19),bt(20),bt(24.5),bt(30),bt(30.6),bt(31.2),bt(31.8),bt(32.4),bt(33),bt(38.5),bt(39.3)].forEach(x=>MARKS.pop.push(x));
+const URL='kankahq.com', UT=bt(37); for(let i=0;i<URL.length;i++)MARKS.type.push(UT+i*.08);
+const SP=[];for(let i=0;i<70;i++){const e=document.createElement('div');e.className='spark';$('#sparks').appendChild(e);const a=rnd()*Math.PI*2,v=600+rnd()*1500;SP.push({e,vx:Math.cos(a)*v,vy:Math.sin(a)*v-500,r:rnd()*720,s:.6+rnd()*1.6,c:['#d4ff00','#ffd76a','#3df5ff','#ff2e88'][i%4]})}
+SP.forEach(p=>p.e.style.background=p.c);
+function words(id,t,a,step=.08){document.querySelectorAll('#'+id+' .w>span').forEach((s,i)=>{const k=eo(seg(t,a+i*step,a+i*step+.4));s.style.transform=`translateY(${(1-k)*110}%)`})}
+function pop(el,t,a,base=''){const k=seg(t,a,a+.38),b=eb(k);el.style.opacity=cl(k*3);el.style.transform=`${base} scale(${.3+.7*b})`}
+function slam(el,t,a){const k=seg(t,a,a+.16);el.style.opacity=k>0?1:0;el.style.transform=`scale(${3.2-2.2*eo(k)})`;el.style.filter=k<1?`blur(${(1-k)*14}px)`:'none'}
+function rise(el,t,a,extra=''){const k=eo(seg(t,a,a+.6));el.style.transform=`perspective(2400px) translateY(${(1-k)*700}px) rotateX(${(1-k)*22}deg) ${extra}`;el.style.opacity=cl(k*2)}
+const af=(t,h,d,g=1)=>t>=h&&t<h+d?(1-(t-h)/d)*g:0;
+function bar(id,p,silver){const i=$(id);i.style.width=(cl(p)*100)+'%';i.style.background=silver?'linear-gradient(90deg,#9fb4c8,#eef4fa)':'linear-gradient(90deg,#d4ff00,#9dff3a)';i.style.boxShadow=`0 0 ${30+p*30}px ${silver?'#eef4fa88':'#d4ff0088'}`}
+function setT(t){
+  $('#bR').style.transform=`translate(${-300+Math.sin(t*.6)*200}px,${200+Math.cos(t*.5)*300}px)`;
+  $('#bB').style.transform=`translate(${400+Math.cos(t*.55)*200}px,${800+Math.sin(t*.45)*300}px)`;
+  $('#bG').style.transform=`translate(${150+Math.sin(t*.4)*200}px,${500+Math.cos(t*.35)*300}px)`;
+  const ph=Math.floor(t/(B/2))%2; $('#bR').style.opacity=.08+.16*(ph?1:.3); $('#bB').style.opacity=.08+.18*(ph?.3:1); $('#bG').style.opacity=t>GO&&t<bt(29)?.18:.07;
+  $('#grid').style.backgroundPosition=`0 ${t*40}px`; $('#progi').style.width=(t/TOT*100)+'%';
+  SC.forEach(([id,a,b],i)=>{const e=$('#'+id);if(t<a-.01||t>b+.01){e.style.opacity=0;return}
+    const vin=i===0?1:seg(t,a,a+.22),vout=i===SC.length-1?0:seg(t,b-.2,b);
+    e.style.opacity=Math.min(vin,1-vout);e.style.transform=`translateY(${-eo(vout)*240}px) scale(${1+(1-eo(vin))*.2+vout*.06})`;
+    const bl=(1-vin)*16+vout*20;e.style.filter=bl>.3?`blur(${bl}px)`:'none'});
+  let fl=Math.max(af(t,0,.2,.5),af(t,bt(2),.15,.3),af(t,GO,.3,.6),af(t,UP,.4,1),af(t,bt(35),.25,.5),af(t,TAP,.12,.15));
+  SC.forEach(([,a])=>{if(a>bt(7))fl=Math.max(fl,af(t,a,.2,.12))});
+  $('#flash').style.opacity=fl; $('#lflash').style.opacity=af(t,UP,.9,.8);
+  let sk=Math.max(af(t,0,.3,.8),af(t,bt(2),.25,.7),af(t,bt(3),.25,.6),af(t,UP,.7,1.3),af(t,GO,.3,.5));
+  $('#stage').style.transform=sk>0?`translate(${Math.sin(t*97)*24*sk}px,${Math.cos(t*83)*24*sk}px) rotate(${Math.sin(t*61)*1.1*sk}deg)`:'none';
+  // 1: kanca: Sv 9, 35 XP kaldı, tek davet yeter
+  if(t<bt(6)+.05){slam($('#w1'),t,0);const k=eb(seg(t,.15,.6));$('#lv1').style.transform=`scale(${k}) rotate(${(1-k)*-14}deg)`;$('#lv1').style.opacity=cl(k*2);
+    rise($('#xb1'),t,.3);$('#xl1').style.opacity=seg(t,.5,.8);const p=.914*eio(seg(t,.4,1.4));bar('#xb1i',p);$('#xn1').textContent=Math.round(p/.914*370);
+    $('#xb1').style.boxShadow=`0 0 ${af(t,1.4,1,60)+Math.sin(t*10)*10+20}px #d4ff0055`;
+    slam($('#w2'),t,bt(2));slam($('#w3'),t,bt(3));}
+  // 2: davet linkini kopyala → mesaj
+  if(t>bt(6)-.05&&t<bt(13)+.05){words('s2',t,bt(6)+.05);rise($('#inv'),t,bt(6.6));
+    const cu=$('#cur'),A=[700,1150],P=[868,762];const a=eio(seg(t,bt(7.6),TAP-.05));cu.style.opacity=seg(t,bt(7.4),bt(7.7))*(1-seg(t,bt(10),bt(10.4)));
+    cu.style.transform=`translate(${A[0]+(P[0]-A[0])*a}px,${A[1]+(P[1]-A[1])*a}px) scale(${1-af(t,TAP,.2,.15)})`;
+    const r=$('#rg1'),q=seg(t,TAP,TAP+.5);r.style.left=(P[0]+8)+'px';r.style.top=(P[1]+8)+'px';r.style.opacity=q>0&&q<1?1-q:0;r.style.transform=`scale(${.3+q*1.2})`;
+    pop($('#cp'),t,TAP+.3,'translateX(-50%)');
+    const k=eb(seg(t,SEND,SEND+.45));$('#bub').style.opacity=cl(k*3);$('#bub').style.transform=`translate(${(1-k)*300}px,${(1-k)*80}px) scale(${.7+.3*k})`;}
+  // 3: kankan geldi, seste: XP uçuşu, Mert Sv 1→5
+  if(t>bt(13)-.05&&t<bt(21)+.05){words('s3',t,bt(13)+.05);rise($('#rm'),t,bt(13.5));
+    const spE=(Math.sin(t*7)>.2)?1:0,spM=(Math.sin(t*7+2)>.3)?1:0;$('#aE').style.setProperty('--sp',t>bt(14)?spE:0);$('#aM').style.setProperty('--sp',t>bt(14)?spM:0);
+    const ma=eb(seg(t,bt(13.8),bt(13.8)+.5));$('#aM').style.transform=`scale(${ma})`;
+    let L=1;LVM.forEach((x,i)=>{if(t>=x)L=i+2});$('#mSv').textContent='Sv '+L;let bp=0;LVM.forEach(x=>bp=Math.max(bp,af(t,x,.3,1)));$('#mSv').style.transform=`scale(${1+bp*.5})`;
+    $('#mSv').style.background=L>=5?'#d4ff00':'#22222a';$('#mSv').style.color=L>=5?'#0b0b0e':'#d4ff00';
+    XPF.forEach(p=>{const g=t-p.t;if(g<0||g>.9){p.e.style.opacity=0;return}p.e.style.opacity=g<.15?g/.15:1-seg(g,.5,.9);p.e.style.left=(p.x+p.dx*g)+'px';p.e.style.top=(900-g*150)+'px'});
+    pop($('#c3a'),t,bt(19),'translateX(-50%)');pop($('#c3b'),t,bt(20),'translateX(-50%)');
+    ['#c3a','#c3b'].forEach((s,i)=>$(s).style.transform+=` translateY(${Math.sin(t*2+i)*7}px)`);}
+  // 4: GERÇEK bildirim → XP dolar → Sv 10 + gerçek seviye kartı
+  if(t>bt(21)-.05&&t<bt(29)+.05){const k=eb(seg(t,GO-.1,GO+.35));$('#tst').style.opacity=cl(k*3);$('#tst').style.transform=`translateY(${(1-k)*-300}px) scale(${1+af(t,GO+.3,.4,.03)})`;
+    const up=t>=UP;$('#lv4').style.setProperty('--c',up?'#e6eef6':'#d08a52');$('#lv4n').textContent=up?10:9;const lk=eb(seg(t,bt(21.2),bt(21.2)+.5));
+    $('#lv4').style.transform=`scale(${lk*(1+af(t,UP,.6,.25))}) rotate(${af(t,UP,.6,10)*Math.sin(t*40)}deg)`;$('#lv4').style.opacity=cl(lk*2);
+    rise($('#xb4'),t,bt(21.4));$('#xl4').style.opacity=seg(t,bt(21.6),bt(22));
+    const f=eio(seg(t,GO+.3,UP));const xp=Math.round(370+50*f);$('#xn4').textContent=xp;
+    if(!up)bar('#xb4i',(xp-320)/(405-320));else bar('#xb4i',eo(seg(t,UP,UP+.4))*(420-405)/(500-405),true);
+    $('#xr4').textContent=up?'Sv 11 → 500':'+50 XP';$('#xr4').style.color=up?'#a8a8b4':'#d4ff00';
+    const lc=eb(seg(t,UP+.35,UP+.8));$('#lvc').style.opacity=cl(lc*3);$('#lvc').style.transform=`translateY(${(1-lc)*200}px) scale(${.7+.3*lc})`;}
+  const g=t-UP;SP.forEach(p=>{if(g<0||g>1.8){p.e.style.opacity=0;return}p.e.style.opacity=1-g/1.8;p.e.style.transform=`translate(${540+p.vx*g}px,${710+p.vy*g+900*g*g}px) rotate(${p.r*g}deg) scale(${p.s})`});
+  // 5: ödül yolu
+  if(t>bt(29)-.05&&t<bt(35)+.05){words('s5',t,bt(29)+.05);['#r0','#r1','#r2','#r3','#r4'].forEach((s,i)=>{pop($(s),t,bt(30)+i*B*.75);$(s).style.transform+=` translateY(${Math.sin(t*2+i)*6}px)`});
+    $('#r0 .o').style.boxShadow=`0 0 ${40+Math.sin(t*6)*15}px #ff7a1f`;pop($('#c5a'),t,bt(33),'translateX(-50%)');$('#fn5').style.opacity=seg(t,bt(33.4),bt(33.9));}
+  // 6: kapanış
+  if(t>bt(35)-.05){const L=t-bt(35);const k=eb(seg(L,0,.45));$('#lg').style.transform=`scale(${k}) rotate(${(1-k)*-20}deg)`;$('#lg').style.opacity=cl(L*4);
+    words('s6',t,bt(35)+.2,.1);const n=Math.floor(seg(t,UT,UT+URL.length*.08)*URL.length);$('#ut').innerHTML=URL.slice(0,n).replace('kankahq','kanka<span class="lime">hq</span>');
+    $('#uc').style.opacity=(Math.floor(t*2.4)%2===0)?1:0;$('#url').style.opacity=seg(t,UT-.1,UT);pop($('#pc6'),t,bt(38.5));pop($('#c6'),t,bt(39.3),'translateX(-50%)');
+    const out=seg(t,TOT-.5,TOT);document.body.style.filter=out>0?`brightness(${1-out})`:'none';
+  } else document.body.style.filter='none';
+}
+setT(0);
+</script></body></html>
