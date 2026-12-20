@@ -9287,7 +9287,7 @@ function onAuth(res) {
   S.social = res.social || S.social; S.badgeInfo = res.badgeInfo || S.badgeInfo;
   if (res.ageGate) return showAgeGate(res.ageGate === 'u15' ? { u15: res.u15 } : res.ageGate === 'locked'); // doğum tarihi girilene kadar uygulama açılmaz
   if (res.ice?.length) { ICE.iceServers = res.ice; try { iceUygula(res.ice); } catch {} }
-  S.turnMbit = res.turnMbit || null;
+  S.turnMbit = res.turnMbit || null; S.sfu = !!res.sfu;
   S.gifHosts = res.gifHosts || S.gifHosts || []; E2E.boot(S.me); S.botDmOff = !!res.botDmOff; S.wrapOff = !!res.wrapOff; S.tagDefs = res.tagDefs || {}; S.tagCan = res.tagCan || []; S.tagCfg = res.tagCfg || null; setTimeout(tagIntro, 6000); S.arenaRooms = res.arenaRooms || {}; S.entrySound = res.entrySound || null; S.matchOff = !!res.matchOff;
   { const be = new URLSearchParams(location.search).get('botekle'); if (be) { const iz = new URLSearchParams(location.search).get('izin') || ''; history.replaceState(history.state, '', APP_PATH); setTimeout(() => showBotAuthorize(be, iz.split(',').filter(Boolean)), 900); } }
   if (window.kankaDesktop) socket.emit('presenceKey', {}, r => window.kankaDesktop.setPresenceKey(r.key));
@@ -9367,6 +9367,8 @@ function rekeyPeer(old, sid) {
   delete peers[old]; peers[sid] = pc; pc._sid = sid; pc._polite = socket.id < sid; pc._re = true;
   for (const m of [peerNames, peerMedia, peerVideo]) if (old in m) { m[sid] = m[old]; delete m[old]; }
   if (watchers.has(old)) { watchers.delete(old); watchers.add(sid); }
+  if (SFU.izleyen.has(old)) { SFU.izleyen.delete(old); SFU.izleyen.add(sid); } if (SFU.p2p.has(old)) { SFU.p2p.delete(old); SFU.p2p.add(sid); }
+  if (SFU.tuk[old]) { SFU.tuk[sid] = SFU.tuk[old]; delete SFU.tuk[old]; }
   if (watching === old) watching = sid; if (focusSid === old) focusSid = sid;
   if (vqHist[old]) { vqHist[sid] = vqHist[old]; delete vqHist[old]; }
   for (const pre of ['a-', 'as-']) { const el = document.getElementById(pre + old); if (el) el.id = pre + sid; }
@@ -19088,6 +19090,7 @@ function makePeer(sid) {
       applySink(a); a.volume = Math.min(1, (vol[peerNames[sid]] ?? 1) * ovol()); a.muted = devirSus || deaf || uMuted.has(peerNames[sid]) || stageSilenced(peerNames[sid]);
       meter(sid, () => peerNames[pc._sid], new MediaStream([e.track]));
     } else {
+      if (SFU.tuk[sid]?.hazir) return; // bu yayını SFU'dan izliyorum
       peerVideo[sid] = new MediaStream([e.track]);
       e.track.onunmute = renderStage; e.track.onended = renderStage;
       renderStage();
@@ -19151,9 +19154,14 @@ socket.on('signal', async ({ from, data }) => {
     }
   } catch (e) { console.warn('ses bağlantısı', e); }
 });
-socket.on('media', ({ sid, name, cam, screen, streamId, viewers, q, audio }) => {
+socket.on('media', ({ sid, name, cam, screen, streamId, viewers, q, audio, sfu }) => {
   const was = peerMedia[sid]?.screen;
-  peerNames[sid] = name; peerMedia[sid] = { cam, screen, streamId, viewers, q, audio };
+  peerNames[sid] = name; peerMedia[sid] = { cam, screen, streamId, viewers, q, audio, sfu: !!sfu };
+  if (!screen) { sfuIzleBirak(sid); SFU.p2p.delete(sid); }
+  else if (watching === sid) { // izlerken yayıncı SFU'ya geçti / SFU'dan çıktı
+    if (sfu && !SFU.tuk[sid] && sfuIzlenir(sid)) sfuIzle(sid, true).catch(e => sfuP2pDon(sid, e));
+    else if (!sfu && SFU.tuk[sid]) sfuP2pDon(sid);
+  }
   if (!screen && watching === sid) watching = null;
   pushOverlay();
   if (!screen && was) playSound('liveEnd');
@@ -19168,6 +19176,7 @@ socket.on('media', ({ sid, name, cam, screen, streamId, viewers, q, audio }) => 
 const svol = JSON.parse(store.get('kanka-svol') || '{}');
 const smuted = new Set(JSON.parse(store.get('kanka-smute') || '[]')); // sesi kapatılan yayınlar (yayıncının adı)
 function closePeer(sid) {
+  sfuIzleBirak(sid); if (SFU.izleyen.delete(sid)) sfuIzleyenAyarla();
   peers[sid]?.close(); delete peers[sid]; delete peerMedia[sid]; delete peerVideo[sid];
   watchers.delete(sid); if (watching === sid) watching = null; if (focusSid === sid) focusSid = null;
   document.getElementById('a-' + sid)?.remove(); document.getElementById('as-' + sid)?.remove(); dropMeter(sid); renderStage();
@@ -22084,7 +22093,7 @@ function tagIntro() {
     <div class="actions"><button class="btns2" id="ti-no">Şimdi değil</button><button class="primary" id="ti-go">${tagIconHTML(d.i, 15)} Etiketi tak</button></div></div>`, 'tagi');
   $('#ti-no').onclick = closeModal; $('#ti-go').onclick = () => socket.emit('tagSet', id, r => { closeModal(); toast(r?.error || `${pxId ? '' : d.i + ' '}${d.t} etiketin takıldı`); });
 }
-function cleanupVoice(keepState) { callOutStop(); Object.keys(peers).forEach(closePeer); myVoice = null; pttPageDown = pttHookDown = pttDown = false; pttSync(); myVoiceAt = 0; dmCallMin = false; dmCallSig = ''; dmCallEver = false; if (deaf && !keepState) { deaf = false; muted = deafWasMuted; applyDeaf(); } tickVoiceTimes(); setTimeout(() => { renderCallBar(); renderRail(); }, 0); clearInterval(vqT); vqTick(); pushOverlay(); }
+function cleanupVoice(keepState) { callOutStop(); sfuSifirla(); Object.keys(peers).forEach(closePeer); myVoice = null; pttPageDown = pttHookDown = pttDown = false; pttSync(); myVoiceAt = 0; dmCallMin = false; dmCallSig = ''; dmCallEver = false; if (deaf && !keepState) { deaf = false; muted = deafWasMuted; applyDeaf(); } tickVoiceTimes(); setTimeout(() => { renderCallBar(); renderRail(); }, 0); clearInterval(vqT); vqTick(); pushOverlay(); }
 $('#vns').onclick = () => { const on = !NS_AI[nsMode()]; setNS(on ? (store.get('kanka-ns-ai') || 'gt') : (store.set('kanka-ns-ai', nsMode() === 'gt' ? null : nsMode()), 'std')); toast(on ? 'Gürültü engelleme açıldı. Klavye, fan ve arka plan sesleri bastırılır.' : 'Gürültü engelleme kapatıldı'); };
 renderNSBtn();
 function leaveVoice(switching) {
@@ -22148,11 +22157,11 @@ const goSplit = q => { const m = /^(720p|1080p|src|4k)(15|30|60)$/.exec(q || '')
 let goOpts = { q: '1080p30', audio: true, motion: true }; try { goOpts = { ...goOpts, ...JSON.parse(store.get('kanka-golive') || '{}') }; } catch {} if (!GO_Q[goOpts.q]) goOpts.q = '1080p30';
 let sendStats = null, goCur = null, screenAudio = null, watching = null, autoWatch = null, holdTrack = null;
 const watchers = new Set();
-const mediaState = () => ({ cam: videoKind === 'cam', screen: videoKind === 'screen', streamId: videoStream?.id || null, viewers: watchers.size, q: videoKind === 'screen' ? goCur?.q : null, audio: !!screenAudio });
+const mediaState = () => ({ cam: videoKind === 'cam', screen: videoKind === 'screen', streamId: videoStream?.id || null, viewers: watchers.size, q: videoKind === 'screen' ? goCur?.q : null, audio: !!screenAudio, sfu: videoKind === 'screen' && !!SFU.v && !SFU.v.closed });
 const sendMedia = () => { if (!myVoice) return; socket.emit('media', mediaState()); pushOverlay(); };
 function feedPeer(sid) {
   const pc = peers[sid]; if (!pc || sid.startsWith('~')) return; // botlara görüntü gitmez
-  const share = !!videoStream && (videoKind === 'cam' || watchers.has(sid));
+  const share = !!videoStream && (videoKind === 'cam' || (watchers.has(sid) && !SFU.izleyen.has(sid))); // SFU'dan izleyene eşten eşe gönderilmez
   const vt = share ? (videoKind === 'screen' && holdTrack || videoStream.getVideoTracks()[0]) : null, at = share && videoKind === 'screen' ? screenAudio : null;
   if (pc._vsender) pc._vsender.replaceTrack(vt).catch(() => {}); else if (vt) pc._vsender = pc.addTrack(vt, videoStream);
   if (pc._ssender) pc._ssender.replaceTrack(at).catch(() => {}); else if (at) pc._ssender = pc.addTrack(at, videoStream);
@@ -22222,7 +22231,165 @@ function preferHwCodec(pc) {
     tr.setCodecPreferences([...h264, ...all.filter(c => !h264.includes(c))]); tr._pref = true;
   } catch {}
 }
-const feedAll = () => Object.keys(peers).forEach(feedPeer);
+const feedAll = () => { Object.keys(peers).forEach(feedPeer); sfuParcaGuncelle(); };
+// ---- Yayın dağıtıcısı (SFU, ses VDS'inde; sunucu: server.js sfuBaglan, sfu/sunucu.js) ----
+// Yayıncı ekran görüntüsünü bir kez SFU'ya yükler, SFU her izleyiciye ayrı gönderir: izleyici sayısı yayıncının yüklemesini ve
+// kodlayıcısını etkilemez (eşten eşe yayında her izleyici için ayrı kodlama ve ayrı yükleme vardı; 3 izleyici = 3 kat yükleme,
+// donanım kodlayıcısının oturum sınırı dolunca yazılıma düşüp bulanıklaşıyordu). İzleyen yokken yayıncı SFU'ya yüklemez (duraklatır).
+// SFU yoksa ya da yayıncı/izleyici eski uygulamadaysa (telefon uygulaması dahil) aynı yayın eskisi gibi eşten eşe gider; ikisi aynı anda
+// çalışır. Kütüphane (/vendor/msc.js, mediasoup-client) sadece yayın açılınca ya da izlenince yüklenir.
+const SFU = { cihaz: null, oda: null, gonder: null, al: null, gonderP: null, alP: null, v: null, a: null, izleyen: new Set(), tuk: {}, durTm: null, dur: null, acik: false, p2p: new Set(), yukle: null, hata: 0 };
+S.sfu = false;
+const emitA = (ev, d, ms = 12000) => new Promise((res, rej) => socket.timeout(ms).emit(ev, d, (err, r) => err ? rej(new Error('zaman aşımı')) : r?.error ? rej(new Error(r.error)) : res(r || {})));
+function sfuYukle() {
+  return SFU.yukle ||= new Promise((res, rej) => {
+    const s = document.createElement('script'); s.src = '/vendor/msc.js?v=3.29.0'; s.async = true;
+    s.onload = () => window.MSC?.Device ? res(window.MSC) : rej(new Error('yüklenemedi'));
+    s.onerror = () => { SFU.yukle = null; s.remove(); rej(new Error('yüklenemedi')); };
+    document.head.appendChild(s);
+  });
+}
+async function sfuCihaz() {
+  if (SFU.cihaz && SFU.oda === myVoice) return SFU.cihaz;
+  if (SFU.oda && SFU.oda !== myVoice) sfuSifirla();
+  const oda = myVoice, M = await sfuYukle(), { caps } = await emitA('sfuCaps', {});
+  if (myVoice !== oda) throw new Error('oda değişti');
+  const d = new M.Device(); await d.load({ routerRtpCapabilities: caps });
+  SFU.cihaz = d; SFU.oda = oda; return d;
+}
+// Taşıma: yayıncıda gönderme, izleyicide alma. SFU'nun portu kapalı ağlarda ses sunucusu (TURN) yedek yol olur.
+function sfuTasima(yon) {
+  const k = yon === 'send' ? 'gonder' : 'al', t0 = SFU[k];
+  if (t0 && !t0.closed && !['failed', 'closed'].includes(t0.connectionState)) return Promise.resolve(t0);
+  return SFU[k + 'P'] ||= (async () => {
+    try {
+      const d = await sfuCihaz(), { t } = await emitA('sfuTasima', { yon });
+      const opt = { ...t, iceServers: (ICE.iceServers || []).filter(x => [].concat(x.urls || []).some(u => /^turns?:/.test(u))) };
+      const tr = yon === 'send' ? d.createSendTransport(opt) : d.createRecvTransport(opt);
+      tr.on('connect', ({ dtlsParameters }, ok, hata) => emitA('sfuBaglan', { tid: tr.id, dtlsParameters }).then(() => ok(), hata));
+      if (yon === 'send') tr.on('produce', ({ kind, rtpParameters, appData }, ok, hata) => emitA('sfuUret', { tid: tr.id, kind, rtpParameters, durdur: !!appData?.durdur }).then(r => ok({ id: r.id }), hata));
+      tr.on('connectionstatechange', s => { if (s === 'failed' && SFU[k] === tr) sfuHatKoptu(yon); });
+      SFU[k] = tr; return tr;
+    } finally { SFU[k + 'P'] = null; }
+  })();
+}
+// Kodlayıcı: oyunda donanım H.264 (işlemciyi yormaz, 1080p60'ı kaldırır), metin/kodda VP9 (yazı keskin kalır, durağan ekranda az veri;
+// zaman katmanlı: interneti yetmeyen izleyiciye SFU kare hızını düşürerek gönderir)
+function sfuKodek(d, hareket) {
+  const l = d.rtpCapabilities.codecs.filter(c => c.kind === 'video' && !/rtx/i.test(c.mimeType));
+  const pr = c => { const id = String(c.parameters?.['profile-level-id'] || '').toLowerCase(); return id.startsWith('64') ? 0 : id.startsWith('4d') ? 1 : 2; };
+  const h264 = l.filter(c => /h264/i.test(c.mimeType)).sort((a, b) => pr(a) - pr(b)), vp9 = l.find(c => /vp9/i.test(c.mimeType)), vp8 = l.find(c => /vp8/i.test(c.mimeType));
+  return hareket ? (h264[0] || vp8 || vp9) : (vp9 || h264[0] || vp8);
+}
+async function sfuYayinla() {
+  if (!S.sfu || videoKind !== 'screen' || !videoStream || SFU.v || SFU.acik || SFU.hata > 2) return;
+  const akis = videoStream; SFU.acik = true;
+  try {
+    const d = await sfuCihaz(); if (!d.canProduce('video')) throw new Error('kodek yok');
+    const tr = await sfuTasima('send'); if (videoStream !== akis) throw new Error('yayın değişti');
+    const o = goCur || goOpts, [, , fps, kbps] = GO_Q[o.q] || GO_Q['1080p30'], codec = sfuKodek(d, o.motion), svc = /vp9/i.test(codec?.mimeType || '');
+    const dur = !SFU.izleyen.size, ortak = { stopTracks: false, disableTrackOnPause: false, zeroRtpOnPause: true, appData: { durdur: dur } }; // iz kendi parçamız: kapatma/durdurma eşten eşe izleyenleri etkilemesin
+    const v = await tr.produce({ ...ortak, track: holdTrack || akis.getVideoTracks()[0], codec,
+      encodings: [{ maxBitrate: kbps * 1000, maxFramerate: fps, ...(svc ? { scalabilityMode: 'L1T3' } : {}) }],
+      codecOptions: { videoGoogleStartBitrate: Math.round(Math.min(kbps * 0.7, 4000)) } });
+    if (videoStream !== akis) { try { v.close(); } catch {} throw new Error('yayın değişti'); }
+    SFU.v = v; SFU.dur = dur; if (dur) v.pause();
+    try { const s = v.rtpSender, p = s.getParameters(); p.degradationPreference = o.motion ? 'maintain-framerate' : 'maintain-resolution'; await s.setParameters(p); } catch {}
+    if (screenAudio) { const a = await tr.produce({ ...ortak, track: screenAudio, codecOptions: { opusStereo: true, opusDtx: false, opusFec: true, opusMaxAverageBitrate: 128000 } }); if (videoStream === akis) { SFU.a = a; if (dur) a.pause(); } else try { a.close(); } catch {} }
+    SFU.hata = 0; sendMedia();
+  } catch (e) { console.warn('SFU yayını açılmadı, eşten eşe sürüyor:', e?.message); SFU.hata++; sfuYayinKapat(); }
+  finally { SFU.acik = false; }
+}
+function sfuYayinKapat() {
+  clearTimeout(SFU.durTm); const vardi = SFU.v || SFU.a;
+  for (const k of ['v', 'a']) { try { SFU[k]?.close(); } catch {} SFU[k] = null; }
+  SFU.izleyen.clear(); SFU.dur = null;
+  if (vardi) socket.emit('sfuYayinBitti');
+}
+// Oyun gizlenince yer tutucu görüntü, yeni kaynak, eklenen ses: SFU'ya giden parça da değişsin
+function sfuParcaGuncelle() {
+  if (!SFU.v || SFU.v.closed || !videoStream) return;
+  const vt = videoKind === 'screen' && holdTrack || videoStream.getVideoTracks()[0];
+  if (vt && SFU.v.track !== vt) SFU.v.replaceTrack({ track: vt }).catch(() => {});
+  if (screenAudio && SFU.a && !SFU.a.closed && SFU.a.track !== screenAudio) SFU.a.replaceTrack({ track: screenAudio }).catch(() => {});
+}
+// İzleyen yokken yükleme durur (8 sn sonra), biri gelince hemen sürer; SFU izleyiciye anahtar kare ister
+function sfuIzleyenAyarla() {
+  clearTimeout(SFU.durTm); if (!SFU.v) return;
+  if (SFU.izleyen.size) sfuDurAyarla(false); else SFU.durTm = setTimeout(() => sfuDurAyarla(true), 8000);
+}
+function sfuDurAyarla(dur) {
+  if (SFU.dur === dur) return; SFU.dur = dur;
+  for (const p of [SFU.v, SFU.a]) if (p && !p.closed) try { dur ? p.pause() : p.resume(); } catch {}
+  emitA('sfuDurdur', { dur }).catch(() => {});
+}
+const sfuIzlenir = sid => S.sfu && !!peerMedia[sid]?.sfu && !SFU.p2p.has(sid);
+// İzleyici: yayıncının SFU'daki görüntüsünü (ve sesini) al. gec: eşten eşe izlerken SFU'ya geçiş (görüntü gelince geçilir, siyah kare yok)
+async function sfuIzle(sid, gec) {
+  sfuIzleBirak(sid);
+  const den = SFU.tuk[sid] = { v: null, a: null, ids: [], hazir: false };
+  try {
+    const d = await sfuCihaz(), tr = await sfuTasima('recv');
+    if (SFU.tuk[sid] !== den) return;
+    const { list } = await emitA('sfuTuket', { sid, tid: tr.id, rtpCapabilities: d.rtpCapabilities });
+    for (const c of list || []) {
+      den.ids.push(c.id);
+      den[c.kind === 'video' ? 'v' : 'a'] = await tr.consume({ id: c.id, producerId: c.producerId, kind: c.kind, rtpParameters: c.rtpParameters });
+    }
+    if (SFU.tuk[sid] !== den || watching !== sid) { sfuTukKapat(den); if (SFU.tuk[sid] === den) delete SFU.tuk[sid]; return; }
+    if (!den.v) throw new Error('görüntü yok');
+    for (const c of [den.v, den.a]) if (c) { try { c.rtpReceiver.jitterBufferTarget = 250; } catch {} } // eşten eşe izlemedeki gibi 250 ms tampon (smoothRecv)
+    const goster = () => {
+      if (SFU.tuk[sid] !== den) return;
+      peerVideo[sid] = new MediaStream([den.v.track]); den.v.track.onunmute = renderStage; den.v.track.onended = renderStage;
+      if (den.a) { let a = document.getElementById('as-' + sid); if (!a) { a = document.createElement('audio'); a.id = 'as-' + sid; a.autoplay = true; document.body.appendChild(a); }
+        a.srcObject = new MediaStream([den.a.track]); applySink(a); a.volume = Math.min(1, (svol[peerNames[sid]] ?? 1) * ovol()); a.muted = watching !== sid || smuted.has(peerNames[sid]); }
+      den.hazir = true; renderStage(); pushOverlay();
+    };
+    await Promise.all(den.ids.map(cid => emitA('sfuDevam', { cid })));
+    if (gec) socket.emit('streamWatch', { to: sid, on: true, sfu: true }); // yayıncı eşten eşe göndermeyi şimdi bırakır
+    if (den.v.track.muted && gec) den.v.track.addEventListener('unmute', goster, { once: true }); else goster();
+  } catch (e) { if (SFU.tuk[sid] === den) { sfuTukKapat(den); delete SFU.tuk[sid]; } throw e; }
+}
+function sfuTukKapat(den) { for (const c of [den.v, den.a]) try { c?.close(); } catch {} if (den.ids.length) socket.emit('sfuTuketBitir', { cids: den.ids }); den.ids = []; }
+function sfuIzleBirak(sid) {
+  const den = SFU.tuk[sid]; if (!den) return; delete SFU.tuk[sid];
+  const vt = den.v?.track, at = den.a?.track; sfuTukKapat(den);
+  if (vt && peerVideo[sid]?.getVideoTracks()[0] === vt) delete peerVideo[sid];
+  const a = document.getElementById('as-' + sid); if (a && at && a.srcObject?.getAudioTracks?.()[0] === at) a.remove();
+}
+// SFU'dan izleme olmadı ya da koptu: aynı yayını eşten eşe izlemeye dön (bu yayın için bir daha SFU denenmez)
+function sfuP2pDon(sid, e) {
+  if (e) console.warn('SFU izleme olmadı, eşten eşe:', e?.message);
+  SFU.p2p.add(sid); sfuIzleBirak(sid);
+  if (watching === sid) socket.emit('streamWatch', { to: sid, on: true, sfu: false });
+  renderStage();
+}
+function sfuHatKoptu(yon) {
+  if (yon === 'send') { SFU.gonder = null; const ws = [...SFU.izleyen]; sfuYayinKapat(); SFU.hata++; ws.forEach(s => SFU.izleyen.add(s)); setTimeout(sfuYayinla, 1500); }
+  else { SFU.al = null; for (const sid of Object.keys(SFU.tuk)) { sfuIzleBirak(sid); if (watching === sid && peerMedia[sid]?.screen) sfuIzle(sid, true).catch(er => sfuP2pDon(sid, er)); } }
+}
+function sfuSifirla() {
+  sfuYayinKapat(); for (const sid of Object.keys(SFU.tuk)) sfuIzleBirak(sid);
+  for (const k of ['gonder', 'al']) { try { SFU[k]?.close(); } catch {} SFU[k] = null; }
+  SFU.cihaz = null; SFU.oda = null; SFU.p2p.clear(); SFU.hata = 0;
+}
+socket.on('sfu', v => {
+  S.sfu = !!v;
+  if (!S.sfu) { // dağıtıcı gitti: izleyenler ve yayıncı eşten eşe döner
+    for (const sid of Object.keys(SFU.tuk)) { sfuIzleBirak(sid); if (watching === sid) socket.emit('streamWatch', { to: sid, on: true, sfu: false }); }
+    const vardi = !!SFU.v; for (const k of ['v', 'a']) { try { SFU[k]?.close(); } catch {} SFU[k] = null; } SFU.izleyen.clear(); SFU.dur = null;
+    for (const k of ['gonder', 'al']) { try { SFU[k]?.close(); } catch {} SFU[k] = null; } SFU.cihaz = null; SFU.oda = null;
+    if (vardi) { feedAll(); sendMedia(); }
+  } else if (videoKind === 'screen') { SFU.hata = 0; sfuYayinla(); }
+});
+socket.on('sfuTekrar', () => { if (myVoice) sendMedia(); });
+socket.on('sfuTuketiciBitti', ({ cid } = {}) => {
+  const sid = Object.keys(SFU.tuk).find(s => SFU.tuk[s].ids.includes(cid)); if (!sid) return;
+  sfuIzleBirak(sid);
+  if (watching !== sid || !peerMedia[sid]?.screen) return;
+  setTimeout(() => { if (watching !== sid || SFU.tuk[sid]) return; if (sfuIzlenir(sid)) sfuIzle(sid, true).catch(e => sfuP2pDon(sid, e)); else sfuP2pDon(sid); }, 1200); // yayıncı kaynağı değiştirdiyse yenisi gelir
+});
 function tuneSender(pc, tries = 0) {
   const snd = pc._vsender; if (!snd?.track) return;
   const p = snd.getParameters();
@@ -22318,7 +22485,7 @@ async function goLive(o, sourceId) {
   try { if (screenAudio) screenAudio.contentHint = 'music'; } catch {} // konuşma işleme yok, müzik gibi kodlansın
   track.onended = () => { if (videoStream === stream) stopVideo(); };
   gcStart(sourceId, stream);
-  feedAll(); sendMedia(); updateVoiceBtns(); renderStage(); thumbLoop(true); blackWatchSend();
+  feedAll(); sendMedia(); updateVoiceBtns(); renderStage(); thumbLoop(true); blackWatchSend(); sfuYayinla();
   playSound('live');
   toast(`Yayındasın · ${GO_Q[o.q][4]} ${GO_Q[o.q][5]}${o.audio && !screenAudio ? `<br><small>Ses gitmiyor: ${esc(ysNeden())}</small>` : ''}`, null, true, o.audio && !screenAudio ? { ttl: 10000 } : {});
 }
@@ -22474,6 +22641,7 @@ function stopVideo(silent) {
   bwSendStop?.(); bwSendStop = null; $('#bw-send')?.remove();
   if (videoStream && !silent) playSound(videoKind === 'screen' ? 'liveEnd' : 'camOff');
   videoStream?.getTracks().forEach(t => t.stop());
+  sfuYayinKapat();
   videoStream = null; videoKind = null; screenAudio = null; goCur = null; watchers.clear(); thumbLoop(false); closeLiveCard();
   for (const pc of Object.values(peers)) { pc._vsender?.replaceTrack(null).catch(() => {}); pc._ssender?.replaceTrack(null).catch(() => {}); }
   if (!silent) sendMedia();
@@ -22498,16 +22666,20 @@ const ysNeden = () => window.kankaDesktop ? (YS_MAC ? 'Mac\'te bilgisayar sesi y
 function ysAc(sid) { const nm = peerNames[sid]; if (!nm) return; smuted.delete(nm); store.set('kanka-smute', JSON.stringify([...smuted])); if ((svol[nm] ?? 1) === 0) { svol[nm] = 1; store.set('kanka-svol', JSON.stringify(svol)); }
   const a = document.getElementById('as-' + sid); if (a) { a.volume = Math.min(1, (svol[nm] ?? 1) * ovol()); a.muted = watching !== sid; } renderStage(); }
 function watchStream(sid, on = true) {
-  if (on && watching && watching !== sid && peers[watching]) socket.emit('streamWatch', { to: watching, on: false });
+  if (on && watching && watching !== sid && peers[watching]) { socket.emit('streamWatch', { to: watching, on: false }); sfuIzleBirak(watching); }
   if (on) { watching = sid; focusSid = sid; } else { if (watching === sid) watching = null; if (focusSid === sid) focusSid = null; }
-  socket.emit('streamWatch', { to: sid, on });
+  const sfuYol = on && sfuIzlenir(sid); // yayıncı SFU'ya yüklüyorsa görüntü oradan gelir (yayıncı bize ayrıca göndermez)
+  socket.emit('streamWatch', { to: sid, on, sfu: sfuYol });
+  if (sfuYol) sfuIzle(sid).catch(e => sfuP2pDon(sid, e)); else sfuIzleBirak(sid);
   if (on) [800, 2500, 6000].forEach(ms => setTimeout(() => watching === sid && smoothRecv(sid), ms));
   const a = document.getElementById('as-' + sid); if (a) a.muted = !on || smuted.has(peerNames[sid]);
   if (on && ysDurum(sid) === 'kapali') toast(`${dn(peerNames[sid])} yayınının sesini daha önce kapatmıştın · açmak için dokun`, () => ysAc(sid), false, { ttl: 8000 });
   renderStage(); pushOverlay();
 }
-socket.on('streamWatch', ({ from, name, on }) => {
+socket.on('streamWatch', ({ from, name, on, sfu }) => {
   if (on && videoKind === 'screen') { if (!watchers.has(from)) toast(`${esc(name)} yayınını izliyor`); watchers.add(from); } else watchers.delete(from);
+  if (on && sfu && videoKind === 'screen') SFU.izleyen.add(from); else SFU.izleyen.delete(from);
+  sfuIzleyenAyarla();
   feedPeer(from); sendMedia(); renderStage(); pushOverlay();
 });
 socket.on('voiceAge', setVoiceAge);
@@ -22667,7 +22839,7 @@ async function recvInfo(pc) {
     if (!i) return null; st.forEach(r => { if (pair && r.id === pair.remoteCandidateId) remote = r; });
     const p = pc._rp || {}, now = performance.now(), dt = p.t ? (now - p.t) / 1000 : 0;
     const lostD = p.l != null ? Math.max(0, (i.packetsLost || 0) - p.l) : 0, recD = p.n != null ? Math.max(0, i.packetsReceived - p.n) : 0;
-    const out = { mbps: dt ? (i.bytesReceived - p.b) * 8 / dt / 1e6 : 0, loss: lostD + recD ? lostD / (lostD + recD) * 100 : 0, freeze: p.f != null && (i.freezeCount || 0) > p.f, freezes: i.freezeCount || 0, codec: (codecs[i.codecId] || '').replace('video/', '') || '?', relay: remote?.candidateType === 'relay' };
+    const out = { sfu: !!pc.rtpReceiver, mbps: dt ? (i.bytesReceived - p.b) * 8 / dt / 1e6 : 0, loss: lostD + recD ? lostD / (lostD + recD) * 100 : 0, freeze: p.f != null && (i.freezeCount || 0) > p.f, freezes: i.freezeCount || 0, codec: (codecs[i.codecId] || '').replace('video/', '') || '?', relay: remote?.candidateType === 'relay' };
     pc._rp = { t: now, b: i.bytesReceived, l: i.packetsLost || 0, n: i.packetsReceived, f: i.freezeCount || 0 };
     return out;
   } catch { return null; }
@@ -25844,11 +26016,11 @@ function renderStage() {
       if (!v || !f || !v.videoWidth) return;
       const n = v.getVideoPlaybackQuality?.().totalVideoFrames || 0, now = performance.now();
       const fps = Math.round((n - last) * 1000 / (now - lt)); last = n; lt = now;
-      const r = await recvInfo(peers[watching]);
+      const r = await recvInfo(SFU.tuk[watching]?.v || peers[watching]);
       const bad = r && (r.loss > 2 || r.freeze);
       f.hidden = false; f.classList.toggle('warn', !!bad);
       f.textContent = `${v.videoHeight}p · ${fps} FPS${r ? ` · ${r.mbps.toFixed(1)} Mbps` : ''}${bad ? ' · bağlantı zayıf' : ''}`;
-      if (r) f.title = `Kodek: ${r.codec}\nBağlantı: ${r.relay ? 'Kanka sunucusu üzerinden (aracı)' : 'doğrudan'}\nKayıp: %${r.loss.toFixed(1)} · takılma: ${r.freezes}\n${bad ? 'Görüntü bozuluyorsa ya senin indirme hızın ya da yayıncının yükleme hızı yetmiyor.' : ''}`;
+      if (r) f.title = `Kodek: ${r.codec}\nBağlantı: ${r.sfu ? 'Kanka yayın sunucusu (SFU)' : r.relay ? 'Kanka sunucusu üzerinden (aracı)' : 'doğrudan'}\nKayıp: %${r.loss.toFixed(1)} · takılma: ${r.freezes}\n${bad ? 'Görüntü bozuluyorsa ya senin indirme hızın ya da yayıncının yükleme hızı yetmiyor.' : ''}`;
     }, 1000);
   } else if (!watching && stageStats) { clearInterval(stageStats); stageStats = null; }
 }
