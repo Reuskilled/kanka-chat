@@ -8843,7 +8843,7 @@ io.on('connection', socket => {
     save(); pushUsers(); pushServers(names.filter(n => onlineNames().includes(n)));
     cb({ ok: true, accounts: out, server: sv.name });
   });
-  socket.on('adminMobilPush', async ({ fcm, apns, play, lastfm, youtube, turnExt, turnMbit: turnMbitSet, clear } = {}, cb = () => {}) => {
+  socket.on('adminMobilPush', async ({ fcm, apns, play, lastfm, youtube, turnExt, turnMbit: turnMbitSet, sfuKapali, clear } = {}, cb = () => {}) => {
     if (!SA(cb)) return; if (staffRank(me) !== 'owner' && !siteAdmin(me)) return cb({ error: 'Yetkin yok' });
     if (clear === 'fcm') delete npCfg.fcm; if (clear === 'apns') delete npCfg.apns;
     if (clear === 'play') { delete npCfg.play; playTok = null; }
@@ -8877,10 +8877,13 @@ io.on('connection', socket => {
       if (!/BEGIN PRIVATE KEY/.test(a.key)) return cb({ error: 'APNs anahtarı (.p8 dosyasının içeriği) gerekli' });
       try { crypto.createPrivateKey(a.key); } catch { return cb({ error: '.p8 anahtarı okunamadı' }); }
       npCfg.apns = a; apnsJwt = null; }
-    if (fcm || apns || play || lastfm || youtube || turnExt || clear || turnMbitSet !== undefined) { try { fs.writeFileSync(NPUSH_FILE, JSON.stringify(npCfg), { mode: 0o600 }); } catch (e) { return cb({ error: 'Kaydedilemedi: ' + e.message }); } staffLog(me, 'Mobil bildirim ayarlarını değiştirdi', '-'); }
+    if (sfuKapali !== undefined) { if (sfuKapali) npCfg.sfuKapali = true; else delete npCfg.sfuKapali; }
+    if (fcm || apns || play || lastfm || youtube || turnExt || clear || turnMbitSet !== undefined || sfuKapali !== undefined) { try { fs.writeFileSync(NPUSH_FILE, JSON.stringify(npCfg), { mode: 0o600 }); } catch (e) { return cb({ error: 'Kaydedilemedi: ' + e.message }); } staffLog(me, 'Mobil bildirim ayarlarını değiştirdi', '-'); }
     const cihaz = Object.values(db.users).reduce((a, u) => { for (const d of u.npush || []) a[d.p] = (a[d.p] || 0) + 1; return a; }, {});
     if (turnExt || clear === 'turnExt') try { iceHerkese(); } catch {} // bağlı olanlar yeni sunucuyu hemen alsın
-    cb({ ok: true, turnExt: npCfg.turnExt ? { host: npCfg.turnExt.host, mbit: turnMbit(), ping: (await stunPing(npCfg.turnExt.host)), role: extRelay, kullanimda: extOk !== false } : null, sesSorun: sesSorunOzet(), lastfm: lfmKey() ? { env: !!process.env.LASTFM_KEY, bagli: Object.values(db.users).filter(u => u.conn?.lastfm).length } : null, youtube: ytKey() ? { env: !!process.env.YT_KEY, bugun: ytGun.gun === new Date().toISOString().slice(0, 10) ? ytGun.n : 0, onb: ytGun.gun === new Date().toISOString().slice(0, 10) ? ytGun.onb : 0, kota: Date.now() < ytKotaBitti } : null, fcm: npCfg.fcm ? { project: npCfg.fcm.project_id, email: npCfg.fcm.client_email } : null, apns: npCfg.apns ? { keyId: npCfg.apns.keyId, teamId: npCfg.apns.teamId, bundle: npCfg.apns.bundle, prod: npCfg.apns.prod } : null, cihaz, stats: npStats,
+    if (turnExt || clear === 'turnExt' || sfuKapali !== undefined) { if (sfuKapali || clear === 'turnExt') { try { sfuWs?.terminate(); } catch {} } setTimeout(sfuBaglan, 300); }
+    const sfuD = sfuOk ? await sfuIste('durum', {}, 4000).catch(() => sfuBilgi) : null;
+    cb({ ok: true, turnExt: npCfg.turnExt ? { host: npCfg.turnExt.host, mbit: turnMbit(), ping: (await stunPing(npCfg.turnExt.host)), role: extRelay, kullanimda: extOk !== false } : null, sesSorun: sesSorunOzet(), sfu: npCfg.turnExt ? { ok: sfuOk, kapali: !!npCfg.sfuKapali, bilgi: sfuD, yayin: sfuYayin.size } : null, lastfm: lfmKey() ? { env: !!process.env.LASTFM_KEY, bagli: Object.values(db.users).filter(u => u.conn?.lastfm).length } : null, youtube: ytKey() ? { env: !!process.env.YT_KEY, bugun: ytGun.gun === new Date().toISOString().slice(0, 10) ? ytGun.n : 0, onb: ytGun.gun === new Date().toISOString().slice(0, 10) ? ytGun.onb : 0, kota: Date.now() < ytKotaBitti } : null, fcm: npCfg.fcm ? { project: npCfg.fcm.project_id, email: npCfg.fcm.client_email } : null, apns: npCfg.apns ? { keyId: npCfg.apns.keyId, teamId: npCfg.apns.teamId, bundle: npCfg.apns.bundle, prod: npCfg.apns.prod } : null, cihaz, stats: npStats,
       play: npCfg.play ? { email: npCfg.play.client_email, rtdn: `${baseUrl()}/play/rtdn?k=${npCfg.playRtdnKey}`, abone: Object.values(db.playSubs || {}).filter(r => PLAY_ON.includes(r.st) && r.exp > Date.now()).length } : null });
   });
   socket.on('logout', token => { if (typeof token === 'string') { const m = db.sessMeta[tokH(token)]; if (m?.prev) sessDelH(m.prev); if (m?.next) sessDelH(m.next); } sessDel(token); if (socket.data.npTok && db.users[me]?.npush) db.users[me].npush = db.users[me].npush.filter(d => d.t !== socket.data.npTok); save(); });

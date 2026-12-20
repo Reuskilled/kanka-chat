@@ -156,6 +156,9 @@ function imzaOk(h) {
   return crypto.timingSafeEqual(Buffer.from(bek), Buffer.from(mac));
 }
 
+// Durdurma (systemctl stop/restart): işçileri kapatıp hemen çık. Node varsayılanda çıkıyor sanılır ama işçiler sinyali alıp kapanınca
+// süreç ayakta kalıyordu (yoklama 20 sn sonra fark ediyordu); güncelleme bu yüzden uzuyordu.
+for (const sig of ['SIGTERM', 'SIGINT']) process.on(sig, () => { console.log(`${sig}: kapanıyor`); for (const x of isciler) try { x.w.close(); } catch {} setTimeout(() => process.exit(0), 200); });
 (async () => {
   for (let i = 0; i < ISCI; i++) isciler.push(await isciKur(i));
   const hs = http.createServer((q, s) => { s.writeHead(q.url === '/saglik' ? 200 : 404, { 'content-type': 'text/plain' }); s.end(q.url === '/saglik' ? 'ok' : ''); });
