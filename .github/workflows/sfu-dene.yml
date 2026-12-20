@@ -1,0 +1,35 @@
+name: sfu-dene
+on: { push: { branches: ['sfu-dene/**'] } }
+jobs:
+  kur:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Sahte coturn anahtarı
+        run: echo "denemegizli0123456789abcdef" | sudo tee /etc/kanka-turn-secret >/dev/null && sudo chmod 600 /etc/kanka-turn-secret
+      - name: Kurulum (ilk)
+        run: sudo env SFU_KAYNAK="$PWD/sfu" PUBLIC_IP=127.0.0.1 ANA_IP=127.0.0.1 bash vds/sfu-kur.sh
+      - name: Kurulum (tekrar, güncelleme gibi)
+        run: sudo env SFU_KAYNAK="$PWD/sfu" PUBLIC_IP=127.0.0.1 ANA_IP=127.0.0.1 bash vds/sfu-kur.sh
+      - name: Servis ve dosya izinleri
+        run: |
+          systemctl is-active kanka-sfu
+          systemctl show kanka-sfu -p User -p Restart -p NRestarts
+          sudo ls -la /etc/kanka-turn-secret /opt/kanka-sfu
+          sudo journalctl -u kanka-sfu -n 20 --no-pager
+      - name: İmzalı bağlantı, odalar, taşıma, imzasız ret
+        run: |
+          cd /opt/kanka-sfu && sudo node -e "
+          const WebSocket=require('ws'),c=require('crypto');const S=require('fs').readFileSync('/etc/kanka-turn-secret','utf8').trim();const ts=Date.now();
+          const im=ts+'.'+c.createHmac('sha256',S).update('kanka-sfu:'+ts).digest('hex');
+          const bad=new WebSocket('ws://127.0.0.1:4443',{headers:{'x-kanka-imza':ts+'.'+'0'.repeat(64)}});bad.on('error',e=>console.log('imzasız/yanlış imza:',e.message));
+          const ws=new WebSocket('ws://127.0.0.1:4443',{headers:{'x-kanka-imza':im}});let id=0;const iste=(m,d)=>new Promise(r=>{const i=++id;const f=x=>{x=JSON.parse(x);if(x.id===i){ws.off('message',f);r(x)}};ws.on('message',f);ws.send(JSON.stringify({id:i,m,d}))});
+          ws.on('open',async()=>{const caps=await iste('caps',{oda:'r1'});console.log('caps',caps.ok,caps.d.codecs.length);
+          const t=await iste('tasima',{oda:'r1',kisi:'a',yon:'send'});console.log('tasima',t.ok,JSON.stringify(t.d.iceCandidates.map(x=>x.protocol+':'+x.address+':'+x.port)));
+          const d=await iste('durum',{});console.log('durum',JSON.stringify(d.d));const l=await iste('liste',{});console.log('liste',JSON.stringify(l.d));
+          if(!caps.ok||!t.ok||!d.ok)process.exit(1);process.exit(0)});ws.on('error',e=>{console.log('HATA',e.message);process.exit(1)})"
+      - name: İşçi ölünce systemd yeniden başlatır
+        run: |
+          sudo pkill -9 -f mediasoup-worker; sleep 5
+          systemctl is-active kanka-sfu; systemctl show kanka-sfu -p NRestarts
+          curl -fsS http://127.0.0.1:4443/saglik
