@@ -1391,6 +1391,8 @@
   .umenu { position: fixed; z-index: 90; width: 290px; max-height: calc(100vh - 16px); overflow-y: auto; background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 6px; box-shadow: 0 18px 50px rgba(0,0,0,.55); animation: popIn .14s var(--ease-out); }
   .umenu button, .umenu .ui { display: flex; align-items: center; justify-content: space-between; gap: 8px; width: 100%; padding: 9px 12px; border-radius: 9px; text-align: left; font-weight: 700; font-size: 14px; color: var(--ink); }
   .umenu button:hover { background: var(--accent); color: #1a120c; }
+  .umenu button:disabled { opacity: .42; cursor: default; }
+  .umenu button:disabled:hover { background: none; color: var(--ink); }
   .umenu button small, .umenu .ui small { display: block; font-size: 11.5px; font-weight: 600; color: var(--muted); }
   .umenu button:hover small { color: #3a2a1c; }
   .umenu .danger { color: var(--red); } .umenu .danger:hover { background: var(--red); color: #fff; }
@@ -28421,10 +28423,10 @@ function ctxMenu(x, y, items, title) {
   const m = document.createElement('div'); m.className = 'umenu ctxm'; m.setAttribute('role', 'menu');
   const draw = (list, back) => {
     m.innerHTML = (back ? `<button data-back class="ctx-back">${ic('chevron')}<span>Geri</span></button><hr>` : title ? `<div class="ctx-title">${title}</div>` : '') +
-      list.map((it, i) => it === '-' ? '<hr>' : it.chk ? `<button data-i="${i}" class="ctx-chk"><span>${it.t}</span><span class="box2 ${it.on ? 'on' : ''}"></span></button>` : `<button data-i="${i}" class="${it.danger ? 'danger' : ''} ${it.on ? 'on' : ''}">${ic(it.icon || 'chevron')}<span>${it.t}${it.sub2 ? `<small>${it.sub2}</small>` : ''}</span>${it.sub ? `<i class="ctx-arr">${ic('chevron')}</i>` : it.on ? '<i class="ctx-ok">✓</i>' : ''}</button>`).join('');
+      list.map((it, i) => it === '-' ? '<hr>' : it.chk ? `<button data-i="${i}" class="ctx-chk"><span>${it.t}</span><span class="box2 ${it.on ? 'on' : ''}"></span></button>` : `<button data-i="${i}" class="${it.danger ? 'danger' : ''} ${it.on ? 'on' : ''}"${it.disabled ? ' disabled' : ''}>${ic(it.icon || 'chevron')}<span>${it.t}${it.sub2 ? `<small>${it.sub2}</small>` : ''}</span>${it.sub ? `<i class="ctx-arr">${ic('chevron')}</i>` : it.on ? '<i class="ctx-ok">✓</i>' : ''}</button>`).join('');
     m.onclick = e => {
       if (e.target.closest('[data-back]')) return draw(items);
-      const b = e.target.closest('[data-i]'); if (!b) return; const it = list[+b.dataset.i];
+      const b = e.target.closest('[data-i]'); if (!b || b.disabled) return; const it = list[+b.dataset.i];
       if (it.sub) { e.stopPropagation(); return draw(it.sub, true); }
       if (it.chk) { e.stopPropagation(); it.on = !it.on; b.querySelector('.box2')?.classList.toggle('on', it.on); return it.act(it.on); } // tikli seçenek: menü açık kalır
       closeUMenu(); it.act();
@@ -28624,6 +28626,12 @@ vOptApply();
 function chMenu(s, c, x, y, lite) {
   const nm = notifMode(c.id), nb = (v, t) => ({ t, on: nm === v, icon: 'bell', act: () => { setChNotif(c.id, v); renderSide(); renderRail(); toast(`#${esc(c.name)}: ${t}`); } });
   const items = [];
+  const okunmamis = S.unread.has(c.id) || mentCountCh(c.id) > 0 || chCnt[c.id] > 0;
+  items.push({ t: 'Okundu olarak işaretle', icon: 'check', disabled: !okunmamis, act: () => {
+    markRead(c.id); S.unread.delete(c.id);
+    if (!s.channels.some(x => S.unread.has(x.id) || mentCountCh(x.id))) S.unreadServers.delete(s.id);
+    renderRail(); if (S.view === 'server') renderSide(); updTitle?.();
+  } }, '-');
   if (voiceLike(c.type)) items.push(...VOPT.map(([k, t]) => ({ t, chk: true, on: vOpt(k), act: on => vOptSet(k, on) })), '-');
   if (!lite) items.push({ t: 'Odayı düzenle', icon: 'gear', act: () => showChSettings(s, 'ch', c.id, 'general') }, { t: 'İzinleri düzenle', icon: 'shield', act: () => showChSettings(s, 'ch', c.id, 'perms') }, { t: 'Odayı çoğalt', icon: 'copy', act: () => socket.emit('chDuplicate', { serverId: s.id, channelId: c.id }, r => r?.error ? toast(r.error) : toast('Oda çoğaltıldı')) }, '-');
   if (!voiceLike(c.type)) {
