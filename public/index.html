@@ -22268,7 +22268,7 @@ function sfuTasima(yon) {
       const tr = yon === 'send' ? d.createSendTransport(opt) : d.createRecvTransport(opt);
       tr.on('connect', ({ dtlsParameters }, ok, hata) => emitA('sfuBaglan', { tid: tr.id, dtlsParameters }).then(() => ok(), hata));
       if (yon === 'send') tr.on('produce', ({ kind, rtpParameters, appData }, ok, hata) => emitA('sfuUret', { tid: tr.id, kind, rtpParameters, durdur: !!appData?.durdur }).then(r => ok({ id: r.id }), hata));
-      tr.on('connectionstatechange', s => { if (s === 'failed' && SFU[k] === tr) sfuHatKoptu(yon); });
+      tr.on('connectionstatechange', s => { if (s === 'connected') SFU[k + 'H'] = 0; if (s === 'failed' && SFU[k] === tr) sfuHatKoptu(yon); }); // H: bağlantı kurulamama sayısı
       SFU[k] = tr; return tr;
     } finally { SFU[k + 'P'] = null; }
   })();
@@ -22323,7 +22323,7 @@ function sfuDurAyarla(dur) {
   for (const p of [SFU.v, SFU.a]) if (p && !p.closed) try { dur ? p.pause() : p.resume(); } catch {}
   emitA('sfuDurdur', { dur }).catch(() => {});
 }
-const sfuIzlenir = sid => S.sfu && !!peerMedia[sid]?.sfu && !SFU.p2p.has(sid);
+const sfuIzlenir = sid => S.sfu && !!peerMedia[sid]?.sfu && !SFU.p2p.has(sid) && (SFU.alH || 0) < 2;
 // İzleyici: yayıncının SFU'daki görüntüsünü (ve sesini) al. gec: eşten eşe izlerken SFU'ya geçiş (görüntü gelince geçilir, siyah kare yok)
 async function sfuIzle(sid, gec) {
   sfuIzleBirak(sid);
@@ -22349,6 +22349,8 @@ async function sfuIzle(sid, gec) {
     await Promise.all(den.ids.map(cid => emitA('sfuDevam', { cid })));
     if (gec) socket.emit('streamWatch', { to: sid, on: true, sfu: true }); // yayıncı eşten eşe göndermeyi şimdi bırakır
     if (den.v.track.muted && gec) den.v.track.addEventListener('unmute', goster, { once: true }); else goster();
+    // Bekçi: SFU'dan 9 sn'de hiç görüntü gelmezse (medya portu ağda kapalı gibi) beklemeden eşten eşeye dön
+    setTimeout(() => { if (SFU.tuk[sid] === den && watching === sid && den.v?.track?.muted) { SFU.alH = (SFU.alH || 0) + 1; sfuP2pDon(sid, new Error('SFU\'dan görüntü gelmedi')); } }, 9000);
   } catch (e) { if (SFU.tuk[sid] === den) { sfuTukKapat(den); delete SFU.tuk[sid]; } throw e; }
 }
 function sfuTukKapat(den) { for (const c of [den.v, den.a]) try { c?.close(); } catch {} if (den.ids.length) socket.emit('sfuTuketBitir', { cids: den.ids }); den.ids = []; }
@@ -22365,14 +22367,21 @@ function sfuP2pDon(sid, e) {
   if (watching === sid) socket.emit('streamWatch', { to: sid, on: true, sfu: false });
   renderStage();
 }
+// Bağlantı koptu ya da hiç kurulamadı (ör. ses sunucusunun medya portu ağda kapalı): bir kez yeniden dener, yine olmazsa
+// yayıncı SFU'yu bırakır (izleyenler eşten eşeye döner), izleyici o yayını eşten eşe izler. Sinyal çalışıp medya kurulamazsa sonsuz denemesin.
 function sfuHatKoptu(yon) {
-  if (yon === 'send') { SFU.gonder = null; const ws = [...SFU.izleyen]; sfuYayinKapat(); SFU.hata++; ws.forEach(s => SFU.izleyen.add(s)); setTimeout(sfuYayinla, 1500); }
-  else { SFU.al = null; for (const sid of Object.keys(SFU.tuk)) { sfuIzleBirak(sid); if (watching === sid && peerMedia[sid]?.screen) sfuIzle(sid, true).catch(er => sfuP2pDon(sid, er)); } }
+  if (yon === 'send') {
+    SFU.gonder = null; SFU.gonderH = (SFU.gonderH || 0) + 1; const ws = [...SFU.izleyen]; sfuYayinKapat(); sendMedia();
+    if (SFU.gonderH <= 1) { ws.forEach(s => SFU.izleyen.add(s)); setTimeout(sfuYayinla, 1500); } else { SFU.hata = 9; console.warn('SFU bağlantısı kurulamadı, yayın eşten eşe'); }
+  } else {
+    SFU.al = null; SFU.alH = (SFU.alH || 0) + 1;
+    for (const sid of Object.keys(SFU.tuk)) { sfuIzleBirak(sid); if (watching === sid && peerMedia[sid]?.screen) { if (SFU.alH <= 1) sfuIzle(sid, true).catch(er => sfuP2pDon(sid, er)); else sfuP2pDon(sid, new Error('bağlantı kurulamadı')); } }
+  }
 }
 function sfuSifirla() {
   sfuYayinKapat(); for (const sid of Object.keys(SFU.tuk)) sfuIzleBirak(sid);
   for (const k of ['gonder', 'al']) { try { SFU[k]?.close(); } catch {} SFU[k] = null; }
-  SFU.cihaz = null; SFU.oda = null; SFU.p2p.clear(); SFU.hata = 0;
+  SFU.cihaz = null; SFU.oda = null; SFU.p2p.clear(); SFU.hata = 0; SFU.gonderH = SFU.alH = 0;
 }
 socket.on('sfu', v => {
   S.sfu = !!v;
