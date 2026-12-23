@@ -1,0 +1,137 @@
+<!DOCTYPE html><html lang="tr"><head><meta charset="utf-8">
+<!-- "Android testi başladı" (23 Aralık 2026): listeye eklenenlere ne yapacağını anlatır. Tek bir 3B telefon baştan sona ekranda kalır.
+     Başladı → 1) Kanka Bot'un DM'i (gerçek ekran, k/atest/dm.jpg) → 2) "Test kullanıcısı ol" (temsili ekran, Google arayüzü/logosu yok) → 3) kur, aç (gerçek uygulama, k/m-side + k/m-chat)
+     → 14 gün → Android Öncüsü rozeti (gerçek madalya SVG'si) → kankahq.com/android-test. Play puanı karşılığı ödül anlatılmaz, "yayında" denmez (kapalı test). -->
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+html,body{width:1080px;height:1920px;overflow:hidden;background:#050a08;font-family:'Inter Display','Inter',sans-serif;color:#f3f7f4}
+.L{position:absolute;inset:0}
+#bg{background:radial-gradient(900px 900px at var(--x) var(--y),#12573a 0,#0a2a1d 38%,#050a08 72%)}
+#rays{position:absolute;left:-460px;top:-40px;width:2000px;height:2000px;border-radius:50%;background:repeating-conic-gradient(#d4ff0026 0 6deg,transparent 6deg 18deg);-webkit-mask-image:radial-gradient(circle,#000 5%,transparent 62%);opacity:0}
+.rip{position:absolute;left:540px;top:1100px;width:700px;height:700px;margin:-350px;border-radius:50%;border:3px solid #3ddc84;opacity:0}
+#flash{background:#eafff2;opacity:0;z-index:95}
+.sc{position:absolute;inset:0;opacity:0}
+.big{position:absolute;left:0;right:0;text-align:center;font-weight:900;letter-spacing:-7px;line-height:.9;white-space:nowrap}
+.g{color:#3ddc84}.l{color:#d4ff00}
+.st{position:absolute;left:70px;right:70px;top:170px;display:flex;gap:34px;align-items:center}
+.no{flex:none;width:150px;height:150px;border-radius:46px;background:#3ddc84;color:#04120b;display:grid;place-items:center;font-weight:900;font-size:104px;letter-spacing:-4px;box-shadow:0 24px 70px #3ddc8455}
+.st .t{font-weight:900;font-size:84px;letter-spacing:-3.5px;line-height:1.02}
+.w{display:inline-block;overflow:hidden;vertical-align:bottom;padding:0 4px 10px}.w>span{display:inline-block}
+/* 3B telefon */
+#pw{position:absolute;inset:0;perspective:2600px;perspective-origin:50% 45%}
+#ph{position:absolute;left:220px;top:0;width:640px;height:1398px;transform-style:preserve-3d}
+#ph .k{position:absolute;inset:0;border-radius:88px;background:#1b2620;border:3px solid #33463b}
+#ph .f{position:absolute;inset:0;border-radius:88px;background:#0a0f0c;box-shadow:inset 0 0 0 4px #4b6456,inset 0 0 0 12px #0b110e}
+#ph .bk{position:absolute;inset:0;border-radius:88px;background:linear-gradient(140deg,#234032,#0d1a13);display:grid;place-items:center;transform:translateZ(-46px) rotateY(180deg);backface-visibility:hidden}
+#sr{position:absolute;left:16px;top:16px;width:608px;height:1366px;border-radius:74px;overflow:hidden;background:#0b0b0f}
+#sr .s{position:absolute;inset:0;opacity:0;background:#0b0b0f}
+#sr .s>img.full{position:absolute;left:0;top:50px;width:608px}
+#bar{position:absolute;left:44px;right:44px;top:14px;height:34px;display:flex;justify-content:space-between;font-weight:700;font-size:23px;color:#fff;z-index:9}
+#bar i{width:44px;height:22px;border-radius:7px;border:3px solid #fff;margin-top:5px;background:linear-gradient(90deg,#fff 72%,transparent 72%)}
+#cam{position:absolute;left:293px;top:18px;width:22px;height:22px;border-radius:50%;background:#000;box-shadow:0 0 0 3px #15201a;z-index:10}
+#gl{position:absolute;inset:-60%;background:linear-gradient(115deg,transparent 40%,#ffffff1a 50%,transparent 58%);z-index:11}
+.ic{border-radius:27%;background:#0d0d11;display:grid;place-items:center;box-shadow:0 0 0 3px #ffffff1c,0 20px 60px #000a}
+.ic img{width:74%;height:74%}
+#sp .ic{position:absolute;left:184px;top:500px;width:240px;height:240px}
+#ho{background:radial-gradient(700px 800px at 30% 20%,#1b6b47,#0a1f16 70%)!important}
+#clk{position:absolute;left:0;right:0;top:190px;text-align:center;font-weight:800;font-size:150px;letter-spacing:-6px}
+#clk small{display:block;font-size:30px;letter-spacing:0;font-weight:600;opacity:.8}
+#nt{position:absolute;left:22px;right:22px;top:500px;border-radius:40px;background:#17211ceb;border:2px solid #ffffff1f;padding:26px;display:flex;gap:22px;align-items:center;box-shadow:0 30px 80px #000a}
+#nt .ic{flex:none;width:92px;height:92px}#nt b{display:block;font-size:29px}#nt span{display:block;font-size:26px;color:#cfdcd4;margin-top:5px;font-weight:600}
+#jo .ic{position:absolute;left:204px;top:210px;width:200px;height:200px}
+#jo h2{position:absolute;left:0;right:0;top:445px;text-align:center;font-size:58px;font-weight:900;letter-spacing:-2px}
+#jo p{position:absolute;left:50px;right:50px;top:530px;text-align:center;font-size:30px;line-height:1.35;color:#aebbb3;font-weight:600}
+#jb{position:absolute;left:44px;right:44px;top:700px;height:128px;border-radius:64px;background:#3ddc84;color:#04120b;font-weight:900;font-size:42px;display:grid;place-items:center;box-shadow:0 20px 60px #3ddc8450}
+#jo em{position:absolute;left:0;right:0;top:870px;text-align:center;font-style:normal;font-size:23px;color:#6f7d75;font-weight:600}
+#in .ic{position:absolute;left:174px;top:330px;width:260px;height:260px}
+#in svg{position:absolute;left:104px;top:260px}
+#in b{position:absolute;left:0;right:0;top:720px;text-align:center;font-size:46px;font-weight:900}
+.tap{position:absolute;width:110px;height:110px;margin:-55px;border-radius:50%;background:#ffffff59;border:5px solid #fff;z-index:12;opacity:0}
+/* 14 gün */
+#days{position:absolute;left:90px;right:90px;top:1090px;display:grid;grid-template-columns:repeat(7,1fr);gap:18px}
+#days div{height:112px;border-radius:30px;background:#0c1712;border:3px solid #ffffff1a;display:grid;place-items:center;font-weight:900;font-size:46px;color:#5d6d64}
+#md{position:absolute;left:190px;top:330px;width:700px;height:700px;perspective:1600px}
+#md img{width:100%;height:100%;filter:drop-shadow(0 40px 70px #000b)}
+.chip{position:absolute;left:50%;display:flex;gap:16px;align-items:center;padding:24px 40px;border-radius:99px;background:#0f1c16;border:3px solid #3ddc8455;font-weight:800;font-size:40px;white-space:nowrap}
+#pf{position:absolute;left:110px;top:1365px;width:860px;height:420px;border-radius:44px;overflow:hidden;box-shadow:0 0 0 3px #ffffff1c,0 50px 120px #000d}
+.u{position:absolute;left:50px;right:50px;height:150px;border-radius:75px;background:#d4ff00;color:#0a0f05;display:grid;place-items:center;font-weight:900;font-size:62px;letter-spacing:-2px;box-shadow:0 30px 100px #d4ff0040}
+.sub{position:absolute;left:80px;right:80px;text-align:center;font-weight:600;font-size:42px;line-height:1.3;color:#b4c4bb}
+.cf{position:absolute;width:16px;height:26px;border-radius:4px;opacity:0;z-index:60}
+</style></head><body>
+<div class="L" id="bg"></div><div id="rays"></div><div class="rip" id="r1"></div><div class="rip" id="r2"></div><div class="rip" id="r3"></div>
+<div id="shake" class="L">
+<div class="sc" id="a1"><div class="big" id="t1" style="top:180px;font-size:182px">ANDROİD</div><div class="big g" id="t2" style="top:368px;font-size:182px">TESTİ</div></div>
+<div id="pw"><div id="ph"><div class="bk"><div class="ic" style="width:200px;height:200px"><img src="k/logo.png"></div></div><div id="th"></div><div class="f"></div>
+ <div id="sr">
+  <div class="s" id="sp"><div class="ic"><img src="k/logo.png"></div></div>
+  <div class="s" id="ho"><div id="clk">21:06<small>Kapalı test günü</small></div><div id="nt"><div class="ic"><img src="k/logo.png"></div><div><b>Kanka Bot</b><span>📱 Android test bağlantın hazır</span></div></div></div>
+  <div class="s" id="dm"><img class="full" src="k/atest/dm.jpg"></div>
+  <div class="s" id="jo"><div class="ic"><img src="k/logo.png"></div><h2>Kanka Chat</h2><p id="jp">Android kapalı testine<br>davetlisin</p><div id="jb">Test kullanıcısı ol</div><em>temsili ekran</em></div>
+  <div class="s" id="in"><svg width="400" height="400" viewBox="0 0 400 400"><circle cx="200" cy="200" r="188" fill="none" stroke="#ffffff18" stroke-width="14"/><circle id="ir" cx="200" cy="200" r="188" fill="none" stroke="#3ddc84" stroke-width="14" stroke-linecap="round" transform="rotate(-90 200 200)" stroke-dasharray="1182" stroke-dashoffset="1182"/></svg><div class="ic"><img src="k/logo.png"></div><b id="ib"></b></div>
+  <div class="s" id="ap"><img class="full" src="k/m-side.jpg"></div>
+  <div class="s" id="ch"><img class="full" src="k/m-chat.jpg"></div>
+  <div class="tap" id="tp"></div><div id="bar"><span>21:06</span><i></i></div><div id="cam"></div><div id="gl"></div>
+ </div></div></div>
+<div class="sc" id="a1b"><div class="big l" id="t3" style="top:1500px;font-size:196px;text-shadow:0 10px 60px #000,0 0 30px #000">BAŞLADI</div></div>
+<div class="sc" id="a2"><div class="st"><div class="no">1</div><div class="t"><span class="w"><span>Kanka Bot'un</span></span><br><span class="w"><span class="g">mesajını aç</span></span></div></div></div>
+<div class="sc" id="a3"><div class="st"><div class="no">2</div><div class="t"><span class="w"><span>Linke gir,</span></span><br><span class="w"><span class="g">teste katıl</span></span></div></div></div>
+<div class="sc" id="a4"><div class="st"><div class="no">3</div><div class="t"><span class="w"><span>Uygulamayı kur,</span></span><br><span class="w"><span class="g">takılmaya başla</span></span></div></div></div>
+<div class="sc" id="a5"><div class="big l" id="dn" style="top:250px;font-size:520px;letter-spacing:-30px;font-variant-numeric:tabular-nums">1</div><div class="big" id="dg" style="top:790px;font-size:150px">GÜN KAL</div><div class="sub" id="ds" style="top:960px">Testten çıkma, arada açıp takıl.</div><div id="days"></div></div>
+<div class="sc" id="a6"><div class="big" style="top:170px;font-size:64px;letter-spacing:-1px" id="b0">14. günde senin:</div><div id="md"><img id="mi" src="k/android/madalya.svg"></div><div class="big g" id="b1" style="top:1040px;font-size:142px">ANDROİD</div><div class="big l" id="b2" style="top:1192px;font-size:142px">ÖNCÜSÜ</div>
+ <div id="pf"><img src="k/atest/profil2.jpg" style="position:absolute;width:1010px;left:-75px;top:-500px"></div></div>
+<div class="sc" id="a7"><div class="ic" id="lg" style="position:absolute;left:410px;top:300px;width:260px;height:260px"><img src="k/logo.png"></div>
+ <div class="big" id="c1" style="top:660px;font-size:104px;letter-spacing:-5px">Listede değil misin?</div><div class="big g" id="c2" style="top:785px;font-size:104px;letter-spacing:-5px">Sen de katıl.</div>
+ <div class="u" id="cu" style="top:1010px">kankahq.com/android-test</div><div class="sub" id="cs" style="top:1220px">Kontenjan sınırlı.<br>Gmail adresini bırak, gerisini Kanka Bot anlatır.</div></div>
+</div><div id="cfs"></div><div class="L" id="flash"></div>
+<script>
+const $=s=>document.querySelector(s),cl=(x,a=0,b=1)=>Math.max(a,Math.min(b,x)),seg=(t,a,b)=>cl((t-a)/(b-a));
+const eo=x=>1-Math.pow(1-x,3),eio=x=>x<.5?4*x*x*x:1-Math.pow(-2*x+2,3)/2,eb=x=>{const c=1.7;return 1+(c+1)*Math.pow(x-1,3)+c*Math.pow(x-1,2)};
+const B=60/128,bt=n=>+(n*B).toFixed(4),TOT=bt(48);
+for(let i=0;i<12;i++){const e=document.createElement('div');e.className='k';e.style.transform=`translateZ(${-4-i*3.6}px)`;$('#th').appendChild(e)}$('#th').style.cssText='position:absolute;inset:0;transform-style:preserve-3d';
+for(let i=1;i<=14;i++)$('#days').innerHTML+=`<div>${i}</div>`;const D=[...document.querySelectorAll('#days div')];
+const DAY=[];for(let i=0;i<14;i++)DAY.push(bt(28.5)+i*bt(.42));
+const T1=bt(9),T2=bt(12.75),T3=bt(16.5),UP=bt(36);
+const MARKS={whoosh:[bt(6),bt(14),bt(21),bt(28),bt(41)],pop:[bt(7),bt(17.2),bt(24),bt(38),bt(43.5),bt(44.5)],type:[],slam:[0,bt(1),bt(3)],hit:[],tap:[T1,T2,T3],xp:DAY,lvl:[bt(7),bt(17.2),bt(24)],go:[bt(6)],up:[UP],send:[bt(24)]};
+let R=9;const rnd=()=>(R=R*16807%2147483647)/2147483647;
+const CF=[];for(let i=0;i<80;i++){const e=document.createElement('div');e.className='cf';e.style.background=['#d4ff00','#3ddc84','#fff','#10b981'][i%4];$('#cfs').appendChild(e);const a=rnd()*6.283,v=500+rnd()*1500;CF.push({e,x:Math.cos(a)*v,y:Math.sin(a)*v-500,r:rnd()*900-450,s:.6+rnd()*1.3})}
+// telefon pozu: [vuruş, x, y, ölçek, rx, ry, rz]
+const POSE=[[0,0,1180,.86,20,-200,18],[3,0,560,.86,6,-24,7],[5.6,0,540,.89,4,14,-5],[7,0,480,1,3,0,0],[9.6,0,480,1,0,3,0],[11,0,612,1.28,0,-2,0],[13.6,0,606,1.29,0,2,0],[15,0,480,1,4,-14,3],[16.2,0,470,1.04,0,0,0],[20.4,0,470,1.04,0,5,0],[22,0,480,1,4,16,-3],[24,0,480,1,0,0,0],[27.4,0,470,1.02,2,-9,1],[28.8,0,2300,.9,-30,-40,-20],[48,0,2400,.9,0,0,0]];
+function pose(b){let i=0;while(i<POSE.length-2&&b>POSE[i+1][0])i++;const p=POSE[i],q=POSE[i+1],k=eio(cl((b-p[0])/(q[0]-p[0])));return p.map((v,j)=>v+(q[j]-v)*k)}
+const show=(id,t,a,b,fi=.18,fo=.18)=>{const o=Math.min(a<=0?1:seg(t,a,a+fi),1-seg(t,b-fo,b));$(id).style.opacity=o;return o};
+const slam=(id,t,a)=>{const k=seg(t,a,a+.2),e=$(id);e.style.opacity=k>0?1:0;e.style.transform=`scale(${2.8-1.8*eo(k)})`};
+const pop=(id,t,a,pre='')=>{const k=seg(t,a,a+.42);$(id).style.opacity=cl(k*3);$(id).style.transform=`${pre} scale(${.4+.6*eb(k)})`};
+const step=(id,t,a,b)=>{const o=show(id,t,a,b);if(!o)return;const n=$(id+' .no'),k=eb(seg(t,a,a+.45));n.style.transform=`scale(${k}) rotate(${(1-k)*-40}deg)`;document.querySelectorAll(id+' .w>span').forEach((s,i)=>s.style.transform=`translateY(${(1-eo(seg(t,a+.1+i*.13,a+.55+i*.13)))*110}%)`)};
+const af=(t,h,d)=>t>=h&&t<h+d?1-(t-h)/d:0;
+function scr(id,t,a,b,mode){const e=$(id);if(t<a||t>=b){e.style.opacity=0;return}const k=eo(seg(t,a,a+.3));e.style.opacity=mode==='fade'?k:1;e.style.transform=mode==='up'?`translateY(${(1-k)*100}%)`:mode==='side'?`translateX(${(1-k)*100}%)`:mode==='zoom'?`scale(${.35+.65*k})`:'none';e.style.borderRadius=mode==='zoom'?(1-k)*180+'px':0;e.style.zIndex=Math.round(a*10)%8}
+const ORD=['sp','ho','dm','jo','in','ap','ch'];ORD.forEach((s,i)=>$('#'+s).dataset.z=i);
+function setT(t){const b=t/B;
+  $('#bg').style.setProperty('--x',50+Math.sin(t*.7)*22+'%');$('#bg').style.setProperty('--y',(b>36?34:58)+Math.cos(t*.6)*8+'%');
+  const bp=1-(b%1);[1,2,3].forEach((n,i)=>{const p=((b/4+i/3)%1);$('#r'+n).style.transform=`scale(${.6+p*1.9})`;$('#r'+n).style.opacity=b<28?(1-p)*.28*cl(b):0});
+  $('#rays').style.opacity=b>=36&&b<41?seg(t,UP,UP+.3)*(1-seg(b,40.5,41)):0;$('#rays').style.transform=`rotate(${t*14}deg)`;
+  // telefon
+  const p=pose(b),idl=Math.sin(t*1.7);$('#pw').style.visibility=b>=29?'hidden':'visible';
+  $('#ph').style.transformOrigin='50% 50%';$('#ph').style.transform=`translate3d(${p[1]}px,${p[2]+idl*7}px,0) scale(${p[3]}) rotateX(${p[4]}deg) rotateY(${p[5]+idl*1.5}deg) rotateZ(${p[6]}deg)`;
+  $('#gl').style.transform=`translateX(${p[5]*22+idl*40}px)`;
+  scr('#sp',t,0,bt(6.6));scr('#ho',t,bt(6.2),bt(9.8),'fade');scr('#dm',t,bt(9.2),bt(15),'zoom');scr('#jo',t,bt(14),bt(21.9),'side');scr('#in',t,bt(21),bt(24.6),'fade');scr('#ap',t,bt(24),bt(26.7),'zoom');scr('#ch',t,bt(26),bt(29),'side');
+  ORD.forEach((s,i)=>$('#'+s).style.zIndex=i);
+  $('#sp .ic').style.transform=`scale(${1+.07*bp})`;
+  {const k=eb(seg(t,bt(7),bt(7)+.45)),sh=af(t,T1,.25);$('#nt').style.opacity=cl(k*2);$('#nt').style.transform=`translateY(${(1-k)*-260}px) scale(${1-sh*.05})`}
+  // 2: katıl düğmesi
+  {const ok=t>=T3+.12,j=$('#jb');j.textContent=ok?'✓ Testtesin kanka':'Test kullanıcısı ol';j.style.background=ok?'#d4ff00':'#3ddc84';j.style.transform=`scale(${1-af(t,T3,.2)*.08+af(t,T3+.12,.35)*.1+(ok?0:.02*bp)})`;$('#jp').innerHTML=ok?'Artık uygulamayı<br>kurabilirsin':'Android kapalı testine<br>davetlisin'}
+  {const k=eio(seg(t,bt(21.6),bt(23.7)));$('#ir').style.strokeDashoffset=1182*(1-k);$('#ib').textContent=k<1?`Kuruluyor · %${Math.round(k*100)}`:'Hazır!';$('#in .ic').style.transform=`scale(${.8+.2*k+af(t,bt(23.7),.3)*.12})`}
+  // dokunuş (ekran koordinatı)
+  {const TP=[[T1,304,560],[T2,304,730],[T3,304,764]],e=$('#tp');let o=0;for(const[a,x,y]of TP){if(t>a-.35&&t<a+.4){const q=eo(seg(t,a-.35,a));o=Math.min(q,1-seg(t,a+.1,a+.4));e.style.left=x+'px';e.style.top=y+(1-q)*160+'px';e.style.transform=`scale(${t<a?1.25-.4*seg(t,a-.1,a):.85+seg(t,a,a+.4)*1.6})`}}e.style.opacity=o}
+  // yazılar
+  if(show('#a1',t,0,bt(6))){slam('#t1',t,-.1);slam('#t2',t,bt(1))}if(show('#a1b',t,0,bt(6)))slam('#t3',t,bt(3));
+  step('#a2',t,bt(6.2),bt(14));step('#a3',t,bt(14.1),bt(21));step('#a4',t,bt(21.1),bt(28));
+  if(show('#a5',t,bt(28),bt(36),.2,.15)){let n=0;DAY.forEach((d,i)=>{const on=t>=d;if(on)n=i+1;const e=D[i],h=af(t,d,.35);e.style.background=on?(i===13?'#d4ff00':'#3ddc84'):'#0c1712';e.style.color=on?'#04120b':'#5d6d64';e.style.borderColor=on?'transparent':'#ffffff1a';e.style.transform=`scale(${1+h*.25})`;e.style.boxShadow=h?`0 0 ${70*h}px #3ddc84`:'none'});
+    $('#dn').textContent=Math.max(1,n);let h=0;DAY.forEach(d=>h=Math.max(h,af(t,d,.2)));$('#dn').style.transform=`scale(${1+h*.05+(n===14?.08*bp:0)})`;pop('#dg',t,bt(28.4));$('#ds').style.opacity=seg(t,bt(29.5),bt(30.3))}
+  if(show('#a6',t,UP,bt(41),.05,.2)){const k=seg(t,UP,UP+.9),q=eo(k);$('#mi').style.transform=`scale(${2.4-1.4*eo(seg(t,UP,UP+.28))+.02*bp}) rotateY(${(1-q)*720+Math.sin(t*2.2)*16}deg)`;$('#b0').style.opacity=seg(t,UP+.3,UP+.6);pop('#b1',t,bt(36.8));pop('#b2',t,bt(37.3));{const m=eb(seg(t,bt(38),bt(38)+.5));$('#pf').style.opacity=cl(m*2);$('#pf').style.transform=`translateY(${(1-m)*260}px) rotate(${(1-m)*6-1.5}deg)`}}
+  if(show('#a7',t,bt(41),TOT+9,.15)){const L=bt(41);pop('#lg',t,L);$('#lg').style.transform+=` rotate(${Math.sin(t*2)*3}deg)`;pop('#c1',t,L+.25);pop('#c2',t,bt(42.5));pop('#cu',t,bt(43.5));$('#cu').style.transform+=` scale(${1+(b>44.5?.025*bp:0)})`;$('#cs').style.opacity=seg(t,bt(44.5),bt(45.2))}
+  const g=t-UP;CF.forEach(c=>{if(g<0||g>2){c.e.style.opacity=0;return}c.e.style.opacity=1-g/2;c.e.style.transform=`translate(${540+c.x*g}px,${680+c.y*g+900*g*g}px) rotate(${c.r*g}deg) scale(${c.s})`});
+  const sk=Math.max(af(t,0,.3)*.7,af(t,bt(1),.3)*.7,af(t,bt(3),.4),af(t,UP,.55)*1.2);$('#shake').style.transform=sk?`translate(${Math.sin(t*97)*20*sk}px,${Math.cos(t*83)*20*sk}px)`:'none';
+  $('#flash').style.opacity=Math.max(af(t,bt(3),.25)*.5,af(t,UP,.35)*.85,af(t,T3+.1,.2)*.15);
+  document.body.style.filter=t>TOT-.4?`brightness(${1-seg(t,TOT-.4,TOT)})`:'none';
+}
+setT(0);
+</script></body></html>
