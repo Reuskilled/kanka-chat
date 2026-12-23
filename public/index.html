@@ -8382,6 +8382,25 @@ html.native input, html.native textarea, html.native [contenteditable], html.nat
   .yb #compose::before { content: ''; position: absolute; left: 12px; right: 12px; top: -14px; height: 22px; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='260' height='22' viewBox='0 0 260 22'%3E%3Cpath d='M0 11C14 4 34 4 50 9 62 1 92 0 108 8c14-5 34-4 46 2 14-8 40-9 56-1 14-4 36-4 50 2v3c-7 0-8 0-11 0-3 0-3 6-6 6s-3-6-7-6h-46c-4 0-3 4-6 4s-3-4-6-4h-62c-4 0-3 7-7 7s-3-7-7-7H52c-4 0-3 4-6 4s-3-4-6-4H0Z' fill='%23fff'/%3E%3Cpath d='M0 13.4h260' stroke='%23c9d9ea' stroke-width='1.4' opacity='.75'/%3E%3C/svg%3E") left top/260px 22px repeat-x; pointer-events: none; z-index: 2; -webkit-mask-image: linear-gradient(90deg, transparent, #000 14px, #000 calc(100% - 14px), transparent); mask-image: linear-gradient(90deg, transparent, #000 14px, #000 calc(100% - 14px), transparent); }
   .yb.light #compose::before { filter: drop-shadow(0 0 1px #7d95b3) drop-shadow(0 1px 1px #a9bcd4); }
   .yb #onbm { margin-top: 30px; }
+  /* Kullanıcı panelindeki ağaç düğmesi (#yb-dug): temayı açar/kapatır */
+  #me .row1:has(#yb-dug) { gap: 2px; padding-left: 10px; padding-right: 7px; } #me .row1:has(#yb-dug) > div:nth-child(2) { margin-left: 7px; } #me .row1:has(#yb-dug) .ibtn { width: 27px; } /* dördüncü düğme isme yer bıraksın */
+  #yb-dug { overflow: visible; } #yb-dug svg { width: 22px; height: 22px; display: block; overflow: visible; transform-origin: 50% 90%; }
+  #yb-dug .t { fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linejoin: round; transition: fill .3s, stroke .3s; } #yb-dug .g { fill: currentColor; opacity: .45; transition: fill .3s, opacity .3s; } #yb-dug .y { fill: none; stroke: currentColor; stroke-width: 1.4; stroke-linejoin: round; transform-box: fill-box; transform-origin: center; transition: fill .3s; }
+  .yb #yb-dug .t { fill: #1fa463; stroke: #16804c; } .yb #yb-dug .k { fill: #8a5a3a; stroke: #6d452b; } .yb #yb-dug .y { fill: #ffd34d; stroke: #ffb52e; }
+  .yb #yb-dug .g { opacity: 1; fill: var(--c); } .yb #yb-dug { filter: drop-shadow(0 0 5px rgba(61,220,132,.35)); }
+  .yb #yb-dug:hover .g { animation: ybIsik .7s steps(1) 3; } .yb #yb-dug:hover .g:nth-of-type(even) { animation-delay: .35s; } #yb-dug:hover svg { animation: ybSalla .5s ease; }
+  .yb-ac #yb-dug svg { animation: ybZipla .7s cubic-bezier(.2,1.5,.4,1); } .yb-ac #yb-dug .g { animation: ybYan .4s calc(var(--i) * .19s) both; } .yb-ac #yb-dug .y { animation: ybYildiz .9s 1.05s both; }
+  .yb-ac .srv.home::after { animation: ybSapka .75s .15s cubic-bezier(.3,1.5,.5,1) both; } .yb.yb-ac #head::before, .yb.yb-ac #head::after { animation: ybIp .7s ease-out both; } .yb-ac #compose::before { animation: ybBirik .9s .3s ease-out both; }
+  .yb-kap #yb-dug svg { animation: ybSon .55s ease; }
+  @keyframes ybSalla { 25% { transform: rotate(-9deg); } 60% { transform: rotate(7deg); } }
+  @keyframes ybZipla { 0% { transform: scale(.5, .3); } 45% { transform: scale(1.35, 1.5); } 70% { transform: scale(.95, .9); } }
+  @keyframes ybYan { 0% { opacity: 0; } 50% { opacity: 1; filter: brightness(2.2) drop-shadow(0 0 3px var(--c)); } 100% { opacity: 1; } }
+  @keyframes ybYildiz { 0% { transform: scale(0) rotate(-180deg); } 55% { transform: scale(2) rotate(20deg); filter: drop-shadow(0 0 5px #ffd34d); } 100% { transform: none; } }
+  @keyframes ybSapka { 0% { transform: translateY(-46px) rotate(24deg); opacity: 0; } 100% { transform: rotate(-16deg); opacity: 1; } }
+  @keyframes ybIp { 0% { transform: translateY(-14px); clip-path: inset(0 100% 0 0); } 100% { transform: none; clip-path: inset(0 0 0 0); } }
+  @keyframes ybBirik { 0% { transform: translateY(-16px); opacity: 0; } 100% { transform: none; opacity: 1; } }
+  @keyframes ybSon { 30% { transform: scale(1.12, .8); } 60% { transform: scale(.94, 1.06); } }
+  .yb-kiv { position: fixed; z-index: 60; width: 7px; height: 7px; margin: -3px; border-radius: 50%; pointer-events: none; }
   #yb-kar { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 40; opacity: 0; transition: opacity 1.2s; } #yb-kar.on { opacity: 1; }
 </style>
 </head>
@@ -10020,7 +10039,7 @@ function showSettings(tab) {
       $('#p-ui2').onchange = e => { store.set('kanka-ui', e.target.checked ? null : '1'); applyUI(); toast(e.target.checked ? 'Yeni arayüz açık. Beğenmezsen buradan kapatabilirsin.' : 'Eski arayüze dönüldü'); };
       $('#p-emo').onchange = e => { store.set('kanka-emoticon', e.target.checked ? null : 'off'); toast(e.target.checked ? 'İfadeler emojiye çevrilecek 🙂' : 'İfadeler olduğu gibi gönderilecek :)'); };
       $('#p-snd').onchange = e => { store.set('kanka-sound', e.target.checked ? null : 'off'); if (e.target.checked) playSound('mention'); };
-      if ($('#p-yb')) $('#p-yb').onchange = e => { store.set('kanka-yb-kapali', e.target.checked ? null : '1'); ybSync(); if (e.target.checked) ybKar(8); };
+      if ($('#p-yb')) $('#p-yb').onchange = e => ybDegis(e.target.checked);
       $('#p-kars').onchange = e => { store.set('kanka-kars-kapali', e.target.checked ? null : '1'); socket.emit('karsilaAyar', { kapali: !e.target.checked }); };
       $('#p-lowfx').onchange = e => { store.set('kanka-lowfx', e.target.checked ? '1' : null); document.body.classList.toggle('lowfx', lowFx()); };
       $('#p-kemoji').onchange = e => { store.set('kanka-emoji', e.target.checked ? null : 'sistem'); kemojiAyar(); };
@@ -27619,7 +27638,45 @@ function ybKar(sn = 14) {
   };
   ybRaf = requestAnimationFrame(kare);
 }
-const ybSync = () => { document.body.classList.toggle('yb', ybAcik()); if (!ybAcik()) ybDur(); };
+// Sol alttaki ağaç: temayı açıp kapatır. Açılınca ışıklar melodiyle tek tek yanar, şapka düşer, kar başlar; kapanınca iner ve söner.
+const YB_NOTA = [[659, 0], [659, .19], [659, .38], [659, .76], [659, .95], [659, 1.14], [659, 1.52], [784, 1.71], [523, 1.9], [587, 2.09], [659, 2.28]]; // Jingle Bells (1857, kamu malı)
+let ybBus = null, ybEfT = 0;
+function ybSes(on) {
+  if (!soundOn() || devirGizli) return;
+  try {
+    const k = bSes() / 100; if (!k) return; playSound('ybHazir'); // sadece actx'i kurar/uyandırır
+    const t = actx.currentTime + .02; if (ybBus) { ybBus.gain.cancelScheduledValues(t); ybBus.gain.setTargetAtTime(0, t, .03); } // önceki melodi üst üste binmesin
+    ybBus = actx.createGain(); ybBus.gain.value = k; ybBus.connect(actx.destination);
+    if (!on) { [[784, 0], [659, .1], [523, .2], [392, .32]].forEach(([f, d]) => tone(f, t + d, .35, 'mar', 0, .13, ybBus)); return; }
+    const n = Math.round(actx.sampleRate * .07), buf = actx.createBuffer(1, n, actx.sampleRate), d = buf.getChannelData(0); for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * Math.exp(-i / n * 5);
+    const hp = actx.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 6500; hp.connect(ybBus);
+    for (let i = 0; i < 13; i++) { const b = actx.createBufferSource(), g = actx.createGain(); b.buffer = buf; g.gain.value = i % 2 ? .05 : .11; b.connect(g); g.connect(hp); b.start(t + i * .19); } // kızak çanı
+    YB_NOTA.forEach(([f, a], i) => { const son = i === YB_NOTA.length - 1; tone(f, t + a, son ? 1 : .5, 'mar', 0, .15, ybBus); tone(f * 2, t + a, son ? .8 : .35, 'mar', 0, .05, ybBus); });
+    [1047, 1319, 1568, 2093].forEach((f, i) => tone(f, t + 2.5 + i * .07, .6, 'mar', 0, .07, ybBus));
+  } catch {}
+}
+function ybKivilcim() {
+  const r = $('#yb-dug')?.getBoundingClientRect(); if (!r?.width) return;
+  for (let i = 0; i < 16; i++) {
+    const e = document.createElement('i'); e.className = 'yb-kiv'; e.style.cssText = `left:${r.x + r.width / 2}px;top:${r.y + 8}px;background:${['#ff4d61', '#ffd34d', '#2ee6d6', '#d4ff00', '#fff'][i % 5]}`; document.body.appendChild(e);
+    const a = -Math.PI * (.1 + .8 * i / 15), v = 45 + Math.random() * 65, x = Math.cos(a) * v, y = Math.sin(a) * v;
+    e.animate([{ transform: 'scale(1.2)', opacity: 1 }, { transform: `translate(${x}px,${y}px)`, opacity: 1, offset: .45, easing: 'ease-in' }, { transform: `translate(${x * 1.25}px,${y + 70}px) scale(.2)`, opacity: 0 }], { duration: 900 + Math.random() * 400, easing: 'ease-out' }).finished.catch(() => {}).then(() => e.remove());
+  }
+}
+function ybDegis(on = !ybAcik()) {
+  store.set('kanka-yb-kapali', on ? null : '1'); ybSync(); ybSes(on);
+  const b = document.body.classList; b.remove('yb-ac', 'yb-kap'); clearTimeout(ybEfT); if (ybAz()) return;
+  void document.body.offsetWidth; b.add(on ? 'yb-ac' : 'yb-kap'); ybEfT = setTimeout(() => b.remove('yb-ac', 'yb-kap'), 2600);
+  if (on) { ybKivilcim(); ybKar(10); }
+}
+const YB_AGAC = `<button type="button" class="ibtn mebtn" id="yb-dug"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="t k" d="M10.6 19h2.8v3h-2.8z"/><path class="t" d="M12 4.2 16 9.4h-1.9l3.7 4.8h-2.1L20 19.4H4l4.3-5.2H6.2l3.7-4.8H8z"/><path class="y" d="m12 .8.95 1.95 2.15.3-1.55 1.5.37 2.15L12 5.7l-1.92 1 .37-2.15-1.55-1.5 2.15-.3z"/>${[[7.4, 17.6, '#ff4d61'], [12, 16.4, '#ffd34d'], [16.4, 17.7, '#2ee6d6'], [10, 12.3, '#2ee6d6'], [14, 12.6, '#ff4d61'], [12.1, 9.2, '#d4ff00']].map(([x, y, c], i) => `<circle class="g" cx="${x}" cy="${y}" r="1.25" style="--c:${c};--i:${i}"/>`).join('')}</svg></button>`;
+const ybSync = () => {
+  const on = ybAcik(); document.body.classList.toggle('yb', on); if (!on) ybDur();
+  let d = $('#yb-dug'); if (!ybMevsim()) return d?.remove();
+  if (!d) { $('#mute').insertAdjacentHTML('beforebegin', YB_AGAC); d = $('#yb-dug'); d.onclick = () => ybDegis(); }
+  d.title = on ? 'Yılbaşı temasını kapat' : 'Yılbaşı temasını aç'; d.setAttribute('aria-label', 'Yılbaşı teması'); d.setAttribute('aria-pressed', on);
+  if ($('#p-yb')) $('#p-yb').checked = on;
+};
 const ybMesaj = t => { if (/(mutlu|iyi|güzel) (yıl|sene)lar|mutlu noel/i.test(t || '') && Date.now() - ybSon > 6e4) { ybSon = Date.now(); ybKar(8); } };
 ybSync(); setInterval(ybSync, 6e5); setTimeout(() => ybKar(), 1500);
 if (!window.kankaDesktop && /Windows/.test(navigator.userAgent)) fetch('/indir/KankaChat-Kurulum.exe', { method: 'HEAD' }).then(r => { if (r.ok) $('#get-app').style.display = 'inline-block'; }).catch(() => {});
