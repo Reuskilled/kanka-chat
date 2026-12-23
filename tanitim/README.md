@@ -70,3 +70,7 @@ python3 mixkankani.py out/kankani-marks.json out/kankani.wav
 
 ## Topluluğunu kur (20 Aralık 2026)
 `topluluk.html` + `mixtopluluk.py`, ekranlar `k/topluluk/`. Yerel test sunucusunda Topluluk şablonuyla "Anime Severler" gerçekten kuruldu, 9 kişi davetle katılıp kuralları kabul etti, yazdı, sese girdi (çekim betiği oturumda `/tmp/ss/topluluk.js`, `topluluk2.js`). Akış: Kendi topluluğunu kur → şablon seç → hoş geldin ekranı → kankalar gelir (canlı ses, tanışma, üye sayacı) → Kanka Bot + roller → kapanış. "10 saniyede" uygulamanın kendi metni.
+
+## Android testi başladı (23 Aralık 2026)
+`android-basladi.html` + `mixandroidbasladi.py`, 22,5 sn, 128 BPM. Listeye eklenenlere ne yapacağını anlatır (android25 "testçi arıyoruz", android-rozet "rozet" videosuydu). Tek bir 3B telefon (CSS) baştan sona: başladı → Kanka Bot DM'i → test kullanıcısı ol → kur, aç → 14 gün → Android Öncüsü → kankahq.com/android-test.
+Ekranlar `k/atest/` (yerel test sunucusunda gerçek akış: `atKatil` → `atEklendi` DM'i → 14. gün rozeti; DM metni `atEklendi`'den, değişirse yeniden çek), `k/m-side.jpg`, `k/m-chat.jpg`. "Test kullanıcısı ol" ekranı temsili (üzerinde yazar), Google arayüzü/logosu kullanılmaz. Kapalı test olduğu için "Play Store'da yayında" denmez.
