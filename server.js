@@ -6009,7 +6009,7 @@ setInterval(() => { try { const st = fs.statSync(INDEX), k = st.mtimeMs + ':' + 
 // Uygulama (db.apps) + bot hesabı (db.users[ad].bot) · Gateway (WebSocket /bot/gateway) · REST (/api/v1) · komutlar ve etkileşimler
 // Doğrulanmamış bir bot en fazla REACH_MAX farklı kişiye ulaşabilir; fazlası için Kanka ekibinin onayı (doğrulama) gerekir.
 // =====================================================================
-const REACH_MAX = 50, APP_MAX = 5, CMD_MAX = 50, INTER_TTL = 15 * 60e3, INTER_WAIT = 3000;
+const REACH_MAX = 50, APP_MAX = 5, CMD_MAX = 100, INTER_TTL = 15 * 60e3, INTER_WAIT = 3000;
 const BOT_INTENTS = ['mesajlar', 'icerik', 'uyeler', 'tepkiler', 'dm', 'ses'];
 const OPT_TYPES = ['yazi', 'sayi', 'tamsayi', 'kisi', 'oda', 'rol', 'evethayir'];
 const BTN_STYLES = ['ana', 'ikincil', 'basari', 'tehlike', 'link'];
@@ -7774,6 +7774,21 @@ function botRoleFields(a, s, b, r) {
   const sm = b.simge ?? b.icon; if (sm !== undefined) out.icon = sm ? [...clean(String(sm), 16)].slice(0, 2).join('') || null : null;
   return out;
 }
+// Rol sırası: altina / ustune (rol kimliği ya da rol nesnesi) ya da sira (0 = en üst). Bot rolü sadece kendi en üst rolünün altına koyabilir.
+function botRoleSira(a, s, b, r) {
+  const rid = v => v && typeof v === 'object' ? v.id : v;
+  const alt = rid(b.altina ?? b.below), ust = rid(b.ustune ?? b.above), sira = b.sira ?? b.position;
+  const ver = [alt, ust, sira].filter(v => v !== undefined && v !== null);
+  if (!ver.length) return null; if (ver.length > 1) return { error: 'altina, ustune ve sira\'dan sadece birini gönder' };
+  const others = s.customRoles.filter(y => !r || y.id !== r.id);
+  let k;
+  if (sira !== undefined && sira !== null) { if (!Number.isInteger(sira) || sira < 0) return { error: 'sira 0 ya da daha büyük bir tam sayı olmalı (0 = en üst)' }; k = Math.min(sira, others.length); }
+  else { const ref = alt ?? ust; if (r && ref === r.id) return { error: 'Rol kendisinin altına/üstüne taşınamaz' }; const j = others.findIndex(y => y.id === ref); if (j < 0) return { error: 'Hedef rol yok', code: 404 }; k = alt != null ? j + 1 : j; }
+  if (s.owner !== a.bot) { const mine = new Set(s.memberRoles[a.bot] || []); const top = others.findIndex(y => mine.has(y.id));
+    if (top < 0) return { error: 'Botun bir rolü yok', code: 403 };
+    if (k <= top) return { error: 'Bot rolleri sadece kendi en üst rolünün altına koyabilir', code: 403 }; }
+  return { k, others };
+}
 function roleEvent(s, t, r) { for (const n of botsOfSrv(s)) { const a = appOf(n); if (a && !a.killed) gwDispatch(a.id, t, t === 'ROL_SILINDI' ? { id: r.id, sunucu: s.id } : { ...roleView(r, idxOf(s.customRoles, r)), sunucu: s.id }); } }
 api.post('/sunucular/:sid/roller', R((a, req) => {
   const s = botSrv(a, req.params.sid); if (!s) return { error: 'Sunucu bulunamadı', code: 404 };
@@ -7782,8 +7797,9 @@ api.post('/sunucular/:sid/roller', R((a, req) => {
   if (s.customRoles.length >= MAX_ROLES) return { error: `En fazla ${MAX_ROLES} rol olabilir` };
   const top = botTopIdx(s, a.bot); if (top < 0 && s.owner !== a.bot) return { error: 'Botun bir rolü yok, rol açamaz', code: 403 };
   const f = botRoleFields(a, s, req.body || {}); if (f.error) return f;
+  const yer = botRoleSira(a, s, req.body || {}, null); if (yer?.error) return yer;
   const r = { id: id(), name: f.name, color: f.color || '#99aab5', perms: f.perms || [], hoist: !!f.hoist, icon: f.icon || null, mentionable: f.mentionable ?? true };
-  s.customRoles.splice(top + 1, 0, r); // botun rolünün hemen altına
+  if (yer) s.customRoles = [...yer.others.slice(0, yer.k), r, ...yer.others.slice(yer.k)]; else s.customRoles.splice(top + 1, 0, r); // varsayılan: botun rolünün hemen altına
   audit(s, a.bot, 'Rol oluşturdu (bot)', r.name); save(); pushServersSoon(membersOf(s)); roleEvent(s, 'ROL_OLUSTU', r);
   return roleView(r, idxOf(s.customRoles, r));
 }));
@@ -7795,9 +7811,12 @@ api.patch('/sunucular/:sid/roller/:rid', R((a, req) => {
   if (!can(s, a.bot, 'manageRoles')) return { error: 'Botun bu sunucuda "manageRoles" (rolleri yönet) izni yok', code: 403 };
   if (limited('botrol|' + a.id, 20, 60e3)) return { error: 'Çok hızlı: dakikada en fazla 20 rol işlemi', code: 429 };
   const x = botRoleTarget(a, s, req.params.rid); if (x.error) return x;
-  const f = botRoleFields(a, s, req.body || {}, x.r); if (f.error) return f; if (!Object.keys(f).length) return { error: 'Değiştirilecek alan yok (ad, renk, izinler, ayriGoster, etiketlenebilir, simge)' };
-  Object.assign(x.r, f); audit(s, a.bot, 'Rolü düzenledi (bot)', x.r.name); save(); pushServersSoon(membersOf(s)); roleEvent(s, 'ROL_GUNCELLENDI', x.r);
-  return roleView(x.r, s.customRoles.indexOf(x.r));
+  const f = botRoleFields(a, s, req.body || {}, x.r); if (f.error) return f;
+  const yer = botRoleSira(a, s, req.body || {}, x.r); if (yer?.error) return yer;
+  if (!Object.keys(f).length && !yer) return { error: 'Değiştirilecek alan yok (ad, renk, izinler, ayriGoster, etiketlenebilir, simge, altina, ustune, sira)' };
+  Object.assign(x.r, f);
+  if (yer) { const rid = x.r.id; s.customRoles = [...yer.others.slice(0, yer.k), s.customRoles.find(y => y.id === rid), ...yer.others.slice(yer.k)]; x.r = s.customRoles.find(y => y.id === rid); } audit(s, a.bot, 'Rolü düzenledi (bot)', x.r.name); save(); pushServersSoon(membersOf(s)); roleEvent(s, 'ROL_GUNCELLENDI', x.r);
+  return roleView(x.r, s.customRoles.findIndex(y => y.id === x.r.id));
 }));
 api.delete('/sunucular/:sid/roller/:rid', R((a, req) => {
   const s = botSrv(a, req.params.sid); if (!s) return { error: 'Sunucu bulunamadı', code: 404 };

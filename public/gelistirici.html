@@ -491,7 +491,7 @@ bot.calistir()</pre>
       <tr><td><code>evethayir</code></td><td><code>true</code> / <code>false</code></td></tr>
       <tr><td><code>kisi</code></td><td>kullanıcı adı (sunucuda olmalı)</td></tr>
       <tr><td><code>oda</code> / <code>rol</code></td><td>oda ya da rol kimliği</td></tr></table>
-    <p>Sabit seçimler için <code>secimler: [{ ad: 'Yazı', deger: 'yazi' }]</code> ekle. Bir komutu tek sunucuya özel yapmak için JavaScript'te <code>{ sunucu: '&lt;id&gt;' }</code>, Python'da <code>sunucu="&lt;id&gt;"</code>. En fazla 50 komut, komut başına 10 seçenek.</p>
+    <p>Sabit seçimler için <code>secimler: [{ ad: 'Yazı', deger: 'yazi' }]</code> ekle. Bir komutu tek sunucuya özel yapmak için JavaScript'te <code>{ sunucu: '&lt;id&gt;' }</code>, Python'da <code>sunucu="&lt;id&gt;"</code>. En fazla 100 komut, komut başına 10 seçenek.</p>
     <p><b>3 saniye kuralı:</b> komuta 3 saniye içinde cevap vermelisin. Uzun sürecek işler için önce <code>k.bekle()</code> de (kullanıcı "düşünüyor…" görür), sonra 15 dakika içinde <code>k.duzenle('...')</code> ile bitir. <code>k.cevapla({ icerik, gizli: true })</code> cevabı sadece komutu kullanan kişiye gösterir.</p>
 <pre>bot.komut('rapor', { aciklama: 'Uzun rapor' }, async k => {
   await k.bekle();
@@ -668,8 +668,8 @@ bot.komut('temizle', { aciklama: 'Son mesajları sil', secenekler: [{ ad: 'adet'
       <tr><td><code>GET /sunucular/:id/uyeler?ara=ahm&amp;limit=25</code></td><td>Üye ara (ad ya da görünen ad)</td></tr>
       <tr><td><code>GET /sunucular/:id/uyeler/:ad/izinler?oda=&lt;id&gt;</code></td><td>Kişinin yetkileri ve (oda verilirse) o odadaki izinleri</td></tr>
       <tr><td><code>GET /sunucular/:id/roller</code></td><td>Roller ve her rolün izinleri (<code>izinler</code>), tüm izin adları (<code>izinListesi</code>)</td></tr>
-      <tr><td><code>POST /sunucular/:id/roller</code></td><td>Rol aç: <code>{ ad, renk: '#ff4655', izinler: [...], etiketlenebilir, ayriGoster, simge }</code>. Botun rolünün hemen altına eklenir. Bot sadece kendinde olan izinleri verebilir. <code>manageRoles</code> gerekir, dakikada 20 rol işlemi</td></tr>
-      <tr><td><code>PATCH</code> / <code>DELETE /sunucular/:id/roller/:rol</code></td><td>Rolü düzenle (aynı alanlar, sadece verdiklerin değişir) / sil. Sadece botun rolünün altındaki roller. Olaylar: <code>ROL_OLUSTU</code>, <code>ROL_GUNCELLENDI</code>, <code>ROL_SILINDI</code></td></tr>
+      <tr><td><code>POST /sunucular/:id/roller</code></td><td>Rol aç: <code>{ ad, renk: '#ff4655', izinler: [...], etiketlenebilir, ayriGoster, simge }</code>. Varsayılan olarak botun rolünün hemen altına eklenir; yerini seçmek için <code>altina: rolId</code>, <code>ustune: rolId</code> ya da <code>sira: 3</code> (0 = en üst) ekle. Bot rolleri sadece kendi en üst rolünün altına koyabilir. Bot sadece kendinde olan izinleri verebilir. <code>manageRoles</code> gerekir, dakikada 20 rol işlemi</td></tr>
+      <tr><td><code>PATCH</code> / <code>DELETE /sunucular/:id/roller/:rol</code></td><td>Rolü düzenle (aynı alanlar, sadece verdiklerin değişir; <code>altina</code> / <code>ustune</code> / <code>sira</code> ile taşı) / sil. Sadece botun rolünün altındaki roller. Olaylar: <code>ROL_OLUSTU</code>, <code>ROL_GUNCELLENDI</code>, <code>ROL_SILINDI</code></td></tr>
       <tr><td><code>GET /sunucular/:id/energy</code></td><td>Energy (boost): <code>{ toplam, seviye, gonderenler: [{ ad, adet }] }</code>. Kendi "destekçi" rolünü vermek için</td></tr>
       <tr><td><code>GET /sunucular/:id/ses</code></td><td>Sesli odalarda kim var, mikrofon/kulaklık/kamera durumu</td></tr>
       <tr><td><code>POST /sunucular/:id/uyeler/:ad/ses</code></td><td><code>{ islem: 'tasi' | 'cikar' | 'sustur' | 'ac', oda }</code>: sesteki kişiyi taşı / çıkar / sustur (<code>voiceMove</code> / <code>voiceMute</code>)</td></tr>
@@ -687,7 +687,7 @@ bot.komut('temizle', { aciklama: 'Son mesajları sil', secenekler: [{ ad: 'adet'
       <tr><td><code>GET</code> / <code>PATCH /ben/durum</code></td><td><code>{ durum: 'cevrimici' | 'bosta' | 'rahatsizetme' | 'gorunmez', yazi, aktivite: { tur, ad } }</code> (<a href="#durum">ayrıntı</a>)</td></tr>
       <tr><td><code>GET /kullanicilar/:ad</code></td><td>Kullanıcının kimliği, adı, görünen adı (ortak sunucu ya da DM gerekir)</td></tr>
       <tr><td><code>POST /kullanicilar/:ad/dm</code></td><td>Özel mesaj (ortak sunucu gerekir)</td></tr>
-      <tr><td><code>PUT</code> / <code>DELETE /sunucular/:id/uyeler/:ad/roller/:rol</code></td><td>Rol ver / al (botun rolünden aşağıdakiler)</td></tr>
+      <tr><td><code>PUT</code> / <code>DELETE /sunucular/:id/uyeler/:ad/roller/:rol</code></td><td>Rol ver / al (botun rolünden aşağıdakiler). Alan kişinin rütbesine bakılmaz: bot, kurucu ya da yöneticiye de kendi altındaki bir rolü verebilir</td></tr>
       <tr><td><code>POST</code> / <code>DELETE /sunucular/:id/uyeler/:ad/sustur</code></td><td>Sustur <code>{ dakika, sebep }</code> / susturmayı kaldır</td></tr>
       <tr><td><code>DELETE /sunucular/:id/uyeler/:ad</code></td><td>Sunucudan at</td></tr>
       <tr><td><code>GET /sunucular/:id/odalar</code></td><td>Botun görebildiği odalar ve kategoriler</td></tr>
