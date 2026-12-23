@@ -74,3 +74,11 @@ python3 mixkankani.py out/kankani-marks.json out/kankani.wav
 ## Android testi başladı (23 Aralık 2026)
 `android-basladi.html` + `mixandroidbasladi.py`, 22,5 sn, 128 BPM. Listeye eklenenlere ne yapacağını anlatır (android25 "testçi arıyoruz", android-rozet "rozet" videosuydu). Tek bir 3B telefon (CSS) baştan sona: başladı → Kanka Bot DM'i → test kullanıcısı ol → kur, aç → 14 gün → Android Öncüsü → kankahq.com/android-test.
 Ekranlar `k/atest/` (yerel test sunucusunda gerçek akış: `atKatil` → `atEklendi` DM'i → 14. gün rozeti; DM metni `atEklendi`'den, değişirse yeniden çek), `k/m-side.jpg`, `k/m-chat.jpg`. "Test kullanıcısı ol" ekranı temsili (üzerinde yazar), Google arayüzü/logosu kullanılmaz. Kapalı test olduğu için "Play Store'da yayında" denmez.
+
+## Yılbaşı modu (yatay, 23 Aralık 2026)
+`agac.html` + `mixagac.py`, 1920x1080, 35,7 sn. Sol alttaki ağaç düğmesi: aç → çelenk, ışıklar, kar, kardan adam, 6 profil fotoğrafı, yeni sesler → kapat → tekrar aç. Kareler gerçek uygulamadan kare kare çekilir (`/tmp/yk`, depoda yok). Müzik uygulamadaki melodiyle aynı hızda (Jingle Bells, kamu malı), bütün sesler sentez; giriş/yayın/arama sesleri uygulamanın kendisinden.
+Dikeyi `agac-dikey.html` (`node r.js v agac-dikey`; kareler 810x1440 pencerede, `/tmp/yk9`), ses aynı.
+`GEN=1920 YUK=1080 node r.js v agac`, `python3 mixagac.py out/agac-marks.json out/ag.wav /tmp/yk` (`OLC=1` kanal dengesini yazar).
+
+## Android testine nasıl katılırsın? (yatay, 23 Aralık 2026)
+`nasil.html` + `mixnasil.py`, 1920x1080, 39,4 sn. Karta bas → Gmail → Kanka Bot'un linki → Testçi Olun (temsili ekran) → kur → 14 gün → rozet. `GEN=1920 YUK=1080 node r.js v nasil`.
