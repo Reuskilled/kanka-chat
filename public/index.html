@@ -8406,6 +8406,34 @@ html.native input, html.native textarea, html.native [contenteditable], html.nat
   .yb #compose::after { content: ''; position: absolute; left: 122px; right: 122px; top: -1px; height: 1px; background: linear-gradient(90deg, rgba(253,230,138,.38), rgba(255,255,255,.12) 45%, rgba(253,230,138,.38)); pointer-events: none; z-index: 2; }
   .yb.light #compose::before { filter: drop-shadow(0 0 1px #7d95b3) drop-shadow(0 1px 1px #a9bcd4); }
   @media (max-width: 600px) { .yb #head::after { background-size: 118px 32px, 118px 32px; height: 32px; } .yb #head::before { -webkit-mask-image: linear-gradient(90deg, transparent, #000 70px, #000 calc(100% - 70px), transparent); mask-image: linear-gradient(90deg, transparent, #000 70px, #000 calc(100% - 70px), transparent); } .yb #messages { padding-top: 30px; } .yb #typing { padding: 0 16px 16px; } .yb #compose::before { background-size: 94px 16px, 94px 16px; top: -12px; height: 16px; } .yb #compose::after { left: 96px; right: 96px; } }
+  /* Kardan adam animasyonlu şaka (#yb-sm) */
+  #yb-sm { display: none; }
+  .yb #yb-sm { display: block; position: absolute; left: 56px; bottom: calc(100% - 2px); width: 56px; height: 54px; overflow: hidden; pointer-events: none; z-index: 1; }
+  .yb #yb-sm.hide { opacity: 0; transition: opacity .2s; }
+  .yb #yb-sm > svg { width: 54px; height: 48px; display: block; transform: translateY(33px); transition: transform .48s cubic-bezier(.22,1.45,.36,1); will-change: transform; filter: drop-shadow(0 2px 4px rgba(0,0,0,.35)); margin-top: 6px; overflow: visible; }
+  .yb #yb-sm.on > svg { transform: translateY(4px); }
+  .yb #yb-sm .sm-arm { transform-origin: 35px 34px; transform-box: view-box; }
+  .yb #yb-sm.on .sm-arm { animation: ybElSalla 1.3s ease-in-out infinite; }
+  .yb #yb-sm .sm-hat { transform-origin: 0px 0px; transform: rotate(-10deg); transition: transform .36s cubic-bezier(.22,1.5,.36,1); }
+  .yb #yb-sm .sm-eye-w, .yb #yb-sm .sm-m-o, .yb #yb-sm .sm-bang { opacity: 0; transition: opacity .15s; }
+  .yb #yb-sm .sm-eye-n, .yb #yb-sm .sm-m-n { opacity: 1; transition: opacity .15s; }
+  .yb #yb-sm.on .sm-eye-r { transform-origin: 29px 20px; transform-box: view-box; animation: ybGozKirp 3.6s ease-in-out infinite; }
+  .yb #yb-sm.on .sm-scarf { transform-origin: 31px 33px; transform-box: view-box; animation: ybAtki 1.8s ease-in-out infinite; }
+  .yb #yb-sm.panic > svg { animation: ybZangirda .16s linear infinite; }
+  .yb #yb-sm.panic .sm-hat { transform: translateY(-9px) rotate(-26deg); }
+  .yb #yb-sm.panic .sm-eye-w, .yb #yb-sm.panic .sm-m-o, .yb #yb-sm.panic .sm-bang { opacity: 1; }
+  .yb #yb-sm.panic .sm-eye-n, .yb #yb-sm.panic .sm-m-n { opacity: 0; }
+  .yb #yb-sm .sm-bang { position: absolute; left: 2px; top: 3px; font-size: 11px; font-weight: 900; color: #fde047; text-shadow: 0 1px 4px rgba(0,0,0,.85); transform: rotate(-12deg); }
+  .yb #typing { padding-left: 128px; }
+  .yb #typing.yb-cold b { color: #7dd3fc; text-shadow: 0 0 10px rgba(56,189,248,.65); display: inline-block; animation: ybTitreme .22s linear infinite; }
+  .yb #typing.yb-panic b { color: #fde047; text-shadow: 0 0 8px rgba(250,204,21,.45); }
+  @keyframes ybElSalla { 0%, 100% { transform: rotate(0deg); } 50% { transform: rotate(-28deg); } }
+  @keyframes ybGozKirp { 0%, 82%, 100% { transform: scaleY(1); } 88%, 94% { transform: scaleY(.12); } }
+  @keyframes ybAtki { 0%, 100% { transform: rotate(0deg); } 50% { transform: rotate(9deg); } }
+  @keyframes ybTitreme { 0%, 100% { transform: translateX(0); } 25% { transform: translateX(-1px) rotate(-.6deg); } 75% { transform: translateX(1px) rotate(.6deg); } }
+  @keyframes ybZangirda { 0%, 100% { transform: translate(0, 4px); } 50% { transform: translate(.8px, 3.2px); } }
+  @media (max-width: 600px) { .yb #yb-sm { left: 24px; transform: scale(.78); transform-origin: bottom left; } .yb #typing { padding-left: 84px; } }
+  @media (prefers-reduced-motion: reduce) { .yb #yb-sm *, .yb #yb-sm > svg, .yb #typing.yb-cold b { animation: none !important; transition: none !important; } }
   .yb #onbm { margin-top: 30px; }
   /* Kullanıcı panelindeki ağaç düğmesi (#yb-dug): temayı açar/kapatır */
   #me .row1:has(#yb-dug) { gap: 2px; padding-left: 10px; padding-right: 7px; } #me .row1:has(#yb-dug) > div:nth-child(2) { margin-left: 7px; } #me .row1:has(#yb-dug) .ibtn { width: 27px; } /* dördüncü düğme isme yer bıraksın */
@@ -16442,20 +16470,41 @@ $('#input').addEventListener('keydown', e => {
 // Yazıyor...
 const YB_TYP_1 = ["eldivenle klavye dövüyor… 🧤", "2027'ye mesaj yetiştiriyor… 🎅", "Noel Baba'ya mektup yazıyor… ✉️", "kestane yerken yazıyor… 🌰", "kokina sayıp yazıyor… 🌿", "soğuktan dondu ama yazıyor… 🥶", "çayını höpürdetip yazıyor… ☕", "yeni yıl dileği yazıyor… ✨"];
 const YB_TYP_N = ["eldivenle klavye dövüyorlar… 🧤", "2027'ye mesaj yetiştiriyorlar… 🎅", "Noel Baba'ya dilek yazıyorlar… ✉️", "yeni yıl planı yapıyorlar… ✨", "kestane eşliğinde yazıyorlar… 🌰"];
+const YB_TYP_LONG = ["destan yazıyor, çay tazeleyin… ☕", "2027'ye kadar bitirecek inşallah… ⌛", "roman yazıyor galiba… 📜"];
 const ybTypPick = new Map();
+let ybPanicT = 0, ybPanicOn = false;
+function ybEnsureSm() {
+  let el = $('#yb-sm');
+  const c = $('#compose');
+  if (!el && c) { el = document.createElement('span'); el.id = 'yb-sm'; el.setAttribute('aria-hidden', 'true'); el.innerHTML = '<svg viewBox="0 0 54 48" aria-hidden="true"><defs><radialGradient id="ybsb" cx="35%" cy="28%" r="70%"><stop offset="0%" stop-color="#fff"/><stop offset="70%" stop-color="#e2e8f0"/><stop offset="100%" stop-color="#94a3b8"/></radialGradient><linearGradient id="ybht" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#ff6b81"/><stop offset="55%" stop-color="#e11d48"/><stop offset="100%" stop-color="#881337"/></linearGradient></defs><g class="sm-arm"><path d="M35 34 Q43 28 46 20" stroke="#78350f" stroke-width="2.6" stroke-linecap="round" fill="none"/><path d="M46 20 L49 17 M46 20 L43 17" stroke="#78350f" stroke-width="1.9" stroke-linecap="round"/></g><circle cx="25" cy="39" r="14" fill="url(#ybsb)"/><path d="M13 31 Q25 36 37 31 Q37 35 25 38 Q13 35 13 31Z" fill="#e11d48"/><g class="sm-scarf"><path d="M31 33 L36 43 L31 44 L28 34Z" fill="#be123c"/><rect x="30.2" y="42" width="5.5" height="2" rx="1" fill="#fde047"/></g><circle cx="25" cy="21" r="11.5" fill="url(#ybsb)"/><ellipse cx="17" cy="23.5" rx="2.4" ry="1.3" fill="#fda4af" opacity=".65"/><ellipse cx="33" cy="23.5" rx="2.4" ry="1.3" fill="#fda4af" opacity=".65"/><g class="sm-eye-n"><circle cx="20.5" cy="20" r="2" fill="#0f172a"/><circle cx="21.2" cy="19.3" r=".7" fill="#fff"/><g class="sm-eye-r"><circle cx="29" cy="20" r="2" fill="#0f172a"/><circle cx="29.7" cy="19.3" r=".7" fill="#fff"/></g></g><g class="sm-eye-w"><circle cx="20" cy="19.5" r="2.6" fill="#0f172a"/><circle cx="20.6" cy="18.8" r=".9" fill="#fff"/><circle cx="29" cy="19.5" r="2.6" fill="#0f172a"/><circle cx="29.6" cy="18.8" r=".9" fill="#fff"/></g><path d="M24.5 22 L33.5 23.6 L24.5 25.2Z" fill="#f97316"/><path class="sm-m-n" d="M21 26.5 Q25 29 29 26.2" stroke="#334155" stroke-width="1.5" fill="none" stroke-linecap="round"/><ellipse class="sm-m-o" cx="25" cy="27.5" rx="2.5" ry="2.9" fill="#0f172a"/><g transform="translate(24,10)"><g class="sm-hat"><path d="M-10 3 C-9 -8 0 -13 9 -10 C13 -8 15 -4 14 2Z" fill="url(#ybht)"/><rect x="-12" y="1" width="24" height="5.2" rx="2.6" fill="#fff"/><circle cx="14" cy="-1" r="3.4" fill="#fff"/></g></g></svg><span class="sm-bang">!?</span>'; c.insertBefore(el, c.firstChild); }
+  return el;
+}
 function renderTyping() {
   const names = [...typers.keys()];
+  const isYb = document.body.classList.contains('yb');
   for (const k of ybTypPick.keys()) if (k === '__multi__' ? names.length < 2 : !typers.has(k)) ybTypPick.delete(k);
-  let txt = '';
+  const sm = isYb ? ybEnsureSm() : $('#yb-sm');
+  const repOpen = $('#replybar')?.style.display === 'flex';
+  if (!names.length) { clearTimeout(ybPanicT); ybPanicT = 0; ybPanicOn = false; }
+  else if (isYb && !ybPanicT && !ybPanicOn) { ybPanicT = setTimeout(() => { ybPanicT = 0; if (typers.size && document.body.classList.contains('yb')) { ybPanicOn = true; renderTyping(); } }, 5000); }
+  let txt = '', cold = false;
   if (names.length) {
-    if (document.body.classList.contains('yb')) {
-      const key = names.length > 1 ? '__multi__' : names[0];
-      const pool = names.length > 1 ? YB_TYP_N : YB_TYP_1;
-      if (!ybTypPick.has(key)) ybTypPick.set(key, pool[Math.floor(Math.random() * pool.length)]);
-      txt = ybTypPick.get(key);
+    if (isYb) {
+      if (ybPanicOn && names.length === 1) { txt = YB_TYP_LONG[Math.abs([...names[0]].reduce((a, c) => a + c.charCodeAt(0), 0)) % YB_TYP_LONG.length]; }
+      else {
+        const key = names.length > 1 ? '__multi__' : names[0];
+        const pool = names.length > 1 ? YB_TYP_N : YB_TYP_1;
+        if (!ybTypPick.has(key)) ybTypPick.set(key, pool[Math.floor(Math.random() * pool.length)]);
+        txt = ybTypPick.get(key);
+        cold = txt.includes('dondu');
+      }
     } else txt = names.length > 1 ? 'yazıyorlar' : 'yazıyor';
   }
-  $('#typing').innerHTML = !names.length ? '' : `<span class="typing-dots"><i></i><i></i><i></i></span><b>${esc(names.slice(0, 3).map(dn).join(', '))}</b> ${esc(txt)}`;
+  const tEl = $('#typing');
+  tEl.classList.toggle('yb-cold', !!names.length && cold);
+  tEl.classList.toggle('yb-panic', !!names.length && isYb && ybPanicOn && names.length === 1);
+  tEl.innerHTML = !names.length ? '' : `<span class="typing-dots"><i></i><i></i><i></i></span><b>${esc(names.slice(0, 3).map(dn).join(', '))}</b> ${esc(txt)}`;
+  if (sm) { sm.classList.toggle('hide', repOpen); sm.classList.toggle('on', !!names.length && isYb && !repOpen); sm.classList.toggle('panic', !!names.length && isYb && ybPanicOn && !repOpen); }
   memTyping();
 }
 socket.on('typing', ({ channelId, name, long }) => {
@@ -27739,7 +27788,7 @@ function ybDegis(on = !ybAcik()) {
 }
 const YB_AGAC = `<button type="button" class="ibtn mebtn" id="yb-dug"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="t k" d="M10.6 19h2.8v3h-2.8z"/><path class="t" d="M12 4.2 16 9.4h-1.9l3.7 4.8h-2.1L20 19.4H4l4.3-5.2H6.2l3.7-4.8H8z"/><path class="y" d="m12 .8.95 1.95 2.15.3-1.55 1.5.37 2.15L12 5.7l-1.92 1 .37-2.15-1.55-1.5 2.15-.3z"/>${[[7.4, 17.6, '#ff4d61'], [12, 16.4, '#ffd34d'], [16.4, 17.7, '#2ee6d6'], [10, 12.3, '#2ee6d6'], [14, 12.6, '#ff4d61'], [12.1, 9.2, '#d4ff00']].map(([x, y, c], i) => `<circle class="g" cx="${x}" cy="${y}" r="1.25" style="--c:${c};--i:${i}"/>`).join('')}</svg></button>`;
 const ybSync = () => {
-  const on = ybAcik(); document.body.classList.toggle('yb', on); if (!on) ybDur();
+  const on = ybAcik(); document.body.classList.toggle('yb', on); if (on) ybEnsureSm(); else ybDur();
   let d = $('#yb-dug'); if (!ybMevsim()) return d?.remove();
   if (!d) { $('#mute').insertAdjacentHTML('beforebegin', YB_AGAC); d = $('#yb-dug'); d.onclick = () => ybDegis(); }
   d.title = on ? 'Yılbaşı temasını kapat' : 'Yılbaşı temasını aç'; d.setAttribute('aria-label', 'Yılbaşı teması'); d.setAttribute('aria-pressed', on);
