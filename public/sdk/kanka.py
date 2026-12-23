@@ -280,14 +280,17 @@ class Bot:
         """Kategoriyle eşitlenmiş odalar da uyar. hedef: "herkes" | rol id'si | kişi adı"""
         return await self.api("PUT", f"/sunucular/{quote(str(sunucu))}/kategoriler/{quote(str(kategori))}/izinler/{quote(str(hedef))}", izinler)
     async def kategori_izni_kaldir(self, sunucu, kategori, hedef): return await self.api("DELETE", f"/sunucular/{quote(str(sunucu))}/kategoriler/{quote(str(kategori))}/izinler/{quote(str(hedef))}")
-    async def rol_olustur(self, sunucu, ad, renk=None, izinler=(), etiketlenebilir=True, ayri_goster=False, simge=None):
-        """Botun rolünün hemen altına rol açar; bot sadece kendinde olan izinleri verebilir ("manageRoles" gerekir)"""
+    async def rol_olustur(self, sunucu, ad, renk=None, izinler=(), etiketlenebilir=True, ayri_goster=False, simge=None, altina=None, ustune=None, sira=None):
+        """Rol açar (varsayılan: botun rolünün hemen altına; altina=rol / ustune=rol / sira=n ile yer seç, 0 = en üst). Bot sadece kendinde olan izinleri verebilir ("manageRoles" gerekir)"""
         veri = {"ad": ad, "izinler": list(izinler), "etiketlenebilir": etiketlenebilir, "ayriGoster": ayri_goster}
         if renk: veri["renk"] = renk
         if simge: veri["simge"] = simge
+        if altina is not None: veri["altina"] = getattr(altina, "id", altina)
+        if ustune is not None: veri["ustune"] = getattr(ustune, "id", ustune)
+        if sira is not None: veri["sira"] = sira
         return await self.api("POST", f"/sunucular/{quote(str(sunucu))}/roller", veri)
     async def rol_duzenle(self, sunucu, rol, **alanlar):
-        """alanlar: ad, renk, izinler, etiketlenebilir, ayriGoster, simge"""
+        """alanlar: ad, renk, izinler, etiketlenebilir, ayriGoster, simge; taşımak için altina=rol, ustune=rol ya da sira=n (0 = en üst)"""
         return await self.api("PATCH", f"/sunucular/{quote(str(sunucu))}/roller/{quote(str(rol))}", alanlar)
     async def rol_sil(self, sunucu, rol): return await self.api("DELETE", f"/sunucular/{quote(str(sunucu))}/roller/{quote(str(rol))}")
     async def kategori_sil(self, sunucu, kategori): return await self.api("DELETE", f"/sunucular/{quote(str(sunucu))}/kategoriler/{quote(str(kategori))}")
