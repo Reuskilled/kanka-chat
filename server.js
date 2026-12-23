@@ -1023,6 +1023,7 @@ setInterval(() => { // durumu bildirmeyi bırakanları temizle
 // Üçüncü parti tarayıcı kütüphaneleri (yayın istemcisi msc.js): adresinde sürüm var (?v=), uzun önbellek
 app.use('/vendor', express.static(path.join(__dirname, 'public', 'vendor'), { maxAge: '365d', immutable: true, fallthrough: false, setHeaders: res => res.set('X-Content-Type-Options', 'nosniff') }));
 app.use('/emoji', express.static(path.join(__dirname, 'public', 'emoji'), { maxAge: '365d', immutable: true, fallthrough: false, setHeaders: res => res.set({ 'X-Content-Type-Options': 'nosniff', 'Content-Security-Policy': "default-src 'none'; style-src 'unsafe-inline'; sandbox" }) })); // Twemoji (sürüm klasörlü, değişmez)
+app.use('/yilbasi', express.static(path.join(__dirname, 'public', 'yilbasi'), { maxAge: '30d', fallthrough: false, setHeaders: res => res.set('X-Content-Type-Options', 'nosniff') })); // yılbaşı videosu (5 MB) her oynatışta yeniden inmesin
 app.use('/fonts', express.static(path.join(__dirname, 'public', 'fonts'), { maxAge: '365d', setHeaders: (res, fp) => { if (fp.endsWith('.css')) res.set('Cache-Control', 'public, max-age=86400'); } }));
 // Oyun görselleri aracısı (Steam / Riot / Valorant): tarayıcı bu servislere hiç bağlanmaz, kullanıcının IP'si yurt dışına gitmez.
 // Açık vekil olmasın diye: sadece listedeki alan adları, sadece https, yönlendirme izlenmez, sadece resim, en fazla 4 MB; diske önbelleklenir.
@@ -4236,8 +4237,8 @@ for (const s0 of db.servers) if (s0.bot?.mod?.on && s0.bot.added === undefined) 
 (() => { const hq = srvById('s1'); if (!hq || hq.sysV1) return; hq.sysV1 = true;
   const b = botCfg(hq), ch = b.welcome.on ? welcomeChannel(hq, b.welcome)?.id : null;
   hq.sys = { join: true, ch: ch || null, apps: true, wave: true }; b.welcome.on = false; save(); })();
-function botPost(chId, { title, text, tone = 'info', fields } = {}) {
-  const msg = { id: id(), author: BOT_NAME, kind: 'bot', time: Date.now(), bot: { title: clean(title, 80), text: clean(text, 900), tone, fields: (fields || []).slice(0, 6).map(([a, b]) => [clean(a, 40), clean(b, 120)]) }, reactions: {} };
+function botPost(chId, { title, text, tone = 'info', fields, files } = {}) { // files: sadece bizim public/ dosyalarımız ({name, size, kind, url, poster})
+  const msg = { id: id(), author: BOT_NAME, kind: 'bot', time: Date.now(), bot: { title: clean(title, 80), text: clean(text, 900), tone, fields: (fields || []).slice(0, 6).map(([a, b]) => [clean(a, 40), clean(b, 120)]) }, ...(files?.length ? { files } : {}), reactions: {} };
   const list = (db.messages[chId] ||= []); list.push(msg); if (list.length > 2000) list.shift();
   save(); io.to(chId).emit('message', { channelId: chId, msg });
   return msg;
@@ -4473,6 +4474,14 @@ const YENILIK_LOG = [
   { t: '2026-12-06', ad: 'Birlikte dinle', m: 'Sesli odada herkes aynı anda YouTube dinlesin.' },
   { t: '2026-12-05', ad: 'Mesaj istekleri', m: 'Tanımadıklarından gelen mesajlar ayrı kutuda; kimin yazabileceğini sen seçersin.' },
 ];
+// Yılbaşı (23 Aralık - 4 Ocak): geri çağırma mesajı, bildirimi ve "tekrar hoş geldin" penceresi yılbaşı metnine geçer, sezon bitince kendiliğinden eskisine döner.
+// 'once' = yılbaşından önce, 'sonra' = 1-4 Ocak. Kanka Yılı telefonda da var; yılbaşı modu sadece web ve masaüstünde (metinde yazıyor).
+const geriYb = (g = ymd()) => { const a = g.slice(5); return process.env.GERI_YB || (a >= '12-23' ? 'once' : a <= '01-04' ? 'sonra' : null); };
+// Geri çağırma mesajına eklenen yatay yılbaşı tanıtımı (kaynağı tanitim/agac.html); dosya kaldırılırsa mesaj videosuz gider
+const ybVideo = () => { try { return { name: 'Kanka yılbaşı modu.mp4', size: fs.statSync(path.join(__dirname, 'public', 'yilbasi', 'kanka-yilbasi-modu.mp4')).size, kind: 'video', url: '/yilbasi/kanka-yilbasi-modu.mp4', poster: '/yilbasi/poster.jpg' }; } catch { return null; } };
+const ybYenilik = () => { const y = +ymd().slice(0, 4) - (ymd().slice(5) < '02-01' ? 1 : 0); return [
+  { t: y + '-12-23', ad: 'Yılbaşı modu', m: 'Sol alttaki ağaca bas: kar, ışıklar, kardan adam ve yeni sesler (web ve masaüstünde, 4 Ocak\'a kadar).' },
+  { t: y + '-12-19', ad: `Kanka Yılı ${y}`, m: 'Yılının özeti hazır: mesajların, seste geçen saatlerin, en çok takıldığın kankalar.' }]; };
 function geriBilgi(u, since) {
   since ||= (u.act || []).at(-1) || (u.createdAt ? ymd(new Date(u.createdAt)) : '2026-01-01');
   const bugun = ymd(), d7 = ymd(new Date(Date.now() - 7 * 864e5)), on = new Set(onlineNames());
@@ -4482,7 +4491,8 @@ function geriBilgi(u, since) {
   let ilan = null; { const say = {}; for (const t of Object.values(takimlar())) if (takimAcik(t) && !t.srv) say[t.oyun] = (say[t.oyun] || 0) + 1;
     const g = (u.gamesSeen || []).find(x => say[x]); if (g) ilan = { oyun: g, n: say[g] }; }
   let sesHQ = 0; for (const [ch, m] of voice) if (!ch.startsWith('call:') && findChannel(ch)?.s?.id === 's1') sesHQ += new Set(m.values()).size;
-  return { since, gun: Math.max(0, gunFark(since, bugun)), yen: YENILIK_LOG.filter(x => x.t > since).slice(0, 4), ark: ark.slice(0, 5), arkN: ark.length, arkOn: fr.filter(n => on.has(n)).slice(0, 6), okun, ilan, sesHQ };
+  const yb = geriYb();
+  return { since, yb, gun: Math.max(0, gunFark(since, bugun)), yen: [...(yb ? ybYenilik() : []), ...YENILIK_LOG].filter(x => x.t > since).slice(0, 4), ark: ark.slice(0, 5), arkN: ark.length, arkOn: fr.filter(n => on.has(n)).slice(0, 6), okun, ilan, sesHQ };
 }
 const tkAdi = n => db.users[n]?.displayName || n;
 function geriSatirlar(b) {
@@ -4490,10 +4500,11 @@ function geriSatirlar(b) {
   return [ark, b.okun ? `Sana yazılmış ${b.okun} mesaj bekliyor.` : '', b.ilan ? `${b.ilan.oyun} için şu an ${b.ilan.n} takım ilanı açık.` : ''].filter(Boolean);
 }
 function geriMesaj(u) {
-  const b = geriBilgi(u), sat = geriSatirlar(b), a = b.ark.map(tkAdi);
-  const pushBaslik = b.arkN ? (b.arkN === 1 ? `${a[0]} bu hafta Kanka'daydı` : `${a[0]} ve ${b.arkN - 1} arkadaşın bu hafta Kanka'daydı`) : b.okun ? `Sana yazılmış ${b.okun} mesaj var` : 'Kanka\'da neler değişti 👀';
-  const pushMetin = b.yen[0] ? `${b.yen[0].ad}: ${b.yen[0].m}` : 'Gel, bir selam ver 👋';
-  const dm = { title: '👋 Seni özledik kanka', tone: 'info', text: `${b.gun ? `${b.gun} gündür yoktun. ` : ''}${b.yen.length ? 'Sen yokken neler oldu, aşağıda.' : 'Uğra, bir selam ver.'}${sat.length ? '\n\n' + sat.join(' ') : ''}\n\nUğra, bir selam ver: kankahq.com/app (bu mesaj ayda en fazla bir kez gelir)`, fields: b.yen.map(x => [x.ad, x.m]) };
+  const b = geriBilgi(u), sat = geriSatirlar(b), a = b.ark.map(tkAdi), im = b.yb === 'once' ? '🎄 ' : b.yb ? '🎆 ' : '', vid = b.yb ? ybVideo() : null;
+  const pushBaslik = im + (b.arkN ? (b.arkN === 1 ? `${a[0]} bu hafta Kanka'daydı` : `${a[0]} ve ${b.arkN - 1} arkadaşın bu hafta Kanka'daydı`) : b.okun ? `Sana yazılmış ${b.okun} mesaj var` : b.yb === 'once' ? 'Yeni yıla birlikte girelim kanka' : b.yb ? 'Mutlu yıllar kanka!' : 'Kanka\'da neler değişti 👀');
+  const pushMetin = b.yb === 'once' ? 'Kanka Yılı özetin hazır, yılbaşı modu açıldı. Gel, yeni yıla birlikte girelim.' : b.yb ? 'Kanka Yılı özetin seni bekliyor. Yeni yılın ilk selamını kankalarına çak.' : b.yen[0] ? `${b.yen[0].ad}: ${b.yen[0].m}` : 'Gel, bir selam ver 👋';
+  const son = b.yb === 'once' ? 'Yılbaşına az kaldı, gel birlikte girelim' : b.yb ? 'Gel, yeni yılın ilk selamını çak' : 'Uğra, bir selam ver';
+  const dm = { title: b.yb === 'once' ? '🎄 Yeni yıla birlikte girelim kanka' : b.yb ? '🎆 Mutlu yıllar kanka, seni özledik' : '👋 Seni özledik kanka', tone: 'info', text: `${b.gun ? `${b.gun} gündür yoktun. ` : ''}${b.yen.length ? 'Sen yokken neler oldu, aşağıda.' : 'Uğra, bir selam ver.'}${sat.length ? '\n\n' + sat.join(' ') : ''}\n\n${son}: kankahq.com/app (bu mesaj ayda en fazla bir kez gelir)${vid ? '\n\n🔔 Yılbaşı videosu aşağıda, sesini aç.' : ''}`, fields: b.yen.map(x => [x.ad, x.m]), ...(vid ? { files: [vid] } : {}) };
   return { b, pushBaslik, pushMetin: pushMetin.slice(0, 160), dm };
 }
 // Kampanya: Yönetim › Geri çağırma'dan başlatılır (Kurucu/Yönetici). Son N gündür gelmeyen, en az 3 günlük, son 30 günde çağrılmamış hesaplara
@@ -8867,7 +8878,7 @@ io.on('connection', socket => {
     if (!SA(cb)) return; const G = [14, 30, 60].includes(+gun) ? +gun : 14, h = geriHedef(G);
     const ornek = h.length ? h[crypto.randomInt(h.length)] : null, g = ornek && geriMesaj(ornek);
     const tumPasif = usersWhere(u => !u.bot && !u.siteBan && u.name !== BOT_NAME && ((u.act || []).at(-1) || '0') < ymd(new Date(Date.now() - G * 864e5))).length;
-    cb({ ok: true, gun: G, n: h.length, push: h.filter(geriPushVar).length, ark: h.filter(u => geriBilgi(u).arkN).length, tumPasif, sure: Math.ceil(h.length / 5) * 3,
+    cb({ ok: true, yb: geriYb(), gun: G, n: h.length, push: h.filter(geriPushVar).length, ark: h.filter(u => geriBilgi(u).arkN).length, tumPasif, sure: Math.ceil(h.length / 5) * 3,
       ornek: g ? { ad: ornek.name, pushBaslik: g.pushBaslik, pushMetin: g.pushMetin, dm: g.dm, push: geriPushVar(ornek) } : null, calisan: !!db.geriKamp.find(x => x.kalan?.length) });
   });
   socket.on('geriGonder', ({ gun = 14 } = {}, cb = () => {}) => {
@@ -8951,7 +8962,7 @@ io.on('connection', socket => {
     if (!t.link) return cb({ error: 'Önce Play Console\'daki katılım bağlantısını kaydet' });
     const hedef = Object.keys(t.list).filter(n => !t.list[n].added && (!Array.isArray(names) || names.includes(n))); let k = 0;
     for (const n of hedef) { t.list[n].added = Date.now(); k++;
-      botDm(n, { title: '📱 Android test bağlantın hazır', tone: 'ok', text: `test listesine eklendin kanka! 🎉\n\n1) şu bağlantıya gir ve **"Test kullanıcısı ol"** de: ${t.link}\n2) sonra uygulamayı play store'dan kur (play'de ${t.list[n].mail} hesabın açık olsun)\n\n14 gün testten çıkma, arada uygulamayı aç. 14. gün **Android Öncüsü** rozetin gelecek 🤖` });
+      botDm(n, { title: '📱 Android test bağlantın hazır', tone: 'ok', text: `test listesine eklendin kanka! 🎉\n\n1) şu bağlantıya gir ve **"Testçi Olun"** düğmesine bas: ${t.link}\n2) sonra uygulamayı play store'dan kur (play'de ${t.list[n].mail} hesabın açık olsun)\n\n14 gün testten çıkma, arada uygulamayı aç. 14. gün **Android Öncüsü** rozetin gelecek 🤖` });
       io.to('user:' + n).emit('atBen', atMine(n)); }
     staffLog(me, 'Android testine ekledi', '', `${k} kişi`); save(); cb({ ok: true, n: k });
   });
