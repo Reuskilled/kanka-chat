@@ -3496,17 +3496,27 @@ function sparkCredit(u) { // vadesi gelen ayların Energy'sini ekle (her ay 2, h
   }
   return ch;
 }
-// Süre bitince 14 gün yenileme payı: avantajlar kapanır ama Spark tarihi (since) ve Energy'ler (sunucuya gönderilenler dahil) durur.
-// Bu sürede yenilenirse kaldığı yerden devam eder; yenilenmezse silinir. kesin = iade ya da ekip sonlandırdı: beklemeden silinir.
+// Süre bitince 14 gün yenileme payı: avantajlar kapanır, Energy'ler sunuculardan düşer ama yerleri (x.yer) ve Spark tarihi (since) saklanır.
+// Bu sürede yenilenirse Energy'ler aynı sunuculara geri basılır, tarih değişmez; yenilenmezse silinir. kesin = iade ya da ekip sonlandırdı: beklemeden silinir.
 const SPARK_PAY = +process.env.SPARK_PAY_MS || 14 * 864e5;
 const trGunAy = t => new Date(t).toLocaleDateString('tr-TR', { timeZone: 'Europe/Istanbul', day: 'numeric', month: 'long' });
+function energySakla(u) { // Energy'leri sunuculardan düşür, nereye basıldıklarını sakla
+  const say = {}; for (const x of u.spark?.energy || []) if (x.srv) { say[x.srv] = (say[x.srv] || 0) + 1; x.yer = x.srv; delete x.srv; delete x.sentAt; }
+  for (const [sid, n] of Object.entries(say)) { const s = srvById(sid); if (!s) continue; if (s.energy) delete s.energy[u.name]; botEnergy(s, u.name, -n); }
+  return Object.keys(say);
+}
+function energyGeriBas(u) { // yenilendi: aynı sunuculara geri bas (sunucu silindiyse ya da üyelikten çıktıysa boşta kalır)
+  const say = {}; for (const x of u.spark?.energy || []) { if (!x.yer) continue; const s = srvById(x.yer); if (s && !s.public && s.members.includes(u.name)) { x.srv = x.yer; x.sentAt = Date.now(); say[x.yer] = (say[x.yer] || 0) + 1; } delete x.yer; }
+  for (const [sid, n] of Object.entries(say)) { const s = srvById(sid); s.energy ||= {}; s.energy[u.name] = (s.energy[u.name] || 0) + n; botEnergy(s, u.name, n); }
+  return Object.keys(say);
+}
 function sparkExpire(u, why = 'Kanka Spark aboneliğin sona erdi', kesin = false) {
   const sp = u.spark; if (!sp) return;
   if (!kesin && sp.bekle && sp.bekle > Date.now()) return; // yenileme payı sürüyor
   if (!kesin && !sp.bekle) {
     sp.until = Math.min(sp.until, Date.now()); sp.bekle = Date.now() + SPARK_PAY; sp.eskiKey = sp.play || sp.apple || null; delete sp.play; delete sp.apple;
-    save(); io.to('user:' + u.name).emit('spark', sparkView(u)); pushUsers();
-    return void botDm(u.name, { title: '⚡ Kanka Spark sona erdi', tone: 'info', text: `${why}. Spark avantajların kapandı ama Energy'lerin duruyor, sunuculara gönderdiklerin de. ${trGunAy(sp.bekle)} tarihine kadar yenilersen Spark tarihin ve Energy'lerin aynen devam eder; yenilemezsen silinir.` });
+    energyTouch(energySakla(u)); save(); io.to('user:' + u.name).emit('spark', sparkView(u)); pushUsers();
+    return void botDm(u.name, { title: '⚡ Kanka Spark sona erdi', tone: 'info', text: `${why}. Spark avantajların kapandı, sunuculara gönderdiğin Energy'ler geri çekildi. ${trGunAy(sp.bekle)} tarihine kadar yenilersen Energy'lerin aynı sunuculara kendiliğinden geri basılır ve Spark tarihin sıfırlanmaz; yenilemezsen silinir.` });
   }
   const sids = (sp.energy || []).map(x => x.srv).filter(Boolean), bitti = !kesin && sp.bekle;
   for (const sid of new Set(sids)) { const s = srvById(sid); if (s?.energy) delete s.energy[u.name]; }
@@ -3519,7 +3529,7 @@ function sparkGrant(u, months, by) { // ödeme/yenileme ya da ekip tarafından v
   if (u.spark && !sparkOn(u)) {
     const sp = u.spark, son = sp.bekle || sp.until + SPARK_PAY;
     if (son > Date.now()) { donus = true; // tarih ve Energy korunur; aylık Energy sayacı sadece ara kadar kayar (aradaki günler için Energy gelmez)
-      sp.sayac = (sp.sayac ?? sp.since) + Math.max(0, Date.now() - sp.until); sp.until = Date.now(); delete sp.bekle; delete sp.eskiKey; delete sp.play; delete sp.apple;
+      sp.sayac = (sp.sayac ?? sp.since) + Math.max(0, Date.now() - sp.until); sp.until = Date.now(); delete sp.bekle; delete sp.eskiKey; delete sp.play; delete sp.apple; energyTouch(energyGeriBas(u));
     } else sparkExpire(u, 'Önceki Kanka Spark aboneliğin bitmişti', true);
   }
   const fresh = !u.spark;
@@ -3527,7 +3537,7 @@ function sparkGrant(u, months, by) { // ödeme/yenileme ya da ekip tarafından v
   u.spark.until += months * SPARK_MONTH; (u.spark.log ||= []).push({ at: Date.now(), months, by }); u.spark.log = u.spark.log.slice(-30);
   sparkCredit(u); save(); io.to('user:' + u.name).emit('spark', sparkView(u)); pushUsers();
   if (fresh) botDm(u.name, { title: '⚡ Kanka Spark\'a hoş geldin!', tone: 'good', text: `Aboneliğin başladı. Hesabına ${SPARK_PER_MONTH} Energy eklendi: bir sunucunun sayfasında "Sunucuya Energy Gönder" ile destekleyebilirsin. Her ay ${SPARK_PER_MONTH} Energy daha gelir, her 3 ayda bir de bonus.` });
-  if (donus) botDm(u.name, { title: '⚡ Kanka Spark\'a tekrar hoş geldin!', tone: 'good', text: 'Aboneliğin kaldığı yerden devam ediyor: Spark tarihin değişmedi, Energy\'lerin de yerinde duruyor.' });
+  if (donus) botDm(u.name, { title: '⚡ Kanka Spark\'a tekrar hoş geldin!', tone: 'good', text: 'Aboneliğin kaldığı yerden devam ediyor: Spark tarihin değişmedi, Energy\'lerin de aynı sunuculara geri basıldı.' });
 }
 setInterval(() => { try { // abonelik sayacı: ay dolunca Energy ver, süresi bitince sonlandır
   let ch = false;

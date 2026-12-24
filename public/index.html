@@ -14276,13 +14276,13 @@ function openEnergy(s) {
 function sparkWalletHTML(m) {
   if (!m || m.error) return '';
   const days = t => Math.max(0, Math.ceil((t - Date.now()) / 864e5));
-  if (!m.active) return `${m.bekle > Date.now() ? `<section class="sp-sec en-sec"><div class="sp-sec-title">SPARK TARİHİN VE ENERGY'LERİN BEKLİYOR</div><div class="en-wal"><div class="en-wc big"><span class="en-hi">${enIc()}</span><div><b>${m.energy}</b><small>Energy duruyor</small></div></div>
-      <div class="en-wc"><span class="en-hi">${ic('bell')}</span><div><b>${days(m.bekle)} gün</b><small>içinde yenilersen kaldığın yerden devam edersin</small></div></div></div></section>` : ''}<section class="sp-sec en-sec"><div class="sp-sec-title">ENERGY İLE SUNUCULARINI GÜÇLENDİR</div>
+  if (!m.active) return `${m.bekle > Date.now() ? `<section class="sp-sec en-sec"><div class="sp-sec-title">SPARK TARİHİN VE ENERGY'LERİN BEKLİYOR</div><div class="en-wal"><div class="en-wc big"><span class="en-hi">${enIc()}</span><div><b>${m.energy}</b><small>Energy saklanıyor</small></div></div>
+      <div class="en-wc"><span class="en-hi">${ic('bell')}</span><div><b>${days(m.bekle)} gün</b><small>içinde yenilersen aynı sunuculara geri basılır</small></div></div></div></section>` : ''}<section class="sp-sec en-sec"><div class="sp-sec-title">ENERGY İLE SUNUCULARINI GÜÇLENDİR</div>
       <div class="en-how"><div class="en-hc"><span class="en-hi">${enIc()}</span><b>Her ay ${m.perMonth} Energy</b><small>Kanka Spark abonesi olunca her ay hesabına ${m.perMonth} Energy eklenir. Kullanmadığın Energy'ler birikir.</small></div>
         <div class="en-hc"><span class="en-hi">${ic('heart')}</span><b>Sevdiğin sunucuya gönder</b><small>Energy'ni istediğin sunuculara dağıt. İstediğin an geri çekip başka sunucuya aktarabilirsin.</small></div>
         <div class="en-hc"><span class="en-hi">${ic('crown')}</span><b>Sadakat bonusu</b><small>Her ${m.bonusEvery} kesintisiz ayda +1 bonus Energy: 3., 6., 9., 12. ay ve sonrası.</small></div></div>
       ${energyLevelsHTML({ level: -1, levels: m.levels, perks: m.perks })}
-      <p class="hint" style="margin-top:12px">Abonelik biterse Spark avantajları kapanır; 14 gün içinde yenilersen Spark tarihin ve Energy'lerin aynen kalır. Yenilemezsen tüm Energy'ler (sunuculara gönderilenler dahil) silinir.</p></section>`;
+      <p class="hint" style="margin-top:12px">Abonelik biterse Spark avantajları kapanır ve Energy'lerin sunuculardan düşer. 14 gün içinde yenilersen aynı sunuculara geri basılır, Spark tarihin de sıfırlanmaz; yenilemezsen silinir.</p></section>`;
   const prog = m.bonusEvery - m.nextBonusIn;
   return `<section class="sp-sec en-sec"><div class="sp-sec-title">KANKA SPARK · AKTİF</div>
     <div class="en-wal">
