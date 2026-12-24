@@ -561,6 +561,16 @@ app.get('/takim/:id', (req, res) => {
 <meta http-equiv="refresh" content="0;url=/app?takim=${e(tid)}"></head><body style="background:#0b0a12;color:#fff;font-family:system-ui;padding:40px;text-align:center"><p>${e(bas)}</p><p><a style="color:#d4ff00" href="/app?takim=${e(tid)}">Kanka'da aç</a></p><script>location.replace('/app?takim=${e(tid)}')</script></body></html>`);
 });
 for (const [u, f] of [['/gizlilik', 'gizlilik.html'], ['/kosullar', 'kosullar.html'], ['/kvkk', 'gizlilik.html'], ['/sesli-sohbet', 'sesli-sohbet.html'], ['/destek', 'destek.html'], ['/hesap-silme', 'hesap-silme.html'], ['/hesap-sil', 'hesap-silme.html'], ['/yayinci', 'yayinci.html'], ['/yayinci/', 'yayinci.html'], ['/partner', 'partner/index.html'], ['/partnerlik', 'partner/index.html']]) app.get(u, (req, res) => res.sendFile(path.join(__dirname, 'public', f)));
+// İletişim ve işletmeci bilgileri (5651 m.3 tanıtıcı bilgi, KVKK veri sorumlusu kimliği). Bilgiler depoya yazılmaz: Yönetim › Mobil bildirimler › İletişim bilgileri (npCfg.kunye).
+app.get(['/iletisim', '/kunye'], (req, res) => {
+  const e = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const k = npCfg.kunye || {}, mail = k.eposta || 'kankahq1@gmail.com', sat = [['İşletmeci / veri sorumlusu', k.ad], ['Adres', k.adres], ['Telefon', k.tel], ['Vergi dairesi ve no / MERSİS', k.vergi], ['KEP', k.kep]].filter(x => x[1]);
+  res.set('Content-Type', 'text/html; charset=utf-8').send(`<!DOCTYPE html><html lang="tr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="dark"><title>İletişim · Kanka Chat</title><meta name="description" content="Kanka Chat iletişim ve işletmeci bilgileri."><link rel="icon" href="/favicon.png"><link rel="stylesheet" href="/legal.css"></head><body><div class="wrap">
+<div class="top"><a class="brand" href="/">Kanka Chat</a></div><div class="card"><h1>İletişim</h1><div class="meta">Kanka Chat işletmeci ve iletişim bilgileri</div>
+<table><tr><th>Bilgi</th><th></th></tr><tr><td>Hizmet</td><td>Kanka Chat (kankahq.com), masaüstü ve telefon uygulamaları</td></tr>${sat.map(([a, b]) => `<tr><td>${a}</td><td>${e(b)}</td></tr>`).join('')}<tr><td>E-posta</td><td><a href="mailto:${e(mail)}">${e(mail)}</a></td></tr></table>
+<h2>Ne için yazabilirsin?</h2><ul><li>Yasa dışı içerik ya da kişilik hakkı ihlali bildirimi</li><li>Telif hakkı bildirimi (<a href="/kosullar#telif">nasıl yapılır</a>)</li><li>Kişisel verilerinle ilgili başvurular (<a href="/gizlilik">KVKK aydınlatma metni</a>)</li><li><a href="/hesap-silme">Hesap silme</a> ve her türlü soru</li></ul>
+<p>Uygulamanın içinde bir mesajı ya da kişiyi menüsünden <b>Şikayet et</b> ile de bildirebilirsin.</p></div><div class="foot">Kanka Chat · <a href="/gizlilik">Gizlilik & KVKK</a> · <a href="/kosullar">Kullanım Şartları</a></div></div></body></html>`);
+});
 // ---------- Beta kayıt sayfası (/beta) ----------
 // Sayfadan gelen kayıt uygulamanın bekleme listesine (db.waitlist) girer. Kontenjan doluysa yedekte bekler;
 // değilse hemen davet kodu üretilir, ekranda gösterilir ve e-postayla da gönderilir.
@@ -572,6 +582,16 @@ function betaMigrate() { // ilk sürümün ayrı listesini bekleme listesine ta�
   for (const o of old) if (!db.waitlist.some(w => w.email === o.email)) db.waitlist.push({ email: o.email, name: o.name, at: o.at, ref: 'beta-sayfa' });
   save(); try { fs.renameSync(BETA_OLD, BETA_OLD + '.tasindi'); } catch {}
 }
+// Gizlilik politikası: davet edilen kişi bekleme listesinden silinir (kayıt olunca hemen, olmazsa davetten 30 gün sonra). Kod notundaki e-posta da silinir.
+function beklemeTemizle() {
+  const n0 = db.waitlist.length, cut = Date.now() - 30 * 864e5;
+  db.waitlist = db.waitlist.filter(w => !w.joined && !(w.invited && w.invited < cut));
+  const kalan = new Set(db.waitlist.map(w => w.email)); let k = 0;
+  for (const c of Object.values(db.codes || {})) { const m = /^(Bekleme|Beta sayfası): (\S+@\S+)$/.exec(c?.note || ''); if (m && !kalan.has(m[2])) { c.note = m[1]; k++; } }
+  try { fs.unlinkSync(BETA_OLD + '.tasindi'); } catch {} // ilk sürümün listesi: içeriği zaten taşınmıştı
+  if (n0 !== db.waitlist.length || k) { save(); console.log(`[bekleme listesi] ${n0 - db.waitlist.length} kayıt, ${k} kod notu temizlendi`); }
+}
+setTimeout(beklemeTemizle, 60e3).unref?.(); setInterval(beklemeTemizle, 12 * 3600e3).unref?.();
 const betaCount = () => userCount() + db.waitlist.filter(w => !w.joined).length;
 app.get('/beta', (req, res) => res.sendFile(path.join(__dirname, 'public', 'beta.html')));
 app.get('/api/beta', (req, res) => { betaMigrate(); res.json({ count: Math.min(betaCount(), db.beta.cap || 300), cap: db.beta.cap || 300 }); });
@@ -2248,7 +2268,7 @@ const isPisago = n => typeof n === 'string' && n.toLowerCase() === 'pisago';
 const FRAMES = { filiz: 0, halka: 2, gokkusagi: 5, ates: 10, neon: 15, altin: 25, okyanus: 30, zumrut: 35, geceyarisi: 40, prizma: 45, elmas: 50, kuzey: 60, karadelik: 75, efsane: 100, kurucu: 0 }; // Sv 30-50 çerçeveleri seviye panelindeki ödül yolunu doldurur
 const FRAMES_SOON = ['kitsune', 'sakuramoon', 'minikhayalet', 'kankaasit', 'ikizkoi', 'altinas', 'kozmik', 'korcelik', 'yinyang', 'gunesay', 'buzalev', 'isikgolge', 'zamancark']; // şimdilik sadece pisago'da aktif (yakında mağazada)
 const PEFFECTS = ['glitch', 'matrix', 'starry', 'embers', 'lightning', 'snow', 'rain', 'sakura', 'sparkles'];
-const PEFFECTS_OWNER = ['yin_yang', 'sun_moon', 'frost_flame', 'light_shadow', 'chrono_gear', 'acid_volt', 'koi_ripple', 'gold_ace', 'cosmic_orbit', 'ember_blade', 'ghost_wisp', 'sakura_moon', 'kitsune_cyber', 'dragon_crimson', 'dragon_jade', 'dragon_frost', 'vfx_inferno', 'vfx_volt', 'vfx_rift', 'vfx_blackhole', 'vfx_aurora'];
+const PEFFECTS_OWNER = ['yin_yang', 'sun_moon', 'frost_flame', 'light_shadow', 'chrono_gear', 'acid_volt', 'koi_ripple', 'gold_ace', 'cosmic_orbit', 'ember_blade', 'ghost_wisp', 'sakura_moon', 'kitsune_cyber', 'vfx_inferno', 'vfx_volt', 'vfx_rift', 'vfx_blackhole', 'vfx_aurora'];
 const PEFFECTS_PISAGO = ['kitsune_cyber', 'sakura_moon', 'ghost_wisp', 'acid_volt', 'koi_ripple', 'gold_ace', 'cosmic_orbit', 'ember_blade', 'yin_yang', 'sun_moon', 'frost_flame', 'light_shadow', 'chrono_gear'];
 const NAME_BANNERS = ['cyberlime', 'embers', 'magma', 'frostbite', 'deepsea', 'thunder', 'nebula', 'eclipse', 'prism', 'sakura', 'goldsilk'];
 const NAME_BANNERS_SOON = ['kitsune', 'sakuramoon', 'minikhayalet', 'kankaasit', 'ikizkoi', 'altinas', 'kozmik', 'korcelik', 'yinyang', 'gunesay', 'buzalev', 'isikgolge', 'zamancark']; // şimdilik sadece pisago'da aktif (yakında mağazada)
@@ -2308,9 +2328,10 @@ function migrateUids() { // eski hesaplara, açılış sırasına göre kimlik v
     if (u.frame === 'gecekedi') { u.frame = null; kedi++; }
     if (u.effect === 'cat_midnight') { u.effect = null; kedi++; }
     if (u.nameBanner === 'gecekedi') { u.nameBanner = null; kedi++; }
+    if (/^dragon_/.test(u.effect || '')) { u.effect = null; kedi++; } // ejderhalar kaldırıldı (yapay zekâ çıktısı, kullanım hakkı belirsiz)
     if (u.catMidnightV1) delete u.catMidnightV1;
   }
-  if (kedi) { save(); console.log(`Gece Kedisi seti ${kedi} yerden çıkarıldı`); }
+  if (kedi) { save(); console.log(`Kaldırılan görünümler ${kedi} yerden çıkarıldı`); }
 }
 // ---------- Sunucu etiketi (Discord'daki gibi isim yanında küçük etiket) ----------
 // Test aşamasında: sadece TAG.cfg.servers listesindeki sunucular etiket açabilir (başta Kanka HQ),
@@ -4542,12 +4563,13 @@ function geriMesaj(u) {
 // Kanka Bot'tan "neler değişti" mesajı + bildirimi açıksa kişiye özel bildirim. 3 sn'de 5 kişi (sunucu ve dönüş seli olmasın); kalanlar db'de, yeniden başlatmada sürer.
 db.geriKamp ||= [];
 const geriHedef = gun => { const cut = ymd(new Date(Date.now() - gun * 864e5)), yas = Date.now() - 3 * 864e5, now = Date.now();
-  return usersWhere(u => !u.bot && !u.siteBan && !u.ageLock && u.name !== BOT_NAME && (u.createdAt || 0) < yas && ((u.act || []).at(-1) || '0') < cut && !(u.geriKamp && now - u.geriKamp.at < 30 * 864e5)); };
-const geriPushVar = u => !!(u.push?.length || u.npush?.length);
+  return usersWhere(u => !u.bot && !u.siteBan && !u.ageLock && !geriIstemez(u) && u.name !== BOT_NAME && (u.createdAt || 0) < yas && ((u.act || []).at(-1) || '0') < cut && !(u.geriKamp && now - u.geriKamp.at < 30 * 864e5)); };
+const geriPushVar = u => !!(u.push?.length || u.npush?.length) && u.prefs?.notif !== false;
+const geriIstemez = u => !!u.botDmOff || isMinor(u); // bot mesajı istemeyen ve 18 yaş altı (gizlilik politikası: bot ilk mesajı atamaz)
 function geriIsle() {
   const k = db.geriKamp.find(x => x.kalan?.length); if (!k) return; let d = 0;
   for (let i = 0; i < 5 && k.kalan.length; i++) {
-    const u = db.users[k.kalan.shift()]; if (!u || u.bot || (u.act || []).at(-1) >= k.gunTR) continue; // bu arada kendiliğinden geldiyse gönderme
+    const u = db.users[k.kalan.shift()]; if (!u || u.bot || geriIstemez(u) || (u.act || []).at(-1) >= k.gunTR) continue; // bu arada kendiliğinden geldiyse gönderme
     const g = geriMesaj(u), chId = dmId(BOT_NAME, u.name);
     const msg = botPost(chId, g.dm); io.to('user:' + u.name).emit('dms', dmsFor(u.name)); io.to('user:' + u.name).emit('message', { channelId: chId, msg });
     k.dm++; if (geriPushVar(u)) { k.push++; sendPush(u.name, { title: g.pushBaslik, body: g.pushMetin, tag: 'geri', ch: chId, from: BOT_NAME, dm: true }); }
@@ -9079,13 +9101,15 @@ io.on('connection', socket => {
     save(); pushUsers(); pushServers(names.filter(n => onlineNames().includes(n)));
     cb({ ok: true, accounts: out, server: sv.name });
   });
-  socket.on('adminMobilPush', async ({ fcm, apns, play, lastfm, youtube, turnstile, turnExt, turnMbit: turnMbitSet, sfuKapali, clear } = {}, cb = () => {}) => {
+  socket.on('adminMobilPush', async ({ fcm, apns, play, lastfm, youtube, turnstile, turnExt, turnMbit: turnMbitSet, sfuKapali, kunye, clear } = {}, cb = () => {}) => {
     if (!SA(cb)) return; if (staffRank(me) !== 'owner' && !siteAdmin(me)) return cb({ error: 'Yetkin yok' });
     if (clear === 'fcm') delete npCfg.fcm; if (clear === 'apns') delete npCfg.apns;
     if (clear === 'play') { delete npCfg.play; playTok = null; }
     if (clear === 'lastfm') delete npCfg.lastfm;
     if (clear === 'youtube') { delete npCfg.youtube; ytAraOnb.clear(); }
     if (clear === 'turnstile') delete npCfg.turnstile;
+    if (kunye) { const k = { ad: clean(kunye.ad, 120), adres: clean(kunye.adres, 240), eposta: clean(kunye.eposta, 190), tel: clean(kunye.tel, 40), vergi: clean(kunye.vergi, 120), kep: clean(kunye.kep, 120) };
+      if (k.eposta && !EMAIL_RE.test(k.eposta)) return cb({ error: 'Geçerli bir e-posta adresi yaz' }); npCfg.kunye = k; }
     if (turnstile) { const site = String(turnstile.site || '').trim(), secret = String(turnstile.secret || '').trim();
       if (!/^[0-3]x[\w-]{20,40}$/.test(site) || !/^[0-3]x[\w-]{20,60}$/.test(secret)) return cb({ error: 'Turnstile anahtarları 0x ile başlar: site anahtarı ve gizli anahtar' });
       try { const r = await fetch('https://challenges.cloudflare.com/turnstile/v0/siteverify', { method: 'POST', body: new URLSearchParams({ secret, response: 'kanka-deneme' }), signal: AbortSignal.timeout(8000) }); const j = await r.json();
@@ -9120,12 +9144,12 @@ io.on('connection', socket => {
       try { crypto.createPrivateKey(a.key); } catch { return cb({ error: '.p8 anahtarı okunamadı' }); }
       npCfg.apns = a; apnsJwt = null; }
     if (sfuKapali !== undefined) { if (sfuKapali) npCfg.sfuKapali = true; else delete npCfg.sfuKapali; }
-    if (fcm || apns || play || lastfm || youtube || turnstile || turnExt || clear || turnMbitSet !== undefined || sfuKapali !== undefined) { try { fs.writeFileSync(NPUSH_FILE, JSON.stringify(npCfg), { mode: 0o600 }); } catch (e) { return cb({ error: 'Kaydedilemedi: ' + e.message }); } staffLog(me, 'Mobil bildirim ayarlarını değiştirdi', '-'); }
+    if (fcm || apns || play || lastfm || youtube || turnstile || turnExt || clear || turnMbitSet !== undefined || sfuKapali !== undefined || kunye) { try { fs.writeFileSync(NPUSH_FILE, JSON.stringify(npCfg), { mode: 0o600 }); } catch (e) { return cb({ error: 'Kaydedilemedi: ' + e.message }); } staffLog(me, 'Mobil bildirim ayarlarını değiştirdi', '-'); }
     const cihaz = Object.values(db.users).reduce((a, u) => { for (const d of u.npush || []) a[d.p] = (a[d.p] || 0) + 1; return a; }, {});
     if (turnExt || clear === 'turnExt') try { iceHerkese(); } catch {} // bağlı olanlar yeni sunucuyu hemen alsın
     if (turnExt || clear === 'turnExt' || sfuKapali !== undefined) { if (sfuKapali || clear === 'turnExt') { try { sfuWs?.terminate(); } catch {} } setTimeout(sfuBaglan, 300); }
     const sfuD = sfuOk ? await sfuIste('durum', {}, 4000).catch(() => sfuBilgi) : null;
-    cb({ ok: true, turnExt: npCfg.turnExt ? { host: npCfg.turnExt.host, mbit: turnMbit(), ping: (await stunPing(npCfg.turnExt.host)), role: extRelay, kullanimda: extOk !== false } : null, sesSorun: sesSorunOzet(), sfu: npCfg.turnExt ? { ok: sfuOk, kapali: !!npCfg.sfuKapali, bilgi: sfuD, yayin: sfuYayin.size } : null, lastfm: lfmKey() ? { env: !!process.env.LASTFM_KEY, bagli: Object.values(db.users).filter(u => u.conn?.lastfm).length } : null, turnstile: tsAcik() ? { env: !!process.env.TURNSTILE_SECRET, site: tsCfg().site } : null, youtube: ytKey() ? { env: !!process.env.YT_KEY, bugun: ytGun.gun === new Date().toISOString().slice(0, 10) ? ytGun.n : 0, onb: ytGun.gun === new Date().toISOString().slice(0, 10) ? ytGun.onb : 0, kota: Date.now() < ytKotaBitti } : null, fcm: npCfg.fcm ? { project: npCfg.fcm.project_id, email: npCfg.fcm.client_email } : null, apns: npCfg.apns ? { keyId: npCfg.apns.keyId, teamId: npCfg.apns.teamId, bundle: npCfg.apns.bundle, prod: npCfg.apns.prod } : null, cihaz, stats: npStats,
+    cb({ ok: true, kunye: npCfg.kunye || null, turnExt: npCfg.turnExt ? { host: npCfg.turnExt.host, mbit: turnMbit(), ping: (await stunPing(npCfg.turnExt.host)), role: extRelay, kullanimda: extOk !== false } : null, sesSorun: sesSorunOzet(), sfu: npCfg.turnExt ? { ok: sfuOk, kapali: !!npCfg.sfuKapali, bilgi: sfuD, yayin: sfuYayin.size } : null, lastfm: lfmKey() ? { env: !!process.env.LASTFM_KEY, bagli: Object.values(db.users).filter(u => u.conn?.lastfm).length } : null, turnstile: tsAcik() ? { env: !!process.env.TURNSTILE_SECRET, site: tsCfg().site } : null, youtube: ytKey() ? { env: !!process.env.YT_KEY, bugun: ytGun.gun === new Date().toISOString().slice(0, 10) ? ytGun.n : 0, onb: ytGun.gun === new Date().toISOString().slice(0, 10) ? ytGun.onb : 0, kota: Date.now() < ytKotaBitti } : null, fcm: npCfg.fcm ? { project: npCfg.fcm.project_id, email: npCfg.fcm.client_email } : null, apns: npCfg.apns ? { keyId: npCfg.apns.keyId, teamId: npCfg.apns.teamId, bundle: npCfg.apns.bundle, prod: npCfg.apns.prod } : null, cihaz, stats: npStats,
       play: npCfg.play ? { email: npCfg.play.client_email, rtdn: `${baseUrl()}/play/rtdn?k=${npCfg.playRtdnKey}`, abone: Object.values(db.playSubs || {}).filter(r => PLAY_ON.includes(r.st) && r.exp > Date.now()).length } : null });
   });
   socket.on('logout', token => { if (typeof token === 'string') { const m = db.sessMeta[tokH(token)]; if (m?.prev) sessDelH(m.prev); if (m?.next) sessDelH(m.next); } sessDel(token); if (socket.data.npTok && db.users[me]?.npush) db.users[me].npush = db.users[me].npush.filter(d => d.t !== socket.data.npTok); save(); });
@@ -10518,7 +10542,7 @@ io.on('connection', socket => {
     slug = String(slug || '').toLowerCase().trim();
     if (!slug) { delete s.vanity; save(); return cb({ ok: true, vanity: null }); }
     if (!/^[a-z0-9](?:[a-z0-9-]{1,22}[a-z0-9])$/.test(slug)) return cb({ error: '3-24 karakter: küçük harf, rakam ve tire (başta/sonda tire olmaz)' });
-    if (['kanka', 'kankahq', 'admin', 'yonetim', 'destek', 'resmi', 'partner', 'yildiz', 'api', 'davet', 'kod'].includes(slug) || slugTaken(slug)) return cb({ error: 'Bu isim ayrılmış (sitede aynı adlı bir sayfa var)' });
+    if (['kanka', 'kankahq', 'admin', 'yonetim', 'destek', 'resmi', 'partner', 'yildiz', 'api', 'davet', 'kod', 'iletisim', 'kunye'].includes(slug) || slugTaken(slug)) return cb({ error: 'Bu isim ayrılmış (sitede aynı adlı bir sayfa var)' });
     if (db.servers.some(x => x !== s && x.vanity === slug)) return cb({ error: 'Bu link alınmış' });
     if (limited('vanity|' + me, 6, 3600e3)) return cb({ error: 'Biraz bekle' });
     s.vanity = slug; audit(s, me, 'Özel linki değiştirdi', slug); save(); cb({ ok: true, vanity: slug });
