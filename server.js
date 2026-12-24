@@ -4458,7 +4458,8 @@ function automod(s, chId, me, text) {
   const m = s.bot?.mod; if (!m?.on || isStaff(s, me)) return null;
   text = String(text || '');
   const block = (why, label) => { modLog(s, { title: 'Otomatik moderasyon', text: `${me} adlı üyenin mesajı engellendi: ${label}`, tone: 'warn', fields: [['Oda', '#' + (s.channels.find(c => c.id === chId)?.name || '?')], ['Mesaj', text.slice(0, 110) || '—']] }); return 'Kanka Bot: ' + why; };
-  if (m.invites && (INV_RE.test(text) || INV_KISA_RE.test(text)) && !text.includes('/' + s.invite)) return block('Bu sunucuda başka sunucuların davet linkleri paylaşılamaz.', 'davet linki');
+  const dt = !m.invites ? '' : text.replace(/\S*[?&]oda=[\w-]+&davet=([A-Za-z0-9]{6,16})\S*/g, (l, k) => findInvite(k)?.s?.id === s.id ? '' : l); // bu sunucunun kendi oda bağlantısı
+  if (m.invites && (INV_RE.test(dt) || INV_KISA_RE.test(dt)) && !text.includes('/' + s.invite)) return block('Bu sunucuda başka sunucuların davet linkleri paylaşılamaz.', 'davet linki');
   if (m.links && LINK_RE.test(text)) return block('Bu sunucuda link paylaşmak kapalı.', 'link');
   if (m.mentions && (text.match(/@[\p{L}\p{N}_.-]+/gu) || []).length > 5) return block('Bir mesajda en fazla 5 kişiyi etiketleyebilirsin.', 'toplu etiket');
   if (m.caps) { const L = text.replace(/[^\p{L}]/gu, ''); if (L.length >= 12 && L.replace(/[^\p{Lu}]/gu, '').length / L.length > .75) return block('Lütfen BÜYÜK HARFLE bağırma 🙂', 'büyük harf'); }
