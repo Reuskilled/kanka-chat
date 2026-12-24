@@ -3468,7 +3468,7 @@ function sparkView(u) {
   const e = sp.energy || [], placed = {}; for (const x of e) if (x.srv) placed[x.srv] = (placed[x.srv] || 0) + 1;
   const done = sp.credited || 0;
   return { active: sparkOn(u), since: sp.since, until: sp.until, months: done, play: !!sp.play, apple: !!sp.apple, nextBonusIn: SPARK_BONUS_EVERY - (done % SPARK_BONUS_EVERY),
-    nextCredit: sp.since + done * SPARK_MONTH < sp.until ? sp.since + done * SPARK_MONTH : null, energy: e.length, free: e.filter(x => !x.srv).length,
+    nextCredit: !sp.bekle && (sp.sayac ?? sp.since) + done * SPARK_MONTH < sp.until ? (sp.sayac ?? sp.since) + done * SPARK_MONTH : null, bekle: sp.bekle || null, energy: e.length, free: e.filter(x => !x.srv).length,
     placed: Object.entries(placed).map(([sid, n]) => { const sv = srvById(sid); return { sid, n, name: sv?.name || 'Silinmiş sunucu', icon: sv?.icon || '', iconImg: sv?.iconImg || null, level: sv ? energyLevel(sv) : 0, total: sv ? energyTotal(sv) : 0 }; }) };
 }
 function energyTouch(sids) { for (const sid of new Set(sids)) { const s = srvById(sid); if (s) pushServers(membersOf(s)); } }
@@ -3487,28 +3487,47 @@ function energyRelease(name, sid) { // üye sunucudan çıkınca / sunucu silini
   const had = s.energy?.[name] || 0; if (s.energy) delete s.energy[name]; if (had && s.members) botEnergy(s, name, -had);
 }
 function sparkCredit(u) { // vadesi gelen ayların Energy'sini ekle (her ay 2, her 3 ayda +1 bonus)
-  const sp = u.spark; if (!sp) return false; sp.energy ||= []; let ch = false;
-  while (sp.since + (sp.credited || 0) * SPARK_MONTH <= Date.now() && sp.since + (sp.credited || 0) * SPARK_MONTH < sp.until) {
+  const sp = u.spark; if (!sp || sp.bekle) return false; sp.energy ||= []; const bas = sp.sayac ?? sp.since; let ch = false;
+  while (bas + (sp.credited || 0) * SPARK_MONTH <= Date.now() && bas + (sp.credited || 0) * SPARK_MONTH < sp.until) {
     sp.credited = (sp.credited || 0) + 1; ch = true;
     for (let i = 0; i < SPARK_PER_MONTH; i++) sp.energy.push({ id: id(), at: Date.now(), src: 'ay' });
     if (sp.credited % SPARK_BONUS_EVERY === 0) { sp.energy.push({ id: id(), at: Date.now(), src: 'bonus' });
-      botDm(u.name, { title: '⚡ Sadakat bonusu!', tone: 'good', text: `${sp.credited} aydır kesintisiz Kanka Spark'tasın. Teşekkürler! Hesabına 1 bonus Energy eklendi.` }); }
+      botDm(u.name, { title: '⚡ Sadakat bonusu!', tone: 'good', text: `${sp.credited} aydır Kanka Spark'tasın. Teşekkürler! Hesabına 1 bonus Energy eklendi.` }); }
   }
   return ch;
 }
-function sparkExpire(u, why = 'Kanka Spark aboneliğin sona erdi') {
-  const sids = (u.spark?.energy || []).map(x => x.srv).filter(Boolean);
+// Süre bitince 14 gün yenileme payı: avantajlar kapanır ama Spark tarihi (since) ve Energy'ler (sunucuya gönderilenler dahil) durur.
+// Bu sürede yenilenirse kaldığı yerden devam eder; yenilenmezse silinir. kesin = iade ya da ekip sonlandırdı: beklemeden silinir.
+const SPARK_PAY = +process.env.SPARK_PAY_MS || 14 * 864e5;
+const trGunAy = t => new Date(t).toLocaleDateString('tr-TR', { timeZone: 'Europe/Istanbul', day: 'numeric', month: 'long' });
+function sparkExpire(u, why = 'Kanka Spark aboneliğin sona erdi', kesin = false) {
+  const sp = u.spark; if (!sp) return;
+  if (!kesin && sp.bekle && sp.bekle > Date.now()) return; // yenileme payı sürüyor
+  if (!kesin && !sp.bekle) {
+    sp.until = Math.min(sp.until, Date.now()); sp.bekle = Date.now() + SPARK_PAY; sp.eskiKey = sp.play || sp.apple || null; delete sp.play; delete sp.apple;
+    save(); io.to('user:' + u.name).emit('spark', sparkView(u)); pushUsers();
+    return void botDm(u.name, { title: '⚡ Kanka Spark sona erdi', tone: 'info', text: `${why}. Spark avantajların kapandı ama Energy'lerin duruyor, sunuculara gönderdiklerin de. ${trGunAy(sp.bekle)} tarihine kadar yenilersen Spark tarihin ve Energy'lerin aynen devam eder; yenilemezsen silinir.` });
+  }
+  const sids = (sp.energy || []).map(x => x.srv).filter(Boolean), bitti = !kesin && sp.bekle;
   for (const sid of new Set(sids)) { const s = srvById(sid); if (s?.energy) delete s.energy[u.name]; }
   delete u.spark; save(); energyTouch(sids); io.to('user:' + u.name).emit('spark', sparkView(u)); pushUsers();
-  botDm(u.name, { title: '⚡ Kanka Spark sona erdi', tone: 'info', text: `${why}. Spark avantajların kaldırıldı; sunuculara gönderdiğin Energy'ler de silindi. Yeniden abone olduğunda her şey sıfırdan başlar.` });
+  botDm(u.name, bitti ? { title: '⚡ Energy\'lerin silindi', tone: 'info', text: 'Kanka Spark 14 gün içinde yenilenmediği için Energy\'lerin silindi. Yeniden abone olduğunda her şey sıfırdan başlar.' }
+    : { title: '⚡ Kanka Spark sona erdi', tone: 'info', text: `${why}. Spark avantajların kaldırıldı; sunuculara gönderdiğin Energy'ler de silindi. Yeniden abone olduğunda her şey sıfırdan başlar.` });
 }
 function sparkGrant(u, months, by) { // ödeme/yenileme ya da ekip tarafından verilen abonelik süresi
-  if (u.spark && !sparkOn(u)) sparkExpire(u, 'Önceki Kanka Spark aboneliğin bitmişti');
+  let donus = false;
+  if (u.spark && !sparkOn(u)) {
+    const sp = u.spark, son = sp.bekle || sp.until + SPARK_PAY;
+    if (son > Date.now()) { donus = true; // tarih ve Energy korunur; aylık Energy sayacı sadece ara kadar kayar (aradaki günler için Energy gelmez)
+      sp.sayac = (sp.sayac ?? sp.since) + Math.max(0, Date.now() - sp.until); sp.until = Date.now(); delete sp.bekle; delete sp.eskiKey; delete sp.play; delete sp.apple;
+    } else sparkExpire(u, 'Önceki Kanka Spark aboneliğin bitmişti', true);
+  }
   const fresh = !u.spark;
   if (fresh) u.spark = { since: Date.now(), until: Date.now(), credited: 0, energy: [] };
   u.spark.until += months * SPARK_MONTH; (u.spark.log ||= []).push({ at: Date.now(), months, by }); u.spark.log = u.spark.log.slice(-30);
   sparkCredit(u); save(); io.to('user:' + u.name).emit('spark', sparkView(u)); pushUsers();
   if (fresh) botDm(u.name, { title: '⚡ Kanka Spark\'a hoş geldin!', tone: 'good', text: `Aboneliğin başladı. Hesabına ${SPARK_PER_MONTH} Energy eklendi: bir sunucunun sayfasında "Sunucuya Energy Gönder" ile destekleyebilirsin. Her ay ${SPARK_PER_MONTH} Energy daha gelir, her 3 ayda bir de bonus.` });
+  if (donus) botDm(u.name, { title: '⚡ Kanka Spark\'a tekrar hoş geldin!', tone: 'good', text: 'Aboneliğin kaldığı yerden devam ediyor: Spark tarihin değişmedi, Energy\'lerin de yerinde duruyor.' });
 }
 setInterval(() => { try { // abonelik sayacı: ay dolunca Energy ver, süresi bitince sonlandır
   let ch = false;
@@ -3558,7 +3577,7 @@ function sparkPlay(u, until, token) { // Google Play aboneliği: bitiş tarihini
 async function playSync(token, claimer = null) { // Google'dan güncel durumu al, Spark'ı aç/kapat, gerekiyorsa onayla
   db.playSubs ||= {};
   const info = await playGet(token), rec = db.playSubs[token];
-  if (info.gone) { if (rec) { const u = db.users[rec.u]; if (u?.spark?.play === token) sparkExpire(u, 'Google Play aboneliğin bulunamadı (iade edilmiş ya da silinmiş olabilir)'); delete db.playSubs[token]; save(); } return { error: 'Satın alma Google Play\'de bulunamadı' }; }
+  if (info.gone) { if (rec) { const u = db.users[rec.u]; if (u?.spark && (u.spark.play === token || u.spark.eskiKey === token)) sparkExpire(u, 'Google Play aboneliğin bulunamadı (iade edilmiş ya da silinmiş olabilir)', true); delete db.playSubs[token]; save(); } return { error: 'Satın alma Google Play\'de bulunamadı' }; }
   const li = (info.lineItems || []).find(l => PLAY_SPARK.includes(l.productId));
   if (!li) return { error: 'Bu satın alma Kanka Spark değil' };
   const acct = info.externalAccountIdentifiers?.obfuscatedExternalAccountId || '';
@@ -3652,7 +3671,8 @@ function appleApply(tx, claimer = null, renew = null) { // doğrulanmış işlem
     yenile: renew && renew.autoRenewStatus !== undefined ? renew.autoRenewStatus === 1 : rec?.yenile ?? true };
   const u = db.users[owner];
   if (on) sparkApple(u, exp, key);
-  else if (u.spark?.apple === key) sparkExpire(u, revoked ? 'App Store aboneliğin iade edildiği için sona erdi' : 'App Store aboneliğin sona erdi');
+  else if (revoked && u.spark && (u.spark.apple === key || u.spark.eskiKey === key)) sparkExpire(u, 'App Store aboneliğin iade edildiği için sona erdi', true);
+  else if (u.spark?.apple === key) sparkExpire(u, 'App Store aboneliğin sona erdi');
   save();
   return { ok: true, active: on, until: exp, test: sandbox, me: sparkView(u) };
 }
@@ -4463,6 +4483,7 @@ function bhDenet(u) {
 }
 // ---- Kanka'da neler değişti: geri dönenlere "sen yokken" penceresi ve geri çağırma kampanyası (en yeni üstte; t = yayın günü, m ≤ 120 karakter) ----
 const YENILIK_LOG = [
+  { t: '2026-12-24', ad: 'Özel mesajlar kendiliğinden açılıyor', m: 'Şifreli özel mesajların her cihazında kendiliğinden açılır, şifre sorulmaz.' },
   { t: '2026-12-20', ad: 'Davet et, XP kazan', m: 'Davet linkin artık sana özel: seninle gelen her yeni kanka Seviye 5 olunca +50 XP.' },
   { t: '2026-12-20', ad: '@burada etiketi', m: '@burada (ya da @here) sadece o an çevrimiçi olanlara bildirim gönderir; @herkes herkese.' },
   { t: '2026-12-20', ad: 'IP adresin gizli', m: 'Sesli odalarda ve aramalarda ses Kanka\'nın ses sunucusundan geçer; kimse gerçek IP adresini göremez.' },
@@ -8841,7 +8862,7 @@ io.on('connection', socket => {
     if (action === 'ageReset') { if (!canStaff(me, 'ban')) return deny(); delete u.ageLock; delete u.dob; staffLog(me, 'Yaş kilidini kaldırdı', u.name); save(); io.to('user:' + u.name).emit('ageGate', { locked: false }); return cb({ ok: true, user: userCard(u) }); }
     if (action === 'streak') { if (!canStaff(me, 'ban')) return deny(); const n = Math.min(Math.max(parseInt(days) || 0, 0), 3650); u.streak = { last: ymd(), count: n, best: Math.max(n, u.streak?.best || 0) }; staffLog(me, 'Seriyi düzeltti', u.name, n + ' gün'); save(); pushUsers(); }
     if (action === 'spark') { if (!canStaff(me, 'ban')) return deny(); const m = Math.min(Math.max(parseInt(days) || 0, 1), 24); sparkGrant(u, m, me); staffLog(me, `Kanka Spark verdi (${m} ay)`, u.name); }
-    if (action === 'sparkOff') { if (!canStaff(me, 'ban')) return deny(); if (!u.spark) return cb({ error: 'Aboneliği yok' }); sparkExpire(u, 'Kanka Spark aboneliğin ekip tarafından sonlandırıldı'); staffLog(me, 'Kanka Spark aboneliğini sonlandırdı', u.name); }
+    if (action === 'sparkOff') { if (!canStaff(me, 'ban')) return deny(); if (!u.spark) return cb({ error: 'Aboneliği yok' }); sparkExpire(u, 'Kanka Spark aboneliğin ekip tarafından sonlandırıldı', true); staffLog(me, 'Kanka Spark aboneliğini sonlandırdı', u.name); }
     if (action === 'warn') { if (!canStaff(me, 'warn')) return deny(); if (u.name === me) return cb({ error: 'Kendini uyaramazsın' }); siteWarnUser(u.name, me, reason); }
     if (action === 'suspend') { if (!canStaff(me, 'suspend')) return deny(); if (staffRank(u.name)) return cb({ error: 'Ekipten biri askıya alınamaz' }); const ms = /^h(1|3|6|12)$/.test(String(days)) ? +String(days).slice(1) * 3600e3 : ([1, 3, 7, 30].includes(+days) ? +days : 1) * 864e5; siteBanUser(u.name, me, reason || 'Kural ihlali', Date.now() + ms); }
     if (action === 'ban') { if (!canStaff(me, 'ban')) return deny(); if (staffRank(u.name)) return cb({ error: 'Ekipten biri kapatılamaz' }); siteBanUser(u.name, me, reason); }
@@ -10163,27 +10184,32 @@ io.on('connection', socket => {
     staffLog(me, on ? 'Bot geliştirici rozeti verdi' : 'Bot geliştirici rozetini aldı', name); cb({ ok: true });
   });
   // ---------- Uçtan uca şifreleme ----------
-  socket.on('e2eMine', (_ = {}, cb = () => {}) => { if (!me) return cb({}); const u = db.users[me]; cb({ key: u.e2e || null, old: (u.e2eOld || []).map(k => k.kid), eski: (u.e2eOld || []).filter(k => k.wrapped).slice(-5).map(k => ({ kid: k.kid, wrapped: k.wrapped })), on: db.e2eOff !== true }); });
-  socket.on('e2eSetup', ({ pub, wrapped } = {}, cb = () => {}) => {
+  socket.on('e2eMine', (_ = {}, cb = () => {}) => { if (!me) return cb({}); const u = db.users[me]; cb({ key: u.e2e || null, old: (u.e2eOld || []).map(k => k.kid), eski: (u.e2eOld || []).map(k => ({ kid: k.kid, pub: k.pub, wrapped: k.wrapped, gec: k.gec })), on: db.e2eOff !== true }); });
+  socket.on('e2eSetup', ({ pub, wrapped, gec } = {}, cb = () => {}) => {
     if (!me) return cb({ error: 'Giriş yap' }); if (limited('e2es|' + me, 10, 3600e3)) return cb({ error: 'Biraz bekle' });
     if (!b64ok(pub, 120) || Buffer.from(pub, 'base64').length !== 65) return cb({ error: 'Geçersiz anahtar' });
     const w = wrapped && b64ok(wrapped.s, 40) && b64ok(wrapped.iv, 24) && b64ok(wrapped.ct, 400) ? { s: wrapped.s, iv: wrapped.iv, ct: wrapped.ct, it: Math.min(Math.max(+wrapped.it || 310000, 100000), 2000000) } : null;
     const u = db.users[me], kid = e2eKid(pub);
     if (u.e2e?.kid === kid) { if (w) u.e2e.wrapped = w; save(); return cb({ ok: true, kid }); } // aynı anahtar: sadece yedeği güncelle
-    if (u.e2e) { (u.e2eOld ||= []).push({ kid: u.e2e.kid, pub: u.e2e.pub, at: u.e2e.at, ...(u.e2e.wrapped ? { wrapped: u.e2e.wrapped } : {}) }); /* yedek durur: eski şifresini hatırlayan geçmişini açabilir */ if (u.e2eOld.length > 20) u.e2eOld.shift(); }
-    u.e2e = { kid, pub, wrapped: w, at: Date.now() }; save();
-    e2eNudge(me); cb({ ok: true, kid });
+    if (u.e2e) { (u.e2eOld ||= []).push({ kid: u.e2e.kid, pub: u.e2e.pub, at: u.e2e.at, ...(u.e2e.wrapped ? { wrapped: u.e2e.wrapped } : {}), ...(u.e2e.gec ? { gec: u.e2e.gec } : {}) }); /* yedek ve geçiş kilitleri durur: geçmiş açılabilsin */ if (u.e2eOld.length > 20) u.e2eOld.shift(); }
+    // Geçiş: yeni anahtar, hesabın önceki anahtarlarına kilitli olarak durur (kişinin diğer cihazları kendiliğinden geçer)
+    const g = {}; for (const k of u.e2eOld || []) { const x = gec?.[k.kid]; if (x && x.by === kid && b64ok(x.iv, 24) && b64ok(x.ct, 400)) g[k.kid] = { by: kid, iv: x.iv, ct: x.ct }; }
+    u.e2e = { kid, pub, wrapped: w, at: Date.now(), ...(Object.keys(g).length ? { gec: g } : {}) }; save();
+    socket.to('user:' + me).emit('e2eAnahtar'); e2eNudge(me); cb({ ok: true, kid });
   });
   socket.on('e2eWrap', ({ wrapped } = {}, cb = () => {}) => { // şifre değişince gizli anahtarın yedeğini yeni şifreyle kilitle
     if (!me || !db.users[me].e2e) return cb({ error: 'Anahtar yok' });
     if (!(wrapped && b64ok(wrapped.s, 40) && b64ok(wrapped.iv, 24) && b64ok(wrapped.ct, 400))) return cb({ error: 'Geçersiz' });
     db.users[me].e2e.wrapped = { s: wrapped.s, iv: wrapped.iv, ct: wrapped.ct, it: Math.min(Math.max(+wrapped.it || 310000, 100000), 2000000) }; save(); cb({ ok: true });
   });
-  // Kilit açma / yedekleme formu: girilen şifre gerçekten hesap şifresi mi (yedek eski şifreyle kilitli kalmış olabilir)
-  socket.on('e2ePw', async (pw, cb = () => {}) => {
-    if (typeof cb !== 'function') return; if (!me || typeof pw !== 'string' || !pw || pw.length > 200) return cb({ error: 'Geçersiz' });
-    if (limited('e2pw|' + me, 6, 600e3)) return cb({ error: 'Çok fazla deneme, 10 dakika sonra tekrar dene' });
-    cb({ ok: !!(await pwOk(db.users[me], pw)) });
+  // Eski anahtarını bilen cihaz onu hesabın güncel anahtarına kilitleyip bırakır: kişinin diğer cihazları şifre sormadan geçmişi açar
+  socket.on('e2eGec', ({ items } = {}, cb = () => {}) => {
+    if (typeof cb !== 'function') return; if (!me || !Array.isArray(items) || !db.users[me].e2e) return cb({ error: 'Geçersiz' });
+    if (limited('e2gec|' + me, 60, 3600e3)) return cb({ error: 'Biraz bekle' });
+    const u = db.users[me]; let n = 0;
+    for (const it of items.slice(0, 20)) { const k = (u.e2eOld || []).find(x => x.kid === it?.kid); if (!k || k.gec?.[u.e2e.kid] || it.by !== u.e2e.kid || !b64ok(it.iv, 24) || !b64ok(it.ct, 400)) continue; k.gec = { ...k.gec, [u.e2e.kid]: { by: it.by, iv: it.iv, ct: it.ct } }; n++; }
+    if (n) { save(); socket.to('user:' + me).emit('e2eAnahtar'); }
+    cb({ ok: true, n });
   });
   socket.on('e2eConv', (chId, cb = () => {}) => { if (!me || typeof chId !== 'string' || !isPrivateChat(chId) || !canAccess(me, chId)) return cb({ error: 'Yok' }); cb(e2eConvView(chId)); });
   socket.on('e2eEpoch', ({ chId, ep } = {}, cb = () => {}) => {
