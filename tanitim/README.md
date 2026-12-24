@@ -82,3 +82,8 @@ Dikeyi `agac-dikey.html` (`node r.js v agac-dikey`; kareler 810x1440 pencerede, 
 
 ## Android testine nasıl katılırsın? (yatay, 23 Aralık 2026)
 `nasil.html` + `mixnasil.py`, 1920x1080, 39,4 sn. Karta bas → Gmail → Kanka Bot'un linki → Testçi Olun (temsili ekran) → kur → 14 gün → rozet. `GEN=1920 YUK=1080 node r.js v nasil`.
+
+## 2027'ye yalnız mı gireceksin? (dikey, 24 Aralık 2026)
+`yalniz.html` + `mixyalniz.py`, 1080x1920, 20 sn. Kanca: yalnız oda + 23:59 → "HERKES EVDE. AYRI AYRI." → "AYNI ODAYA GEÇİN." → 10'dan 0'a geri sayım (Kanka'yı aç, linki at, dört kanka gelir) → MUTLU YILLAR → kankahq.com.
+Ekranlar `k/yalniz/` gerçek uygulama (yerel test sunucusu, 5 gerçek katılımcı, yılbaşı modu, 432x900 @2.5); ad ve yüzler uydurma. Müzik Auld Lang Syne (kamu malı), hepsi sentez; çalgılar `mixagac.py`'den okunur. 31 Aralık'tan sonra eskir.
+`node r.js v yalniz && python3 mixyalniz.py out/yalniz-marks.json out/yalniz.wav`, birleştirirken `-af "volume=-0.6dB,aresample=176400,alimiter=limit=0.76:attack=2:release=60:level=false,aresample=48000"`.
