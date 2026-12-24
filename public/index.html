@@ -13148,7 +13148,6 @@ const PFX_POSTER_MAP = {
   ghost_wisp: '/effects/ghost_profile_poster.webp?v=1',
   sakura_moon: '/effects/sakura_profile_poster.webp?v=1',
   kitsune_cyber: '/effects/kitsune_profile_poster.webp?v=2',
-  dragon_crimson: '/effects/dragon_inferno_poster.webp?v=1',
 };
 let mkTab = 'all', mkQuery = '', mkHeroCol = 'yinyang';
 const MK_COLLECTIONS = {
@@ -13422,7 +13421,7 @@ function mkStageHTML(it, big = false) {
         : it.img
           ? `<img class="mk-stage-img" src="${esc(it.img)}" alt="" style="${it.fx === 'frost' ? 'filter:hue-rotate(195deg) saturate(1.15)' : ''}">`
           : `<div class="mk-stage-bg" style="background:${it.bg}"></div>`;
-    const banCol = MK_COL_BY_EFF[it.id]?.banBg || (it.id === 'dragon_crimson' ? 'linear-gradient(125deg,#3d1318,#161116)' : `linear-gradient(125deg,${it.color}38,#14151e)`);
+    const banCol = MK_COL_BY_EFF[it.id]?.banBg || `linear-gradient(125deg,${it.color}38,#14151e)`;
     return `${media}<div class="mk-mini-pf" style="${big ? 'transform:scale(1.18)' : ''}"><div class="mk-mp-ban" style="background:${banCol}"></div><div class="mk-mp-body"><div class="av" style="background:${meCol}">${meIn}</div><span class="mk-mp-nm">${meName}</span><i></i><em></em></div></div>`;
   }
   if (it.cat === 'banner') {
@@ -13540,11 +13539,11 @@ function marketSectionsHTML() {
     const hits = cat.all.filter(match);
     return hits.length ? sec(`"${esc(mkQuery.trim())}" için sonuçlar`, hits.length, hits) : `<div class="mk-empty"><b>Sonuç bulunamadı</b><p style="margin:6px 0 0;font-size:13px">Farklı bir kelime dene veya sekmelerden koleksiyonlara göz at.</p></div>`;
   }
-  if (mkTab === 'all') return sec('3D Ejderha & VFX Efektleri', cat.eff3d.length, cat.eff3d.slice(0, 4), 'effect') +
+  if (mkTab === 'all') return sec('3D VFX Efektleri', cat.eff3d.length, cat.eff3d.slice(0, 4), 'effect') +
     sec('Hareketli İsim Plakaları', cat.banners.length, cat.banners.slice(0, 4), 'banner') +
     sec('Avatar Çerçeveleri', cat.frames.length, cat.frames.slice(0, 4), 'frame') +
     sec('Kanka Piksel Etiket Paketleri', cat.tags.length, cat.tags.slice(0, 4), 'tag');
-  if (mkTab === 'effect') return sec('3D Ejderha & GPU VFX', cat.eff3d.length, cat.eff3d) + sec('Atmosfer Profil Efektleri', cat.effAmb.length, cat.effAmb);
+  if (mkTab === 'effect') return sec('3D GPU VFX', cat.eff3d.length, cat.eff3d) + sec('Atmosfer Profil Efektleri', cat.effAmb.length, cat.effAmb);
   if (mkTab === 'banner') return sec('Hareketli İsim Plakaları', cat.banners.length, cat.banners);
   if (mkTab === 'frame') return sec('Avatar Çerçeveleri', cat.frames.length, cat.frames);
   if (mkTab === 'tag') return sec('Kanka Piksel Etiket Paketleri (30 Rozet)', cat.tags.length, cat.tags);
@@ -13642,7 +13641,6 @@ function marketHTML() {
   const navTabs = [['all', 'Öne Çıkanlar'], ['effect', 'Profil Efektleri'], ['banner', 'İsim Süsleri'], ['frame', 'Avatar Çerçeveleri'], ['tag', 'Piksel Paketler']];
   const showHero = mkTab === 'all' && !q;
   const meCol = userColor(S.me), meIn = avInner(S.me), meName = esc(dn(S.me));
-  const drVid = (typeof PFX_VIDEO_MAP !== 'undefined' && PFX_VIDEO_MAP.dragon_crimson?.loop) || '';
   return `<div class="mk-page">
     <nav class="mk-nav">
       <div class="mk-tabs">${navTabs.map(([id, lab]) => `<button type="button" data-mktab="${id}" class="${mkTab === id ? 'on' : ''}">${lab}</button>`).join('')}</div>
@@ -13686,9 +13684,8 @@ function marketHTML() {
       </div>
       <div class="mk-spot2">
         <div class="mk-spot" data-mktab="effect" style="--sp-c:#ff6b4a">
-          <img class="mk-spot-bg" src="/effects/dragon_crimson.jpg" alt="">
-          <div class="mk-spot-l"><small>SİNEMATİK PROFİL EVRENİ</small><h3>Kızıl Ejderha &amp; VFX</h3><p>Kızıl Ejderha, Zümrüt Ejderha, Kara Delik ve Kuzey Işıkları ile profiline sinematik hava kat.</p><span class="mk-spot-btn">Efektlere Git</span></div>
-          <div class="mk-spot-vfx"><img class="mk-fx-poster" src="/effects/dragon_inferno_poster.webp?v=1" ${drVid ? `data-mkvid="${esc(drVid)}"` : ''} alt=""></div>
+          <div class="mk-spot-l"><small>SİNEMATİK PROFİL EVRENİ</small><h3>Kara Delik &amp; VFX</h3><p>Kara Delik, Kuzey Işıkları, Cehennem Alevi ve Yüksek Voltaj ile profiline sinematik hava kat.</p><span class="mk-spot-btn">Efektlere Git</span></div>
+          <div class="mk-spot-vfx" style="background:radial-gradient(ellipse 92% 24% at 50% 52%,rgba(212,255,0,.85) 0%,rgba(168,85,247,.72) 38%,transparent 78%),radial-gradient(circle at 50% 50%,#020105 24%,#1b0b33 60%,transparent 100%)"></div>
         </div>
         <div class="mk-spot" data-mktab="banner" style="--sp-c:#00e5ff">
           <div class="mk-spot-l"><small>HAREKETLİ KİMLİK</small><h3>İsim Süsleri &amp; Plakalar</h3><p>Siber Tilki, Asit Siber, Magma ve Altın İpek — üstüne gelince canlanır.</p><span class="mk-spot-btn">Plakalara Git</span></div>
@@ -14055,22 +14052,22 @@ function sparkHTML() {
       <div class="sp-cards3">
         <article class="sp-vcard">
           <div class="sp-vstage sp-st1">
-            <img class="sp-st-bg" src="/effects/dragon_crimson.jpg" alt="" loading="lazy" />
-            <div class="sp-mpcard"><img src="/effects/dragon_crimson.jpg" alt="" loading="lazy" /><div class="sp-mpcard-b"><i></i><b>${esc(dname)}</b><span></span></div></div>
+            <div class="sp-st-bg" style="background:radial-gradient(circle at 30% 20%,#7c2d12,#1a0a05 70%)"></div>
+            <div class="sp-mpcard"><div style="height:66px;background:linear-gradient(120deg,#fb923c,#dc2626 55%,#7c3aed)"></div><div class="sp-mpcard-b"><i></i><b>${esc(dname)}</b><span></span></div></div>
             <div class="sp-mnb"><i>K</i><span>${esc(dname.slice(0, 12))}</span></div>
           </div>
           <div class="sp-vbody">
             <div class="sp-vmeta">✦ PROFİL 2.0</div>
             <b>3D Profil Efektleri &amp; Hareketli Afiş</b>
-            <p>GIF avatar, iki renkli profil teması, 3D ejderha efektleri ve parlayan isim stili.</p>
+            <p>GIF avatar, iki renkli profil teması, 3D profil efektleri ve parlayan isim stili.</p>
           </div>
         </article>
 
         <article class="sp-vcard">
           <div class="sp-vstage sp-st2">
-            <img class="sp-st-bg" src="/effects/dragon_jade.jpg" alt="" loading="lazy" />
+            <div class="sp-st-bg" style="background:radial-gradient(circle at 60% 30%,#065f46,#04140e 72%)"></div>
             <div class="sp-st2-ic">${ic('crown')}</div>
-            <div class="sp-st2-tag">✦ Zümrüt Ejderha · Spark Rozeti</div>
+            <div class="sp-st2-tag">✦ Spark Rozeti</div>
           </div>
           <div class="sp-vbody">
             <div class="sp-vmeta">👑 KOLEKSİYON</div>
@@ -17228,16 +17225,13 @@ const PEFFECTS_OWNER = [
   ['ghost_wisp', 'Minik Hayalet', '👻', '#08111f', '#7dd3fc', '/effects/ghost_profile_poster.webp?v=1', ''],
   ['sakura_moon', 'Ay & Sakura', '🌸', '#090c1d', '#f9a8d4', '/effects/sakura_profile_poster.webp?v=1', ''],
   ['kitsune_cyber', 'Siber Tilki', '🦊', '#080c18', '#00e5ff', '/effects/kitsune_profile_poster.webp?v=2', ''],
-  ['dragon_crimson', 'Kızıl Ejderha', '🐉', '#120405', '#fb923c', '/effects/dragon_crimson.jpg', ''],
-  ['dragon_jade', 'Zümrüt Ejderha', '🐉', '#04140e', '#34d399', '/effects/dragon_jade.jpg', ''],
-  ['dragon_frost', 'Buzul Ejderhası', '❄️', '#06121f', '#38bdf8', '/effects/dragon_crimson.jpg', 'frost'],
   ['vfx_inferno', 'Cehennem Alevi', '🔥', 'radial-gradient(ellipse 100% 75% at 50% 100%,#fef08a 0%,#f97316 32%,#dc2626 58%,#1a0404 92%)', '#fb923c', '', ''],
   ['vfx_volt', 'Yüksek Voltaj', '⚡', 'linear-gradient(118deg,transparent 36%,rgba(212,255,0,.9) 48%,#fff 50%,rgba(56,189,248,.85) 53%,transparent 66%),radial-gradient(circle at 50% 50%,#102418,#06090e 80%)', '#d4ff00', '', ''],
   ['vfx_rift', 'Siber Katana', '⚔️', 'linear-gradient(142deg,transparent 43%,rgba(244,63,94,.9) 48.5%,#fff 50%,rgba(212,255,0,.85) 51.5%,transparent 58%),radial-gradient(circle at 50% 50%,#2a0614,#08050a 80%)', '#fb7185', '', ''],
   ['vfx_blackhole', 'Kozmik Kara Delik', '✦', 'radial-gradient(ellipse 92% 24% at 50% 52%,rgba(212,255,0,.85) 0%,rgba(168,85,247,.72) 38%,transparent 78%),radial-gradient(circle at 50% 50%,#020105 23%,rgba(255,255,255,.88) 26%,#06040d 62%)', '#c084fc', '', ''],
   ['vfx_aurora', 'Kuzey Işıkları', '🌌', 'radial-gradient(ellipse 110% 45% at 30% 35%,rgba(52,211,153,.8),transparent 68%),radial-gradient(ellipse 90% 42% at 75% 50%,rgba(168,85,247,.75),transparent 68%),linear-gradient(180deg,#050b18,#09131c)', '#2dd4bf', '', ''],
 ];
-const PFX_3D_MAP = { dragon_crimson: 0, dragon_jade: 1, dragon_frost: 2, vfx_blackhole: 3, vfx_inferno: 4, vfx_volt: 5, vfx_rift: 6, vfx_aurora: 7 };
+const PFX_3D_MAP = { vfx_blackhole: 3, vfx_inferno: 4, vfx_volt: 5, vfx_rift: 6, vfx_aurora: 7 };
 const NB_CATS = [['all', 'Tümü'], ['fire', 'Ateş & Kor'], ['ice', 'Buz & Su'], ['space', 'Uzay'], ['neon', 'Neon & Siber'], ['soft', 'Yumuşak']];
 const NAME_BANNERS = [
   { id: 'none', cat: 'all', name: 'Yok', svg: '' },
@@ -17693,10 +17687,10 @@ function mountWebGL3DEffect(el, modeId) {
   el.prepend(bg.cv);
   el.appendChild(fg.cv);
   let tex = null;
-  if (modeId === 0 || modeId === 1 || modeId === 2) {
+  if (modeId < 3) { // ejderha kipleri (0-2) kaldırıldı
     const g = bg.gl; tex = g.createTexture(); g.bindTexture(g.TEXTURE_2D, tex);
     g.texImage2D(g.TEXTURE_2D, 0, g.RGBA, 1, 1, 0, g.RGBA, g.UNSIGNED_BYTE, new Uint8Array([0,0,0,255]));
-    pfxGetImg(modeId === 1 ? '/effects/dragon_jade.jpg' : '/effects/dragon_crimson.jpg', img => {
+    pfxGetImg('', img => {
       if (!bg.cv.isConnected || g.isContextLost()) return;
       g.bindTexture(g.TEXTURE_2D, tex);
       g.texImage2D(g.TEXTURE_2D, 0, g.RGBA, g.RGBA, g.UNSIGNED_BYTE, img);
@@ -17759,7 +17753,6 @@ function playIntro(el, kind, u) {
 // Şeffaf VP9+Alpha (.webm) profil efekti kayıt defteri: { intro?: '/effects/...webm', loop: '/effects/...webm', screen?: true }
 // Yeni özgün bir .webm efekt eklemek için public/effects/ içine koyup buraya 1 satır eklemek yeterli.
 const PFX_VIDEO_MAP = {
-  dragon_crimson: { loop: '/effects/dragon_inferno.webm?v=5', screen: false },
   kitsune_cyber: { loop: '/effects/kitsune_cyber_effect.webm?v=2', screen: false },
   sakura_moon: { loop: '/effects/sakura_moon_effect.webm?v=1', screen: false },
   ghost_wisp: { loop: '/effects/ghost_wisp_effect.webm?v=1', screen: false },
@@ -30540,6 +30533,9 @@ function adminPanel(el, sub = 'overview') {
       ${r.lastfm ? `<p class="hint">Açık · bağlayan üye: <b>${r.lastfm.bagli}</b>${r.lastfm.env ? ' · anahtar ortam değişkeninden (LASTFM_KEY)' : ` <button class="btns2" id="mp-lfx" style="margin-left:8px">Kaldır</button>`}</p>` : `<p class="hint">Anahtar girilene kadar üyeler Etkinlik ayarında bağlantı seçeneğini görmez.</p>`}
       <ol class="steps"><li>last.fm/api/account/create › uygulama adı "Kanka Chat", geri dönüş adresi boş kalabilir.</li><li>Çıkan <b>API key</b>'i (32 karakter) buraya yapıştır. Shared secret gerekmez.</li></ol>
       <div class="rowb" style="justify-content:flex-start;gap:8px"><input class="field" id="mp-lfk" placeholder="API key" maxlength="32" style="max-width:320px" autocomplete="off"><button class="primary" id="mp-lfs" style="width:auto;padding:11px 20px">Kaydet</button></div>
+      <h5 class="ax-h" style="margin-top:18px">İletişim ve işletmeci bilgileri (yasal zorunluluk)</h5>
+      <p class="hint">Bunlar <a href="/iletisim" target="_blank" rel="noopener">kankahq.com/iletisim</a> sayfasında <b>herkese görünür</b>. 5651 sayılı Kanun ve KVKK işletmecinin adını ve iletişim bilgisini ister. Boş bıraktığın satır sayfada çıkmaz. ${r.kunye?.ad ? '' : '<b style="color:#f6c445">Henüz girilmedi.</b>'}</p>
+      <div style="display:grid;gap:8px;max-width:520px">${[['ad', 'Ad soyad ya da unvan'], ['adres', 'Tebligat adresi'], ['eposta', 'E-posta (boşsa kankahq1@gmail.com)'], ['tel', 'Telefon'], ['vergi', 'Vergi dairesi ve no / MERSİS (varsa)'], ['kep', 'KEP adresi (varsa)']].map(([k, l]) => `<input class="field" data-kny="${k}" placeholder="${l}" value="${esc(r.kunye?.[k] || '')}" autocomplete="off">`).join('')}<button class="primary" id="mp-kny" style="width:auto;padding:11px 20px;justify-self:start">Kaydet</button></div>
       <h5 class="ax-h" style="margin-top:18px">Kayıt bot koruması (Cloudflare Turnstile)</h5>
       <p class="hint">Kayıtta her zaman görünmez bir iş kanıtı çalışır (anahtar gerekmez). Turnstile anahtarı girilirse webde kayıt formuna "Robot değilim" kutusu da eklenir; çoğu kişi için tek tıkla ya da kendiliğinden geçer. ${r.turnstile ? `<b style="color:var(--green,#4ade80)">Açık</b> · site anahtarı ${esc(r.turnstile.site.slice(0, 10))}…${r.turnstile.env ? ' · ortam değişkeninden' : ` <button class="btns2" id="mp-tsx" style="margin-left:8px">Kaldır</button>`}` : 'Kapalı.'}</p>
       <p class="hint">Anahtar: Cloudflare paneli › Turnstile › Add widget (alan adı kankahq.com, mod Managed) → Site Key ve Secret Key.</p>
@@ -30566,6 +30562,7 @@ function adminPanel(el, sub = 'overview') {
     if ($('#mp-tmbk')) $('#mp-tmbk').onclick = () => socket.emit('adminMobilPush', { turnMbit: +$('#mp-tmb').value }, x => { if (x?.error) return toast(x.error); toast('Hız sınırı kaydedildi, yayınlar buna göre ayarlanıyor'); done(x); });
     $('#mp-lfs').onclick = () => { const k = $('#mp-lfk').value.trim(); if (k) socket.emit('adminMobilPush', { lastfm: k }, done); };
     if ($('#mp-lfx')) $('#mp-lfx').onclick = () => socket.emit('adminMobilPush', { clear: 'lastfm' }, done);
+    $('#mp-kny').onclick = () => socket.emit('adminMobilPush', { kunye: Object.fromEntries([...document.querySelectorAll('[data-kny]')].map(i => [i.dataset.kny, i.value.trim()])) }, x => { if (!x.error) toast('İletişim bilgileri yayınlandı: kankahq.com/iletisim', null, false, { type: 'ok' }); done(x); });
     $('#mp-tsk').onclick = () => { const site = $('#mp-tss').value.trim(), secret = $('#mp-tsg').value.trim(); if (site && secret) socket.emit('adminMobilPush', { turnstile: { site, secret } }, done); };
     if ($('#mp-tsx')) $('#mp-tsx').onclick = () => socket.emit('adminMobilPush', { clear: 'turnstile' }, done);
     $('#mp-yts').onclick = () => { const k = $('#mp-ytk').value.trim(); if (k) socket.emit('adminMobilPush', { youtube: k }, x => { if (!x.error) S.ytAra = true; done(x); }); };
