@@ -10053,9 +10053,9 @@ function showSettings(tab) {
         const bar = $('.st-save'); flashSaved(bar); Object.assign(u, JSON.parse(JSON.stringify(draft))); renderMe(); renderMembers(); if (S.view === 'dm') renderDMSide(); else if (S.server) renderSide(); if (myVoice) renderStage(); if (S.msgs.length) renderMessages(); setTimeout(preview, 1400); toast('Profilin kaydedildi');
       });
     }
-    if (t === 'account') $('#p-pw').onclick = () => { const nextPw = $('#p-new').value; socket.emit('changePassword', { old: $('#p-old').value, next: nextPw }, async r => {
+    if (t === 'account') $('#p-pw').onclick = () => { const nextPw = $('#p-new').value, oldPw = $('#p-old').value; socket.emit('changePassword', { old: oldPw, next: nextPw }, async r => {
       if (r.error) return toast(r.error);
-      await E2E.rewrap(nextPw).catch(() => {});
+      await E2E.rewrap(nextPw, oldPw).catch(() => {});
       if (r.token) { store.set('kanka-token', r.token); toast('Şifre değişti. Diğer cihazlardaki oturumlar kapatıldı.'); } else { toast('Şifre değişti, tekrar giriş yap'); setTimeout(() => { store.set('kanka-token', null); location.reload(); }, 1200); }
     }); };
     if (t === 'notif' && $('#as-on')) {
@@ -15645,7 +15645,7 @@ function msgHTML(m, prev) {
   } else if (m.app) {
     body = appBodyHTML(m);
   } else if (m.enc && !m._e2e) {
-    body = `<div class="bubble e2e-ph">${ic('lock')}<span>${m._lock === 'bad' ? 'Bu şifreli mesaj doğrulanamadı' : m._lock === 'locked' ? 'Şifreli mesaj · görmek için kilidi aç' : 'Şifreli mesaj · anahtar bekleniyor'}</span></div>`;
+    body = `<div class="bubble e2e-ph">${ic('lock')}<span>${m._lock === 'bad' ? 'Bu şifreli mesaj doğrulanamadı' : m._lock === 'locked' ? 'Şifreli mesaj · görmek için kilidi aç' : 'Eski mesaj · henüz açılmadı'}</span></div>`;
   } else {
     const fimgs = (m.files || []).filter(f => f.kind === 'image');
     const onlyImg = (m.image || m.gif || (m.files?.length && fimgs.length === m.files.length)) && !m.text && !m.replyTo;
@@ -15676,6 +15676,7 @@ const E2E = (() => {
   let me = null, priv = null, kid = null, pubB = null, old = {}, ready = false, locked = false, pendPw = null, on = true, bootP = null;
   const convs = {}, convP = {}, cks = {}, pubs = {}, miss = {}, files = {}, fileP = {}, migrated = new Set();
   // --- cihazdaki anahtar deposu (IndexedDB; CryptoKey nesnesi olarak saklanır)
+  let yedeksiz = false; // anahtarın şifreyle kilitli yedeği yok: başka cihazdan girilirse geçmiş açılmaz
   let dbp = null;
   const idb = () => dbp ||= new Promise((res, rej) => { const r = indexedDB.open('kanka-e2e', 1); r.onupgradeneeded = () => r.result.createObjectStore('k'); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); });
   const iop = (mode, fn) => idb().then(d => new Promise(res => { const t = d.transaction('k', mode), q = fn(t.objectStore('k')); t.oncomplete = () => res(q?.result); t.onerror = t.onabort = () => res(null); })).catch(() => null);
@@ -15691,30 +15692,50 @@ const E2E = (() => {
     const r = await ask('e2eSetup', { pub: p, wrapped: pw ? await sealPriv(kp.privateKey, pw) : null });
     if (!r.ok) throw new Error(r.error || 'anahtar kurulamadı');
     if (kid && priv && kid !== r.kid) old[kid] = priv;
-    await adopt(kp.privateKey, p, r.kid);
+    yedeksiz = !pw; await adopt(kp.privateKey, p, r.kid); ask('e2eMine').then(m => { eskiVar = !!m.eski?.length; });
   }
-  function boot(name) { const pw = pendPw; pendPw = null; return bootP = (bootP || Promise.resolve()).then(() => boot_(name, pw)).catch(e => console.warn('e2e', e)); }
+  let bootT = 0, bootN = 0;
+  function boot(name) { const pw = pendPw; pendPw = null; bootN = 0; return bootRun(name, pw); }
+  // Ağ yavaşsa anahtar sorgusu zaman aşımına uğrayabilir: eskiden bir daha denenmiyor, mesajlar "anahtar bekleniyor"da kalıyordu
+  function bootRun(name, pw) { clearTimeout(bootT); return bootP = (bootP || Promise.resolve()).then(() => boot_(name, pw)).catch(e => { console.warn('e2e', e); if (++bootN <= 5) bootT = setTimeout(() => bootRun(name, pw), 3000 * bootN); }); }
   async function boot_(name, pw) {
     if (!C || !name) return;
     if (me !== name) { me = name; priv = kid = pubB = null; old = {}; ready = locked = false; for (const o of [convs, cks, miss]) for (const k in o) delete o[k]; migrated.clear(); }
     if (ready && !pw) return after();
-    const mine = await ask('e2eMine'); if (mine.error) return; on = mine.on !== false; if (!on) return;
+    const mine = await ask('e2eMine'); if (mine.error) throw new Error(mine.error); on = mine.on !== false; eskiVar = !!mine.eski?.length; if (!on) return;
     if (!priv) { let loc = await iget('u:' + me);
       if (!loc && mine.key) { const all = await iop('readonly', s => s.getAll()) || []; loc = all.find(v => v?.kid === mine.key.kid) || null; } // kullanıcı adı değiştiyse anahtar eski adın altında
       if (loc) { old = loc.old || {}; if (loc.priv) { priv = loc.priv; kid = loc.kid; pubB = loc.pub; } } }
     const srv = mine.key;
-    if (srv && priv && kid === srv.kid) { ready = true; locked = false; if (pw && !srv.wrapped) ask('e2eSetup', { pub: pubB, wrapped: await sealPriv(priv, pw) }); return after(); }
+    if (srv && priv && kid === srv.kid) { ready = true; locked = false; yedeksiz = !srv.wrapped && !pw; if (pw && !(srv.wrapped && await openPriv(srv.wrapped, pw))) ask('e2eSetup', { pub: pubB, wrapped: await sealPriv(priv, pw) }); return after(); } // yedek yoksa ya da eski şifreyle kilitliyse tazele
     if (srv && pw && srv.wrapped) { const k = await openPriv(srv.wrapped, pw); if (k) { if (kid && priv && kid !== srv.kid) old[kid] = priv; return adopt(k, srv.pub, srv.kid); } }
     if (srv && !pw) { if (kid && priv) { old[kid] = priv; priv = null; kid = null; persist(); } locked = true; ready = false; return after(); }
     await fresh(pw); // hiç anahtar yok ya da şifre sıfırlanmış (eski yedek açılmıyor): yenisi üretilir, geçmiş sohbet arkadaşlarınca yeniden paylaşılır
   }
-  async function unlock(pw) {
-    const mine = await ask('e2eMine'), srv = mine.key;
-    if (srv?.wrapped) { const k = await openPriv(srv.wrapped, pw); if (!k) return false; await adopt(k, srv.pub, srv.kid); return true; }
+  // Döner: true açıldı · 'yanlis' şifre yanlış · 'eski' şifre doğru ama yedek eski şifreyle kilitli · {error}
+  async function unlock(pw, hesapPw) {
+    const mine = await ask('e2eMine'), srv = mine.key; if (mine.error) return { error: 'Bağlantı yok, tekrar dene' };
+    if (srv?.wrapped) { const k = await openPriv(srv.wrapped, pw);
+      if (k) { await adopt(k, srv.pub, srv.kid); if (hesapPw) await rewrap(hesapPw); return true; }
+      if (hesapPw) return 'yanlis'; }
+    const d = await ask('e2ePw', pw); if (d.error) return { error: d.error }; if (!d.ok) return 'yanlis';
+    if (srv?.wrapped) return 'eski';
     await fresh(pw); return true;
   }
-  async function rewrap(pw) { if (priv && ready) await ask('e2eWrap', { wrapped: await sealPriv(priv, pw) }); }
-  async function wipe() { await iop('readwrite', s => s.clear()); } // çıkışta bu cihazdaki tüm anahtarlar silinir
+  async function yenile(pw) { await fresh(pw); }
+  async function yedekle(pw) { const d = await ask('e2ePw', pw); if (d.error) return { error: d.error }; if (!d.ok) return 'yanlis'; const r = await ask('e2eSetup', { pub: pubB, wrapped: await sealPriv(priv, pw) }); if (!r.ok) return { error: r.error || 'Olmadı, tekrar dene' }; yedeksiz = false; return true; }
+  // Yedeği eski şifreyle kilitli kalmış önceki anahtarları açar (geçmiş hemen gelir)
+  let eskiVar = false;
+  async function eskiAc(pw) {
+    const { eski = [], error } = await ask('e2eMine'); if (error) return { error: 'Bağlantı yok, tekrar dene' }; let n = 0;
+    for (const e of eski) { if (old[e.kid]) continue; const k = await openPriv(e.wrapped, pw); if (k) { old[e.kid] = k; n++; } }
+    if (!n) return 'yanlis'; await persist(); after(); return true;
+  }
+  async function rewrap(pw, eskiPw) { // şifre değişti: anahtar bu cihazda kilitliyse önce eski şifreyle açılır
+    if (!ready && eskiPw) { const { key } = await ask('e2eMine'); const k = key?.wrapped && await openPriv(key.wrapped, eskiPw); if (k) await adopt(k, key.pub, key.kid); }
+    if (priv && ready) await ask('e2eWrap', { wrapped: await sealPriv(priv, pw) }); }
+  async function wipe() { // çıkışta bu hesabın anahtarı silinir; aynı cihazdaki diğer hesaplarınki durur (eskiden onlar da kilitleniyordu)
+    const ks = await iop('readonly', s => s.getAllKeys()) || []; for (const k of ks) if (k === 'u:' + me || String(k).startsWith('ck:') || !me || (kid && (await iget(k))?.kid === kid)) await idel(k); } // ad değiştiyse eski adın altındaki kopya da
   // --- sohbet anahtarları
   function conv(chId, force) {
     if (!force && convs[chId]) return Promise.resolve(convs[chId]);
@@ -15731,6 +15752,7 @@ const E2E = (() => {
   const ckImport = async raw => ({ raw, key: await C.importKey('raw', raw, 'AES-GCM', false, ['encrypt', 'decrypt']) });
   async function ckGet(chId, epId) {
     const key = chId + '|' + epId; if (cks[key]) return cks[key];
+    { const raw = await iget('ck:' + key); if (raw) return cks[key] = await ckImport(raw); } // bu cihazda daha önce açılmış sohbet: hesap anahtarı kilitli olsa da okunur
     for (let pass = 0; pass < 2; pass++) {
       if (pass && Date.now() - (miss[key] || 0) < 8000) break;
       if (pass) miss[key] = Date.now();
@@ -15740,7 +15762,7 @@ const E2E = (() => {
     }
     return null;
   }
-  async function wrapFor(raw, chId, epId, targetPub) { const iv = rnd(12); return { by: kid, iv: b64(iv), ct: b64(await C.encrypt({ name: 'AES-GCM', iv }, await kek(priv, targetPub, chId, epId), raw)) }; }
+  async function wrapFor(raw, chId, epId, targetPub, k = kid, p = priv) { const iv = rnd(12); return { by: k, iv: b64(iv), ct: b64(await C.encrypt({ name: 'AES-GCM', iv }, await kek(p, targetPub, chId, epId), raw)) }; }
   const sameSet = (a, b) => a.every(x => b.includes(x)) && b.every(x => a.includes(x));
   async function fill(chId, ep, c, v) { // anahtarı yenilenmiş üyeye bu dönemi yeniden paylaş
     const items = []; for (const m of v.members) if (m.kid && !ep.wraps[m.kid] && v.keys[m.kid]) items.push({ chId, ep: ep.id, kid: m.kid, ...await wrapFor(c.raw, chId, ep.id, v.keys[m.kid].pub) });
@@ -15805,9 +15827,10 @@ const E2E = (() => {
     if (x.au) { const v = fileView(x.au); m.audio = v?.url && v.url !== '#' ? v.url : null; m._auPend = !m.audio; m.duration = Math.min(Math.max(+x.du || 0, 0), 600); }
   }
   const prevText = m => (m.text || (m.gif ? 'GIF' : m.files?.length ? m.files.length + ' dosya' : m._auPend || m.audio ? 'Ses mesajı' : '')).slice(0, 100);
+  let lbT = 0;
   async function prep(chId, msgs, ctx = []) {
     const list = msgs.filter(m => m?.enc);
-    if (list.length && C) { await Promise.all(list.map(m => open(chId, m).catch(() => null))); list.forEach(apply); }
+    if (list.length && C) { await Promise.all(list.map(m => open(chId, m).catch(() => null))); list.forEach(apply); if (convs[chId]) { clearTimeout(lbT); lbT = setTimeout(() => lockBadge(chId), 250); } } // çubuk, mesajlar yüklendikten sonraki duruma göre
     for (const m of msgs) if (m?.replyTo?.enc) { const src = [...msgs, ...ctx].find(x => x.id === m.replyTo.id); m.replyTo.text = src?._e2e ? prevText(src) : '🔒 Şifreli mesaj'; }
   }
   const summary = x => (typeof x.t === 'string' && x.t.trim() ? x.t : x.g ? 'GIF gönderdi' : x.au ? '🎤 Ses mesajı' : Array.isArray(x.f) && x.f.length ? (x.f.every(f => /^image\//.test(f.m || '')) ? '📷 Resim' : '📎 Dosya') : 'Yeni mesaj').slice(0, 160);
@@ -15841,12 +15864,13 @@ const E2E = (() => {
   // --- yeniden paylaşım ve eski mesajların şifrelenmesi
   let reBusy = false;
   async function reshare() {
-    if (!ready || reBusy) return; reBusy = true;
+    // Anahtarı yenilenmiş (kilitli) cihaz da elindeki eski anahtarla yardım eder: kişinin kendi eski cihazı yeni cihazına geçmişi verir
+    const imza = kid && priv ? [kid, priv] : Object.entries(old).at(-1); if (!imza || reBusy) return; reBusy = true;
     try {
       const { items = [] } = await ask('e2eTodo'); if (!items.length) return;
       for (const k in convs) delete convs[k];
       const out = [];
-      for (const it of items) { if (!convs[it.chId]) await conv(it.chId); const c = await ckGet(it.chId, it.ep), p = convs[it.chId]?.keys[it.kid]?.pub; if (c && p) out.push({ chId: it.chId, ep: it.ep, kid: it.kid, ...await wrapFor(c.raw, it.chId, it.ep, p) }); }
+      for (const it of items) { if (!convs[it.chId]) await conv(it.chId); const c = await ckGet(it.chId, it.ep), p = convs[it.chId]?.keys[it.kid]?.pub; if (c && p) out.push({ chId: it.chId, ep: it.ep, kid: it.kid, ...await wrapFor(c.raw, it.chId, it.ep, p, ...imza) }); }
       for (let i = 0; i < out.length; i += 200) await ask('e2eShare', { items: out.slice(i, i + 200) });
     } catch (e) { console.warn('e2e paylaşım', e); } finally { reBusy = false; }
   }
@@ -15871,7 +15895,45 @@ const E2E = (() => {
     if (locked && /^(dm|g):/.test(chId) && convs[chId]?.eligible) {
       $('#compose').insertAdjacentHTML('beforebegin', `<div id="e2e-bar">${ic('lock')}<span><b>Şifreli mesajların kilitli</b>Bu cihazda görmek için hesap şifreni bir kez gir.</span><button type="button" class="primary">Kilidi aç</button></div>`);
       $('#e2e-bar button').onclick = unlockForm;
+    } else if (/^(dm|g):/.test(chId) && convs[chId]?.eligible && S.msgs.some(m => m.enc && m._lock === 'wait')) {
+      $('#compose').insertAdjacentHTML('beforebegin', `<div id="e2e-bar">${ic('lock')}<span><b>Bazı eski mesajlar henüz açılmadı</b>${bekKisa(chId)}</span><button type="button">Nasıl açılır?</button></div>`);
+      $('#e2e-bar button').onclick = () => yardim(chId);
+    } else if (yedeksiz && ready && convs[chId]?.eligible && Date.now() - (+store.get('kanka-e2e-yedek') || 0) > 3 * 864e5) {
+      $('#compose').insertAdjacentHTML('beforebegin', `<div id="e2e-bar">${ic('lock')}<span><b>Mesajların yedeksiz</b>Şifreni bir kez gir, başka cihazdan girince de mesajların açılsın.</span><button type="button" data-s>Sonra</button><button type="button" class="primary">Yedekle</button></div>`);
+      $('#e2e-bar [data-s]').onclick = () => { store.set('kanka-e2e-yedek', String(Date.now())); $('#e2e-bar')?.remove(); };
+      $('#e2e-bar .primary').onclick = yedekForm;
     }
+  }
+  // Bekleyen mesajları kim açabilir: o dönemin anahtarı güncel cihazında olan sohbet arkadaşları
+  function bekKim(chId) {
+    const v = convs[chId], eps = new Set(S.msgs.filter(m => m.enc && m._lock === 'wait').map(m => m.enc.ep)); if (!v) return [];
+    return v.members.filter(m => m.n !== S.me && m.kid && v.eps.some(e => eps.has(e.id) && e.wraps[m.kid])).map(m => m.n);
+  }
+  const bekKisa = chId => { const k = bekKim(chId); return k.length ? `${esc(k.slice(0, 2).map(dn).join(' ya da '))} Kanka'yı açınca kendiliğinden gelir.` : 'Kanka\'yı daha önce kullandığın cihazda aç, kendiliğinden gelir.'; };
+  function yardim(chId) {
+    const k = bekKim(chId);
+    modal(`<h3>${ic('lock')}Eski mesajlar neden kapalı?</h3><p class="hint">Özel mesajlar şifreli; açan anahtar bizde değil, sadece cihazlarda durur. Bu cihaza anahtar henüz ulaşmadı. Mesajların silinmedi.</p>
+      <ul class="hint" style="padding-left:18px;display:grid;gap:8px;margin:10px 0">${k.length ? `<li><b>${esc(k.slice(0, 3).map(dn).join(', '))}</b> Kanka'yı açınca anahtar sana kendiliğinden gelir. "Bi Kanka'ya gir" demen yeter.</li>` : ''}
+      <li>Kanka'yı <b>daha önce kullandığın</b> telefonda, bilgisayarda ya da tarayıcıda aç: mesajlar oradan buraya geçer. O cihazdan çıkış yapma.</li>
+      <li>Yeni yazılan mesajlar bundan etkilenmez, normal görünür.</li></ul>
+      ${eskiVar ? '<p class="hint" style="margin-bottom:12px">Şifreni değiştirdiysen ve öncekini hatırlıyorsan <a href="#" id="e2-esk">eski şifrenle hemen aç</a>.</p>' : ''}
+      <div class="rowb"><button type="button" id="mx">Tamam</button><button type="button" class="primary" id="e2-tek">Tekrar dene</button></div>`);
+    if ($('#e2-esk')) $('#e2-esk').onclick = e => { e.preventDefault(); eskiForm(); };
+    $('#mx').onclick = closeModal; $('#e2-tek').onclick = () => { closeModal(); conv(chId, true).then(() => { refresh(chId); reshare(); setTimeout(() => { if (S.channel?.id === chId && !S.msgs.some(m => m.enc && m._lock === 'wait')) toast('Mesajların açıldı'); }, 1500); }); };
+  }
+  const formHata = r => toast(r === 'yanlis' ? 'Şifre yanlış' : r?.error || 'Olmadı, tekrar dene', null, false, { type: 'err' });
+  function yedekForm() {
+    modal(`<form id="e2e-yf"><h3>${ic('lock')}Mesajlarını yedekle</h3><p class="hint">Hesap şifreni gir. Mesaj anahtarın bu şifreyle kilitlenip saklanır; başka cihazdan girdiğinde mesajların açılır. Kanka ekibi anahtarı açamaz.</p>
+      <input class="field" type="password" id="e2e-pw" placeholder="Hesap şifren" autocomplete="current-password" required><div class="rowb"><button type="button" id="mx">Vazgeç</button><button class="primary" type="submit">Yedekle</button></div></form>`);
+    $('#mx').onclick = closeModal; setTimeout(() => $('#e2e-pw')?.focus(), 50);
+    $('#e2e-yf').onsubmit = async e => { e.preventDefault(); const b = $('#e2e-yf .primary'); b.disabled = true; const r = await yedekle($('#e2e-pw').value).catch(() => null); b.disabled = false; if (r !== true) return formHata(r); closeModal(); $('#e2e-bar')?.remove(); toast('Mesajların yedeklendi'); };
+  }
+  function eskiForm(pw) { // şifre doğru ama yedek eski şifreyle kilitli (pw yoksa: yeni anahtar kurulmuş, eski yedek duruyor)
+    modal(`<form id="e2e-ef"><h3>${ic('lock')}Mesajların eski şifrenle kilitli</h3><p class="hint">${pw ? 'Şifren doğru, ama mesaj yedeğin önceki şifrenle kilitlenmiş. ' : ''}Hatırlıyorsan önceki şifreni gir, hepsi hemen açılır.</p>
+      <input class="field" type="password" id="e2e-pw" placeholder="Önceki şifren" autocomplete="off" required><div class="rowb"><button type="button" id="e2-yok">${pw ? 'Hatırlamıyorum' : 'Vazgeç'}</button><button class="primary" type="submit">Aç</button></div>
+      ${pw ? '<p class="hint" style="font-size:12px;margin-top:12px">Hatırlamıyorsan yeni anahtar oluşturulur; eski mesajların, yazıştığın kişiler Kanka\'yı açtıkça geri gelir.</p>' : ''}</form>`);
+    $('#e2e-ef').onsubmit = async e => { e.preventDefault(); const b = $('#e2e-ef .primary'); b.disabled = true; const v = $('#e2e-pw').value, r = await (pw ? unlock(v, pw) : eskiAc(v)).catch(() => null); b.disabled = false; if (r !== true) return formHata(r); closeModal(); toast('Şifreli mesajların açıldı'); };
+    $('#e2-yok').onclick = async () => { if (!pw) return closeModal(); try { await yenile(pw); closeModal(); toast('Yeni anahtarın hazır, eski mesajlar arkadaşların geldikçe açılacak'); } catch { formHata(); } };
   }
   const fp = k => (k || '').toUpperCase().match(/.{1,4}/g)?.join(' ') || '—';
   function info(chId) {
@@ -15884,13 +15946,13 @@ const E2E = (() => {
     $('#mx').onclick = closeModal;
   }
   function unlockForm() {
-    modal(`<form id="e2e-uf"><h3>${ic('lock')}Şifreli mesajların kilidini aç</h3><p class="hint">Şifren cihazından çıkmaz; sadece bu cihazdaki anahtarını açmak için kullanılır.</p>
+    modal(`<form id="e2e-uf"><h3>${ic('lock')}Şifreli mesajların kilidini aç</h3><p class="hint">Hesap şifreni bir kez gir, mesaj anahtarın bu cihazda açılsın.</p>
       <input class="field" type="password" id="e2e-pw" placeholder="Hesap şifren" autocomplete="current-password" required>
       <div class="rowb"><button type="button" id="mx">Vazgeç</button><button class="primary" type="submit">Kilidi aç</button></div></form>`);
     $('#mx').onclick = closeModal; setTimeout(() => $('#e2e-pw')?.focus(), 50);
     $('#e2e-uf').onsubmit = async e => { e.preventDefault(); const b = $('#e2e-uf .primary'); b.disabled = true;
-      const ok = await unlock($('#e2e-pw').value).catch(() => false); b.disabled = false;
-      if (!ok) return toast('Şifre yanlış', null, false, { type: 'err' }); closeModal(); toast('Şifreli mesajların açıldı'); };
+      const pw = $('#e2e-pw').value, r = await unlock(pw).catch(() => null); b.disabled = false;
+      if (r === 'eski') return eskiForm(pw); if (r !== true) return formHata(r); closeModal(); toast('Şifreli mesajların açıldı'); };
   }
   async function enter(chId) {
     if (!C || !on || !/^(dm|g):/.test(chId || '')) return;
@@ -15906,7 +15968,7 @@ const E2E = (() => {
     if (S.channel?.id !== chId || !S.msgs?.some(m => m.enc && !m._e2e)) return;
     for (const m of S.msgs) if (m.enc && !m._e2e && !m._d?.bad) delete m._d;
     for (const k in miss) if (k.startsWith(chId + '|')) delete miss[k];
-    prep(chId, S.msgs).then(rerender);
+    prep(chId, S.msgs).then(() => { rerender(); lockBadge(chId); });
   }
   function intro() { // bir kereye mahsus: kullanıcıya şifrelemeyi anlat
     if (store.get('kanka-e2e-tanitim') || !ready) return;

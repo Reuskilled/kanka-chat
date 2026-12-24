@@ -10163,14 +10163,14 @@ io.on('connection', socket => {
     staffLog(me, on ? 'Bot geliştirici rozeti verdi' : 'Bot geliştirici rozetini aldı', name); cb({ ok: true });
   });
   // ---------- Uçtan uca şifreleme ----------
-  socket.on('e2eMine', (_ = {}, cb = () => {}) => { if (!me) return cb({}); const u = db.users[me]; cb({ key: u.e2e || null, old: (u.e2eOld || []).map(k => k.kid), on: db.e2eOff !== true }); });
+  socket.on('e2eMine', (_ = {}, cb = () => {}) => { if (!me) return cb({}); const u = db.users[me]; cb({ key: u.e2e || null, old: (u.e2eOld || []).map(k => k.kid), eski: (u.e2eOld || []).filter(k => k.wrapped).slice(-5).map(k => ({ kid: k.kid, wrapped: k.wrapped })), on: db.e2eOff !== true }); });
   socket.on('e2eSetup', ({ pub, wrapped } = {}, cb = () => {}) => {
     if (!me) return cb({ error: 'Giriş yap' }); if (limited('e2es|' + me, 10, 3600e3)) return cb({ error: 'Biraz bekle' });
     if (!b64ok(pub, 120) || Buffer.from(pub, 'base64').length !== 65) return cb({ error: 'Geçersiz anahtar' });
     const w = wrapped && b64ok(wrapped.s, 40) && b64ok(wrapped.iv, 24) && b64ok(wrapped.ct, 400) ? { s: wrapped.s, iv: wrapped.iv, ct: wrapped.ct, it: Math.min(Math.max(+wrapped.it || 310000, 100000), 2000000) } : null;
     const u = db.users[me], kid = e2eKid(pub);
     if (u.e2e?.kid === kid) { if (w) u.e2e.wrapped = w; save(); return cb({ ok: true, kid }); } // aynı anahtar: sadece yedeği güncelle
-    if (u.e2e) { (u.e2eOld ||= []).push({ kid: u.e2e.kid, pub: u.e2e.pub, at: u.e2e.at }); if (u.e2eOld.length > 20) u.e2eOld.shift(); }
+    if (u.e2e) { (u.e2eOld ||= []).push({ kid: u.e2e.kid, pub: u.e2e.pub, at: u.e2e.at, ...(u.e2e.wrapped ? { wrapped: u.e2e.wrapped } : {}) }); /* yedek durur: eski şifresini hatırlayan geçmişini açabilir */ if (u.e2eOld.length > 20) u.e2eOld.shift(); }
     u.e2e = { kid, pub, wrapped: w, at: Date.now() }; save();
     e2eNudge(me); cb({ ok: true, kid });
   });
@@ -10178,6 +10178,12 @@ io.on('connection', socket => {
     if (!me || !db.users[me].e2e) return cb({ error: 'Anahtar yok' });
     if (!(wrapped && b64ok(wrapped.s, 40) && b64ok(wrapped.iv, 24) && b64ok(wrapped.ct, 400))) return cb({ error: 'Geçersiz' });
     db.users[me].e2e.wrapped = { s: wrapped.s, iv: wrapped.iv, ct: wrapped.ct, it: Math.min(Math.max(+wrapped.it || 310000, 100000), 2000000) }; save(); cb({ ok: true });
+  });
+  // Kilit açma / yedekleme formu: girilen şifre gerçekten hesap şifresi mi (yedek eski şifreyle kilitli kalmış olabilir)
+  socket.on('e2ePw', async (pw, cb = () => {}) => {
+    if (typeof cb !== 'function') return; if (!me || typeof pw !== 'string' || !pw || pw.length > 200) return cb({ error: 'Geçersiz' });
+    if (limited('e2pw|' + me, 6, 600e3)) return cb({ error: 'Çok fazla deneme, 10 dakika sonra tekrar dene' });
+    cb({ ok: !!(await pwOk(db.users[me], pw)) });
   });
   socket.on('e2eConv', (chId, cb = () => {}) => { if (!me || typeof chId !== 'string' || !isPrivateChat(chId) || !canAccess(me, chId)) return cb({ error: 'Yok' }); cb(e2eConvView(chId)); });
   socket.on('e2eEpoch', ({ chId, ep } = {}, cb = () => {}) => {
@@ -10203,7 +10209,7 @@ io.on('connection', socket => {
     const myKids = new Set([e2eCur(me)?.kid, ...(db.users[me].e2eOld || []).map(k => k.kid)].filter(Boolean)); let n = 0; const touched = new Set();
     for (const it of items.slice(0, 400)) {
       const c = db.e2e?.[it?.chId]; if (!c || !chatMembers(it.chId).includes(me)) continue;
-      const ep = c.eps.find(x => x.id === it.ep); if (!ep || ep.wraps[it.kid] || it.by !== e2eCur(me)?.kid || ![...myKids].some(k => ep.wraps[k])) continue;
+      const ep = c.eps.find(x => x.id === it.ep); if (!ep || ep.wraps[it.kid] || !myKids.has(it.by) || ![...myKids].some(k => ep.wraps[k])) continue;
       if (!chatMembers(it.chId).some(m => e2eCur(m)?.kid === it.kid) || !b64ok(it.iv, 24) || !b64ok(it.ct, 120)) continue;
       ep.wraps[it.kid] = { by: it.by, iv: it.iv, ct: it.ct }; n++; touched.add(it.chId);
     }
