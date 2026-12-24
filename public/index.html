@@ -1753,7 +1753,7 @@
   #dinle .dn-tt { flex: 1; min-width: 0; } #dinle .dn-t { display: block; font-size: 14.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } #dinle .dn-s { display: block; font-size: 12px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   #dinle .dn-x { width: 32px; height: 32px; border-radius: 10px; display: grid; place-items: center; color: var(--muted); flex-shrink: 0; } #dinle .dn-x:hover { background: var(--hover); color: var(--ink); }
   #dinle .dn-pr[hidden], #dinle .dn-btns[hidden], #dinle .dn-q[hidden], #dinle [data-dn][hidden] { display: none; }
-  #dinle .dn-bar { height: 4px; border-radius: 3px; background: var(--hover); margin-top: 10px; overflow: hidden; } #dinle .dn-bar i { display: block; height: 100%; background: var(--accent); }
+  #dinle .dn-bar { height: 4px; border-radius: 3px; background: var(--hover); margin-top: 10px; overflow: hidden; } #dinle .dn-bar { cursor: pointer; position: relative; overflow: visible; } #dinle .dn-bar::after { content: ''; position: absolute; inset: -7px 0; } #dinle .dn-bar i { border-radius: 3px; display: block; height: 100%; background: var(--accent); }
   #dinle .dn-tm { display: flex; justify-content: space-between; font-size: 11px; color: var(--muted); margin-top: 4px; font-variant-numeric: tabular-nums; }
   #dinle .dn-btns { display: flex; align-items: center; gap: 6px; margin-top: 8px; } #dinle .dn-btns button { display: flex; align-items: center; gap: 6px; height: 34px; padding: 0 10px; border-radius: 10px; background: var(--hover); font-weight: 800; font-size: 12.5px; }
   #dinle .dn-btns button.on { background: var(--accent); color: #111; } #dinle .dn-btns .ic { width: 15px; height: 15px; }
@@ -9461,7 +9461,7 @@ function onAuth(res) {
   { const ac = new URLSearchParams(location.search).get('ac'), kim = new URLSearchParams(location.search).get('kim');
     if (ac) { history.replaceState(history.state, '', APP_PATH); acHedef = { ch: ac === 'arkadaslar' ? null : ac, friend: ac === 'arkadaslar', from: kim, dm: /^(dm|g):/.test(ac) }; } }
   const odaQ = new URLSearchParams(location.search).get('oda');
-  if (odaQ) { history.replaceState(history.state, '', APP_PATH); const f = roomFind(odaQ); if (f && voiceLike(f.c.type)) { selectServer(f.sv.id); setTimeout(() => joinVoice(odaQ), 400); return; } if (f) return selectServer(f.sv.id, odaQ); toast('Bu odayı göremiyorsun'); }
+  if (odaQ) { history.replaceState(history.state, '', APP_PATH); const f = roomFind(odaQ); if (f && voiceLike(f.c.type)) { selectServer(f.sv.id); setTimeout(() => joinVoice(odaQ), 400); return; } if (f) return selectServer(f.sv.id, odaQ); const kod = authQ.davet; authQ.davet = null; if (kod) return roomKatil(odaQ, kod, true); toast('Bu odayı göremiyorsun'); }
   if (authQ.kod) { authQ.kod = null; if (!QS.get('davet')) history.replaceState(history.state, '', APP_PATH); }
   const invite = new URLSearchParams(location.search).get('davet');
   if (invite) { history.replaceState(history.state, '', APP_PATH); return S.servers.some(x => x.invite === invite) ? selectServer(S.servers.find(x => x.invite === invite).id) : joinInviteNow(invite); }
@@ -10268,6 +10268,7 @@ const inviteHTML = p => `<div class="invite-prev ${p.banner || p.bannerColor ? '
   const code = new URLSearchParams(location.search).get('davet'); if (!code) return;
   const p = await invitePreview(code);
   if (p.error) return;
+  if (S.me || !$('#auth-form h1')) return; // bu arada giriş yapıldı
   $('#auth-form .logo').insertAdjacentHTML('afterend', inviteHTML(p));
   $('#auth-form h1').textContent = 'Sana bir yer ayrıldı';
   $('#auth-form > p').textContent = 'Hesap aç ya da giriş yap, sunucuya kendiliğinden katılırsın.';
@@ -10658,19 +10659,24 @@ function loadDiscover() {
 // ================= Hoş geldin ekranı =================
 const welcomeShown = new Set();
 // Sunucunun güvenlik şartları sağlanmadıysa yazma kutusunun üstünde ne eksik ve nasıl tamamlanır
+const kuralGerek = s => !!s?.welcome?.enabled && !s.accepted && s.apply !== 'bekliyor';
+// "Önce sunucu kurallarını kabul etmelisin": uyarı yerine pencerenin kendisi açılır (bir kez kapatılınca bir daha çıkmıyordu). sonra: kabul edince yapılacak iş
+function kuralSor(s = S.server, sonra) { if (!kuralGerek(s)) return false; welcomeShown.add(s.id); if (!$('#modal.open #modal-box.welcome #wl-ok')) showWelcome(s, true, sonra); return true; }
+const KURAL_HATA = /^Önce sunucu kurallarını kabul et/;
 function renderSecBar(s, sec, pend) {
-  $('#secbar')?.remove(); clearTimeout(renderSecBar.t);
-  if (!sec?.length && !pend) return;
+  $('#secbar')?.remove(); clearTimeout(renderSecBar.t); const kural = !pend && kuralGerek(s);
+  if (!sec?.length && !pend && !kural) return;
   const el = document.createElement('div'); el.id = 'secbar';
   const left = t => { const m = Math.ceil((t - Date.now()) / 60e3); return m < 60 ? `${m} dk` : m < 1440 ? `${Math.ceil(m / 60)} saat` : `${Math.ceil(m / 1440)} gün`; };
   el.innerHTML = pend ? `<span class="sb-i">${ic('clock')}</span><span class="sb-t"><b>Başvurun inceleniyor.</b> Bir yetkili onaylayınca yazabileceksin.</span>`
+    : kural ? `<span class="sb-i">${ic('lock')}</span><span class="sb-t"><b>Yazmak ve sese girmek için sunucu kurallarını kabul et.</b> <button type="button" data-sbk>Kuralları gör</button></span>`
     : `<span class="sb-i">${ic('lock')}</span><span class="sb-t"><b>Bu sunucuda yazmak için:</b> ${sec.map(x => `<span class="sb-k">${esc(x.t)}${x.until ? ` <i>(${left(x.until)})</i>` : ''}${x.k === 'email' ? ' <button type="button" data-sb="email">E-posta ekle</button>' : x.k === 'tfa' ? ' <button type="button" data-sb="tfa">Aç</button>' : ''}</span>`).join('')}</span>`;
   $('#compose').before(el);
-  el.querySelectorAll('[data-sb]').forEach(b => b.onclick = () => showSettings('account'));
+  el.querySelectorAll('[data-sb]').forEach(b => b.onclick = () => showSettings('account')); if (kural) return void (el.querySelector('[data-sbk]').onclick = () => kuralSor(S.server));
   const next = Math.min(...sec.filter(x => x.until).map(x => x.until));
   if (isFinite(next)) renderSecBar.t = setTimeout(() => { if (S.view === 'server' && S.server?.id === s.id && S.channel && !voiceLike(S.channel.type)) selectServer(s.id, S.channel.id); }, Math.max(5e3, Math.min(next - Date.now() + 1500, 2 ** 31 - 1)));
 }
-function showWelcome(s, force) {
+function showWelcome(s, force, sonra) {
   const w = s?.welcome; if (!w?.enabled) return;
   welcomeShown.add(s.id);
   const needs = !s.accepted, pend = needs && s.apply === 'bekliyor', qs = needs && !pend ? (s.gate?.questions || []).filter(Boolean) : [];
@@ -10687,8 +10693,8 @@ function showWelcome(s, force) {
     if (answers.some(a => !a)) { toast('Önce soruları cevapla'); $('#modal-box').querySelector('[data-wq]:placeholder-shown, [data-wq]')?.focus(); return; }
     socket.emit('acceptRules', { serverId: s.id, answers }, r => {
       if (r.error) return toast(r.error);
-      if (r.pending) { s.apply = 'bekliyor'; closeModal(); toast('📝 Başvurun gönderildi. Onaylanınca haber vereceğiz.'); return; }
-      s.accepted = true; closeModal(); toast(`Hoş geldin! Artık ${s.name} sunucusunda yazabilirsin.`); after?.();
+      if (r.pending) { s.apply = 'bekliyor'; closeModal(); if (S.server?.id === s.id) renderSecBar(s, [], true); toast('📝 Başvurun gönderildi. Onaylanınca haber vereceğiz.'); return; }
+      s.accepted = true; { const y = S.servers.find(x => x.id === s.id); if (y) y.accepted = true; } closeModal(); if (S.server?.id === s.id) renderSecBar(s, s.sec); toast(`Hoş geldin! Artık ${s.name} sunucusunda yazabilirsin.`); (after || sonra)?.();
       if (needPicks(s)) setTimeout(() => showPicks(s, true), 250);
     });
   };
@@ -15042,12 +15048,13 @@ let stickBottom = false, stickForce = 0; // stickForce: odaya girdikten sonraki 
 const whenTxt = t => { const d = new Date(t), n = new Date(), y = new Date(n - 864e5); return d.toDateString() === n.toDateString() ? hm(t) : d.toDateString() === y.toDateString() ? 'Dün ' + hm(t) : d.toLocaleDateString('tr-TR') + ' ' + hm(t); };
 // ---- Davet kartı: mesajdaki /davet/kod linki sunucu kartı olarak görünür, tek tıkla katılınır ----
 // Davet linki: kankahq.com/KOD (19 Aralık 2026'dan beri kısa biçim; kodda en az bir rakam ya da büyük harf var, site sayfaları ve özel linkler küçük harf), eski kankahq.com/davet/KOD, ?davet=KOD
+const ODA_LINK = /\S*[?&]oda=[A-Za-z0-9_-]{1,40}\S*/g; // oda bağlantısındaki davet kodu ayrıca davet kartı olmasın (oda kartı kullanır)
 const INV_RE = /(?:https?:\/\/[^\s/]+)?\/davet\/([A-Za-z0-9]{6,16})\b|[?&]davet=([A-Za-z0-9]{6,16})\b|(?:https?:\/\/)?(?:www\.)?kankahq\.com\/((?=[a-z]*[0-9A-Z])[A-Za-z0-9]{6,16})(?![\w./?#-])/g;
-const invCodes = t => [...new Set([...String(t || '').matchAll(INV_RE)].map(x => x[1] || x[2] || x[3]))].slice(0, 3);
+const invCodes = t => [...new Set([...String(t || '').replace(ODA_LINK, ' ').matchAll(INV_RE)].map(x => x[1] || x[2] || x[3]))].slice(0, 3);
 // Profildeki davet linkleri (kankahq.com/isim özel linkleri dahil) katıl kartı olarak görünür
 const VAN_RE = /(?:https?:\/\/)?(?:www\.)?kankahq\.com\/(?:s\/)?([a-z0-9][a-z0-9-]{1,38}[a-z0-9])(?![\w./?#-])/gi;
 // Sitedeki sayfalar özel link sayılmaz (kankahq.com/gizlilik gibi)
-const SITE_PATHS = new Set(['takim', 'android-test', 'partner', 'partnerlik', 'kanal', 'app', 'davet', 'gizlilik', 'kosullar', 'destek', 'hesap-silme', 'hesap-sil', 'gelistirici', 'beta', 'indir', 'uploads', 'api', 'sesli-sohbet', 'guvenli', 'bot-ekle', 'marka', 'sdk', 'vendor', 'arena', 'avatar', 'effects', 'ses-paneli', 'index', 'manifest', 'sw', 'logo', 'favicon', 'legal']);
+const SITE_PATHS = new Set(['iletisim', 'kunye', 'yayinci', 'takim', 'android-test', 'partner', 'partnerlik', 'kanal', 'app', 'davet', 'gizlilik', 'kosullar', 'destek', 'hesap-silme', 'hesap-sil', 'gelistirici', 'beta', 'indir', 'uploads', 'api', 'sesli-sohbet', 'guvenli', 'bot-ekle', 'marka', 'sdk', 'vendor', 'arena', 'avatar', 'effects', 'ses-paneli', 'index', 'manifest', 'sw', 'logo', 'favicon', 'legal']);
 const vanCodes = t => [...new Set([...String(t || '').matchAll(VAN_RE)].map(x => x[1].toLowerCase()).filter(x => !SITE_PATHS.has(x)).map(x => 's:' + x))];
 const allInvCodes = t => { const ic = invCodes(t), low = new Set(ic.map(c => 's:' + c.toLowerCase())); return [...new Set([...ic, ...vanCodes(t).filter(v => !low.has(v))])].slice(0, 3); };
 const BIO_INV_STRIP = /(?:https?:\/\/[^\s/]+)?\/davet\/[A-Za-z0-9]{6,16}\b|(?:https?:\/\/)?(?:www\.)?kankahq\.com\/(?=[a-z]*[0-9A-Z])[A-Za-z0-9]{6,16}(?![\w./?#-])|(?:https?:\/\/)?(?:www\.)?kankahq\.com\/s\/[a-z0-9-]{2,40}\b|\S*[?&]davet=[A-Za-z0-9]{6,16}\b/gi;
@@ -15074,11 +15081,16 @@ function invCardHTML(code) {
 // ---- Oda kartı: ?oda=… linki; sesli odada içerdekiler ve tek tıkla Sese katıl ----
 const ROOM_RE = /(?:https?:\/\/[^\s?#]+)?\/?\?(?:[^\s#]*&)?oda=([A-Za-z0-9_-]{1,40})/gi;
 const roomIds = t => [...new Set([...String(t || '').matchAll(ROOM_RE)].map(x => x[1]))].slice(0, 3);
-const roomOnly = t => roomIds(t).length === 1 && /^\s*\S*[?&]oda=[A-Za-z0-9_-]{1,40}\s*$/.test(t || '');
+const roomOnly = t => roomIds(t).length === 1 && /^\s*\S*[?&]oda=[A-Za-z0-9_-]{1,40}(?:&davet=[A-Za-z0-9]{6,16})?\s*$/.test(t || '');
+const odaKod = (t, id) => { for (const [l] of String(t || '').matchAll(ODA_LINK)) if (roomIds(l)[0] === id) return /[?&]davet=([A-Za-z0-9]{6,16})/.exec(l)?.[1] || ''; return ''; };
 const roomFind = id => { for (const sv of S.servers) { const c = sv.channels.find(c => c.id === id); if (c) return { sv, c }; } return null; };
-function roomCardHTML(id) {
+function roomCardHTML(id, kod = '') {
   const f = roomFind(id);
-  if (!f) return `<div class="roomc bad" data-room="${esc(id)}"><span class="rc-ic">${ic('lock')}</span><span class="rc-t"><small>Oda bağlantısı</small><b>Bu odayı göremiyorsun</b><span>Odanın olduğu sunucuda değilsin ya da oda silinmiş.</span></span></div>`;
+  if (!f && kod) { // sunucuda değil ama bağlantıda davet var: buradan katılır
+    const v = invCache[kod]; if (v === undefined) { invAsk.add(kod); clearTimeout(invT); invT = setTimeout(invFetch, 30); }
+    if (v !== null) return `<div class="roomc" data-room="${esc(id)}" data-kod="${esc(kod)}"><span class="rc-ic">${v?.iconImg ? `<img src="${esc(v.iconImg)}" alt="" style="width:100%;height:100%;object-fit:cover;border-radius:inherit">` : ic('hash')}</span><span class="rc-t"><small>Oda bağlantısı</small><b>${v ? esc(v.name) : 'Yükleniyor…'}</b><span>${v ? `${v.online} çevrimiçi · ${v.members} üye · odaya girmek için sunucuya katıl` : '&nbsp;'}</span></span>${v ? `<button class="primary rc-go" data-roomkatil="${esc(id)}">Katıl</button>` : ''}</div>`;
+  }
+  if (!f) return `<div class="roomc bad" data-room="${esc(id)}"><span class="rc-ic">${ic('lock')}</span><span class="rc-t"><small>Oda bağlantısı</small><b>Bu odayı göremiyorsun</b><span>Sunucuda değilsin ya da oda silinmiş. Gönderenden yeni bir oda bağlantısı iste, onunla katılabilirsin.</span></span></div>`;
   const { sv, c } = f, voice = voiceLike(c.type), who = voice ? (S.voice?.[c.id] || []) : [], here = myVoice === c.id;
   return `<div class="roomc ${voice ? 'v' : ''} ${who.length ? 'live' : ''}" data-room="${esc(id)}">
     <span class="rc-ic">${roomIcon(c)}</span>
@@ -15086,16 +15098,30 @@ function roomCardHTML(id) {
       ${voice ? (who.length ? `<span class="rc-who"><span class="rc-avs">${who.slice(0, 5).map(n => av(n)).join('')}</span>${who.length} kişi seste${who.length <= 3 ? ': ' + who.map(n => esc(dn(n))).join(', ') : ''}</span>` : '<span class="rc-who">Şu an kimse yok · ilk sen gir</span>') : ''}</span>
     ${here ? '<span class="rc-here">Buradasın</span>' : `<button class="${voice ? 'primary' : 'btns2'} rc-go" data-roomgo="${esc(id)}">${voice ? `${ic('volume')}Sese katıl` : 'Odaya git'}</button>`}</div>`;
 }
+function roomKatil(id, kod, acilis) {
+  socket.emit('joinInvite', kod, sv => {
+    if (sv.error) return toast(sv.error, null, false, { type: 'err' });
+    if (!S.servers.find(x => x.id === sv.id)) S.servers.push(uyeTumBagla(sv));
+    if (invCache[kod]) invCache[kod].joined = true;
+    const git = () => { if (roomFind(id)) roomGo(id); else toast(`${sv.name} sunucusundasın ama bu odayı görme iznin yok`); };
+    const s = S.servers.find(x => x.id === sv.id); refreshRoomCards(); welcomeShown.add(s.id); selectServer(s.id);
+    if (kuralGerek(s)) { const o = S.onb || {}; // ilk gün tanıtım penceresi açılacaksa kurallar ondan sonra
+      if (acilis && !o.seen && !o.done && !o.dismissed) { const e = S.afterWelcome; S.afterWelcome = () => { e?.(); setTimeout(() => kuralSor(s, git), 400); }; return; }
+      return setTimeout(() => kuralSor(s, git), 250); }
+    toast(`${sv.name} sunucusuna katıldın 🎉`, null, false, { type: 'party' }); setTimeout(git, 200);
+  });
+}
 function roomGo(id) {
   const f = roomFind(id); if (!f) return toast('Bu odayı göremiyorsun', null, false, { type: 'err' });
   if (voiceLike(f.c.type)) { if (myVoice !== id) { selectServer(f.sv.id); setTimeout(() => joinVoice(id), 150); } }
   else selectServer(f.sv.id, id);
 }
-const refreshRoomCards = () => document.querySelectorAll('.roomc[data-room]').forEach(el => { const h = roomCardHTML(el.dataset.room); if (el.outerHTML !== h) el.outerHTML = h; });
+const refreshRoomCards = () => document.querySelectorAll('.roomc[data-room]').forEach(el => { const h = roomCardHTML(el.dataset.room, el.dataset.kod); if (el.outerHTML !== h) el.outerHTML = h; });
 document.addEventListener('click', e => {
+  const kt = e.target.closest('[data-roomkatil]'); if (kt) { e.preventDefault(); e.stopPropagation(); kt.disabled = true; setTimeout(() => { kt.disabled = false; }, 4000); return roomKatil(kt.dataset.roomkatil, kt.closest('.roomc').dataset.kod); }
   const go = e.target.closest('[data-roomgo]'); if (go) { e.preventDefault(); e.stopPropagation(); return roomGo(go.dataset.roomgo); }
   const a = e.target.closest('#messages a[href], #thread a[href]'); if (!a || !ownHost(a.host)) return;
-  const id = roomIds(a.getAttribute('href'))[0]; if (id) { e.preventDefault(); e.stopPropagation(); roomGo(id); }
+  const id = roomIds(a.getAttribute('href'))[0]; if (id) { e.preventDefault(); e.stopPropagation(); const k = odaKod(a.getAttribute('href'), id); !roomFind(id) && k ? roomKatil(id, k) : roomGo(id); }
 }, true);
 // ---- Android test kartı: kankahq.com/android-test (ya da ?androidtest) linki sohbette katılım kartı olur ----
 const AT_LINK = 'https://kankahq.com/android-test';
@@ -15116,7 +15142,7 @@ document.addEventListener('click', e => {
 }, true);
 function invFetch() {
   const codes = [...invAsk]; invAsk = new Set(); if (!codes.length) return;
-  socket.emit('invitePeek', codes, r => { for (const c of codes) { invCache[c] = r?.[c] ?? null; document.querySelectorAll(`.invc[data-inv="${c}"]`).forEach(el => el.outerHTML = invCardHTML(c)); } });
+  socket.emit('invitePeek', codes, r => { for (const c of codes) { invCache[c] = r?.[c] ?? null; document.querySelectorAll(`.invc[data-inv="${c}"]`).forEach(el => el.outerHTML = invCardHTML(c)); } refreshRoomCards(); });
 }
 function invGo(code) {
   const v = invCache[code];
@@ -15644,7 +15670,7 @@ function msgHTML(m, prev) {
     const onlyImg = (m.image || m.gif || (m.files?.length && fimgs.length === m.files.length)) && !m.text && !m.replyTo;
     const jumbo = !m.image && !m.audio && m.text && isJumbo(m.text);
     const bots = botInvMatches(m.text);
-    body = `<div class="bubble ${onlyImg ? 'only-img' : ''} ${jumbo ? 'jumbo' : ''}">${m.audio ? voiceHTML(m) : m._auPend ? `<div class="e2e-ph sm">${ic('mic')}<span>Ses mesajı açılıyor…</span></div>` : ''}${m.image ? `<img src="${esc(m.image)}" alt="Gönderilen resim" decoding="async" data-view>` : ''}${m.gif ? gifHTML(m.gif) : ''}${m.text && !invOnly(m.text) && !roomOnly(m.text) && !botInvOnly(m.text) && !atOnly(m.text) && !tkOnly(m.text) ? mfWrap(m.author, rkHTML(m.author, fmt(m.text))) : ''}${m.files?.length ? filesHTML(m.files) : ''}${allInvCodes(m.text).map(invCardHTML).join('')}${roomIds(m.text).map(roomCardHTML).join('')}${atLinkVar(m.text) ? atCardHTML() : ''}${tkIds(m.text).map(tkCardHTML).join('')}${bots.map(botCardHTML).join('')}${m.preview && !allInvCodes(m.text).length && !roomIds(m.text).length && !bots.length && !atLinkVar(m.text) && !tkIds(m.text).length ? previewHTML(m.preview) : ''}${(() => { const v = m.text && ytId(m.text); return v ? `<a class="yt" href="https://www.youtube.com/watch?v=${v}" target="_blank" rel="noopener" aria-label="YouTube videosunu aç">${S.ytKapali ? '' : `<img src="https://img.youtube.com/vi/${v}/hqdefault.jpg" alt="" loading="lazy" onerror="this.remove()">`}</a>` : ''; })()}${m.edited ? '<span class="edtag">(düzenlendi)</span>' : ''}</div>`;
+    body = `<div class="bubble ${onlyImg ? 'only-img' : ''} ${jumbo ? 'jumbo' : ''}">${m.audio ? voiceHTML(m) : m._auPend ? `<div class="e2e-ph sm">${ic('mic')}<span>Ses mesajı açılıyor…</span></div>` : ''}${m.image ? `<img src="${esc(m.image)}" alt="Gönderilen resim" decoding="async" data-view>` : ''}${m.gif ? gifHTML(m.gif) : ''}${m.text && !invOnly(m.text) && !roomOnly(m.text) && !botInvOnly(m.text) && !atOnly(m.text) && !tkOnly(m.text) ? mfWrap(m.author, rkHTML(m.author, fmt(m.text))) : ''}${m.files?.length ? filesHTML(m.files) : ''}${allInvCodes(m.text).map(invCardHTML).join('')}${roomIds(m.text).map(x => roomCardHTML(x, odaKod(m.text, x))).join('')}${atLinkVar(m.text) ? atCardHTML() : ''}${tkIds(m.text).map(tkCardHTML).join('')}${bots.map(botCardHTML).join('')}${m.preview && !allInvCodes(m.text).length && !roomIds(m.text).length && !bots.length && !atLinkVar(m.text) && !tkIds(m.text).length ? previewHTML(m.preview) : ''}${(() => { const v = m.text && ytId(m.text); return v ? `<a class="yt" href="https://www.youtube.com/watch?v=${v}" target="_blank" rel="noopener" aria-label="YouTube videosunu aç">${S.ytKapali ? '' : `<img src="https://img.youtube.com/vi/${v}/hqdefault.jpg" alt="" loading="lazy" onerror="this.remove()">`}</a>` : ''; })()}${m.edited ? '<span class="edtag">(düzenlendi)</span>' : ''}</div>`;
   }
   if (m.thread?.length) {
     const who = [...new Set(m.thread.map(t => t.author))].slice(0, 3);
@@ -19057,7 +19083,7 @@ async function joinVoiceNow0(chId, keep = null) {
   // Önce izin: yoksa mikrofon hiç açılmaz, bulunduğun odadan da çıkılmaz
   const devir = keep?.devir || null; // kesintisiz güncelleme: eski sayfanın yerini sessizce al (izni sunucu kontrol eder)
   const can = devir ? {} : await new Promise(res => { const t = setTimeout(() => res({}), 4000); socket.emit('voiceCan', chId, x => { clearTimeout(t); res(x || {}); }); });
-  if (can.error) { toast(can.error); return false; }
+  if (can.error) { if (KURAL_HATA.test(can.error) && kuralSor(S.servers.find(x => x.channels?.some(c => c.id === chId)), () => joinVoice(chId))) return false; toast(can.error); return false; }
   const hadMic = !!localStream, prev = myVoice;
   try { if (!localStream) localStream = await getMic(); }
   catch { if (!devir) toast('Mikrofon izni verilmedi.'); return false; }
@@ -27835,6 +27861,18 @@ function startWatch() {
 }
 $('#watch-change').onclick = startWatch;
 $('#watch-close').onclick = () => socket.emit('watchStop');
+// Oynatıcıda elle ileri/geri sarma: iki ölçüm arasında zaman olağandan fazla atladıysa. Reklam, geç yüklenme ve takılma sarma SAYILMAZ
+// (eskiden geç başlayan birinin 0:03'ü "sarma" sanılıp herkes başa dönüyordu). hedef: senkronun kendisinin götürdüğü yer.
+function ytSarma(o, p, vid, hedef) {
+  let t, s, dur; try { t = p.getCurrentTime(); s = p.getPlayerState(); dur = p.getDuration?.() || 0; } catch { return null; }
+  if (typeof t !== 'number') return null; const now = Date.now(), e = o.son; o.son = { t, now, vid, dur };
+  if (!e || e.vid !== vid || Math.abs(e.dur - dur) > 1 /* reklam başladı / bitti */ || s === -1 || s === 5 || s === 0) return null;
+  const d = t - e.t, gec = (now - e.now) / 1000;
+  if (d >= -1.5 && d <= gec * 2.2 + 2.5) return null; // normal akış
+  if (Math.abs(t - hedef) < 2.5) return null; // biz götürdük
+  return { t, calar: s !== 2 };
+}
+const wtIz = {}, dnIz = {};
 const expected = st => st.time + (st.playing ? (Date.now() - st.at) / 1000 : 0);
 function setWatch(st) {
   watchState = st;
@@ -27850,15 +27888,21 @@ function setWatch(st) {
       onStateChange: e => {
         if (applying || !watchState) return;
         if (e.data === YT.PlayerState.PLAYING || e.data === YT.PlayerState.PAUSED) {
-          const playing = e.data === YT.PlayerState.PLAYING, time = yt.getCurrentTime();
-          if (playing === watchState.playing && Math.abs(time - expected(watchState)) < 1.5) return;
-          Object.assign(watchState, { playing, time, at: Date.now(), by: S.me });
-          $('#watch-info').innerHTML = `${ic('tv')} ${esc(S.me)} ${playing ? 'oynattı' : 'durdurdu'}`;
-          socket.emit('watchCtl', { playing, time });
+          const playing = e.data === YT.PlayerState.PLAYING;
+          if (wtSarma()) return;
+          if (playing === watchState.playing) { if (playing && Math.abs(yt.getCurrentTime() - expected(watchState)) > 2.5) syncTo(watchState); return; } // geride kaldım (reklam, yükleme): herkesi değil kendimi düzelt
+          wtBildir(playing, yt.getCurrentTime());
         }
       } } });
   } else syncTo(st);
 }
+function wtBildir(playing, time, sarma) {
+  Object.assign(watchState, { playing, time, at: Date.now(), by: S.me });
+  $('#watch-info').innerHTML = `${ic('tv')} ${esc(S.me)} ${playing ? 'oynattı' : 'durdurdu'}`;
+  socket.emit('watchCtl', { playing, time, ...(sarma ? { sarma: 1 } : {}) });
+}
+function wtSarma() { if (!yt?.getCurrentTime || !watchState) return false; const j = ytSarma(wtIz, yt, watchState.videoId, expected(watchState)); if (!j) return false; wtBildir(watchState.playing || j.calar, j.t, true); return true; }
+setInterval(() => { if (yt && watchState && !applying) wtSarma(); }, 500);
 function syncTo(st) {
   if (!yt || !st || !yt.getVideoData) return;
   applying = true;
@@ -27893,7 +27937,7 @@ function dnEl() {
   el = document.createElement('div'); el.id = 'dinle'; el.hidden = true; el.setAttribute('role', 'region'); el.setAttribute('aria-label', 'Birlikte dinle');
   el.innerHTML = `<div class="dn-vid"><div class="dn-ytoff" hidden>${ic('music')}<b>YouTube kapalı</b><small>Ayarlar › Gizlilik ve güvenlik'te YouTube'u kapattığın için odadaki müzik sende çalmıyor.</small><button type="button" class="primary" data-dn="ytac">YouTube'u aç</button></div><div id="dn-yt"></div><button type="button" class="dn-tap" hidden>${ic('play')}Dinlemek için dokun</button></div>
     <div class="dn-body"><div class="dn-head"><span class="dn-ic">${ic('music')}</span><div class="dn-tt"><b class="dn-t">Birlikte dinle</b><small class="dn-s"></small></div><button type="button" class="dn-x" data-dn="kapat" title="Dinlemeyi bırak" aria-label="Dinlemeyi bırak">${ic('x')}</button></div>
-    <div class="dn-pr"><div class="dn-bar"><i></i></div><div class="dn-tm"><span></span><span></span></div></div>
+    <div class="dn-pr"><div class="dn-bar" data-dn="git"><i></i></div><div class="dn-tm"><span></span><span></span></div></div>
     <div class="dn-btns"><button type="button" data-dn="atla">${ic('skip')}<span>Atla</span></button><button type="button" data-dn="dur">${ic('pause')}<span>Durdur</span></button><label class="dn-vol" title="Benim için ses">${ic('volume')}<input type="range" class="krange" min="0" max="100" step="1" aria-label="Benim için ses"></label><button type="button" data-dn="sira">${ic('queue')}<span>Sıra</span></button></div>
     <div class="dn-q" hidden><div class="dn-list"></div>
       <form class="dn-add"><input type="text" placeholder="${S.ytAra ? 'Şarkı adı ya da YouTube linki' : 'YouTube ya da YouTube Music linki'}" aria-label="Sıraya şarkı ekle" maxlength="300"><button type="submit" class="primary">${S.ytAra ? ic('search') + 'Ara' : ic('plus') + 'Ekle'}</button></form>
@@ -28011,12 +28055,24 @@ function dnApply() {
     const pos = dnPos();
     if (deaf) p.mute(); else p.unMute();
     if (p.getVideoData()?.video_id !== c.vid) { DN.durSent = null; DN.hata = null; DN.userPaused = false; if (pos < 0) { p.cueVideoById(c.vid, 0); clearTimeout(DN.t); DN.t = setTimeout(dnApply, -pos * 1000 + 60); } else p.loadVideoById(c.vid, pos); return; }
-    if (c.paused) { p.pauseVideo(); return; }
+    { const j = ytSarma(dnIz, p, c.vid, pos); if (j) return dnGit(j.t); } // kişi az önce sardı: geri çekme, herkese ilet
+    if (c.paused) { p.pauseVideo(); if (Math.abs((p.getCurrentTime() || 0) - pos) > 2.5) p.seekTo(pos, true); return; }
     if (pos < 0) { clearTimeout(DN.t); DN.t = setTimeout(dnApply, -pos * 1000 + 60); return; }
     if (Math.abs((p.getCurrentTime() || 0) - pos) > 2.5) p.seekTo(pos, true);
     if (!DN.userPaused && p.getPlayerState() !== 1 && p.getPlayerState() !== 3) p.playVideo();
   } catch {}
 }
+// Oynatıcıda ya da ilerleme çubuğunda sarma: ekleyen ve odayı yöneten için herkeste sarılır, diğerlerinde nedenini söyleyip geri döner
+let dnGitUyari = 0;
+function dnGit(pos) {
+  const c = DN.d?.cur; if (!c) return;
+  if (c.by !== S.me && !dnYetkili()) { if (Date.now() - dnGitUyari > 15e3) { dnGitUyari = Date.now(); toast('Şarkıyı sadece ekleyen ya da odayı yönetenler ileri geri sarabilir'); } dnIz.son = null; dnApply(); return; }
+  if (c.paused) c.pos = pos; else c.start = Date.now() + DN.off - pos * 1000; // cevap gelene kadar geri çekilmesin
+  dnTick(); socket.emit('dinleGit', { ch: myVoice, vid: c.vid, pos }, r => { if (r?.error) { toast(r.error); socket.emit('dinleGet', myVoice, d => { if (d) { DN.d = d; DN.off = d.now - Date.now(); dnApply(); } }); } });
+}
+setInterval(() => { const c = DN.d?.cur; if (!DN.yt?.getCurrentTime || !c) return; const j = ytSarma(dnIz, DN.yt, c.vid, dnPos()); if (j) dnGit(j.t); }, 500);
+document.addEventListener('click', e => { const b = e.target.closest('#dinle [data-dn="git"]'); if (!b || !DN.d?.cur) return; let dur = DN.d.cur.dur || 0; try { dur = DN.yt?.getDuration?.() || dur; } catch {} if (!dur) return;
+  const r = b.getBoundingClientRect(); dnGit(Math.max(0, Math.min(dur - 1, (e.clientX - r.left) / r.width * dur))); dnApply(); });
 function dnState(e) {
   const c = DN.d?.cur, p = DN.yt; if (!c || !p) return;
   if (e.data === 1) { // oynuyor: süreyi bildir (sıradakine geçiş zamanı için)
@@ -28407,6 +28463,7 @@ function joinVoice(chId) {
   if (myVoice === chId) return Promise.resolve(true);
   { let c = null; for (const s of S.servers || []) { c = s.channels?.find(x => x.id === chId); if (c) break; } // Kanka Odası: izni olmayana tanıtım
     if (c?.izo && c.canConnect === false) { odaTanitim(chId); return Promise.resolve(false); }
+    { const sv = S.servers?.find(x => x.channels?.some(k => k.id === chId)); if (sv && !sv.public && kuralSor(sv, () => joinVoice(chId))) return Promise.resolve(false); } // önce kurallar, kabul edince odaya girer
     if (c?.izo && !myVoice) setTimeout(() => { if (myVoice === chId && !vview()) setVView(true); }, 1200); }
   if (!myVoice && !String(chId).startsWith('call:') && !store.get('kanka-mictest') && navigator.mediaDevices?.getUserMedia) return micTest(chId);
   return joinVoiceNow(chId);
@@ -28928,7 +28985,9 @@ function chMenu(s, c, x, y, lite) {
     items.push(nb('all', 'Tüm mesajlarda bildir'), nb('mentions', 'Sadece @bahsedilince'), nb('none', 'Odayı sessize al'), '-');
   }
   if (c.news) items.push({ t: 'Duyuruları takip et', icon: 'megaphone', act: () => showFollow(s, c) });
-  items.push({ t: 'Bağlantıyı kopyala', icon: 'link', act: () => navigator.clipboard?.writeText(`${PUB}/app?oda=${c.id}`).then(() => toast('Bağlantı kopyalandı')) });
+  items.push({ t: 'Bağlantıyı kopyala', icon: 'link', act: () => { let bitti = false; // bağlantı kişisel davet kodunu da taşır: sunucuda olmayan bununla katılıp odaya gider
+    const yaz = kod => { if (bitti) return; bitti = true; navigator.clipboard?.writeText(`${PUB}/app?oda=${c.id}${kod ? '&davet=' + kod : ''}`).then(() => toast(kod ? 'Bağlantı kopyalandı · sunucuda olmayan da bununla katılabilir' : 'Bağlantı kopyalandı')); };
+    socket.emit('invKisi', s.id, x => yaz(x?.code)); setTimeout(yaz, 1500); } });
   if (!lite) items.push('-', { t: 'Odayı sil', icon: 'trash', danger: true, act: () => askDeleteCh(s, c) });
   ctxMenu(x, y, items);
 }
@@ -31228,6 +31287,7 @@ function confirmBox(text, onOk) {
 const T_ERR = /(hata|yanlış|geçersiz|olmalı|yetkin yok|bulunamadı|çok fazla|olamaz|başarısız|gönderilemedi|kaydedilemedi|yapamazsın|erişimin yok|izin ver|dolu\b|reddedildi|kullanılmış|giriş yap|bağlanamadı|alınamadı|yüklenemedi|desteklenmiyor|bekle\b|yavaş)/i;
 const T_OK = /(kaydedildi|kopyalandı|gönderildi|eklendi|ayarlandı|silindi|kaldırıldı|güncellendi|oluşturuldu|açıldı|kapatıldı|engellendi|yenilendi|hazır|sabitlendi|katıldın|kabul edildi|ulaştı|başlatıldı|üretildi|sayılıyor|düzeltildi|tamam)/i;
 function toast(html, onClick, raw, o = {}) {
+  if (!raw && KURAL_HATA.test(html) && S.view === 'server' && kuralSor()) return; // anket, dosya, iletme… hangi yoldan gelirse gelsin pencere açılsın
   const box = $('#toasts'), txt = raw ? html.replace(/<[^>]+>/g, ' ') : html;
   const type = o.type || (/^\s*(🎉|🥳|🏆)|<b>[^<]*(🎉|🏆)/.test(html) ? 'party' : /🛡️|🚨/.test(html) ? 'mod' : T_ERR.test(txt) ? 'err' : T_OK.test(txt) ? 'ok' : 'info');
   const ICO = { ok: 'check', err: 'x', info: 'bell', party: 'sparkle', mod: 'flag', msg: 'chat' };
