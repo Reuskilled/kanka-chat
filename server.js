@@ -3831,6 +3831,9 @@ const watch = new Map(); // kanal -> {videoId, playing, time, at, by}
 // Telif: Kanka ses ÇALMAZ ve YouTube'dan ses çekmez. Herkes kendi cihazındaki resmi YouTube oynatıcısıyla dinler
 // (video görünür, reklamlar YouTube'un); sunucu sadece ortak sırayı ve "şu şarkı, şu saniye" bilgisini tutar.
 // Spotify için de sadece kullanıcının açtığı Spotify Jam bağlantısı paylaşılır.
+// Bağlantıdaki başlangıç: ?t=240, t=4m3s, t=1h2m, start=240
+function ytSaniye(url) { const m = /[?&#](?:t|start)=([0-9hms]+)/i.exec(String(url || '')); if (!m) return 0; if (/^\d+s?$/i.test(m[1])) return Math.min(parseInt(m[1]), 14400);
+  const x = /^(?:(\d+)h)?(?:(\d+)m)?(?:(\d+)s?)?$/i.exec(m[1]); return x ? Math.min((+x[1] || 0) * 3600 + (+x[2] || 0) * 60 + (+x[3] || 0), 14400) : 0; }
 const dinle = new Map(); // ses odası -> { q: [{id, vid, t, kanal, by}], cur: {…, start, dur, paused, pos}, oy: Set, jam: {url, by}, tm }
 const DINLE_SIRA = 50, DINLE_KISI = 10;
 // Birlikte dinle durumda: oynatıcısı gerçekten çalan kişi (istemci bildirir), şarkı durdurulmamışsa. Oda/sunucu adı gösterilmez.
@@ -3851,7 +3854,7 @@ function dinleZaman(ch) { const d = dinle.get(ch); if (!d?.cur) return; clearTim
   d.tm = setTimeout(() => dinleSonraki(ch), Math.max(500, d.cur.start + d.cur.dur * 1000 - Date.now() + 1500)); }
 function dinleSonraki(ch) {
   const d = dinle.get(ch); if (!d) return; clearTimeout(d.tm); d.oy.clear();
-  const n = d.q.shift(); d.cur = n ? { ...n, start: Date.now() + 1500, dur: 0, paused: false, pos: 0 } : null; // 1,5 sn: herkesin oynatıcısı yüklensin
+  const n = d.q.shift(); d.cur = n ? { ...n, start: Date.now() + 1500 - (n.bas || 0) * 1000, dur: 0, paused: false, pos: 0 } : null; // 1,5 sn: herkesin oynatıcısı yüklensin
   if (!d.cur && !d.jam) return dinleBos(ch);
   dinleYay(ch);
 }
@@ -9855,13 +9858,15 @@ io.on('connection', socket => {
     { const f = findChannel(cur); if (f && !chPerm(f.s, f.c, me, 'apps')) return socket.emit('toast', 'Bu odada birlikte izleme başlatma iznin yok'); }
     const m = /(?:youtu\.be\/|v=|shorts\/|embed\/)([\w-]{11})/.exec(String(url || '')) || /^([\w-]{11})$/.exec(String(url || '').trim());
     if (!m) return socket.emit('toast', 'Geçerli bir YouTube linki değil');
-    const st = { videoId: m[1], playing: true, time: 0, at: Date.now(), by: me };
+    const st = { videoId: m[1], playing: true, time: ytSaniye(url), at: Date.now(), by: me };
     watch.set(cur, st);
     io.to(cur).emit('watch', { channelId: cur, state: st });
   });
-  socket.on('watchCtl', ({ playing, time } = {}) => {
+  socket.on('watchCtl', ({ playing, time, sarma } = {}) => {
     const st = watch.get(cur);
     if (!st || !canAccess(me, cur)) return;
+    // geç başlayan oynatıcı (reklam, yavaş ağ; telefon uygulaması ve eski sayfa) kendi 0:03'ünü bildirirse herkes başa dönmesin: onu yerine götür
+    if (playing && st.playing && !sarma && +time < 10 && st.time + (Date.now() - st.at) / 1000 - time > 5) return socket.emit('watch', { channelId: cur, state: st });
     Object.assign(st, { playing: !!playing, time: Math.max(0, +time || 0), at: Date.now(), by: me });
     socket.to(cur).emit('watch', { channelId: cur, state: st });
   });
@@ -9896,7 +9901,7 @@ io.on('connection', socket => {
     if (info?.yok) return cb({ error: 'Video bulunamadı (silinmiş ya da gizli olabilir)' });
     if (dinleHata(ch)) return cb({ error: dinleHata(ch) });
     const ad = m.ad || [...ytAraOnb.values()].flatMap(o => o.r).find(x => x.vid === m[1]);
-    const d = dinleDurum(ch), it = { id: id(), vid: m[1], t: info?.t || ad?.t || 'YouTube videosu', kanal: info?.kanal || ad?.kanal || '', by: me };
+    const d = dinleDurum(ch), it = { id: id(), vid: m[1], t: info?.t || ad?.t || 'YouTube videosu', kanal: info?.kanal || ad?.kanal || '', by: me, ...(ytSaniye(q) ? { bas: ytSaniye(q) } : {}) };
     d.q.push(it); if (!d.cur) dinleSonraki(ch); else dinleYay(ch);
     const sira = d.cur?.id === it.id ? 0 : d.q.indexOf(it) + 1;
     if (from) dinleDuyur(me, from, ch, it, sira);
@@ -9935,6 +9940,16 @@ io.on('connection', socket => {
     const c = d.cur;
     if (c.paused) { c.start = Date.now() - c.pos * 1000; c.paused = false; } else { c.pos = Math.max(0, (Date.now() - c.start) / 1000); c.paused = true; }
     dinleZaman(ch); dinleYay(ch); cb({ ok: true, durdu: c.paused });
+  });
+  // İleri / geri sarma: herkes aynı saniyeye gider (izin durdurmayla aynı). Eskiden sarma paylaşılmıyor, 3 sn'de bir geri çekiliyordu.
+  let dinleGitSon = 0;
+  socket.on('dinleGit', ({ ch, vid, pos } = {}, cb = () => {}) => {
+    if (typeof cb !== 'function') return; const d = dinle.get(ch), c = d?.cur; if (!c || myVoice !== ch || c.vid !== vid) return cb({ error: 'Çalan şarkı yok' });
+    if (c.by !== me && !dinleYetkili(ch)) return cb({ error: 'Şarkıyı sadece ekleyen ya da odayı yönetenler ileri geri sarabilir', izin: true });
+    pos = +pos; if (!(pos >= 0 && pos <= 4 * 3600) || Date.now() - dinleGitSon < 300) return cb({}); dinleGitSon = Date.now();
+    if (c.dur) pos = Math.min(pos, Math.max(0, c.dur - 1));
+    if (c.paused) c.pos = pos; else c.start = Date.now() - pos * 1000;
+    dinleZaman(ch); dinleYay(ch); cb({ ok: true });
   });
   socket.on('dinleSil', ({ ch, id: qid } = {}, cb = () => {}) => {
     if (typeof cb !== 'function') return; const d = dinle.get(ch); if (!d || myVoice !== ch) return cb({ error: 'Sıra yok' });

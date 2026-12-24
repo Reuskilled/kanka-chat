@@ -1753,7 +1753,7 @@
   #dinle .dn-tt { flex: 1; min-width: 0; } #dinle .dn-t { display: block; font-size: 14.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } #dinle .dn-s { display: block; font-size: 12px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   #dinle .dn-x { width: 32px; height: 32px; border-radius: 10px; display: grid; place-items: center; color: var(--muted); flex-shrink: 0; } #dinle .dn-x:hover { background: var(--hover); color: var(--ink); }
   #dinle .dn-pr[hidden], #dinle .dn-btns[hidden], #dinle .dn-q[hidden], #dinle [data-dn][hidden] { display: none; }
-  #dinle .dn-bar { height: 4px; border-radius: 3px; background: var(--hover); margin-top: 10px; overflow: hidden; } #dinle .dn-bar i { display: block; height: 100%; background: var(--accent); }
+  #dinle .dn-bar { height: 4px; border-radius: 3px; background: var(--hover); margin-top: 10px; overflow: hidden; } #dinle .dn-bar { cursor: pointer; position: relative; overflow: visible; } #dinle .dn-bar::after { content: ''; position: absolute; inset: -7px 0; } #dinle .dn-bar i { border-radius: 3px; display: block; height: 100%; background: var(--accent); }
   #dinle .dn-tm { display: flex; justify-content: space-between; font-size: 11px; color: var(--muted); margin-top: 4px; font-variant-numeric: tabular-nums; }
   #dinle .dn-btns { display: flex; align-items: center; gap: 6px; margin-top: 8px; } #dinle .dn-btns button { display: flex; align-items: center; gap: 6px; height: 34px; padding: 0 10px; border-radius: 10px; background: var(--hover); font-weight: 800; font-size: 12.5px; }
   #dinle .dn-btns button.on { background: var(--accent); color: #111; } #dinle .dn-btns .ic { width: 15px; height: 15px; }
@@ -27861,6 +27861,18 @@ function startWatch() {
 }
 $('#watch-change').onclick = startWatch;
 $('#watch-close').onclick = () => socket.emit('watchStop');
+// Oynatıcıda elle ileri/geri sarma: iki ölçüm arasında zaman olağandan fazla atladıysa. Reklam, geç yüklenme ve takılma sarma SAYILMAZ
+// (eskiden geç başlayan birinin 0:03'ü "sarma" sanılıp herkes başa dönüyordu). hedef: senkronun kendisinin götürdüğü yer.
+function ytSarma(o, p, vid, hedef) {
+  let t, s, dur; try { t = p.getCurrentTime(); s = p.getPlayerState(); dur = p.getDuration?.() || 0; } catch { return null; }
+  if (typeof t !== 'number') return null; const now = Date.now(), e = o.son; o.son = { t, now, vid, dur };
+  if (!e || e.vid !== vid || Math.abs(e.dur - dur) > 1 /* reklam başladı / bitti */ || s === -1 || s === 5 || s === 0) return null;
+  const d = t - e.t, gec = (now - e.now) / 1000;
+  if (d >= -1.5 && d <= gec * 2.2 + 2.5) return null; // normal akış
+  if (Math.abs(t - hedef) < 2.5) return null; // biz götürdük
+  return { t, calar: s !== 2 };
+}
+const wtIz = {}, dnIz = {};
 const expected = st => st.time + (st.playing ? (Date.now() - st.at) / 1000 : 0);
 function setWatch(st) {
   watchState = st;
@@ -27876,15 +27888,21 @@ function setWatch(st) {
       onStateChange: e => {
         if (applying || !watchState) return;
         if (e.data === YT.PlayerState.PLAYING || e.data === YT.PlayerState.PAUSED) {
-          const playing = e.data === YT.PlayerState.PLAYING, time = yt.getCurrentTime();
-          if (playing === watchState.playing && Math.abs(time - expected(watchState)) < 1.5) return;
-          Object.assign(watchState, { playing, time, at: Date.now(), by: S.me });
-          $('#watch-info').innerHTML = `${ic('tv')} ${esc(S.me)} ${playing ? 'oynattı' : 'durdurdu'}`;
-          socket.emit('watchCtl', { playing, time });
+          const playing = e.data === YT.PlayerState.PLAYING;
+          if (wtSarma()) return;
+          if (playing === watchState.playing) { if (playing && Math.abs(yt.getCurrentTime() - expected(watchState)) > 2.5) syncTo(watchState); return; } // geride kaldım (reklam, yükleme): herkesi değil kendimi düzelt
+          wtBildir(playing, yt.getCurrentTime());
         }
       } } });
   } else syncTo(st);
 }
+function wtBildir(playing, time, sarma) {
+  Object.assign(watchState, { playing, time, at: Date.now(), by: S.me });
+  $('#watch-info').innerHTML = `${ic('tv')} ${esc(S.me)} ${playing ? 'oynattı' : 'durdurdu'}`;
+  socket.emit('watchCtl', { playing, time, ...(sarma ? { sarma: 1 } : {}) });
+}
+function wtSarma() { if (!yt?.getCurrentTime || !watchState) return false; const j = ytSarma(wtIz, yt, watchState.videoId, expected(watchState)); if (!j) return false; wtBildir(watchState.playing || j.calar, j.t, true); return true; }
+setInterval(() => { if (yt && watchState && !applying) wtSarma(); }, 500);
 function syncTo(st) {
   if (!yt || !st || !yt.getVideoData) return;
   applying = true;
@@ -27919,7 +27937,7 @@ function dnEl() {
   el = document.createElement('div'); el.id = 'dinle'; el.hidden = true; el.setAttribute('role', 'region'); el.setAttribute('aria-label', 'Birlikte dinle');
   el.innerHTML = `<div class="dn-vid"><div class="dn-ytoff" hidden>${ic('music')}<b>YouTube kapalı</b><small>Ayarlar › Gizlilik ve güvenlik'te YouTube'u kapattığın için odadaki müzik sende çalmıyor.</small><button type="button" class="primary" data-dn="ytac">YouTube'u aç</button></div><div id="dn-yt"></div><button type="button" class="dn-tap" hidden>${ic('play')}Dinlemek için dokun</button></div>
     <div class="dn-body"><div class="dn-head"><span class="dn-ic">${ic('music')}</span><div class="dn-tt"><b class="dn-t">Birlikte dinle</b><small class="dn-s"></small></div><button type="button" class="dn-x" data-dn="kapat" title="Dinlemeyi bırak" aria-label="Dinlemeyi bırak">${ic('x')}</button></div>
-    <div class="dn-pr"><div class="dn-bar"><i></i></div><div class="dn-tm"><span></span><span></span></div></div>
+    <div class="dn-pr"><div class="dn-bar" data-dn="git"><i></i></div><div class="dn-tm"><span></span><span></span></div></div>
     <div class="dn-btns"><button type="button" data-dn="atla">${ic('skip')}<span>Atla</span></button><button type="button" data-dn="dur">${ic('pause')}<span>Durdur</span></button><label class="dn-vol" title="Benim için ses">${ic('volume')}<input type="range" class="krange" min="0" max="100" step="1" aria-label="Benim için ses"></label><button type="button" data-dn="sira">${ic('queue')}<span>Sıra</span></button></div>
     <div class="dn-q" hidden><div class="dn-list"></div>
       <form class="dn-add"><input type="text" placeholder="${S.ytAra ? 'Şarkı adı ya da YouTube linki' : 'YouTube ya da YouTube Music linki'}" aria-label="Sıraya şarkı ekle" maxlength="300"><button type="submit" class="primary">${S.ytAra ? ic('search') + 'Ara' : ic('plus') + 'Ekle'}</button></form>
@@ -28037,12 +28055,24 @@ function dnApply() {
     const pos = dnPos();
     if (deaf) p.mute(); else p.unMute();
     if (p.getVideoData()?.video_id !== c.vid) { DN.durSent = null; DN.hata = null; DN.userPaused = false; if (pos < 0) { p.cueVideoById(c.vid, 0); clearTimeout(DN.t); DN.t = setTimeout(dnApply, -pos * 1000 + 60); } else p.loadVideoById(c.vid, pos); return; }
-    if (c.paused) { p.pauseVideo(); return; }
+    { const j = ytSarma(dnIz, p, c.vid, pos); if (j) return dnGit(j.t); } // kişi az önce sardı: geri çekme, herkese ilet
+    if (c.paused) { p.pauseVideo(); if (Math.abs((p.getCurrentTime() || 0) - pos) > 2.5) p.seekTo(pos, true); return; }
     if (pos < 0) { clearTimeout(DN.t); DN.t = setTimeout(dnApply, -pos * 1000 + 60); return; }
     if (Math.abs((p.getCurrentTime() || 0) - pos) > 2.5) p.seekTo(pos, true);
     if (!DN.userPaused && p.getPlayerState() !== 1 && p.getPlayerState() !== 3) p.playVideo();
   } catch {}
 }
+// Oynatıcıda ya da ilerleme çubuğunda sarma: ekleyen ve odayı yöneten için herkeste sarılır, diğerlerinde nedenini söyleyip geri döner
+let dnGitUyari = 0;
+function dnGit(pos) {
+  const c = DN.d?.cur; if (!c) return;
+  if (c.by !== S.me && !dnYetkili()) { if (Date.now() - dnGitUyari > 15e3) { dnGitUyari = Date.now(); toast('Şarkıyı sadece ekleyen ya da odayı yönetenler ileri geri sarabilir'); } dnIz.son = null; dnApply(); return; }
+  if (c.paused) c.pos = pos; else c.start = Date.now() + DN.off - pos * 1000; // cevap gelene kadar geri çekilmesin
+  dnTick(); socket.emit('dinleGit', { ch: myVoice, vid: c.vid, pos }, r => { if (r?.error) { toast(r.error); socket.emit('dinleGet', myVoice, d => { if (d) { DN.d = d; DN.off = d.now - Date.now(); dnApply(); } }); } });
+}
+setInterval(() => { const c = DN.d?.cur; if (!DN.yt?.getCurrentTime || !c) return; const j = ytSarma(dnIz, DN.yt, c.vid, dnPos()); if (j) dnGit(j.t); }, 500);
+document.addEventListener('click', e => { const b = e.target.closest('#dinle [data-dn="git"]'); if (!b || !DN.d?.cur) return; let dur = DN.d.cur.dur || 0; try { dur = DN.yt?.getDuration?.() || dur; } catch {} if (!dur) return;
+  const r = b.getBoundingClientRect(); dnGit(Math.max(0, Math.min(dur - 1, (e.clientX - r.left) / r.width * dur))); dnApply(); });
 function dnState(e) {
   const c = DN.d?.cur, p = DN.yt; if (!c || !p) return;
   if (e.data === 1) { // oynuyor: süreyi bildir (sıradakine geçiş zamanı için)
