@@ -3946,7 +3946,7 @@ function audit(s, by, action, target = '') {
 // Sunucuya özel hazır bot modülleri. Her sunucuda s.bot = { mod: {...}, ... }
 const BOT_NAME = 'Kanka Bot';
 const BOT_MODS = {
-  mod: { on: false, antinuke: true, invites: true, links: false, spam: true, mentions: true, caps: false, words: '', logCh: null, warnLimit: 3 },
+  mod: { on: false, antinuke: true, invites: true, links: false, spam: true, mentions: true, caps: false, words: '', logCh: null, warnLimit: 3, davetCh: [] }, // davetCh: Kanka davet linklerinin serbest olduğu odalar (sunucu tanıtma)
   welcome: { on: false, ch: null, text: '{üye} aramıza katıldı! 🎉 Kendini #tanışma odasında tanıt.', count: true, role: null, bye: false, byeText: '{üye} aramızdan ayrıldı. Yolun açık olsun 👋' },
   autorole: { on: false, roles: [], when: 'join', delayMin: 10, pending: {} },
   muzik: { on: true, oylama: true, kisi: 10 }, // Birlikte dinle: /çal duyurusu (Kanka Bot ekliyse), atlama oyu, kişi başı sıra
@@ -4287,6 +4287,10 @@ for (const s0 of db.servers) if (s0.bot?.mod?.on && s0.bot.added === undefined) 
   hq.hqBotV1 = true; save();
   if (b.welcome.ch) setTimeout(() => botPost(b.welcome.ch, { title: '🤖 Kanka Bot burada!', text: 'Bundan sonra Kanka HQ\'ya gelen her yeni kankayı ben karşılayacağım. Sunucuna eklemek için: Keşfet → Botlar.', tone: 'ok' }), 3000);
 })();
+// Kanka HQ #sunucularınız: üyeler kendi sunucusunun davetini burada paylaşır (27 Aralık 2026, bir kez)
+(() => { const hq = srvById('s1'); if (!hq || hq.davetChV1) return;
+  const od = hq.channels.filter(c => (c.type || 'text') === 'text' && /sunucular[ıi]n[ıi]z/i.test(c.name)).map(c => c.id); if (!od.length) return;
+  const m = botCfg(hq).mod; m.davetCh = [...new Set([...(m.davetCh || []), ...od])]; hq.davetChV1 = true; save(); })();
 // Kanka HQ karşılamada sade sistem satırına geçti (6 Aralık 2026): Kanka Bot kartı kapanır, aynı odaya tek satır düşer (bir kez)
 (() => { const hq = srvById('s1'); if (!hq || hq.sysV1) return; hq.sysV1 = true;
   const b = botCfg(hq), ch = b.welcome.on ? welcomeChannel(hq, b.welcome)?.id : null;
@@ -4455,15 +4459,31 @@ const spamMap = new Map();
 // Yönetim ekibi: sahip, yönetici, moderatör ya da herhangi bir yönetim yetkisi olan. Otomatik moderasyon (spam dahil) bunlara hiç dokunmaz.
 const STAFF_PERMS = ['administrator', 'manageServer', 'manageRoles', 'manageChannels', 'manageMessages', 'kick', 'ban', 'timeout'];
 const isStaff = (s, n) => s.owner === n || isMod(s, n) || STAFF_PERMS.some(p => can(s, n, p));
-const LINK_RE = /https?:\/\/|www\.[^\s]+\.[a-z]{2,}/i, INV_RE = /discord\.(gg|com\/invite)\/|\/davet\/[a-z0-9]+|[?&]davet=/i;
-const INV_KISA_RE = /kankahq\.com\/(?=[a-z]*[0-9A-Z])[A-Za-z0-9]{6,16}(?![\w./-])/i; // kısa davet linki kankahq.com/KOD (otomatik moderasyon atlatılmasın)
+const LINK_RE = /https?:\/\/|www\.[^\s]+\.[a-z]{2,}/i, DISCORD_RE = /discord(?:app)?\.(gg|com\/invite)\//i;
+const DAVET_RE = /(?:\/davet\/|[?&]davet=)([A-Za-z0-9_-]{2,40})|kankahq\.com\/([A-Za-z0-9-]{2,40})(?![\w\/-]|\.\w)/gi; // uzun, kısa (kankahq.com/KOD) ve özel davet linkleri
+// Mesajdaki linklerden biri BAŞKA bir sunucuya mı davet ediyor? Kodun hangi sunucuya ait olduğuna bakılır:
+// sunucunun kendi davetleri (genel, kişisel, süresi dolmuş, özel link) ve site sayfaları (kankahq.com/partner) serbest.
+function baskaDavet(s, text, kankaSerbest) {
+  if (DISCORD_RE.test(text)) return true;
+  if (kankaSerbest) return false;
+  let t = text; try { t = decodeURIComponent(text.replace(/%(?![0-9a-f]{2})/gi, '%25')); } catch { }
+  for (const m of t.matchAll(DAVET_RE)) {
+    const kod = m[1] || m[2], r = resolveInvite((m[1] ? 'davet/' : '') + kod);
+    if (!r || r.s?.id === s.id || (s.invites || []).some(i => i.code === kod)) continue;
+    return true;
+  }
+  return false;
+}
 function automod(s, chId, me, text) {
   const m = s.bot?.mod; if (!m?.on || isStaff(s, me)) return null;
   text = String(text || '');
   const block = (why, label) => { modLog(s, { title: 'Otomatik moderasyon', text: `${me} adlı üyenin mesajı engellendi: ${label}`, tone: 'warn', fields: [['Oda', '#' + (s.channels.find(c => c.id === chId)?.name || '?')], ['Mesaj', text.slice(0, 110) || '—']] }); return 'Kanka Bot: ' + why; };
-  const dt = !m.invites ? '' : text.replace(/\S*[?&]oda=[\w-]+&davet=([A-Za-z0-9]{6,16})\S*/g, (l, k) => findInvite(k)?.s?.id === s.id ? '' : l); // bu sunucunun kendi oda bağlantısı
-  if (m.invites && (INV_RE.test(dt) || INV_KISA_RE.test(dt)) && !text.includes('/' + s.invite)) return block('Bu sunucuda başka sunucuların davet linkleri paylaşılamaz.', 'davet linki');
-  if (m.links && LINK_RE.test(text)) return block('Bu sunucuda link paylaşmak kapalı.', 'link');
+  const tanitim = (m.davetCh || []).includes(chId); // sunucu tanıtma odası: Kanka davetleri serbest, Discord davetleri değil
+  if (m.invites && baskaDavet(s, text, tanitim)) {
+    const oda = tanitim ? null : (m.davetCh || []).map(x => s.channels.find(c => c.id === x)).find(c => c && canAccess(me, c.id));
+    return block(tanitim ? 'Bu odada sadece Kanka sunucularının davet linkleri paylaşılabilir.' : `Bu odada başka sunucuların davet linkleri paylaşılamaz.${oda ? ` Sunucunu #${oda.name} odasında tanıtabilirsin.` : ''}`, 'davet linki');
+  }
+  if (m.links && LINK_RE.test(tanitim ? text.replace(/https?:\/\/(?:www\.)?kankahq\.com\/\S*/gi, '') : text)) return block('Bu sunucuda link paylaşmak kapalı.', 'link');
   if (m.mentions && (text.match(/@[\p{L}\p{N}_.-]+/gu) || []).length > 5) return block('Bir mesajda en fazla 5 kişiyi etiketleyebilirsin.', 'toplu etiket');
   if (m.caps) { const L = text.replace(/[^\p{L}]/gu, ''); if (L.length >= 12 && L.replace(/[^\p{Lu}]/gu, '').length / L.length > .75) return block('Lütfen BÜYÜK HARFLE bağırma 🙂', 'büyük harf'); }
   if (m.words) {
@@ -4612,11 +4632,14 @@ setInterval(() => {
   }
   if (n) save();
 }, 10 * 60e3).unref?.();
-setInterval(() => { // açık kalan bağlantılar da yeni günü saysın
+function yeniGunSay() { // açık kalan bağlantılar da yeni günü saysın
   let any = false;
   for (const n of new Set(online.values())) { const r = touchStreak(n); if (r) { any = true; io.to('user:' + n).emit('toast', `🔥 ${r.count} günlük seri! +${r.bonus} XP`); } }
   if (any) save();
-}, 5 * 60e3);
+}
+setInterval(yeniGunSay, 5 * 60e3);
+// Tam gece yarısı da (Türkiye saati): sadece 5 dakikalık turla seri yazısı 00:05'e kadar gecikiyordu, "sunucu saati ileride" sanılıyordu
+(function geceYarisi() { setTimeout(() => { try { yeniGunSay(); } catch (e) { console.error('yeni gün:', e.message); } geceYarisi(); }, 864e5 - (Date.now() + 3 * 3600e3) % 864e5 + 500).unref?.(); })();
 // Analiz için bir kerelik geçmiş doldurma: hangi günler aktif, ilk mesaj zamanı (mesajlardan, ses kayıtlarından ve yedeklerden)
 setTimeout(() => { try {
   if (db.anFill1) return;
@@ -9630,6 +9653,7 @@ io.on('connection', socket => {
       if (typeof def[k] === 'boolean') b[module][k] = !!v;
       else if (k === 'warnLimit') b[module][k] = Math.min(Math.max(parseInt(v) || 3, 2), 10);
       else if (k === 'logCh') b[module][k] = s.channels.some(c => c.id === v && (c.type || 'text') === 'text') ? v : null;
+      else if (k === 'davetCh') b[module][k] = [...new Set((Array.isArray(v) ? v : []).filter(x => s.channels.some(c => c.id === x && (c.type || 'text') === 'text')))].slice(0, 10);
       else if (k === 'words') b[module][k] = clean(v, 500);
       else if (k === 'ch' || k === 'panelCh') b[module][k] = s.channels.some(c => c.id === v && (c.type || 'text') === 'text') ? v : null;
       else if (k === 'text' || k === 'byeText' || k === 'panelText' || k === 'welcome') b[module][k] = clean(v, 400);
