@@ -4090,6 +4090,20 @@
   .afield.bad { border-color: var(--red); box-shadow: 0 0 0 3px rgba(229,72,77,.14); }
   .afield.good { border-color: var(--green); }
   .afield.good > .ic { color: var(--green); }
+  /* Kayıt: ad seçme adımı */
+  .adk { padding: 0 8px 0 16px; } .adk .at { font-size: 21px; font-weight: 800; color: var(--accent); margin-right: -6px; }
+  .afield.adk input { font-size: 20px; font-weight: 800; padding: 15px 0; letter-spacing: -.01em; }
+  .add { flex-shrink: 0; font-size: 12px; font-weight: 800; letter-spacing: .06em; border-radius: 8px; padding: 7px 10px; color: var(--muted); } .add:empty { display: none; }
+  .add.bos { background: var(--accent); color: #070902; animation: adPop .28s var(--ease-out); } .add.dolu { background: rgba(229,72,77,.18); color: #ff8a8e; animation: adPop .28s var(--ease-out); }
+  @keyframes adPop { from { transform: scale(.7) rotate(-5deg); } to { transform: none; } }
+  .ad-alt { min-height: 32px; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: 0 2px 8px; font-size: 13px; color: var(--muted); text-align: left; }
+  .ad-alt button { font-size: 13px; font-weight: 700; color: var(--ink); background: rgba(255,255,255,.07); border-radius: 8px; padding: 7px 10px; } .ad-alt button:hover { background: rgba(212,255,0,.16); color: var(--accent); }
+  .ad-senin { border-radius: 14px; background: var(--accent); color: #070902; padding: 13px 16px 11px; text-align: left; } .ad-senin small { font-size: 12.5px; font-weight: 700; opacity: .75; }
+  .ad-senin b { display: block; font-size: 25px; font-weight: 800; letter-spacing: -.02em; line-height: 1.2; overflow-wrap: anywhere; } .ad-senin span { display: flex; justify-content: space-between; align-items: center; margin-top: 3px; font-size: 13px; }
+  .ad-senin i { font-style: normal; font-weight: 800; font-variant-numeric: tabular-nums; } .ad-senin i::before { content: 'Kalan süre '; font-weight: 600; } .ad-senin .alink { color: #070902; text-decoration: underline; font-weight: 700; }
+  .ad-gizli { position: absolute; opacity: 0; pointer-events: none; width: 1px; height: 1px; }
+  .acheck[hidden] { display: none; }
+  @media (prefers-reduced-motion: reduce) { .add.bos, .add.dolu { animation: none; } }
   .afield .peek { color: var(--muted); padding: 6px; margin-right: -6px; border-radius: 8px; display: flex; }
   .afield .peek .ic { width: 18px; height: 18px; } .afield .peek.on { color: var(--accent); }
   .acode-ok { font-size: 13px; font-weight: 700; color: var(--green); text-align: left; margin: -4px 4px 10px; display: flex; align-items: center; gap: 6px; min-height: 0; }
@@ -9148,13 +9162,20 @@ function renderAuth(mode = authMode, keep) {
     <button class="primary" type="submit" id="a-btn">Giriş yap →</button><div id="auth-err"></div>${trust}<div class="alegal">${legal}</div>`;
   else if (mode === 'register') {
     const viaInvite = !!authQ.davet, needCode = beta && !viaInvite;
-    h = `${pill}<h1>${needCode ? 'Betaya hoş geldin!' : 'Aramıza katıl'}</h1><p>${needCode ? 'Kanka şu an davetle açılıyor. Kodun varsa hemen başla.' : viaInvite ? 'Bir arkadaşın seni sunucusuna davet etti 🎉' : 'Bir dakikada hesabını aç.'}</p>${tabs}
+    const alt = needCode ? 'Kanka şu an davetle açılıyor. Kodun varsa hemen başla.' : viaInvite ? 'Bir arkadaşın seni sunucusuna davet etti 🎉' : '';
+    // 1. adım: adını seç, politikayı kabul et (ad 10 dakika ayrılır). 2. adım: e-posta, şifre, doğum tarihi.
+    if (!authQ.ad) h = `${pill}<h1>Adın boşta mı?</h1><p>${alt || 'Yaz, bak. Boştaysa hemen senin olsun.'}</p>${tabs}
+      <label class="afield adk" id="af-a-name"><span class="at">@</span><input id="a-name" type="text" placeholder="adını yaz" maxlength="20" autocomplete="username" autocapitalize="none" spellcheck="false" aria-label="Kullanıcı adı" aria-describedby="ad-durum"><span class="add" id="ad-durum" role="status"></span></label>
+      <div class="ad-alt" id="ad-alt"></div>
+      <label class="acheck" id="af-a-terms"><input type="checkbox" id="a-terms"><span class="box2"></span><span><a href="/kosullar" target="_blank">Kullanım Şartları</a>'nı ve <a href="/gizlilik" target="_blank">Gizlilik Politikası / KVKK Aydınlatma Metni</a>'ni okudum, kabul ediyorum. En az 15 yaşında olduğumu beyan ediyorum.</span></label>
+      <button class="primary" type="submit" id="a-btn">Bu adı al →</button><div id="auth-err"></div>
+      ${needCode ? `<div class="await"><span>Kodun yok mu?</span><button type="button" class="alink" id="a-wait">Bekleme listesine katıl →</button></div>` : ''}`;
+    else h = `${pill}<div class="ad-senin"><small>Senin için ayrıldı</small><b>@${esc(authQ.ad.name)}</b><span><i id="ad-sayac"></i><button type="button" class="alink" id="ad-deg">Değiştir</button></span></div><p>Son adım: hesabını koru.</p>
+      <input id="a-ad" type="text" value="${esc(authQ.ad.name)}" autocomplete="username" readonly tabindex="-1" aria-hidden="true" class="ad-gizli">
       ${needCode ? `${afield('a-code', 'Davet kodu (KNK-XXXXXX)', 'code', 'text', 'maxlength="12" autocomplete="off" spellcheck="false" style="text-transform:uppercase;letter-spacing:1px"')}<div class="acode-ok" id="a-code-ok"></div>` : ''}
-      ${afield('a-name', 'Kullanıcı adı', 'user', 'text', 'maxlength="20" autocomplete="username"')}
       ${afield('a-mail', 'E-posta (şifreni unutursan diye)', 'mail', 'email', 'maxlength="190" autocomplete="email"')}
       ${afield('a-pass', 'Şifre (en az 8 karakter)', 'lock', 'password', 'autocomplete="new-password"')}
       ${dobField()}
-      <label class="acheck" id="af-a-terms"><input type="checkbox" id="a-terms"><span class="box2"></span><span><a href="/kosullar" target="_blank">Kullanım Şartları</a>'nı ve <a href="/gizlilik" target="_blank">Gizlilik Politikası / KVKK Aydınlatma Metni</a>'ni okudum, kabul ediyorum. En az 15 yaşında olduğumu beyan ediyorum.</span></label>
       <label class="acheck" id="af-a-veli" hidden><input type="checkbox" id="a-veli"><span class="box2"></span><span><b>18 yaşından küçüğüm.</b> Kanka'yı velimin bilgisi ve izniyle kullanıyorum.</span></label>
       <div id="a-ts" class="a-ts" hidden></div>
       <button class="primary" type="submit" id="a-btn">Hesabı oluştur</button><div id="auth-err"></div>
@@ -9198,15 +9219,55 @@ function renderAuth(mode = authMode, keep) {
         o.innerHTML = r.ok ? `${ic('check')}Kod geçerli${r.by ? ` · <b>${esc(r.by)}</b> seni davet etti` : ''}` : `<span class="no">${esc(r.error)}</span>`; }), 250); };
     $('#a-code').oninput = chk; chk();
   }
-  if (mode === 'register') { if (!KD.pow) kdIste(); else if (KD.ts) tsYukle(); }
+  if (mode === 'register') { if (!KD.pow) kdIste(); else if (KD.ts && authQ.ad) tsYukle(); authQ.ad ? adSayac() : adKur(); }
   if (mode === 'reset') socket.emit('checkReset', authQ.sifirla, r => { const w = $('#a-reset-who'); if (!w) return;
     if (r.ok) w.innerHTML = `<b>${esc(r.name)}</b> hesabı için yeni bir şifre seç.`; else { w.innerHTML = `<span style="color:var(--red)">${esc(r.error)}</span>`; $('#auth-body').querySelectorAll('.afield').forEach(x => x.remove()); const bt = $('#a-btn'); bt.type = 'button'; bt.textContent = 'Yeni link iste'; bt.onclick = () => { history.replaceState(history.state, '', APP_PATH); authQ.sifirla = null; renderAuth('forgot'); }; } });
   b.querySelectorAll('.afield input, .afield select, #a-terms').forEach(i => i.addEventListener('input', () => i.closest('.afield, .acheck')?.classList.remove('bad')));
 }
+// Kayıt 1. adım: yazdıkça ad boşta mı bak
+let adTm = null, adNo = 0, adSy = null;
+function adDurum(sinif, yazi, alt = '') { const d = $('#ad-durum'), f = $('#af-a-name'); if (!d) return; d.className = 'add ' + sinif; d.textContent = yazi; $('#ad-alt').innerHTML = alt; f.classList.toggle('good', sinif === 'bos'); f.classList.toggle('bad', sinif === 'dolu'); }
+function adBak() {
+  clearTimeout(adTm); const i = $('#a-name'), bt = $('#a-btn'), n = i.value.trim(), no = ++adNo; bt.textContent = 'Bu adı al →'; $('#auth-err').textContent = '';
+  if (n.length < 2) return adDurum('', '');
+  if (!/^[\p{L}\p{N}_.-]{2,20}$/u.test(n)) return adDurum('dolu', 'OLMAZ', '<span>Boşluk ve özel işaret olmaz; harf, rakam, _ . - kullan.</span>');
+  adDurum('bak', '···');
+  adTm = setTimeout(() => socket.emit('adBak', { name: n }, r => { if (no !== adNo || !i.isConnected) return;
+    if (r.error) return adDurum('', '', `<span>${esc(r.error)}</span>`);
+    if (!r.bos) return adDolu(r.oneri);
+    adDurum('bos', 'BOŞTA', '<span>Başkası almadan al.</span>'); bt.textContent = `@${n} benim olsun →`; }), 260);
+}
+function adDolu(l) {
+  adDurum('dolu', 'ALINDI', l?.length ? `<span>Bunlar boşta:</span>${l.map(x => `<button type="button" data-ad="${esc(x)}">@${esc(x)}</button>`).join('')}` : '<span>Başka bir ad dene.</span>');
+  $('#ad-alt').querySelectorAll('[data-ad]').forEach(b => b.onclick = () => { $('#a-name').value = b.dataset.ad; adBak(); $('#a-name').focus(); });
+}
+function adKur() { const i = $('#a-name'); if (!i) return; i.oninput = adBak; if (i.value) adBak(); }
+// Kayıt 2. adım: ayrılan sürenin sayacı; bitince ad hâlâ boşsa kendiliğinden yeniden ayrılır
+function adSayac() {
+  clearInterval(adSy);
+  const yaz = () => { const el = $('#ad-sayac'), ad = authQ.ad; if (!el || !ad) return clearInterval(adSy); const k = Math.max(0, Math.ceil((ad.son - performance.now()) / 1000));
+    el.textContent = `${Math.floor(k / 60)}:${String(k % 60).padStart(2, '0')}`; el.classList.toggle('az', k <= 60);
+    if (!k && !ad.yeni) { ad.yeni = true; socket.emit('adAyir', { name: ad.name, tok: ad.tok, terms: true }, r => { if (authQ.ad !== ad) return;
+      if (r.ok) Object.assign(ad, { tok: r.tok, son: performance.now() + r.sure, yeni: false }); else if (r.dolu) adGeri(r); }); } };
+  yaz(); adSy = setInterval(yaz, 1000);
+  $('#ad-deg').onclick = () => adGeri();
+}
+function adGeri(r) { // ad seçimine dön (değiştir ya da ad kaptırıldı)
+  const ad = authQ.ad; if (!ad) return; socket.emit('adBirak', ad.tok); authQ.ad = null; authQ.adMail = $('#a-mail')?.value || ''; renderAuth('register');
+  if (authMode !== 'register') return; $('#a-name').value = ad.name; $('#a-terms').checked = true; adBak(); if (r?.error) authErr(r); $('#a-name').focus();
+}
+function adAl() {
+  const i = $('#a-name'), n = i.value.trim(), btn = $('#a-btn'); if (n.length < 2) { authErr({ error: 'Önce adını yaz.', field: 'name' }); return i.focus(); }
+  if (!$('#a-terms').checked) return authErr({ error: 'Kullanım şartlarını ve gizlilik politikasını kabul etmelisin.', field: 'terms' });
+  btn.disabled = true; btn.classList.add('busy');
+  socket.emit('adAyir', { name: n, terms: true }, r => { btn.disabled = false; btn.classList.remove('busy'); if (authMode !== 'register' || !i.isConnected) return;
+    if (r.error) { authErr(r); if (r.dolu) adDolu(r.oneri); return; }
+    authQ.ad = { name: r.name, tok: r.tok, son: performance.now() + r.sure }; renderAuth('register'); if (authQ.adMail) $('#a-mail').value = authQ.adMail; $('#a-mail').focus(); });
+}
 function authErr(r) {
   $('#auth-err').textContent = r.error || '';
   document.querySelectorAll('#auth-body .bad').forEach(x => x.classList.remove('bad'));
-  const map = { email: 'af-a-mail', name: 'af-a-name', code: 'af-a-code', terms: 'af-a-terms', dob: 'af-a-dob', veli: 'af-a-veli' };
+  const map = { email: 'af-a-mail', name: 'af-a-name', code: 'af-a-code', terms: 'af-a-terms', dob: 'af-a-dob', veli: 'af-a-veli', pass: 'af-a-pass' };
   if (r.field && map[r.field]) $('#' + map[r.field])?.classList.add('bad');
   if (r.full) { authQ.full = true; }
 }
@@ -9220,24 +9281,27 @@ $('#auth-form').onsubmit = e => {
     const go = code => { busy(true); E2E.pend(creds.password); socket.emit('login', { ...creds, code }, r => { busy(false); if (r.needTfa) return tfaLogin(r.error, go); closeModal(); onAuth(r); }); };
     go();
   } else if (authMode === 'register') {
-    if (!val('a-name') || !$('#a-pass').value) return authErr({ error: 'Kullanıcı adı ve şifre gerekli.' });
+    if (!authQ.ad) return adAl();
     if (!val('a-mail')) return authErr({ error: 'E-posta adresini yaz.', field: 'email' });
+    if (!$('#a-pass').value) return authErr({ error: 'Bir şifre belirle (en az 8 karakter).', field: 'pass' });
     const dob = `${$('#a-dy').value}-${$('#a-dm').value}-${$('#a-dd').value}`;
     if (!/^\d{4}-\d{2}-\d{2}$/.test(dob)) return authErr({ error: 'Doğum tarihini seç.', field: 'dob' });
-    if (!$('#a-terms').checked) return authErr({ error: 'Kullanım şartlarını ve gizlilik politikasını kabul etmelisin.', field: 'terms' });
     const yas = yasOf(dob);
     // 15 altı tarih çoğu zaman yanlış seçimden (yıl listesi bu yıldan başlıyor): kilitlemeden önce bir kez sor
     if (yas !== null && yas < 15 && authQ.dobOk !== dob) { authQ.dobOk = dob; return authErr({ error: `Seçtiğin tarih ${+$('#a-dd').value} ${AYLAR[+$('#a-dm').value - 1]} ${$('#a-dy').value}, yani ${yas} yaşındasın. Yanlış seçtiysen düzelt; doğruysa tekrar "Hesabı oluştur"a bas.`, field: 'dob' }); }
     if (yas !== null && yas >= 13 && yas < 18 && !$('#a-veli').checked) return authErr({ error: '18 yaşından küçüksen velinin bilgisi ve izniyle kullandığını onaylamalısın.', field: 'veli' });
     if (KD.ts && !KD.tsTok) return authErr({ error: 'Robot olmadığını doğrulamak için kutuyu işaretle.' });
     busy(true); E2E.pend($('#a-pass').value);
-    const kayit = { name: val('a-name'), password: $('#a-pass').value, email: val('a-mail'), code: val('a-code'), invite: authQ.davet, terms: true, src: firstSrc, dob, veli: $('#a-veli').checked };
+    const kayit = { name: authQ.ad.name, adTok: authQ.ad.tok, password: $('#a-pass').value, email: val('a-mail'), code: val('a-code'), invite: authQ.davet, terms: true, src: firstSrc, dob, veli: $('#a-veli').checked };
     const gonder = async tekrar => { const pow = await kdHazir(); socket.emit('register', { ...kayit, pow, ts: KD.tsTok || undefined }, r => {
       if (r.pow && !tekrar) { KD.pow = null; kdIste(); return gonder(true); } // bilmecenin süresi dolmuş/kullanılmış: yenisini çözüp bir kez daha
       if (!r.error || r.pow) { KD.pow = null; KD.sonuc = null; }
       if (r.ts || (r.error && KD.ts)) tsSifirla();
       if (r.error && !r.minor) kdIste();
-      busy(false); if (r.minor) { store.set(YAS_KEY, String(Date.now())); return renderAuth('minor'); } r.error ? authErr(r) : onAuth(r); }); };
+      busy(false); if (r.minor) { store.set(YAS_KEY, String(Date.now())); return renderAuth('minor'); }
+      if (r.error && r.field === 'name') return adGeri(r);
+      if (!r.error) authQ.ad = null;
+      r.error ? authErr(r) : onAuth(r); }); };
     gonder(false);
   } else if (authMode === 'forgot') {
     if (!val('a-who')) return authErr({ error: 'Kullanıcı adını ya da e-postanı yaz.' });

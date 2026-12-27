@@ -5733,10 +5733,19 @@ const RESERVED_NAMES = ['kanka', 'kanka bot', 'kankabot', 'claude', 'admin', 'yo
 // Silinen hesapların adları bir daha alınamaz (özet olarak saklanır): eski adın sahibinin yetkileri, izinleri, çöp kutusundaki sunucuları yeni gelene geçmesin
 const goneKey = n => crypto.createHash('sha256').update('kgone|' + String(n).toLowerCase()).digest('hex').slice(0, 32);
 const nameGone = n => !!db.goneNames?.[goneKey(n)];
-function nameTaken(name, self) {
+function nameTaken(name, self, tok) { // tok: kayıtta adı ayıran kişinin anahtarı
   const k = name.toLowerCase();
   if (RESERVED_NAMES.includes(k) || isCoOwner(k) || nameGone(k)) return true;
-  return Object.values(db.users).some(u => u.name !== self && (u.name.toLowerCase() === k || (u.oldNames || []).some(o => o.n.toLowerCase() === k && Date.now() - o.at < NAME_HOLD)));
+  const h = adTut.get(k); if (h && h.bitis > Date.now() && h.tok !== tok) return true;
+  return usersWhere(u => u.name !== self && (u.name.toLowerCase() === k || (u.oldNames || []).some(o => o.n.toLowerCase() === k && Date.now() - o.at < NAME_HOLD))).length > 0;
+}
+// Kayıt panelinin 1. adımı: seçilen ad, e-posta ve şifre yazılana kadar 10 dakika ayrılır (sadece bellekte; hesap açılmaz)
+const adTut = new Map(), AD_TUT_MS = +process.env.AD_TUT_MS || 10 * 60e3;
+setInterval(() => { const n = Date.now(); for (const [k, h] of adTut) if (h.bitis <= n) adTut.delete(k); }, 60e3).unref?.();
+function adOner(name) { // alınmış ada benzeyen, gerçekten boş 3 ad
+  const b = name.replace(/[_.-]+$/, '').slice(0, 14), y = () => 10 + crypto.randomInt(90), out = [];
+  for (const a of ['ben' + b, b + 'tr', b + '_' + y(), b + 'kanka', b + y(), b + '.' + y(), b + y() + y()]) { if (NAME_RE.test(a) && !nameTaken(a) && !out.some(x => x.toLowerCase() === a.toLowerCase())) out.push(a); if (out.length === 3) break; }
+  return out;
 }
 // Ad, verinin her yerinde değişir: üyelikler, roller, mesaj yazarları, arkadaşlar, DM odaları (dm:a|b), oturumlar…
 // Mesaj metinleri, başlıklar gibi serbest yazılara dokunulmaz.
@@ -5850,7 +5859,7 @@ function frGate(me, n) {
   return `${n} arkadaşlık isteklerini kapattı` + (c.frArk || c.frOrtak ? ` (sadece ${[c.frArk && 'ortak arkadaşı', c.frOrtak && 'ortak sunucusu'].filter(Boolean).join(' ya da ')} olanlardan alıyor)` : '');
 }
 const chatMinorBlock = (me, chId) => { for (const n of chatMembers(chId)) { const e = minorGate(me, n); if (e) return e; } return null; };
-const AGE_FREE = new Set(['disconnect', 'auth', 'login', 'logout', 'setDob', 'vis', 'register', 'resetPw', 'forgot', 'checkReset', 'betaInfo', 'checkCode', 'waitlist', 'kayitDenetim']);
+const AGE_FREE = new Set(['disconnect', 'auth', 'login', 'logout', 'setDob', 'vis', 'register', 'resetPw', 'forgot', 'checkReset', 'betaInfo', 'checkCode', 'waitlist', 'kayitDenetim', 'adBak', 'adAyir', 'adBirak']);
 function ageOf(dob) {
   const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(dob || '')); if (!m) return null;
   const [y, mo, d] = [+m[1], +m[2], +m[3]], dt = new Date(Date.UTC(y, mo - 1, d));
@@ -8301,7 +8310,24 @@ io.on('connection', socket => {
   }
 
   socket.on('kayitDenetim', (cb = () => {}) => { if (typeof cb !== 'function') return; if (limited('powv|' + ip, 40, 600e3)) return cb({ error: 'Çok fazla deneme' }); const c = tsCfg(); cb({ pow: powVer(), ts: c.site && c.secret ? c.site : null }); });
-  socket.on('register', async ({ name, password, email, code, invite, terms, src, dob, veli, pow, ts } = {}, cb = () => {}) => {
+  // Kayıt paneli: önce ad (boşta mı, 10 dakika ayır), sonra e-posta ve şifre
+  const adHata = 'Kullanıcı adı 2-20 karakter olmalı; harf, rakam, _ . - kullanabilirsin.';
+  socket.on('adBak', (d, cb = () => {}) => { if (typeof cb !== 'function') return; const { name, tok } = d || {};
+    if (limited('adbak|' + ip, 90, 60e3)) return cb({ error: 'Çok hızlı denedin, birkaç saniye bekle.' });
+    const n = clean(name, 20); if (!NAME_RE.test(n)) return cb({ error: adHata });
+    const bos = !nameTaken(n, undefined, typeof tok === 'string' ? tok : undefined); cb({ ok: true, bos, oneri: bos ? [] : adOner(n) }); });
+  const adBirak = tok => { if (typeof tok === 'string' && tok) for (const [k, h] of adTut) if (h.tok === tok) adTut.delete(k); };
+  socket.on('adAyir', (d, cb = () => {}) => { if (typeof cb !== 'function') return; const { name, tok, terms } = d || {};
+    if (me) return cb({ error: 'Zaten giriş yaptın' });
+    if (limited('adayir|' + ip, 40, 600e3)) return cb({ error: 'Çok fazla deneme, birkaç dakika sonra tekrar dene.' });
+    const n = clean(name, 20); if (!NAME_RE.test(n)) return cb({ error: adHata, field: 'name' });
+    if (terms !== true) return cb({ error: 'Kullanım şartlarını ve gizlilik politikasını kabul etmelisin.', field: 'terms' });
+    if (nameTaken(n, undefined, typeof tok === 'string' ? tok : undefined)) return cb({ error: 'Bu ad alınmış.', field: 'name', dolu: true, oneri: adOner(n) });
+    adBirak(tok); const simdi = Date.now(); let benim = 0; for (const h of adTut.values()) if (h.ip === ip && h.bitis > simdi) benim++;
+    if (benim >= 5 || adTut.size >= 5000) return cb({ error: 'Bu bağlantıdan çok fazla ad ayrıldı. Birkaç dakika sonra tekrar dene.' }); // mobil operatörde aynı IP'yi çok kişi kullanır: 5
+    const t = crypto.randomBytes(16).toString('hex'); adTut.set(n.toLowerCase(), { tok: t, ip, bitis: simdi + AD_TUT_MS }); cb({ ok: true, name: n, tok: t, sure: AD_TUT_MS }); });
+  socket.on('adBirak', tok => adBirak(tok));
+  socket.on('register', async ({ name, password, email, code, invite, terms, src, dob, veli, pow, ts, adTok } = {}, cb = () => {}) => {
     if (typeof cb !== 'function') return;
     name = clean(name, 20); password = String(password ?? ''); email = clean(email, 190).toLowerCase();
     if (!NAME_RE.test(name)) return cb({ error: 'Kullanıcı adı 2-20 karakter olmalı; harf, rakam, _ . - kullanabilirsin.' });
@@ -8312,7 +8338,8 @@ io.on('connection', socket => {
     if (!EMAIL_RE.test(email)) return cb({ error: 'Geçerli bir e-posta adresi yaz. Şifreni unutursan buraya link göndeririz.', field: 'email' });
     if (!terms) return cb({ error: 'Devam etmek için kullanım şartlarını ve gizlilik politikasını kabul etmelisin.', field: 'terms' });
     if (age < 18 && veli !== true) return cb({ error: '18 yaşından küçüksen velinin bilgisi ve izniyle kullandığını onaylamalısın.', field: 'veli' });
-    if (nameTaken(name)) return cb({ error: 'Bu kullanıcı adı alınmış.', field: 'name' });
+    adTok = typeof adTok === 'string' ? adTok : undefined;
+    if (nameTaken(name, undefined, adTok)) return cb({ error: 'Bu kullanıcı adı alınmış.', field: 'name' });
     { const ev = evasionOf(dH, iH, null, nH); if (ev) { secLog('yan-hesap', name, `kayıt engellendi, askıdaki ${ev.u.name} (${ev.by === 'dev' ? 'cihaz' : 'bağlantı'})`); return cb({ error: evadeText(ev.u, ev.by) }); } }
     if (Object.values(db.users).some(u => u.email === email || (u.email && mailKey(u.email) === mailKey(email)))) return cb({ error: 'Bu e-posta ile zaten bir hesap var. Şifreni unuttuysan giriş ekranından sıfırlayabilirsin.', field: 'email' });
     const gate = betaGate(code, invite); if (gate.error) return cb({ ...gate, field: 'code' });
@@ -8321,12 +8348,13 @@ io.on('connection', socket => {
       if (pow || !mobil) { const e = powDenetle(pow); if (e) { secLog('kayit-bot', name, 'iş kanıtı: ' + e); return cb({ error: e, pow: true }); } }
       else if (limited('regm|' + ip, 2, 86400e3) || limited('regm', 30, 3600e3)) return cb({ error: 'Şu an bu cihazdan hesap açılamıyor. Uygulamayı güncelle ya da kankahq.com üzerinden kayıt ol.' });
       if (!mobil || ts) { const t = await tsDogrula(ts, ip); if (!t.ok) { secLog('kayit-bot', name, 'turnstile: ' + t.neden); return cb({ error: 'Robot olmadığını doğrulayamadık. Kutuyu tekrar işaretleyip dene.', ts: true }); } }
-      if (nameTaken(name)) return cb({ error: 'Bu kullanıcı adı alınmış.', field: 'name' }); // beklerken başkası almış olabilir
+      if (nameTaken(name, undefined, adTok)) return cb({ error: 'Bu kullanıcı adı alınmış.', field: 'name' }); // beklerken başkası almış olabilir
     }
     const w = limited('reg|' + ip, 5, 3600e3);
     if (w) return cb({ error: `Bu bağlantıdan çok fazla hesap açıldı. ${Math.ceil(w / 60)} dakika sonra tekrar dene.` });
     kayitHiz.push(Date.now());
     const salt = crypto.randomBytes(16).toString('hex');
+    adTut.delete(name.toLowerCase());
     joinReset(); db.users[name] = { name, email, terms: { v: 1, at: Date.now() }, color: COLORS[Object.keys(db.users).length % COLORS.length], salt, hash: hashPw(password, salt), xp: 0, createdAt: Date.now(), avatar: pickPresetAv(), onb: {} }; uidOf(db.users[name]);
     db.users[name].reg = { at: Date.now(), d: dH, i: iH, f: fH, n: nH, s: sH, k: socket.handshake.auth?.app === 'mobil' ? 'm' : 'w' }; // Kanka Kalkan: kayıt anının izleri (özet)
     const sr = cleanSrc(src); if (sr) db.users[name].src = sr;
