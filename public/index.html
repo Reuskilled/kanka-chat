@@ -4090,6 +4090,8 @@
   .afield.bad { border-color: var(--red); box-shadow: 0 0 0 3px rgba(229,72,77,.14); }
   .afield.good { border-color: var(--green); }
   .afield.good > .ic { color: var(--green); }
+  .adil { display: inline-flex; gap: 2px; margin-top: 14px; padding: 3px; border-radius: 10px; background: rgba(255,255,255,.05); } .st-field .adil { margin: 2px 0 0; }
+  .adil button { padding: 7px 13px; border-radius: 8px; font-size: 12.5px; font-weight: 700; color: var(--muted); } .adil button:hover { color: var(--ink); } .adil button[aria-pressed=true] { background: rgba(255,255,255,.1); color: var(--ink); }
   /* Kayıt: ad seçme adımı */
   .adk { padding: 0 8px 0 16px; } .adk .at { font-size: 21px; font-weight: 800; color: var(--accent); margin-right: -6px; }
   .afield.adk input { font-size: 20px; font-weight: 800; padding: 15px 0; letter-spacing: -.01em; }
@@ -4100,7 +4102,7 @@
   .ad-alt button { font-size: 13px; font-weight: 700; color: var(--ink); background: rgba(255,255,255,.07); border-radius: 8px; padding: 7px 10px; } .ad-alt button:hover { background: rgba(212,255,0,.16); color: var(--accent); }
   .ad-senin { border-radius: 14px; background: var(--accent); color: #070902; padding: 13px 16px 11px; text-align: left; } .ad-senin small { font-size: 12.5px; font-weight: 700; opacity: .75; }
   .ad-senin b { display: block; font-size: 25px; font-weight: 800; letter-spacing: -.02em; line-height: 1.2; overflow-wrap: anywhere; } .ad-senin span { display: flex; justify-content: space-between; align-items: center; margin-top: 3px; font-size: 13px; }
-  .ad-senin i { font-style: normal; font-weight: 800; font-variant-numeric: tabular-nums; } .ad-senin i::before { content: 'Kalan süre '; font-weight: 600; } .ad-senin .alink { color: #070902; text-decoration: underline; font-weight: 700; }
+  .ad-senin i { font-style: normal; font-weight: 800; font-variant-numeric: tabular-nums; } .ad-senin i::before { content: 'Kalan süre '; font-weight: 600; } html[lang=en] .ad-senin i::before { content: 'Time left '; } .ad-senin .alink { color: #070902; text-decoration: underline; font-weight: 700; }
   .ad-gizli { position: absolute; opacity: 0; pointer-events: none; width: 1px; height: 1px; }
   .acheck[hidden] { display: none; }
   @media (prefers-reduced-motion: reduce) { .add.bos, .add.dolu { animation: none; } }
@@ -8817,6 +8819,61 @@ const logoSvg = (cls = '') => `<svg class="ic klogo ${cls}" viewBox="0 0 200 200
 const ic = (n, cls = '') => n === 'logo' ? logoSvg(cls) : `<svg class="ic ${cls}" viewBox="0 0 24 24" aria-hidden="true">${ICON[n] || ''}</svg>`;
 const $ = s => document.querySelector(s);
 const store = { get: k => { try { return localStorage.getItem(k); } catch { return null; } }, set: (k, v) => { try { v == null ? localStorage.removeItem(k) : localStorage.setItem(k, v); } catch {} } };
+// ---------- Dil ----------
+// Uygulama Türkçe yazılır; başka dilde ekrana gelen yazılar sözlükten (/dil/<dil>.json, kaynağı scripts/dil/) çevrilir. Türkçede hiçbiri çalışmaz.
+// Seçim sırası: kişinin seçimi → bu cihazda oturumu varsa Türkçe → tarayıcı dili ya da ülke saati Türkiye ise Türkçe → İngilizce.
+const DILLER = [['tr', 'Türkçe'], ['en', 'English (beta)']];
+const DIL = (() => { try {
+  const q = new URLSearchParams(location.search).get('dil'), var_ = d => DILLER.some(x => x[0] === d);
+  if (var_(q)) { store.set('kanka-dil', q); return q; }
+  const k = store.get('kanka-dil'); if (var_(k)) return k; if (store.get('kanka-token')) return 'tr';
+  const tz = Intl.DateTimeFormat().resolvedOptions().timeZone || '';
+  return (navigator.languages || [navigator.language]).some(l => /^(tr|az)\b/i.test(l)) || /^(Europe\/Istanbul|Asia\/Istanbul|Turkey|Asia\/(Famagusta|Nicosia|Baku))$/.test(tz) ? 'tr' : 'en';
+} catch { return 'tr'; } })();
+const dilSec = d => { store.set('kanka-dil', d); if (d !== DIL) { const u = new URL(location.href); u.searchParams.delete('dil'); location.replace(u); } };
+const dilHTML = () => `<div class="adil" role="group" aria-label="Dil / Language">${DILLER.map(([k, a]) => `<button type="button" data-dil="${k}" lang="${k}" aria-pressed="${k === DIL}">${a}</button>`).join('')}</div>`;
+document.addEventListener('click', e => { const b = e.target.closest?.('[data-dil]'); if (b) { e.preventDefault(); dilSec(b.dataset.dil); } });
+let dilCev = t => t; // koddan metin çevirmek için (ör. gönderilecek hazır mesaj)
+if (DIL !== 'tr') (() => {
+  document.documentElement.lang = DIL;
+  for (const [o, m] of [[Date, 'toLocaleDateString'], [Date, 'toLocaleTimeString'], [Date, 'toLocaleString'], [Number, 'toLocaleString']]) { const f = o.prototype[m]; o.prototype[m] = function (l, ...a) { return f.call(this, /^tr/.test(l || '') ? 'en-GB' : l, ...a); }; }
+  // sayılı kalıplar; $1 gibi parçalar olduğu gibi kalır
+  const KALIP = [[/^(\d+) kişi daha (göster)$/, 'show $1 more'], [/^([\d.,]+) (üye|oda|rol|kişi|sunucu|istek|topluluk|arkadaş|mesaj|yanıt|yeni mesaj|kategori|dakika|saat|gün|hafta|ay|yıl)$/, (m, n, k) => { const e = { üye: 'member', oda: 'room', rol: 'role', kişi: 'person', sunucu: 'server', istek: 'request', topluluk: 'community', arkadaş: 'friend', mesaj: 'message', yanıt: 'reply', 'yeni mesaj': 'new message', kategori: 'category', dakika: 'minute', saat: 'hour', gün: 'day', hafta: 'week', ay: 'month', yıl: 'year' }[k];
+      return n === '1' ? `1 ${e}` : `${n} ${e === 'person' ? 'people' : /y$/.test(e) && !/[ae]y$/.test(e) ? e.slice(0, -1) + 'ies' : e + 's'}`; }],
+    [/^(\d+) çevrimiçi$/, '$1 online'], [/^(\d+) sn$/, '$1 sec'], [/^(\d+) dk$/, '$1 min'], [/^(\d+) sa (\d+) dk$/, '$1 h $2 min'], [/^(\d+) (dk|dakika) önce$/, '$1 min ago'], [/^(\d+) (sa|saat) önce$/, '$1 h ago'], [/^(\d+) gün önce$/, '$1 d ago'],
+    [/^bugün (\d\d:\d\d)$/i, 'today at $1'], [/^dün (\d\d:\d\d)$/i, 'yesterday at $1'], [/^Seviye (\d+)$/, 'Level $1'], [/^Sv (\d+)$/, 'Lv $1'], [/^Sv (\d+)'?[eya]+ %(\d+)$/, '$2% to Lv $1'], [/^(\d+) günlük seri$/, '$1-day streak'], [/^(\d+) gün seri$/, '$1-day streak'],
+    [/^Seviye (\d+)'?[eya]+ (\d+) XP kaldı\.?$/, '$2 XP to Level $1'], [/^(.+?)'?[dt][ae] (\d+)\. sıradasın$/, 'You are #$2 in $1'],
+    [/^(.+?)\. (Seviye \d+'?[eya]+ \d+ XP kaldı\.?)$/, (m, a, b) => `${cev(a + '.')} ${cev(b)}`], [/^Bu hafta seste (.+)$/, (m, a) => `In voice this week: ${cev(a)}`], [/^([\d.,]+) XP kaldı$/, '$1 XP left'], [/^(Pzt|Sal|Çar|Per|Cum|Cmt|Paz): (.+)$/, (m, a, b) => `${cev(a)}: ${cev(b)}`], [/^Sv (\d+)'?[eya]+$/, 'to Lv $1'], [/^Sıradaki: (.+)$/, (m, a) => 'Next: ' + cev(a)],
+    [/^(\d+) dakika seste kal$/, 'Stay in voice for $1 minutes'], [/^(Sohbet|Ses|Seri|Görev|Başlangıç|Davet) (\d+)$/, (m, a, b) => `${{ Sohbet: 'Chat', Ses: 'Voice', Seri: 'Streak', Görev: 'Quests', Başlangıç: 'First week', Davet: 'Invites' }[a]} ${b}`], [/^(\d+) ödül açıldı$/, '$1 rewards unlocked'], [/^(\d+) açık$/, '$1 open'], [/^(\d+) adım$/, '$1 steps'],
+    [/^@(.+) kişisine mesaj gönder$/, 'Message @$1'], [/^(.+) sıralaması$/, '$1 ranking'], [/^(\d+)\/(\d+) gün$/, '$1/$2 days'], [/^Başlangıç haftası: (\d+)\. gün$/, 'First week: day $1'], [/^sıradaki (\d+)\. gün$/, 'next on day $1'], [/^yarın: (\d+)\. gün(.*)$/, (m, a, b) => `tomorrow: day ${a}${b.replace('ödülü', 'reward')}`], [/^(Bronz|Gümüş|Altın|Elmas|Efsane|Zümrüt|Platin) Kanka$/, (m, a) => `${{ Bronz: 'Bronze', Gümüş: 'Silver', Altın: 'Gold', Elmas: 'Diamond', Efsane: 'Legend', Zümrüt: 'Emerald', Platin: 'Platinum' }[a]} Kanka`], [/^(.+) odasına hoş geldin!$/, 'Welcome to $1!'], [/^(.+) odasına bir şeyler yaz\.\.\..*$/, 'Message #$1'], [/^(.+) kişisine bir şeyler yaz\.\.\..*$/, 'Message $1'], [/^#(.+) içinde ara$/, 'Search #$1'],
+    [/^@(.+) benim olsun →$/, 'Make @$1 mine →'], [/^(\d+) adım kaldı$/, '$1 steps left'], [/^(.+) tepkisi$/, '$1 reaction'], [/^Katılım: (.+)$/, 'Joined $1'], [/^Son görülme (.+)$/, (m, a) => 'Last seen ' + cev(a)], [/^İlk giriş (.+)$/, 'First login $1'], [/^Diğer tüm cihazlardan çıkış yap \((\d+)\)$/, 'Log out of all other devices ($1)'],
+    [/^(İyi günler|Günaydın|İyi akşamlar|İyi geceler),? (.+)$/, (m, a, b) => `${{ 'İyi günler': 'Hello', 'Günaydın': 'Good morning', 'İyi akşamlar': 'Good evening', 'İyi geceler': 'Good night' }[a]} ${b}`], [/^Bu bağlantıdan çok fazla hesap açıldı\. (\d+) dakika sonra tekrar dene\.$/, 'Too many accounts were created from this connection. Try again in $1 minutes.'],
+    [/^Seçtiğin tarih .* yani (\d+) yaşındasın\..*$/, 'That date makes you $1 years old. Fix it if you picked the wrong one; if it is right, press "Create account" again.'], [/^Kanka Chat'te hesap açmak için (\d+) .*$/, 'You must be at least $1 years old to create a Kanka Chat account.']];
+  let D = null; const BEL = new Map();
+  const tek = t => { const d = D[t]; if (d != null) return d; for (const [re, y] of KALIP) if (re.test(t)) return t.replace(re, y); return null; };
+  function cev(t) { // boşluklar korunur; "a · b" ve "a — b" parça parça çevrilir
+    if (BEL.has(t)) return BEL.get(t);
+    let o = t, y; const c = t.trim(), sar = (m, x) => m[1] + x + m[3];
+    if (c) {
+      if ((y = tek(c)) != null) o = sar(/^(\s*)([\s\S]*?)(\s*)$/.exec(t), y);
+      else if (/ [·—] /.test(c)) o = t.split(/( [·—] )/).map(p => /^ [·—] $/.test(p) ? p : cev(p)).join('');
+      else { const m = /^([\s·•/\p{Extended_Pictographic}\uFE0F]*)([\s\S]*?)([\s·•\p{Extended_Pictographic}\uFE0F]*)$/u.exec(t); if (m[1] + m[3] && (y = tek(m[2])) != null) o = sar(m, y); }
+    }
+    if (BEL.size > 4000) BEL.clear(); if (t.length < 600) BEL.set(t, o); return o;
+  }
+  // insanların yazdıkları asla çevrilmez: mesajlar, adlar, oda/sunucu adları, hakkımda
+  const DOKUNMA = '.bubble,.text,.mft,.bembed,.rn,.cn,.sname,.wname,.sj-n,.pf-bio,.rref,.daily,textarea,[contenteditable],script,style,code,pre,[data-dil]';
+  let ADLAR = new Set(), adAt = 0;
+  const adMi = t => { try { if (Date.now() - adAt > 5000) { adAt = Date.now(); ADLAR = new Set(); for (const k in S.users) { ADLAR.add(k); if (S.users[k].displayName) ADLAR.add(S.users[k].displayName); } for (const s of S.servers || []) ADLAR.add(s.name); } } catch {} return ADLAR.has(t.trim()); };
+  const yazi = n => { const p = n.parentElement, t = n.nodeValue; if (!p || !t || !/\p{L}/u.test(t)) return; const y = cev(t); if (y !== t && !p.closest(DOKUNMA) && (p.tagName === 'OPTION' || !adMi(t))) n.nodeValue = y; };
+  const OZ = ['placeholder', 'title', 'aria-label', 'data-tip'];
+  const ozel = e => { for (const a of OZ) { const t = e.getAttribute(a); if (t) { const y = cev(t); if (y !== t && !adMi(t)) e.setAttribute(a, y); } } };
+  const gez = n => { if (n.nodeType === 3) return yazi(n); if (n.nodeType !== 1 || /^(SCRIPT|STYLE)$/.test(n.tagName)) return; ozel(n); n.querySelectorAll('[placeholder],[title],[aria-label],[data-tip]').forEach(ozel); const w = document.createTreeWalker(n, NodeFilter.SHOW_TEXT); while (w.nextNode()) yazi(w.currentNode); };
+  fetch(`/dil/${DIL}.json`, { cache: 'no-cache' }).then(r => r.json()).then(d => { D = d; BEL.clear(); gez(document.body);
+    new MutationObserver(l => { for (const m of l) { if (m.type === 'characterData') yazi(m.target); else if (m.type === 'attributes') ozel(m.target); else m.addedNodes.forEach(gez); } }).observe(document.body, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: OZ });
+  }).catch(() => {});
+  dilCev = t => D ? cev(t) : t;
+})();
 
 const S = {
   me: null, users: {}, online: new Set(), servers: [], dms: [], voice: {},
@@ -9201,7 +9258,7 @@ function renderAuth(mode = authMode, keep) {
     <p>Sıra sana gelince <b>${esc(authQ.wmail || '')}</b> adresine kodun gelecek. Kanka'da bir arkadaşın varsa ondan kod iste, sırayı beklemeden girersin.</p>
     <button type="button" class="alink aback" data-m="register">← Kodum var</button>`;
   const prevErr = keep ? $('#auth-err')?.textContent : '';
-  b.innerHTML = h;
+  b.innerHTML = h + (mode === 'login' || mode === 'register' ? dilHTML() : '');
   b.className = 'am-' + mode;
   b.querySelectorAll('.acct-saved .acct-row').forEach(r => r.onclick = e => { if (e.target.closest('.acct-x')) return; const a = accts().find(x => x.name === r.dataset.n); if (a) { store.set('kanka-token', a.token); location.replace(APP_PATH); } });
   b.querySelectorAll('.acct-saved .acct-x').forEach(x => x.onclick = e => { e.stopPropagation(); saveAccts(accts().filter(a => a.name !== x.dataset.x)); renderAuth(mode, true); });
@@ -9853,7 +9910,7 @@ function showSettings(tab) {
     admin: () => '<div id="adm-root"></div>',
     act: () => actPageHTML(),
     priv: () => `<div class="st-page pv-page"><h3>Gizlilik ve güvenlik</h3><p class="hint">Sana kimin ulaşabileceğini sen seç. Değişiklikler hemen kaydedilir.</p><div id="pv-root"><p class="hint">Yükleniyor…</p></div></div>`,
-    look: () => `<div class="st-page"><h3>Görünüm</h3>${SPARK_HIDE ? '' : spTemaHTML()}<p class="hint">Aşağıdaki ayarlar sadece bu cihazda geçerli.${spTemaAktif() ? ' Uygulama teması açıkken tema ve vurgu rengini o belirler.' : ''}</p>
+    look: () => `<div class="st-page"><h3>Görünüm</h3><div class="st-field"><label>Dil</label>${dilHTML()}<p class="hint">Uygulamanın dili. Sadece bu cihazda geçerli. İngilizce henüz beta: bazı yazılar Türkçe kalabilir.</p></div>${SPARK_HIDE ? '' : spTemaHTML()}<p class="hint">Aşağıdaki ayarlar sadece bu cihazda geçerli.${spTemaAktif() ? ' Uygulama teması açıkken tema ve vurgu rengini o belirler.' : ''}</p>
       <div class="st-field"><label>Tema</label><div class="themes apthemes">${Object.entries(THEMES).map(([k, t]) => { const v = { ...{ '--bg': '#09090b', '--panel': '#111114', '--card': '#18181c' }, ...t.v };
         return `<button data-theme="${k}" class="${(store.get('kanka-theme') || 'noir') === k ? 'on' : ''}" style="background:${v['--panel']};color:${t.light ? '#09090b' : '#f4f4f5'}"><div class="pv" style="background:${v['--bg']}"><i style="background:${v['--card']}"></i><i style="background:${v['--card']}"></i></div>${t.name}</button>`; }).join('')}</div></div>
       <div class="st-field"><label>Vurgu rengi</label><div class="swatches">${Object.entries(ACCENTS).map(([k, a]) => `<button data-acc="${k}" class="${(store.get('kanka-accent') || 'asit') === k ? 'on' : ''}" style="background:linear-gradient(135deg,${a[2]},${a[1]})" title="${k}" aria-label="Vurgu ${k}"></button>`).join('')}</div></div>
@@ -31050,7 +31107,7 @@ function ilkBar() {
   const el = document.createElement('div'); el.id = 'ilk-bar';
   el.innerHTML = `<span class="ib-t"><b>👋 Kendini tanıt, kankalar seni karşılasın</b><small>Yeni gelenleri burada karşılıyoruz. Tek dokunuşla yaz:</small></span>
     <span class="ib-l">${ILK_MESAJ.map((t, i) => `<button type="button" data-ilk="${i}">${esc(t)}</button>`).join('')}<button type="button" class="ib-tk" data-tkac="">🎯 Takım Bul</button></span><button type="button" class="ib-x" aria-label="Kapat">${ic('x')}</button>`;
-  el.querySelectorAll('[data-ilk]').forEach(b => b.onclick = () => { el.querySelectorAll('button').forEach(x => x.disabled = true); send({ kind: 'text', text: ILK_MESAJ[+b.dataset.ilk] }); });
+  el.querySelectorAll('[data-ilk]').forEach(b => b.onclick = () => { el.querySelectorAll('button').forEach(x => x.disabled = true); send({ kind: 'text', text: dilCev(ILK_MESAJ[+b.dataset.ilk]) }); });
   el.querySelector('.ib-x').onclick = () => { store.set('kanka-ilk-gizle', '1'); el.remove(); };
   $('#compose').before(el);
 }
