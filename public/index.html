@@ -8472,6 +8472,343 @@ html.native input, html.native textarea, html.native [contenteditable], html.nat
   @keyframes ybSon { 30% { transform: scale(1.12, .8); } 60% { transform: scale(.94, 1.06); } }
   .yb-kiv { position: fixed; z-index: 60; width: 7px; height: 7px; margin: -3px; border-radius: 50%; pointer-events: none; }
   #yb-kar { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 40; opacity: 0; transition: opacity 1.2s; } #yb-kar.on { opacity: 1; }
+
+/* Küçük profil 3.0 — ortalı kimlik, sade durum ve destek bilgileri */
+/* Küçük profil: mevcut kimlik, davranış ve efekt katmanlarını koruyan yerleşim. */
+.vpop.vp-modern {
+  --vp-surface: rgba(255,255,255,.035);
+  --vp-stroke: rgba(255,255,255,.085);
+  width: 390px;
+  max-width: calc(100vw - 20px);
+  max-height: calc(100vh - 24px);
+  max-height: calc(100dvh - 24px);
+  display: flex;
+  flex-direction: column;
+  border-radius: 24px;
+}
+.vpop.vp-modern > .vp-banner { flex-shrink: 0; }
+.vpop.vp-modern:not(.has-catfx):not(.has-vfx3d) > .vp-banner { height: 120px; }
+.vpop.vp-modern > .vp-head {
+  flex: 0 0 auto;
+  justify-content: center;
+  align-items: center;
+  gap: 0;
+  margin-top: -54px;
+  padding: 0 24px 32px;
+  min-height: 120px;
+  overflow: visible;
+}
+.vpop.vp-modern > .vp-head .vp-avw { display: block; }
+.vpop.vp-modern > .vp-in {
+  flex: 1 1 auto;
+  min-height: 0;
+  max-height: none;
+  margin: 0;
+  padding: 0 20px 18px;
+  border: 0;
+  border-radius: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+  overscroll-behavior: contain;
+}
+.vpop.vp-modern.themed:not(.has-catfx):not(.has-vfx3d) > .vp-in {
+  margin: 0 8px 8px;
+  padding: 14px 14px 16px;
+  border-radius: 18px;
+  background: rgba(10,11,16,.60);
+}
+.vpop.vp-modern .vp-identity { padding: 0 2px 2px; text-align: center; }
+.vpop.vp-modern .vp-idrow { justify-content: center; gap: 7px; }
+.vpop.vp-modern .vp-name {
+  font-size: 23px;
+  line-height: 1.3;
+  text-align: center;
+  padding: 3px 5px;
+  margin: -3px -5px;
+}
+.vpop.vp-modern .vp-un {
+  justify-content: center;
+  gap: 3px;
+  margin-top: 5px;
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1.5;
+}
+.vpop.vp-modern .vp-un .vp-st { margin-top: 0; color: var(--ink); font-size: 13px; }
+
+/* Durum bir metin notu: eski balon dekorları ve ağır yüzeyler kaldırılır. */
+.vpop.vp-modern .vp-status.vp-bub {
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  gap: 8px;
+  width: 100%;
+  max-width: 100%;
+  margin: 12px 0 0;
+  padding: 5px 4px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  box-shadow: none;
+  backdrop-filter: none;
+  color: var(--ink);
+  font-size: 14px;
+  font-weight: 450;
+  line-height: 1.5;
+  text-align: left;
+  transform: none;
+}
+.vpop.vp-modern .vp-status.vp-bub::before,
+.vpop.vp-modern .vp-status.vp-bub::after { content: none; display: none; }
+.vpop.vp-modern .vp-status.vp-bub:hover {
+  background: transparent;
+  border-color: transparent;
+  box-shadow: none;
+  transform: none;
+}
+.vpop.vp-modern .vp-status.vp-bub-add { color: var(--muted); }
+.vpop.vp-modern .vp-status .vp-note-text {
+  flex: 0 1 auto;
+  min-width: 0;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  white-space: normal;
+  word-break: normal;
+  overflow-wrap: anywhere;
+  line-height: 1.5;
+}
+.vpop.vp-modern .vp-status[aria-expanded="true"] .vp-note-text,
+.vpop.vp-modern .vp-status.is-expanded .vp-note-text {
+  display: block;
+  -webkit-line-clamp: unset;
+  overflow: visible;
+}
+.vpop.vp-modern .vp-status > .vp-note-icon {
+  flex: 0 0 16px;
+  width: 16px;
+  height: 16px;
+  margin-top: 3px;
+  color: var(--muted);
+}
+.vpop.vp-modern .vp-status > .vp-note-edit {
+  flex: 0 0 14px;
+  width: 14px;
+  height: 14px;
+  margin-top: 4px;
+  color: var(--muted);
+  opacity: .75;
+}
+.vpop.vp-modern .vp-status:focus-visible,
+.vpop.vp-modern .vp-mut:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+}
+.vpop.vp-modern .vp-badges {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  width: fit-content;
+  max-width: 100%;
+  margin: 12px auto 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  backdrop-filter: none;
+}
+.vpop.vp-modern .vp-identity-roles {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  margin: 10px 0 0;
+  padding: 0;
+}
+
+/* Kısa destek bilgileri; sınıflar mutuals callback'i için korunur. */
+.vpop.vp-modern .vp-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 9px 14px;
+  margin-top: 16px;
+  padding: 0;
+  border: 0;
+}
+.vpop.vp-modern .vp-mtile {
+  position: relative;
+  flex: 0 1 auto;
+  min-width: 0;
+  padding: 3px 0;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--muted);
+  text-align: left;
+}
+.vpop.vp-modern .vp-mtile > small {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0,0,0,0);
+  white-space: nowrap;
+  border: 0;
+}
+.vpop.vp-modern .vp-mval {
+  gap: 6px;
+  min-width: 0;
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1.5;
+  white-space: normal;
+  overflow: visible;
+  text-overflow: clip;
+}
+.vpop.vp-modern .vp-mval > span { min-width: 0; overflow-wrap: anywhere; }
+.vpop.vp-modern .vp-mval .ic {
+  flex: 0 0 14px;
+  width: 14px;
+  height: 14px;
+  padding: 0;
+  border-radius: 0;
+  background: none;
+  color: var(--muted);
+}
+.vpop.vp-modern .vp-mval .vp-meta-chevron {
+  flex-basis: 12px;
+  width: 12px;
+  height: 12px;
+  opacity: .65;
+  transform: rotate(-90deg);
+}
+.vpop.vp-modern .vp-mut { margin-top: 0; font-size: 13px; font-weight: 500; }
+.vpop.vp-modern .vp-mtile.vp-mut:hover { background: transparent; border-color: transparent; color: var(--ink); }
+.vpop.vp-modern .vp-mtile.vp-mut:hover .vp-mval { color: var(--ink); }
+.vpop.vp-modern .vp-sj-sub { margin-top: 3px; font-size: 13px; font-weight: 450; }
+.vpop.vp-modern .vp-mtile[hidden],
+.vpop.vp-modern .vp-sj-sub[hidden] { display: none; }
+
+/* İçerik kartları: mevcut işlevler ve görseller kendi yapılarını korur. */
+.vpop.vp-modern .vp-about {
+  margin-top: 16px;
+  padding: 14px 15px;
+  border: 1px solid var(--vp-stroke);
+  border-radius: 16px;
+  background: var(--vp-surface);
+}
+.vpop.vp-modern .vp-about h5,
+.vpop.vp-modern .vp-now h5 {
+  margin-bottom: 8px;
+  font-size: 13px;
+  font-weight: 650;
+  letter-spacing: .025em;
+  text-transform: none;
+}
+.vpop.vp-modern .vp-about .vp-bio { font-size: 14px; line-height: 1.6; opacity: 1; }
+.vpop.vp-modern .vp-about .bio-txt { display: block; -webkit-line-clamp: unset; overflow-wrap: anywhere; }
+.vpop.vp-modern .vp-now { margin-top: 16px; padding-top: 0; border-top: 0; }
+.vpop.vp-modern .vp-now > div { display: grid; grid-template-columns: 1fr; gap: 10px; }
+.vpop.vp-modern .vp-activity-grid { min-width: 0; }
+.vpop.vp-modern .vp-now h5 { grid-column: 1 / -1; margin-bottom: 0; }
+.vpop.vp-modern .vp-now .act-card {
+  align-items: flex-start;
+  min-width: 0;
+  max-width: 100%;
+  gap: 10px;
+  margin-top: 0;
+  padding: 11px;
+  border: 1px solid var(--vp-stroke);
+  border-radius: 15px;
+  background: var(--vp-surface);
+}
+.vpop.vp-modern .vp-now .act-art { width: 48px; height: 48px; border-radius: 11px; }
+.vpop.vp-modern .vp-now .act-info { min-width: 0; }
+.vpop.vp-modern .vp-now .act-info small {
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.35;
+  text-transform: none;
+  letter-spacing: 0;
+  overflow-wrap: anywhere;
+}
+.vpop.vp-modern .vp-now .act-info b { font-size: 14px; line-height: 1.4; white-space: normal; overflow-wrap: anywhere; }
+.vpop.vp-modern .vp-now .act-info span { font-size: 13px; white-space: normal; overflow-wrap: anywhere; }
+.vpop.vp-modern .vp-now .act-info .elapsed { font-size: 13px; font-weight: 600; }
+.vpop.vp-modern .okv {
+  gap: 12px;
+  margin: 16px 0 0;
+  padding: 14px;
+  border-color: var(--vp-stroke);
+  background: linear-gradient(115deg, rgba(139,92,246,.09), var(--vp-surface));
+}
+.vpop.vp-modern .okv-sahne { order: 2; margin-left: auto; border-color: transparent; background: transparent; }
+.vpop.vp-modern .okv-tx { order: 1; flex: 1; min-width: 0; gap: 4px; }
+.vpop.vp-modern .okv-tx small { font-size: 13px; letter-spacing: .04em; }
+.vpop.vp-modern .okv-tx b { font-size: 16px; line-height: 1.3; }
+.vpop.vp-modern .okv-bt button { min-height: 32px; padding: 6px 9px; font-size: 13px; font-weight: 650; }
+.vpop.vp-modern .vp-roles { justify-content: center; }
+.vpop.vp-modern .vp-roles span { font-size: 13px; font-weight: 500; }
+.vpop.vp-modern .vp-msg { margin-top: 15px; padding: 4px 4px 4px 12px; border-radius: 14px; }
+.vpop.vp-modern .vp-msg input { min-width: 0; font-size: 14px; font-weight: 450; }
+.vpop.vp-modern .vp-msg button { width: 40px; height: 40px; flex-shrink: 0; border-radius: 10px; }
+.vpop.vp-modern .vp-acts { margin-top: 15px; }
+.vpop.vp-modern .vp-acts button { min-height: 40px; font-size: 14px; }
+
+/* Mobilde tek kaydırılabilir alan .vp-in; mevcut sheet hareketi korunur. */
+.vpop.vp-modern.sheet {
+  left: 10px;
+  right: 10px;
+  bottom: max(10px, env(safe-area-inset-bottom, 0px));
+  width: auto;
+  max-height: calc(100vh - 20px - env(safe-area-inset-bottom, 0px));
+  max-height: calc(100dvh - 20px - env(safe-area-inset-bottom, 0px));
+}
+.vpop.vp-modern.sheet > .vp-in { max-height: none; }
+@media (min-width: 420px) {
+  .vpop.vp-modern .vp-activity-grid.is-pair { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .vpop.vp-modern .vp-activity-grid.is-pair .act-card { flex-direction: column; align-items: stretch; }
+  .vpop.vp-modern .vp-activity-grid.is-pair .act-art { align-self: flex-start; width: 44px; height: 44px; }
+  .vpop.vp-modern .vp-activity-grid.is-pair .act-info { width: 100%; }
+}
+@media (max-width: 380px) {
+  .vpop.vp-modern > .vp-in { padding-left: 16px; padding-right: 16px; }
+  .vpop.vp-modern .vp-meta { gap: 7px 10px; }
+  .vpop.vp-modern .vp-name { font-size: 21px; }
+  .vpop.vp-modern .vp-status.vp-bub { padding-left: 0; padding-right: 0; }
+}
+@media (max-height: 640px) {
+  .vpop.vp-modern:not(.has-catfx):not(.has-vfx3d) > .vp-banner { height: 96px; }
+  .vpop.vp-modern > .vp-head { margin-top: -52px; }
+}
+body.light .vpop.vp-modern {
+  --vp-surface: rgba(0,0,0,.025);
+  --vp-stroke: rgba(0,0,0,.09);
+}
+body.light .vpop.vp-modern.themed:not(.has-catfx):not(.has-vfx3d) > .vp-in { background: rgba(255,255,255,.9); }
+body.light .vpop.vp-modern .vp-status.vp-bub { color: var(--ink); background: transparent; box-shadow: none; }
+body.light .vpop.vp-modern .okv-tx small { color: #71509b; }
+/* Bu efektler açık temada da koyu iç yüzeyini korur; yalnız içerik renklerini eşleştir. */
+body.light .vpop.vp-modern.has-vfx3d > .vp-in,
+body.light .vpop.vp-modern.themed.has-catfx > .vp-in {
+  --ink: #f4f4f5;
+  --muted: #dadae0;
+  --vp-surface: rgba(255,255,255,.035);
+  --vp-stroke: rgba(255,255,255,.085);
+}
+body.light .vpop.vp-modern.has-vfx3d .okv-tx small,
+body.light .vpop.vp-modern.themed.has-catfx .okv-tx small { color: #c9b2ff; }
+
 </style>
 </head>
 <body>
@@ -8667,6 +9004,7 @@ const ICON = {
   flame: '<path d="M12 3c1 3 5 5 5 10a5 5 0 0 1-10 0c0-2 1-3.5 2-4.5 0 2 1 3 2 3 0-3-1-5 1-8.5z"/>',
   filter: '<path d="M3 5h18l-7 8v6l-4 2v-8z"/>',
   calendar: '<rect x="3" y="5" width="18" height="16" rx="3"/><path d="M8 3v4M16 3v4M3 10h18"/>',
+  thought: '<path d="M6.8 16.5a4.4 4.4 0 0 1-.3-8.8A5.7 5.7 0 0 1 17 6.3a4.8 4.8 0 1 1 1.2 9.5H9.5"/><circle cx="6" cy="19" r="1.6"/><circle cx="2.8" cy="22" r=".6"/>',
   poll: '<path d="M5 20V11M12 20V4M19 20v-6"/>',
   dice: '<rect x="4" y="4" width="16" height="16" rx="4"/><path d="M9 9h.01M15 15h.01M15 9h.01M9 15h.01M12 12h.01" stroke-width="3"/>',
   coin: '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/>',
@@ -18408,7 +18746,7 @@ function voicePop(n, anchor, chId) {
   const u = S.users[n] || {}, me = n === S.me, same = !!chId && myVoice === chId && !me, fl = S.vflags?.[chId]?.[n] || {}, srv = S.view === 'server' ? S.server : null;
   const live = (S.live?.[chId] || []).includes(n), stg = stageSt[chId], onStage = stg?.speakers?.includes(n);
   const tags = [speaking.has(n) && `<span class="vt-on">${ic('volume')} Konuşuyor</span>`, fl.sd ? `<span class="vt-m">${ic('headsetoff')} Yetkili sağırlaştırdı</span>` : fl.sm ? `<span class="vt-m">${ic('micoff')} Yetkili susturdu</span>` : fl.m && `<span class="vt-m vt-self">${ic('micoff')} Mikrofonu kapalı</span>`, live && `<span class="vt-l">● Yayında</span>`, fl.cam && `<span>${ic('video')} Kamerası açık</span>`, stg && `<span>${ic('stage')} ${onStage ? 'Konuşmacı' : 'Dinleyici'}</span>`].filter(Boolean).join('');
-  const p = document.createElement('div'); p.className = 'vpop'; p.setAttribute('role', 'dialog');
+  const p = document.createElement('div'); p.className = 'vpop vp-modern'; p.setAttribute('role', 'dialog'); p.setAttribute('aria-label', dn(n));
   if (themeOf(u)) { p.classList.add('themed'); p.style.cssText = themeVars(u); }
   if (u.sp) p.classList.add('is-spark');
   const hasB = !!badgeChips(u, 22) || !!u.sp, act = !inVc && actCards(u), dshort = t => new Date(t).toLocaleDateString('tr-TR', { day: 'numeric', month: 'short', year: 'numeric' });
@@ -18417,21 +18755,24 @@ function voicePop(n, anchor, chId) {
   const sc = S.social, isFr = sc.friends.includes(n), isOut = sc.reqOut.includes(n), isIn = sc.reqIn.includes(n);
   const frBtn = !me && !u.bot ? `<button class="vp-ico ${isFr ? 'is-ok' : isOut || isIn ? 'is-pend' : ''}" id="vp-fr" title="${isFr ? 'Arkadaşsınız' : isOut ? 'İstek gönderildi' : isIn ? 'Arkadaşlık isteğini kabul et' : 'Arkadaş ekle'}" aria-label="${isFr ? 'Arkadaşsınız' : isIn ? 'İsteği kabul et' : 'Arkadaş ekle'}">${ic(isFr ? 'check' : isOut ? 'clock' : 'userplus')}</button>` : '';
   const bubHTML = u.status
-    ? (me ? `<button type="button" class="vp-bub vp-bub-me" id="vp-stedit" title="Özel durumu düzenle: ${esc(u.status)}"><span>${esc(u.status)}</span></button>` : `<div class="vp-bub" title="${esc(u.status)}"><span>${esc(u.status)}</span></div>`)
-    : (me ? `<button type="button" class="vp-bub vp-bub-me vp-bub-add" id="vp-stedit" title="Özel durum ayarla"><span>+ Durum ekle</span></button>` : '');
+    ? (me ? `<button type="button" class="vp-bub vp-status vp-bub-me" id="vp-stedit" title="Özel durumu düzenle: ${esc(u.status)}">${ic('thought', 'vp-note-icon')}<span class="vp-note-text">${esc(u.status)}</span>${ic('edit', 'vp-note-edit')}</button>` : `<button type="button" class="vp-bub vp-status" id="vp-status-note" aria-expanded="false" title="${esc(u.status)}">${ic('thought', 'vp-note-icon')}<span class="vp-note-text">${esc(u.status)}</span></button>`)
+    : (me ? `<button type="button" class="vp-bub vp-status vp-bub-me vp-bub-add" id="vp-stedit" title="Özel durum ayarla">${ic('plus', 'vp-note-icon')}<span class="vp-note-text">Durum ekle</span></button>` : '');
   p.innerHTML = `<div class="vp-banner" style="${banStyle(n, u)}"><div class="vp-tools">${frBtn}<button class="vp-ico" id="vp-prof" title="Tam profili aç" aria-label="Tam profili aç">${ic('expand')}</button></div></div>
-    <div class="vp-head"><button class="vp-avw ${speaking.has(n) ? 'vp-spk' : ''}" id="vp-avb" aria-label="Tam profili aç">${pAv(n, u, 88)}<span class="vp-avh">${ic('user')}Profili<br>görüntüle</span></button>
-      ${bubHTML || hasB ? `<div class="vp-hside">${bubHTML}${hasB ? `<div class="vp-badges">${badgesHTML(u, 'sm')}</div>` : ''}</div>` : ''}</div>
+    <div class="vp-head"><button class="vp-avw ${speaking.has(n) ? 'vp-spk' : ''}" id="vp-avb" aria-label="Tam profili aç">${pAv(n, u, 88)}<span class="vp-avh">${ic('user')}Profili<br>görüntüle</span></button></div>
     <div class="vp-in">
+      <div class="vp-identity">
       <div class="vp-idrow"><button class="vp-name" id="vp-nm">${styledNameHTML(dn(n), u?.nameStyle)}</button>${sparkTag(u)}${srvTag(n)}</div>
       <div class="vp-un"><span>@${esc(n)}</span>${u.pronouns ? `<i>•</i><span>${esc(u.pronouns)}</span>` : ''}<i>•</i><span class="vp-st"><b style="background:${dotColor(n)}"></b>${esc(stTxt)}</span>${badge(roleOf(srv, n))}</div>
+      ${bubHTML}
+      ${hasB ? `<div class="vp-badges">${badgesHTML(u, 'sm')}</div>` : ''}
+      ${myRoles.length ? `<div class="vp-roles vp-identity-roles">${myRoles.map(r => `<span><i style="background:${r.color}"></i>${esc(r.name)}</span>`).join('')}</div>` : ''}
+      </div>
       ${tags ? `<div class="vp-tags">${tags}</div>` : ''}
-      ${okarHTML(n)}
       ${vWhere ? `<button class="vp-where" id="vp-where">${ic('volume')}<span>Seste · ${esc(vWhere.s.name)} › ${esc(vWhere.c.name)}</span><em>${myVoice === vWhere.c.id ? 'Odaya git' : 'Katıl'}</em></button>` : ''}
-      ${act ? `<div class="vp-sec vp-now">${act.replace('<div class="pc-sec">', '<div>')}</div>` : ''}
-      ${!inVc && u.bio ? `<div class="vp-sec"><h5>Hakkımda</h5><div class="vp-bio">${bioFmt(u.bio)}</div></div>` : ''}
-      ${!inVc ? `<div class="vp-meta"><div class="vp-mtile" title="Kanka'ya katıldı"><small>Üyelik</small><div class="vp-mval">${ic('logo')}<span>${u.createdAt ? dshort(u.createdAt) : 'Eskiden beri'}</span></div><div class="vp-sj-sub" id="vp-sj" hidden></div></div>${me ? '' : '<button class="vp-mtile vp-mut" id="vp-mut" hidden></button>'}</div>` : (!me ? '<button class="vp-mut" id="vp-mut"></button>' : '')}
-      ${myRoles.length ? `<div class="vp-sec vp-roles-sec"><div class="vp-roles">${myRoles.map(r => `<span><i style="background:${r.color}"></i>${esc(r.name)}</span>`).join('')}</div></div>` : ''}
+      ${act ? `<div class="vp-sec vp-now">${act.replace('<div class="pc-sec">', `<div class="vp-activity-grid${u.activities?.game && u.activities?.music ? ' is-pair' : ''}">`)}</div>` : ''}
+      ${okarHTML(n)}
+      ${!inVc && u.bio ? `<div class="vp-sec vp-about"><h5>Hakkımda</h5><div class="vp-bio">${bioFmt(u.bio)}</div></div>` : ''}
+      ${!inVc ? `<div class="vp-meta"><div class="vp-mtile" title="Kanka'ya katıldı"><small>Üyelik</small><div class="vp-mval">${ic('calendar')}<span>${u.createdAt ? dshort(u.createdAt) : 'Eskiden beri'}</span></div><div class="vp-sj-sub" id="vp-sj" hidden></div></div>${me ? '' : '<button type="button" class="vp-mtile vp-mut" id="vp-mut" hidden></button>'}</div>` : (!me ? '<button type="button" class="vp-mut" id="vp-mut"></button>' : '')}
       ${same ? `<div class="vp-box"><label>${ic('volume')} Ses seviyesi <b id="vp-vv">${Math.round((vol[n] ?? 1) * 100)}%</b></label><input type="range" class="krange" id="vp-vol" min="0" max="1" step="0.05" value="${vol[n] ?? 1}">
         <button class="vp-tg ${uMuted.has(n) ? 'on' : ''}" id="vp-mute">${ic('micoff')}<span>${uMuted.has(n) ? 'Susturmayı kaldır' : 'Benim için sustur'}</span></button></div>` : ''}
       ${me && chId && myVoice === chId ? `<div class="vp-box"><button class="vp-tg ${muted ? 'on' : ''}" id="vp-self">${ic(muted ? 'mic' : 'micoff')}<span>${muted ? 'Mikrofonu aç' : 'Mikrofonu kapat'}</span></button></div>` : ''}
@@ -18443,19 +18784,24 @@ function voicePop(n, anchor, chId) {
   const r = anchor.getBoundingClientRect(), W = innerWidth, H = innerHeight, pw = p.offsetWidth, ph = p.offsetHeight;
   if (W < 760) { p.classList.add('sheet'); sheetDrag(p, () => { if (p.isConnected) closeVPop(); }, '.vp-in'); }
   else { const left = r.right + 12 + pw > W - 10 ? r.left - pw - 12 : r.right + 12; p.style.left = Math.max(10, left) + 'px'; p.style.top = Math.max(10, Math.min(r.top + r.height / 2 - 70, H - ph - 10)) + 'px'; }
+  const keepInView = () => {
+    if (!p.isConnected || p.classList.contains('sheet')) return;
+    p.style.top = Math.max(10, Math.min(parseFloat(p.style.top) || 10, innerHeight - p.offsetHeight - 10)) + 'px';
+  };
   p.onclick = e => e.stopPropagation();
   socket.emit('mutuals', n, x => { if (vpopFor !== n || !x) return; const el = $('#vp-mut'); const parts = [];
     if (x.tkOy > 0 && !p.querySelector('.vp-tkoy')) { const t = document.createElement('div'); t.className = 'vp-tkoy'; t.title = 'Takım Bul\'da birlikte oynadıkları "iyi takım arkadaşı" dedi'; t.innerHTML = `👍 <b>${x.tkOy}</b> kişi iyi takım arkadaşı dedi`; (p.querySelector('#vp-mut') || p.querySelector('.vp-in') || p).insertAdjacentElement(p.querySelector('#vp-mut') ? 'beforebegin' : 'beforeend', t); }
-    if (x.servers.length) parts.push(`${x.servers.length} sunucu`); if (x.friends.length) parts.push(`${x.friends.length} arkadaş`);
+    if (x.servers.length) parts.push(`${x.servers.length} ortak sunucu`); if (x.friends.length) parts.push(`${x.friends.length} ortak arkadaş`);
     const sj = srv && !srv.public && x.joined?.[srv.id], sjEl = $('#vp-sj'); if (sj && sjEl) { sjEl.hidden = false; sjEl.title = `${srv.name} sunucusuna katıldı`; sjEl.innerHTML = `<b class="vp-sic">${srv.iconImg ? `<img src="${esc(srv.iconImg)}" alt="">` : esc(srv.icon || srv.name[0])}</b><span>${new Date(sj).toLocaleDateString('tr-TR', { day: 'numeric', month: 'short', year: 'numeric' })}</span>`; }
-    if (!el || !parts.length) return;
+    if (!el || !parts.length) { keepInView(); return; }
     if (el.classList.contains('vp-mtile')) {
       el.hidden = false;
-      el.innerHTML = `<small>Ortak</small><div class="vp-mval vp-mutv">${x.friends.length ? `<span class="avs">${x.friends.slice(0, 2).map(f => av(f)).join('')}</span>` : ic('grid')}<span>${parts.join(' · ')}</span></div>`;
+      el.setAttribute('aria-label', parts.join(' · '));
+      el.innerHTML = `<div class="vp-mval vp-mutv">${ic('users')}<span>${parts.join(' · ')}</span>${ic('chevron', 'vp-meta-chevron')}</div>`;
     } else {
       el.innerHTML = `${x.friends.length ? `<span class="avs">${x.friends.slice(0, 3).map(f => av(f)).join('')}</span>` : ic('grid')}${parts.join(' · ')}`;
     }
-    el.onclick = () => { closeVPop(); showProfile(n, x.friends.length && !x.servers.length ? 'friends' : 'servers'); }; });
+    el.onclick = () => { closeVPop(); showProfile(n, x.friends.length && !x.servers.length ? 'friends' : 'servers'); }; keepInView(); });
   if ($('#vp-fr')) $('#vp-fr').onclick = () => {
     const s2 = S.social, act2 = s2.friends.includes(n) || s2.reqOut.includes(n) ? null : s2.reqIn.includes(n) ? 'friendAccept' : 'friendRequest';
     if (!act2) return showProfile(n);
@@ -18467,6 +18813,11 @@ function voicePop(n, anchor, chId) {
   if ($('#vp-watch')) $('#vp-watch').onclick = () => { closeVPop(); const sid = Object.keys(peers).find(k => peerNames[k] === n); if (sid) watchStream(sid); setVView(true); };
   $('#vp-prof').onclick = () => { closeVPop(); showProfile(n); };
   if ($('#vp-stedit')) $('#vp-stedit').onclick = () => { closeVPop(); showCustomStatus(); };
+  if ($('#vp-status-note')) $('#vp-status-note').onclick = e => {
+    const note = e.currentTarget, expanded = note.getAttribute('aria-expanded') !== 'true';
+    note.setAttribute('aria-expanded', String(expanded)); note.classList.toggle('is-expanded', expanded);
+    keepInView();
+  };
   $('#vp-nm').onclick = $('#vp-avb').onclick = () => { closeVPop(); showProfile(n); };
   if ($('#vp-dm')) $('#vp-dm').onclick = () => { closeVPop(); openDM(n); };
   if ($('#vp-edit')) $('#vp-edit').onclick = () => { closeVPop(); showSettings('profile'); };
@@ -18476,7 +18827,7 @@ function voicePop(n, anchor, chId) {
       $('#vp-send').disabled = true;
       socket.emit('quickDM', { to: n, text }, x => { if (x?.error) { $('#vp-send') && ($('#vp-send').disabled = false); return toast(x.error); } closeVPop(); openDM(n); }); }; // Discord gibi: gönderince DM'e geç
     $('#vp-send').onclick = send; $('#vp-q').onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); send(); } };
-    if (matchMedia('(pointer: fine)').matches) setTimeout(() => $('#vp-q')?.focus(), 50);
+    if (matchMedia('(pointer: fine)').matches) setTimeout(() => p.isConnected && p.querySelector('#vp-q')?.focus({ preventScroll: true }), 50);
   }
 }
 document.addEventListener('click', e => { if (!inside(e, '.vpop, .vuser, #members .mem, .row[data-au] .wname, .row[data-au] > .av, [data-sbopen], #vd-sb')) closeVPop(); }); // panel açan tuşun tıklaması paneli hemen geri kapatmasın
