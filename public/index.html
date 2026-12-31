@@ -2195,6 +2195,11 @@
   @media (max-width: 760px) { body.has-ab #appbar .ab-more { display: none; } }
   body.has-ub #updbar.wr { background: linear-gradient(90deg, var(--card), color-mix(in srgb, #b07cff 22%, var(--card)) 35%, color-mix(in srgb, #ff6b9a 18%, var(--card)) 65%, var(--card)); border-color: color-mix(in srgb, #b07cff 45%, transparent); }
   #updbar.wr .ui, #updbar.wr .go { background: linear-gradient(135deg, #b07cff, #ff6b9a); } #updbar.wr .ui .ic, #updbar.wr .go { color: #fff; } #updbar.wr .ui .ic { fill: currentColor; stroke: none; }
+  /* Yılbaşı 2027 hediye şeridi (hdSerit): güncelleme şeridinin yeşil-altın hâli */
+  body.has-ub #updbar.hd { background: linear-gradient(90deg, var(--card), color-mix(in srgb, #3ddc84 24%, var(--card)) 35%, color-mix(in srgb, #ffd34d 20%, var(--card)) 65%, var(--card)); border-color: color-mix(in srgb, #ffd34d 50%, transparent); }
+  #updbar.hd .ui, #updbar.hd .go { background: linear-gradient(135deg, #ffd34d, #d4ff00); color: #14180a; } #updbar.hd .ui { font-size: 14px; line-height: 1; }
+  .hd-kutu { text-align: center; padding: 6px 4px 0; } .hd-kutu .hd-g { display: grid; place-items: center; min-height: 176px; margin: 2px 0 8px; background: radial-gradient(circle at 50% 50%, rgba(212,255,0,.16), transparent 62%); }
+  .hd-kutu h3 { font-size: 20px; margin: 0 0 6px; } .hd-kutu p { color: var(--muted); margin: 0 auto 4px; max-width: 340px; } .hd-kutu .rowb { justify-content: center; }
   #updbar .ui { width: 24px; height: 24px; border-radius: 7px; background: var(--mine); display: grid; place-items: center; flex: none; }
   #updbar .ui .ic { width: 14px; height: 14px; color: var(--on-accent); }
   #updbar .ub-t { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--muted); }
@@ -9883,7 +9888,7 @@ function onAuth(res) {
   if (res.prefs?.at) { applyServerPrefs(res.prefs); if (!res.prefs.emoji && (eFav.length || Object.keys(eUse).length)) syncPrefs(); } // emoji favorileri eski hesaba ilk kez taşınır
   else socket.emit('prefs', prefsNow()); // sunucuda yoksa bu cihazın ayarlarını yükle
   initReadState(res); for (const [id, n] of Object.entries(res.dmSay || {})) if (S.unread.has(id)) dmCnt[id] = Math.max(dmCnt[id] || 0, n); S.calls = res.calls || {};
-  pushSync(); setTimeout(pushNudge, 4000); setTimeout(wrNudge, 2500); setTimeout(() => pullBackup(), 15000);
+  pushSync(); setTimeout(pushNudge, 4000); setTimeout(() => hdSerit() || wrNudge(), 2500); setTimeout(() => pullBackup(), 15000);
   socket.emit('vis', document.visibilityState === 'visible');
   // Bildirimden açıldı (?ac=): son sunucu önce açılıp sonra sohbete geçmesin, doğrudan o sohbet açılır (aşağıda, yönlendirmeden önce)
   let acHedef = null;
@@ -18948,7 +18953,11 @@ function usersChanged() {
   clearTimeout(usersT); usersT = setTimeout(() => { if (!S.msgs.length) return; const sig = msgUsersSig(); if (sig !== lastMsgUsersSig) { lastMsgUsersSig = sig; renderMessages(); } }, 300);
 
 }
-socket.on('toast', t => toast(t));
+socket.on('toast', t => { // 2027 hediyesi webde üst şeritle haber verilir (telefon uygulamasında yazı); şerit açılamazsa (güncelleme şeridi açık) yine yazı
+  const h = /^🎁 Yılbaşı 2027/.test(t) ? 'c' : /^🎆 Yeni rozet: Gece/.test(t) ? 'r' : null;
+  if (h && (!S.me || hdTur || hdSerit(h))) return; // giriş bitmediyse girişten sonraki hdSerit, diğer hediye açıksa kapanınca sıradaki gösterir
+  toast(t);
+});
 socket.on('social', soc => {
   const newReq = soc.reqIn.length > S.social.reqIn.length;
   S.social = soc;
@@ -22477,7 +22486,7 @@ async function wrShare(s, d) {
 const WR_SIMGE = '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9z"/><path d="M19 16l.8 2.2L22 19l-2.2.8L19 22l-.8-2.2L16 19l2.2-.8z"/></svg>';
 let wrSeritYil = null, ubSimge = null;
 function wrNudge() {
-  if (S.yeniHesap || updKind || wrSeritYil) return; // yeni hesabın özeti boş olur; güncelleme şeridi açıksa onu bozma
+  if (S.yeniHesap || updKind || wrSeritYil || hdTur) return; // yeni hesabın özeti boş olur; güncelleme şeridi açıksa onu bozma
   const n = trNow(), y = wrYil(), inWin = (n.getUTCMonth() === 11 && n.getUTCDate() >= WR_AC) || (n.getUTCMonth() === 0 && n.getUTCDate() <= 20);
   if (!inWin || y < 2026 || store.get('kanka-wr-' + y)) return;
   wrSeritYil = y; // updKind'e dokunulmaz: güncelleme uyarısı ve sessiz yenileme eskisi gibi çalışsın
@@ -22493,6 +22502,41 @@ function wrSeritKapat(goster) {
   $('#updbar').classList.remove('on', 'wr'); document.body.classList.remove('has-ub', 'ub-yan');
   if (ubSimge) $('#updbar .ui').innerHTML = ubSimge;
   if (goster) openWrapped({ year: y, onOk: () => store.set('kanka-wr-' + y, '1') });
+}
+// Yılbaşı 2027 hediyesi (31 Aralık 2026, kullanıcı: "yukarıdan hediyeni al, güncelleme bildirimi geliyor ya onun gibi"): aynı ince şerit.
+// c = çerçeve, r = gece yarısı rozeti. Ödülü sunucu zaten vermiştir; şerit haber verir, çerçeveyi tek dokunuşla taktırır. Basana ya da X'e kadar
+// her girişte çıkar (5 Ocak'a kadar). Öncelik: güncelleme > hediye > Kanka Yılı.
+let hdTur = null;
+const hdKey = t => `kanka-hd27-${t}-${S.me}`;
+function hdSira() { // gösterilecek hediye (yoksa null)
+  if (!S.me || Date.now() >= YB27_SON) return null; const u = S.users[S.me] || {};
+  if (u.ybCer && u.frame !== 'yilbasi2027' && !store.get(hdKey('c'))) return 'c';
+  return (u.badges || []).includes('yb27') && !store.get(hdKey('r')) ? 'r' : null;
+}
+function hdSerit(t = hdSira()) {
+  if (!t || updKind || hdTur || devirGizli) return false;
+  if (wrSeritYil) { wrSeritYil = null; $('#updbar').classList.remove('wr'); } // Kanka Yılı şeridi hediye alınınca geri gelir
+  hdTur = t; const ui = $('#updbar .ui'); ubSimge ??= ui.innerHTML; ui.textContent = t === 'c' ? '🎁' : '🎆';
+  $('#upd-t').textContent = t === 'c' ? 'Kanka, yılbaşı hediyen geldi' : 'Gece Yarısı 2027 rozeti senin';
+  $('#upd-s').textContent = t === 'c' ? 'Yılbaşı 2027 çerçevesi seni bekliyor' : 'Bir daha verilmeyecek';
+  $('#upd-go').textContent = t === 'c' ? 'Hediyeni al' : 'Rozetimi göster'; $('#upd-go').disabled = false;
+  $('#updbar').classList.add('hd', 'on'); document.body.classList.add('has-ub'); ubYerlestir(); return true;
+}
+function hdTemizle() { hdTur = null; $('#updbar').classList.remove('hd'); if (ubSimge) $('#updbar .ui').innerHTML = ubSimge; }
+function hdKapat(ac) {
+  const t = hdTur; hdTemizle(); store.set(hdKey(t), '1'); $('#updbar').classList.remove('on'); document.body.classList.remove('has-ub', 'ub-yan');
+  if (ac) hdPencere(t); else setTimeout(() => hdSerit() || wrNudge(), 1500);
+}
+function hdPencere(t) {
+  const u = S.users[S.me] || {}, c = t === 'c';
+  modal(`<div class="hd-kutu"><div class="hd-g">${c ? pAv(S.me, { ...u, frame: 'yilbasi2027' }, 112, false) : medal('yb27', 150)}</div>
+    <h3>${c ? 'Yılbaşı 2027 çerçevesi' : 'Gece Yarısı 2027'}</h3><p>${c ? 'Yılbaşı hediyen, artık senin. İstediğin zaman takıp çıkarabilirsin.' : '2027\'ye girerken Kanka\'daydın. Rozetin profilinde ve adının yanında.'}</p>
+    <div class="rowb"><button type="button" id="hd-son">${c ? 'Sonra' : 'Kapat'}</button><button type="button" class="primary" id="hd-tak">${c ? 'Hemen tak' : 'Profilimde gör'}</button></div></div>`);
+  playSound('reward'); ybKar(6);
+  const sonra = () => setTimeout(() => hdSerit() || wrNudge(), 2500);
+  $('#hd-son').onclick = () => { closeModal(); sonra(); };
+  $('#hd-tak').onclick = () => { closeModal(); if (!c) { showProfile(S.me); return sonra(); }
+    socket.emit('updateProfile', { frame: 'yilbasi2027' }, r => { toast(r?.error || '🎄 Çerçeven takıldı, yakıştı kanka'); sonra(); }); };
 }
 // ================= Sunucu etiketi =================
 // İsmin yanında küçük etiket: [piksel rozet / emoji + KHQ]. Tıklayınca sunucu kartı açılır.
@@ -27684,6 +27728,7 @@ let myBuild = null, updKind = null;
 function showUpdate(kind, quiet, big) {
   if (updKind === 'app') return; // masaüstü güncellemesi öncelikli
   if (wrSeritYil) { wrSeritYil = null; $('#updbar').classList.remove('wr'); if (ubSimge) $('#updbar .ui').innerHTML = ubSimge; } // Kanka Yılı şeridi sonraki girişte yine çıkar
+  if (hdTur) hdTemizle(); // hediye şeridi yenilemeden sonra yine çıkar
   updKind = kind;
   $('#upd-t').textContent = kind === 'app' ? 'Yeni masaüstü sürümü hazır' : big ? 'Büyük güncelleme geldi 🎉' : 'Kanka Chat güncellendi';
   $('#upd-s').textContent = kind === 'app' ? 'İstersen şimdi yeniden başlat, yoksa Kanka boştayken kendiliğinden kurulur' : `${big ? 'Yeni özellikleri görmek için yenile' : 'Yeni özellikler ve düzeltmeler için yenile'}${myVoice ? ', sesli odaya kendiliğinden geri dönersin' : ''}`;
@@ -27703,6 +27748,7 @@ function ubYerlestir() {
 }
 addEventListener('resize', () => { if (document.body.classList.contains('has-ub')) ubYerlestir(); });
 $('#upd-go').onclick = () => {
+  if (hdTur && !updKind) return hdKapat(true);
   if (wrSeritYil && !updKind) return wrSeritKapat(true);
   if (updKind === 'app') { $('#upd-go').textContent = 'Kuruluyor…'; window.kankaDesktop.installUpdate(); }
   else if (DEV_API && devirUygun(false)) { $('#upd-go').disabled = true; $('#upd-go').textContent = 'Güncelleniyor…'; devirBaslat().then(ok => { if (!ok) safeReload(); }); }
@@ -27718,7 +27764,7 @@ async function safeReload() {
   }
   if (btn) { btn.disabled = false; btn.textContent = 'Yenile'; } toast('Sunucuya ulaşılamadı, birazdan tekrar dene');
 }
-$('#upd-later').onclick = () => { if (wrSeritYil && !updKind) return wrSeritKapat(false); $('#updbar').classList.remove('on'); document.body.classList.remove('has-ub', 'ub-yan'); const k = updKind; updKind = null; if (k === 'web') pendingAt = Date.now(); }; // sessiz yenileme beklemeye devam eder, 45 dk sonra tekrar hatırlatır
+$('#upd-later').onclick = () => { if (hdTur && !updKind) return hdKapat(false); if (wrSeritYil && !updKind) return wrSeritKapat(false); $('#updbar').classList.remove('on'); document.body.classList.remove('has-ub', 'ub-yan'); const k = updKind; updKind = null; if (k === 'web') pendingAt = Date.now(); }; // sessiz yenileme beklemeye devam eder, 45 dk sonra tekrar hatırlatır
 // Sayfa yenilenince kaldığın yere dön (sessiz güncelleme ve "Yenile" düğmesi için)
 function saveView() { try { sessionStorage.setItem('kanka-geri', JSON.stringify({ v: S.view, sid: S.server?.id || null, cid: S.channel?.id || null, w: S.channel?.with || null, ft: typeof friendTab !== 'undefined' ? friendTab : null, at: Date.now() })); } catch {} }
 // ---- Adres çubuğu: Discord gibi her yerin kendi adresi ----
