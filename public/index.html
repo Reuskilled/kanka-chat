@@ -2195,6 +2195,45 @@
   @media (max-width: 760px) { body.has-ab #appbar .ab-more { display: none; } }
   body.has-ub #updbar.wr { background: linear-gradient(90deg, var(--card), color-mix(in srgb, #b07cff 22%, var(--card)) 35%, color-mix(in srgb, #ff6b9a 18%, var(--card)) 65%, var(--card)); border-color: color-mix(in srgb, #b07cff 45%, transparent); }
   #updbar.wr .ui, #updbar.wr .go { background: linear-gradient(135deg, #b07cff, #ff6b9a); } #updbar.wr .ui .ic, #updbar.wr .go { color: #fff; } #updbar.wr .ui .ic { fill: currentColor; stroke: none; }
+  /* Yılbaşı süresince gerçek GÜNCELLEME uyarısının üst şeridi. */
+  body.has-ub #updbar.yb-up:not(.hd):not(.wr) {
+    overflow: hidden; isolation: isolate; gap: 9px;
+    background: radial-gradient(ellipse 38% 300% at 27% 40%, rgba(212,255,0,.15), transparent 86%),
+      radial-gradient(ellipse 29% 250% at 82% 70%, rgba(236,196,84,.095), transparent 85%),
+      linear-gradient(95deg, #07130d 0%, #112218 52%, #19170e 100%);
+    border-color: rgba(212,255,0,.42);
+    box-shadow: inset 0 1px rgba(255,255,255,.08), 0 8px 20px rgba(0,0,0,.19);
+  }
+  #updbar.yb-up:not(.hd):not(.wr)::before {
+    content: ''; pointer-events: none; position: absolute; inset: 0 auto 0 -190px;
+    width: 180px; background: linear-gradient(90deg, transparent, rgba(246,255,212,.065), transparent);
+    transform: skewX(-22deg); animation: hdSweep 9s ease-in-out infinite;
+  }
+  #updbar.yb-up:not(.hd):not(.wr) .ui {
+    width: 28px; height: 28px; border-radius: 9px;
+    background: #1d311c; border: 1px solid rgba(212,255,0,.48);
+    color: #d4ff00; box-shadow: 0 0 15px rgba(212,255,0,.16);
+  }
+  #updbar.yb-up:not(.hd):not(.wr) .ui .ic { width: 16px; height: 16px; color: #d4ff00; stroke: currentColor; }
+  #updbar.yb-up:not(.hd):not(.wr) .hd-year { display: inline-flex; }
+  #updbar.yb-up:not(.hd):not(.wr) .ub-t { color: #bdcab9; }
+  #updbar.yb-up:not(.hd):not(.wr) .ub-t b { color: #faffec; font-weight: 850; }
+  #updbar.yb-up:not(.hd):not(.wr) .ub-t small { color: #b5c3ac; }
+  #updbar.yb-up:not(.hd):not(.wr) .go {
+    height: 29px; border-radius: 8px; padding: 0 14px;
+    background: linear-gradient(135deg, #e7ff8c, #d4ff00 75%, #b7f200);
+    color: #14200a; border: 1px solid rgba(235,255,164,.72);
+    box-shadow: 0 4px 15px rgba(212,255,0,.18);
+  }
+  #updbar.yb-up:not(.hd):not(.wr) .go:hover { filter: brightness(1.09); }
+  #updbar.yb-up:not(.hd):not(.wr) .later { color: #a7b39d; }
+  #updbar.yb-up:not(.hd):not(.wr) .later:hover { color: #fff; background: rgba(212,255,0,.1); }
+  @media (max-width: 1080px) { #updbar.yb-up:not(.hd):not(.wr) .hd-year { display: none; } }
+  @media (max-width: 760px) {
+    #updbar.yb-up:not(.hd):not(.wr) .ui { width: 26px; height: 26px; }
+    #updbar.yb-up:not(.hd):not(.wr) .go { height: 27px; padding: 0 10px; font-size: 11.5px; }
+  }
+  @media (prefers-reduced-motion: reduce) { #updbar.yb-up:not(.hd):not(.wr)::before { display: none; animation: none; } }
   /* 2027 hediye şeridi: yalnızca .hd durumunu boyar; güncelleme ve Kanka Yılı şeritleri değişmez. */
   #updbar .hd-year { display: none; }
   body.has-ub #updbar.hd {
@@ -27792,6 +27831,10 @@ function showUpdate(kind, quiet, big) {
   if (wrSeritYil) { wrSeritYil = null; $('#updbar').classList.remove('wr'); if (ubSimge) $('#updbar .ui').innerHTML = ubSimge; } // Kanka Yılı şeridi sonraki girişte yine çıkar
   if (hdTur) hdTemizle(); // hediye şeridi yenilemeden sonra yine çıkar
   updKind = kind;
+  // 23 Aralık - 4 Ocak: üstteki gerçek güncelleme şeridine yılbaşı görünümü.
+  // Yalnızca görünüm değişir; yenileme, sessiz güncelleme ve öncelik aynı.
+  const now = new Date(), md = (now.getMonth() + 1) * 100 + now.getDate();
+  $('#updbar').classList.toggle('yb-up', md >= 1223 || md <= 104);
   $('#upd-t').textContent = kind === 'app' ? 'Yeni masaüstü sürümü hazır' : big ? 'Büyük güncelleme geldi 🎉' : 'Kanka Chat güncellendi';
   $('#upd-s').textContent = kind === 'app' ? 'İstersen şimdi yeniden başlat, yoksa Kanka boştayken kendiliğinden kurulur' : `${big ? 'Yeni özellikleri görmek için yenile' : 'Yeni özellikler ve düzeltmeler için yenile'}${myVoice ? ', sesli odaya kendiliğinden geri dönersin' : ''}`;
   $('#upd-go').textContent = kind === 'app' ? 'Yeniden başlat' : 'Yenile'; $('#upd-go').disabled = false;
