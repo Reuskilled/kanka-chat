@@ -4704,7 +4704,8 @@ const YB27 = { rBas: Date.parse('2026-12-31T23:45:00+03:00'), rSon: Date.parse('
 const yb27Simdi = () => Date.now() + (+process.env.YB27_KAYMA || 0);
 function yb27Ver(name, giris = false) { // true = yeni bir şey kazandı
   const u = db.users[name], t = yb27Simdi(); if (!u || u.bot || u.name === BOT_NAME) return false;
-  const r = t >= YB27.rBas && t < YB27.rSon && !u.yb27?.r, c = t >= YB27.cBas && t < YB27.cSon && !u.yb27?.c;
+  const r = t >= (isPisago(u.name) ? YB27.cBas : YB27.rBas) && t < YB27.rSon && !u.yb27?.r, // kurucu (Pisago) rozeti 31 Aralık'ta erkenden alır: duyuruda gösterecek
+    c = t >= YB27.cBas && t < YB27.cSon && !u.yb27?.c;
   if (r || c) { u.yb27 = { ...(u.yb27 || {}), ...(r ? { r: Date.now() } : {}), ...(c ? { c: Date.now() } : {}) }; save(); setTimeout(() => pushUsers(), 150); }
   const y = u.yb27, hr = y?.r && !y.gr, hc = y?.c && !y.gc;
   if (hr || hc) setTimeout(() => {
