@@ -2265,8 +2265,8 @@ function srvXp(s, name, n, chId) {
 }
 // Profil: çerçeveler (seviyeyle açılır) ve sosyal bağlantılar
 const isPisago = n => typeof n === 'string' && n.toLowerCase() === 'pisago';
-const FRAMES = { filiz: 0, halka: 2, gokkusagi: 5, ates: 10, neon: 15, altin: 25, okyanus: 30, zumrut: 35, geceyarisi: 40, prizma: 45, elmas: 50, kuzey: 60, karadelik: 75, efsane: 100, kurucu: 0 }; // Sv 30-50 çerçeveleri seviye panelindeki ödül yolunu doldurur
-const FRAMES_SOON = ['kitsune', 'sakuramoon', 'minikhayalet', 'kankaasit', 'ikizkoi', 'altinas', 'kozmik', 'korcelik', 'yinyang', 'gunesay', 'buzalev', 'isikgolge', 'zamancark', 'yilbasi2027']; // şimdilik sadece pisago'da aktif (yakında mağazada)
+const FRAMES = { filiz: 0, halka: 2, gokkusagi: 5, ates: 10, neon: 15, altin: 25, okyanus: 30, zumrut: 35, geceyarisi: 40, prizma: 45, elmas: 50, kuzey: 60, karadelik: 75, efsane: 100, kurucu: 0, yilbasi2027: 0 }; // Sv 30-50 çerçeveleri seviye panelindeki ödül yolunu doldurur
+const FRAMES_SOON = ['kitsune', 'sakuramoon', 'minikhayalet', 'kankaasit', 'ikizkoi', 'altinas', 'kozmik', 'korcelik', 'yinyang', 'gunesay', 'buzalev', 'isikgolge', 'zamancark']; // şimdilik sadece pisago'da aktif (yakında mağazada)
 const PEFFECTS = ['glitch', 'matrix', 'starry', 'embers', 'lightning', 'snow', 'rain', 'sakura', 'sparkles'];
 const PEFFECTS_OWNER = ['yin_yang', 'sun_moon', 'frost_flame', 'light_shadow', 'chrono_gear', 'acid_volt', 'koi_ripple', 'gold_ace', 'cosmic_orbit', 'ember_blade', 'ghost_wisp', 'sakura_moon', 'kitsune_cyber', 'vfx_inferno', 'vfx_volt', 'vfx_rift', 'vfx_blackhole', 'vfx_aurora'];
 const PEFFECTS_PISAGO = ['kitsune_cyber', 'sakura_moon', 'ghost_wisp', 'acid_volt', 'koi_ripple', 'gold_ace', 'cosmic_orbit', 'ember_blade', 'yin_yang', 'sun_moon', 'frost_flame', 'light_shadow', 'chrono_gear'];
@@ -2274,7 +2274,7 @@ const NAME_BANNERS = ['cyberlime', 'embers', 'magma', 'frostbite', 'deepsea', 't
 const NAME_BANNERS_SOON = ['kitsune', 'sakuramoon', 'minikhayalet', 'kankaasit', 'ikizkoi', 'altinas', 'kozmik', 'korcelik', 'yinyang', 'gunesay', 'buzalev', 'isikgolge', 'zamancark']; // şimdilik sadece pisago'da aktif (yakında mağazada)
 const SOCIALS = ['instagram', 'tiktok', 'youtube', 'x', 'twitch', 'steam', 'spotify'];
 const kurucuOk = u => earlierCount(u.createdAt || 0) < 100;
-const frameOk = (u, f) => f === 'none' || (FRAMES_SOON.includes(f) ? isPisago(u.name) : (f in FRAMES && (f === 'kurucu' ? kurucuOk(u) : f === 'filiz' ? !!u.bh?.cer : level(u.xp) >= FRAMES[f]))); // filiz: başlangıç haftası ödülü
+const frameOk = (u, f) => f === 'none' || (FRAMES_SOON.includes(f) ? isPisago(u.name) : (f in FRAMES && (f === 'kurucu' ? kurucuOk(u) : f === 'filiz' ? !!u.bh?.cer : f === 'yilbasi2027' ? !!u.yb27?.c || isPisago(u.name) : level(u.xp) >= FRAMES[f]))); // filiz: başlangıç haftası ödülü
 const effectOk = (u, ef) => !ef || ef === 'none' || PEFFECTS.includes(ef) || (PEFFECTS_PISAGO.includes(ef) ? isPisago(u.name) : (PEFFECTS_OWNER.includes(ef) && staffRank(u.name) === 'owner'));
 const nameBannerOk = (u, nb) => !nb || nb === 'none' || NAME_BANNERS.includes(nb) || (NAME_BANNERS_SOON.includes(nb) && isPisago(u.name));
 const NS_FONTS = ['default', 'serif', 'cinzel', 'rounded', 'script', 'pixel', 'cyber', 'mono'];
@@ -2372,7 +2372,7 @@ function temaTemiz(t) { // istemciden gelen Spark temasını süz
   const a = Math.round(+t.a), y = Math.round(+t.y);
   return { c, a: Number.isFinite(a) ? ((a % 360) + 360) % 360 : 135, y: Number.isFinite(y) ? Math.min(90, Math.max(20, y)) : 55, ...(typeof t.v === 'string' && TEMA_HEX.test(t.v) ? { v: t.v.toLowerCase() } : {}) };
 }
-const pubUser0 = u => ({ sp: sparkOn(u) ? u.spark.since : null, mf: u.msgFont && MSG_FONTS.includes(u.msgFont) && (sparkOn(u) || staffRank(u.name) === 'owner') ? u.msgFont : null, id: uidOf(u), displayName: u.displayName || '', pronouns: u.pronouns || '', theme: u.theme && (sparkOn(u) || staffRank(u.name) === 'owner') ? u.theme : null, intro: u.intro && (sparkOn(u) || staffRank(u.name) === 'owner') ? u.intro : null, bannerImg: u.bannerImg || null, frame: u.frame && (!FRAMES_SOON.includes(u.frame) || isPisago(u.name)) ? u.frame : null, effect: u.effect && (PEFFECTS_PISAGO.includes(u.effect) ? isPisago(u.name) : (!PEFFECTS_OWNER.includes(u.effect) || staffRank(u.name) === 'owner')) ? u.effect : null, nameBanner: u.nameBanner && (!NAME_BANNERS_SOON.includes(u.nameBanner) || isPisago(u.name)) ? u.nameBanner : null, nameStyle: staffRank(u.name) === 'owner' ? (u.nameStyle || null) : null, odaAv: u.odaAv || null, socials: u.socials || {}, kurucu: kurucuOk(u), bhCer: u.bh?.cer ? 1 : undefined, name: u.name, color: u.color, xp: u.xp || 0, level: level(u.xp), avatar: u.avatar || null, status: u.status || '', bio: u.bio || '', banner: u.banner || null, createdAt: u.createdAt || null,
+const pubUser0 = u => ({ sp: sparkOn(u) ? u.spark.since : null, mf: u.msgFont && MSG_FONTS.includes(u.msgFont) && (sparkOn(u) || staffRank(u.name) === 'owner') ? u.msgFont : null, id: uidOf(u), displayName: u.displayName || '', pronouns: u.pronouns || '', theme: u.theme && (sparkOn(u) || staffRank(u.name) === 'owner') ? u.theme : null, intro: u.intro && (sparkOn(u) || staffRank(u.name) === 'owner') ? u.intro : null, bannerImg: u.bannerImg || null, frame: u.frame && (!FRAMES_SOON.includes(u.frame) || isPisago(u.name)) ? u.frame : null, effect: u.effect && (PEFFECTS_PISAGO.includes(u.effect) ? isPisago(u.name) : (!PEFFECTS_OWNER.includes(u.effect) || staffRank(u.name) === 'owner')) ? u.effect : null, nameBanner: u.nameBanner && (!NAME_BANNERS_SOON.includes(u.nameBanner) || isPisago(u.name)) ? u.nameBanner : null, nameStyle: staffRank(u.name) === 'owner' ? (u.nameStyle || null) : null, odaAv: u.odaAv || null, socials: u.socials || {}, kurucu: kurucuOk(u), bhCer: u.bh?.cer ? 1 : undefined, ybCer: u.yb27?.c ? 1 : undefined, name: u.name, color: u.color, xp: u.xp || 0, level: level(u.xp), avatar: u.avatar || null, status: u.status || '', bio: u.bio || '', banner: u.banner || null, createdAt: u.createdAt || null,
   birthday: u.birthday || null, music: u.music || null, ...(u.bot ? { bot: { app: u.bot.app, dogrulandi: !!db.apps?.[u.bot.app]?.verified, sahip: db.apps?.[u.bot.app]?.owner || null } } : {}), activities: actFriendsOnly(u) ? null : activitiesOf(u), ...(actFriendsOnly(u) ? { aktArk: true } : {}), tg: u.bot ? null : TAG.of(u), badges: shownBadges(u), ach: u.bot ? undefined : achOf(u), betaNo: betaNoOf(u), streak: u.streak?.count || 0, friendCount: (u.friends || []).length });
 // 18 altı gizli hesap: kişisel profil alanları herkese gitmez; sadece kendisi ve arkadaşları 'privProfiles' ile alır
 const PRIV_KEYS = ['pronouns', 'socials', 'bio', 'birthday', 'music', 'activities', 'friendCount'];
@@ -4693,9 +4693,37 @@ const BADGES = {
   arena: ['🏆', 'Arena Şampiyonu', 'Kanka Arena genel sıralamasında ilk 10'],
   mobil: ['📱', 'Mobil Öncü', 'Mobil uygulamayı mağaza açılışından önce deneyen ilk kankalardan'],
   android: ['🤖', 'Android Öncüsü', 'Android uygulamasının Play Store testini 14 gün boyunca tamamladı'],
+  yb27: ['🎆', 'Gece Yarısı 2027', '2027\'ye girerken Kanka\'daydı'],
 };
 // Mobil Öncü: telefon uygulamasına (Android/iPhone) mağaza açılışından önce giriş yapan herkes alır. Açılışta MOBIL_ONCU_KAPALI=1 ile kapatılır.
 const mobilOncuAcik = () => process.env.MOBIL_ONCU_KAPALI !== '1';
+// ---- Yılbaşı 2027 hediyeleri (31 Aralık 2026, kullanıcı: "2027'ye özel rozet ve çerçeve"). Saatler Türkiye saati.
+// Rozet yb27 (Gece Yarısı 2027): 23:45-00:30 arası bağlı olan ya da giren herkese (görünmez dahil, bot hariç). Çerçeve yilbasi2027: 31 Aralık-4 Ocak
+// arası bir kez giren herkese. Kalıcı, sonradan alınamaz: u.yb27 = {r, c: kazanma zamanı, gr, gc: haber verildi}. Deneme: YB27_KAYMA=ms (saati kaydırır).
+const YB27 = { rBas: Date.parse('2026-12-31T23:45:00+03:00'), rSon: Date.parse('2027-01-01T00:30:00+03:00'), cBas: Date.parse('2026-12-31T00:00:00+03:00'), cSon: Date.parse('2027-01-05T00:00:00+03:00'), gece: Date.parse('2027-01-01T00:00:00+03:00') };
+const yb27Simdi = () => Date.now() + (+process.env.YB27_KAYMA || 0);
+function yb27Ver(name, giris = false) { // true = yeni bir şey kazandı
+  const u = db.users[name], t = yb27Simdi(); if (!u || u.bot || u.name === BOT_NAME) return false;
+  const r = t >= YB27.rBas && t < YB27.rSon && !u.yb27?.r, c = t >= YB27.cBas && t < YB27.cSon && !u.yb27?.c;
+  if (r || c) { u.yb27 = { ...(u.yb27 || {}), ...(r ? { r: Date.now() } : {}), ...(c ? { c: Date.now() } : {}) }; save(); setTimeout(() => pushUsers(), 150); }
+  const y = u.yb27, hr = y?.r && !y.gr, hc = y?.c && !y.gc;
+  if (hr || hc) setTimeout(() => {
+    const v = db.users[name]; if (!v?.yb27 || ![...online.values()].includes(name)) return; // haber verilmeden çıktıysa sonraki girişte
+    if (hr && !v.yb27.gr) io.to('user:' + name).emit('toast', '🎆 Yeni rozet: Gece Yarısı 2027! Bir daha verilmeyecek');
+    if (hc && !v.yb27.gc) io.to('user:' + name).emit('toast', '🎁 Yılbaşı 2027 çerçevesi senin! Profil › Görünüm Stüdyosu › Çerçeve');
+    v.yb27 = { ...v.yb27, ...(hr ? { gr: 1 } : {}), ...(hc ? { gc: 1 } : {}) }; save();
+  }, giris ? 5000 : 500);
+  return r || c;
+}
+const yb27Herkes = () => { for (const n of new Set(online.values())) try { yb27Ver(n); } catch (e) { console.error('yılbaşı 2027', e.message); } };
+if (yb27Simdi() < YB27.cSon) {
+  // yayından önce bugün girmiş olanlar da çerçeveyi alsın (haberi sonraki girişte)
+  setTimeout(() => { try { if (yb27Simdi() < YB27.cBas) return; const l = usersWhere(u => !u.bot && !u.yb27?.c && u.name !== BOT_NAME && ((u.act || []).at(-1) || '') >= '2026-12-31');
+    for (const u of l) u.yb27 = { ...(u.yb27 || {}), c: Date.now() }; if (l.length) { save(); pushUsers(); console.log(`Yılbaşı 2027 çerçevesi: ${l.length} kişiye verildi`); } } catch (e) { console.error('yılbaşı 2027', e.message); } }, 6000);
+  setInterval(() => { const t = yb27Simdi(); if (t >= YB27.cBas && t < YB27.cSon) yb27Herkes(); }, 15e3).unref?.();
+  const kala = YB27.gece - yb27Simdi();
+  if (kala > 0 && kala < 2 ** 31) setTimeout(() => { yb27Herkes(); io.to('girisli').emit('ybGece'); io.to('girisli').emit('toast', '🎆 Mutlu yıllar kanka! 2027 hepimize güzel gelsin'); }, kala + 200).unref?.();
+}
 // Elle verilen rozetler (Kanka ekibi verir): u.awards = { avci: { by, time } }
 const AWARDS = ['avci', 'android'];
 // Katılım sırası: Claude ve bot hesapları sayılmaz; kayıt tarihi olmayan eski hesaplar en başta, kendi kayıt sıralarıyla
@@ -4746,6 +4774,7 @@ function badgesOf(u) {
   const own = ownerFlags().get(u.name) || 0;
   if (own & 1) b.push('kurucu');
   if (u.mobilOncu) b.push('mobil');
+  if (u.yb27?.r) b.push('yb27');
   if (own & 2) b.push('partner');
   if (own & 4) b.push('yildiz');
   if ((u.friends || []).length >= 5) b.push('sosyal');
@@ -8291,6 +8320,7 @@ io.on('connection', socket => {
       const u0 = db.users[name]; if (u0) { (u0.plat ||= {})[pf] = (u0.plat[pf] || 0) + 1; u0.plat1 ||= pf; } }
     const onceGun = db.users[name]?.act?.at(-1) || null;
     const reward = touchStreak(name);
+    try { yb27Ver(name, true); } catch (e) { console.error('yılbaşı 2027', e.message); }
     let geriDondu = null;
     { const u0 = db.users[name]; if (u0 && !u0.bot && onceGun && gunFark(onceGun, ymd()) >= 14) { try { geriDondu = geriBilgi(u0, onceGun); geriDondu.arkOn = geriDondu.arkOn.filter(n => n !== name); u0.geriDonus = { at: Date.now(), gun: geriDondu.gun, kamp: u0.geriKamp?.id || null }; } catch (e) { console.error('geri dönüş', e.message); } } }
     const carryH = sessCarry?.h && db.sessions[sessCarry.h] ? sessCarry.h : null;
@@ -10170,7 +10200,7 @@ io.on('connection', socket => {
     const list = (badgeStatsCache.holders[badge] || []).filter(n => db.users[n]), fr = new Set(db.users[me]?.friends || []); // önbellek 1 dk: bu arada silinen/adı değişen hesaplar listede kalmasın
     const sample = [...list.filter(n => fr.has(n) && n !== owner), ...list.filter(n => !fr.has(n) && n !== owner && n !== me).sort((a, b) => (db.users[b].lastSeen || 0) - (db.users[a].lastSeen || 0))].slice(0, 3);
     const o = db.users[owner]; let earned = null;
-    if (o) earned = o.awards?.[badge]?.time || (badge === 'dev' ? db.devApps?.[owner]?.decidedAt : null) || (['beta', 'erken'].includes(badge) ? o.createdAt : null) || o.badgeAt?.[badge] || null;
+    if (o) earned = o.awards?.[badge]?.time || (badge === 'dev' ? db.devApps?.[owner]?.decidedAt : null) || (['beta', 'erken'].includes(badge) ? o.createdAt : null) || (badge === 'yb27' ? o.yb27?.r : null) || o.badgeAt?.[badge] || null;
     const by = o?.awards?.[badge]?.by || (badge === 'dev' ? db.devApps?.[owner]?.by : null) || null;
     cb({ count: list.length, total: badgeStatsCache.total, sample, earned, by, betaGiven: badge === 'beta' ? Math.min(300, badgeStatsCache.total) : undefined });
   });
