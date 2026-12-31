@@ -88,3 +88,8 @@ Dikeyi `agac-dikey.html` (`node r.js v agac-dikey`; kareler 810x1440 pencerede, 
 Akış: "7 hediye, hepsi bedava" → 2027 rozeti → Yılın İlk Mesajı → 2 kat XP → havai fişek efekti → 3 gün Spark → 2 kat davet → çerçeve (gerçek şerit, Hemen tak) → sohbet → "Bu gece 23:45". Hediye kuralları sunucudaki `YB27`'den; değişirse videoyu da güncelle.
 Müzik Jingle Bells (1857, kamu malı), ölçü .76 sn, çalgılar `mixagac.py`'den; 2. nakarat iki yarım ses yukarıda. Ekranlar `k/yb27/` gerçek uygulamadan (yerel test sunucusu, `YB27_KAYMA`, uydurma üyeler; mesaj saatleri sahneye göre yazıldı). Rozet görselleri kullanıcının.
 `GEN=1920 YUK=1080 node r.js v gece-yarisi && python3 mixgeceyarisi.py out/gece-yarisi-marks.json out/gece-yarisi.wav`, birleştirirken `volume=-3dB,alimiter=limit=0.8:attack=2:release=60:level=false` (-14 LUFS).
+
+## Yılın İlk Mesajı (dikey Reels, 31 Aralık 2026)
+`ilk-mesaj.html` + `mixilkmesaj.py`, 1080x1920, 25,8 sn. Kanca: karanlıkta soru işaretli rozet, "Bu rozet dünyada 1 kişide olacak" → "1 mesaj yeter" (mesaj yazılıyor) → 23:59:57 geri sayım → 00:00 → rozet açılır → "Kaçırdın mı? 6 hediye daha var" → "Bu gece 23:45" → "İlk mesajı kim atacak?" (yine karanlık rozet: başa sarınca kancaya bağlanır).
+Güvenli alan: üstte 200, altta 340 px boş. Ekranlar `k/yb27/d/` (gerçek uygulama, telefon genişliği, `YB27_KAYMA`; Kanka Bot ilanı gerçek, üyeler uydurma). Müzik: Jingle Bells önce minör + kalp atışı, 00:00'da majör orkestra; patlamadan önce .11 sn sessizlik.
+`node r.js v ilk-mesaj && python3 mixilkmesaj.py out/ilk-mesaj-marks.json out/ilk-mesaj.wav`, birleştirirken `volume='if(lt(t,5.28),0.68,1.05)':eval=frame` + alimiter (patlama gerilimden yüksek kalsın).
