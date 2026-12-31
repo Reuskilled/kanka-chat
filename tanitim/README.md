@@ -84,6 +84,6 @@ Dikeyi `agac-dikey.html` (`node r.js v agac-dikey`; kareler 810x1440 pencerede, 
 `nasil.html` + `mixnasil.py`, 1920x1080, 39,4 sn. Karta bas → Gmail → Kanka Bot'un linki → Testçi Olun (temsili ekran) → kur → 14 gün → rozet. `GEN=1920 YUK=1080 node r.js v nasil`.
 
 ## Gece Yarısı 2027 (yatay, 31 Aralık 2026)
-`gece-yarisi.html` + `mixgeceyarisi.py`, 1920x1080, 28 sn, 120 BPM. Duyurunun altına: saat 23:44:56 → 23:45 → "Bu rozet sadece 45 dakika açık" → 23:45-00:30 çizgisi → hediye şeridi, Hemen tak → 3 2 1 → gece yarısı sohbeti (herkeste çerçeve + rozet) → "Bu gece 23:45".
+`gece-yarisi.html` + `mixgeceyarisi.py`, 1920x1080, 39 sn, 120 BPM. Duyurunun altına: saat 23:44:56 → 23:45 → "Bu rozet sadece 45 dakika açık" → 23:45-00:30 çizgisi → hediye şeridi, Hemen tak → 3 2 1 → gece yarısı sohbeti (herkeste çerçeve + rozet) → 2 kat XP → havai fişek efekti → 3 gün Spark → Yılın İlk Mesajı → 2 kat davet → "Bu gece 23:45". Hediye kuralları `YB27`'den; değişirse videoyu da güncelle.
 Ekranlar `k/yb27/` gerçek uygulamadan (yerel test sunucusu, `YB27_KAYMA`, uydurma üyeler; mesaj saatleri sahneye göre yazıldı). `rozet.png` kullanıcının 128 px rozetinin videoda net dursun diye büyütülmüş hâli. Müzik sentez, gece yarısı melodisi Auld Lang Syne (kamu malı).
-`GEN=1920 YUK=1080 node r.js v gece-yarisi && python3 mixgeceyarisi.py out/gece-yarisi-marks.json out/gece-yarisi.wav`, ses birleştirirken `volume=-3.6dB,alimiter=limit=0.8:attack=2:release=60:level=false` (-14 LUFS).
+`GEN=1920 YUK=1080 node r.js v gece-yarisi && python3 mixgeceyarisi.py out/gece-yarisi-marks.json out/gece-yarisi.wav`, ses birleştirirken `volume=-3.9dB,alimiter=limit=0.78:attack=2:release=60:level=false` (-14 LUFS).

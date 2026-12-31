@@ -157,16 +157,24 @@ add(boom(2), WR + .1, .5); chime(WR + .15, .3); yurut(WR + .1 - .3 + .2, CD[0] -
 # 3 2 1: ritim susar, her sayıda darbe + çan
 for i, a in enumerate(CD): add(impact(), a, .55 + .1 * i); add(can(nf(62 + 5 * i), 1.4), a, .24)
 add(riser(CD[2] + B - CD[0]), CD[0], .42)
-# gece yarısı: 16 vuruş Auld Lang Syne (fa majör)
+# gece yarısı: kıta + kapanış, Auld Lang Syne (fa majör)
 add(boom(3.2), NY, 1.); add(impact(), NY, .7); add(can(nf(53), 5), NY, .4); add(can(nf(65), 4), NY, .26)
-MZ = [(-1, 60, 1), (0, 65, 1.5), (1.5, 65, .5), (2, 65, 1), (3, 69, 1), (4, 67, 1.5), (5.5, 65, .5), (6, 67, 1), (7, 69, 1), (8, 65, 1.5), (9.5, 62, .5), (10, 62, 1), (11, 60, 1), (12, 65, 3.4)]
+MZ = [(-1, 60, 1), (0, 65, 1.5), (1.5, 65, .5), (2, 65, 1), (3, 69, 1), (4, 67, 1.5), (5.5, 65, .5), (6, 67, 1), (7, 69, 1), (8, 65, 1.5), (9.5, 62, .5), (10, 62, 1), (11, 60, 1), (12, 65, 3),
+      (16, 72, 1.5), (17.5, 69, .5), (18, 69, 1), (19, 65, 1), (20, 67, 1.5), (21.5, 65, .5), (22, 67, 1), (23, 69, 1), (24, 65, 1.5), (25.5, 62, .5), (26, 62, 1), (27, 60, 1), (28, 65, 3),
+      (32, 72, 1.5), (33.5, 69, .5), (34, 69, 1), (35, 67, 1), (36, 65, 1.8)]
 for b0, n, d in MZ:
     a = NY + b0 * B; add(mel(nf(n), d * B), a, .42); add(mel(nf(n + 12), d * B), a, .17, .3)
     if b0 >= 0: add(can(nf(n + 12), 1.6), a, .07, -.35)
 CH = [[174.6, 220.0, 261.6], [196.0, 261.6, 329.6], [174.6, 233.1, 293.7], [174.6, 220.0, 261.6]]; BASS = [43.65, 65.41, 58.27, 43.65]
-yurut(NY, NY + bt(12), .9, arp=False)
-add(pad(CH[3], int(bt(4) * SR)), NY + bt(12), .3); add(pad([f * 2 for f in CH[3]], int(bt(4) * SR)), NY + bt(12), .13); add(kick(), NY + bt(12), .8); add(can(nf(53), 3), NY + bt(12), .25)
-for i in range(16): add(kizak(), NY + bt(12) + i * B / 4, .22 * (1 - i / 16))
+yurut(NY, NY + bt(16), .9, arp=False)
+CH = [[174.6, 220.0, 261.6], [196.0, 261.6, 329.6], [174.6, 233.1, 293.7], [174.6, 220.0, 261.6]]; BASS = [43.65, 65.41, 58.27, 43.65]
+yurut(NY + bt(16), NY + bt(32), 1.); yurut(NY + bt(32), NY + bt(36), .95)
+for a in K['h']: add(impact(), a, .3); add(can(nf(77), 1.4), a, .1)
+add(ding(1046.5), K['xp'][0], .3); add(ding(1568), K['xp'][0] + .07, .3); chime(K['xp'][1], .2)
+add(riser(bt(2)), ED - bt(2), .22); add(impact(), ED, .4)
+EN = NY + bt(36)
+add(pad(CH[3], int(bt(2) * SR)), EN, .3); add(pad([f * 2 for f in CH[3]], int(bt(2) * SR)), EN, .13); add(kick(), EN, .8); add(can(nf(53), 3), EN, .25)
+for i in range(16): add(kizak(), EN + i * B / 4, .22 * (1 - i / 16))
 for i, a in enumerate(K['fw']): add(firek(), a - .42, .42 if a < NY + 1.5 else .26, rng.uniform(-.6, .6))
 for a in K['msg']: add(ding(1174.7), a, .16); add(ding(1568), a + .06, .12)
 def whoosh():
