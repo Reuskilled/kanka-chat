@@ -7796,6 +7796,7 @@ html.native input, html.native textarea, html.native [contenteditable], html.nat
   #notes-btn.on { color: var(--accent); }
   /* Spark üyeliği görünürlüğü */
   .spk-tag { display: inline-flex; align-items: center; gap: 3px; height: 19px; padding: 0 7px 0 5px; border-radius: 6px; font-size: 10.5px; font-weight: 900; letter-spacing: .06em; color: #09090b; background: linear-gradient(135deg, #d4ff00, #00f5d4); box-shadow: 0 0 12px rgba(212,255,0,.35); vertical-align: middle; margin-left: 6px; white-space: nowrap; flex: none; }
+  .spk-tag.dnm { color: #d4ff00; background: #d4ff0014; box-shadow: inset 0 0 0 1px #d4ff0070; } /* deneme: dolgusuz */
   .spk-tag svg { width: 11px; height: 11px; stroke-width: 2.6; }
   .dmp.is-spark, .vpop.is-spark, .pf-side.is-spark { box-shadow: 0 0 0 1.5px rgba(212,255,0,.55), 0 0 28px rgba(0,245,212,.16); }
   .dmp.is-spark::before, .vpop.is-spark::before { content: ''; position: absolute; left: 0; right: 0; top: 0; height: 3px; z-index: 5; background: linear-gradient(90deg, #d4ff00, #00f5d4, #d4ff00); background-size: 200% 100%; animation: spkFlow 4s linear infinite; border-radius: inherit; border-bottom-left-radius: 0; border-bottom-right-radius: 0; }
@@ -17136,7 +17137,7 @@ function dmProfilePanel(n) {
 
     <div class="dmp-body">
       ${ac ? `<div class="dmp-card dmp-actc">${ac}</div>` : ''}
-      ${u.sp && !u.sd ? `<div class="dmp-card dmp-spk">${zapSvg}<span><b>Kanka Spark üyesi</b><small>${esc(spSince(u))}'dan beri destekçi</small></span></div>` : ''}
+      ${u.sp ? `<div class="dmp-card dmp-spk">${zapSvg}<span>${u.sd ? '<b>Kanka Spark denemesi</b><small>3 Ocak gece yarısına kadar</small>' : `<b>Kanka Spark üyesi</b><small>${esc(spSince(u))}'dan beri destekçi</small>`}</span></div>` : ''}
       ${u.bio || bdayTxt ? `<div class="dmp-card">
         <h5>Hakkında</h5>
         ${u.bio ? `<div class="dmp-bio">${bioFmt(u.bio)}</div>` : ''}
@@ -18505,8 +18506,9 @@ const pAv = (n, u, size, dot = true) => `<div class="pav ${u?.frame ? 'fr-' + u.
 // Spark üyeliği profilin her yerinde hemen belli olsun: isim yanında etiket, kartta parıltılı kenar, "Spark üyesi" satırı
 let dmpIntro = null; // DM yan panelinde açılış efekti kişi başına bir kez
 const spSince = u => u?.sp ? new Date(u.sp).toLocaleDateString('tr-TR', { month: 'long', year: 'numeric' }) : '';
-const sparkTag = u => u?.sp && !u.sd ? `<span class="spk-tag" title="Kanka Spark abonesi · ${esc(spSince(u))}'dan beri">${zapSvg}SPARK</span>` : '';
-const badgesHTML = (u, sz = '') => (u?.sp && !u.sd ? `<span class="mchip spk" title="Kanka Spark abonesi · ${esc(new Date(u.sp).toLocaleDateString('tr-TR', { month: 'long', year: 'numeric' }))}'dan beri"><span class="sp-badge-ic" style="width:${sz === 'sm' ? 18 : 22}px;height:${sz === 'sm' ? 18 : 22}px">${zapSvg}</span></span>` : '') + badgeChips(u, sz === 'sm' ? 20 : 24);
+const SPD = 'Kanka Spark denemesi · 3 Ocak gece yarısına kadar'; // yılbaşı denemesi (u.sd): aynı rozet, "abone" demeden
+const sparkTag = u => u?.sd ? `<span class="spk-tag dnm" title="${SPD}">${zapSvg}SPARK DENEME</span>` : u?.sp ? `<span class="spk-tag" title="Kanka Spark abonesi · ${esc(spSince(u))}'dan beri">${zapSvg}SPARK</span>` : '';
+const badgesHTML = (u, sz = '') => (u?.sp ? `<span class="mchip spk" title="${u.sd ? SPD : `Kanka Spark abonesi · ${esc(spSince(u))}'dan beri`}"><span class="sp-badge-ic" style="width:${sz === 'sm' ? 18 : 22}px;height:${sz === 'sm' ? 18 : 22}px">${zapSvg}</span></span>` : '') + badgeChips(u, sz === 'sm' ? 20 : 24);
 const socialsHTML = u => Object.entries(u?.socials || {}).filter(([k]) => SOCIAL_META[k]).map(([k, h]) => `<a class="psoc" href="${esc(SOCIAL_META[k][2](h))}" target="_blank" rel="noopener noreferrer" style="--c:${SOCIAL_META[k][1]}"><i></i><b>${SOCIAL_META[k][0]}</b><span>${esc(h)}</span>${ic('link')}</a>`).join('');
 const themeVars = u => themeOf(u) ? `--t1:${u.theme[0]};--t2:${u.theme[1]}` : '';
 const ago2 = t => { if (!t) return '—'; const d = Math.floor((Date.now() - t) / 864e5); return d < 1 ? 'bugün' : d < 30 ? d + ' gün' : d < 365 ? Math.floor(d / 30) + ' ay' : Math.floor(d / 365) + ' yıl'; };
@@ -18752,7 +18754,7 @@ function voicePop(n, anchor, chId) {
   const p = document.createElement('div'); p.className = 'vpop vp-modern'; p.setAttribute('role', 'dialog'); p.setAttribute('aria-label', dn(n));
   if (themeOf(u)) { p.classList.add('themed'); p.style.cssText = themeVars(u); }
   if (u.sp) p.classList.add('is-spark');
-  const hasB = !!badgeChips(u, 22) || (!!u.sp && !u.sd), act = !inVc && actCards(u), dshort = t => new Date(t).toLocaleDateString('tr-TR', { day: 'numeric', month: 'short', year: 'numeric' });
+  const hasB = !!badgeChips(u, 22) || !!u.sp, act = !inVc && actCards(u), dshort = t => new Date(t).toLocaleDateString('tr-TR', { day: 'numeric', month: 'short', year: 'numeric' });
   const stTxt = online ? stLabel(n) : 'Çevrimdışı';
   const vWhere = inVc ? null : (() => { for (const sv of S.servers) for (const c of sv.channels) if (voiceLike(c.type) && (S.voice?.[c.id] || []).includes(n)) return { s: sv, c }; return null; })();
   const sc = S.social, isFr = sc.friends.includes(n), isOut = sc.reqOut.includes(n), isIn = sc.reqIn.includes(n);
