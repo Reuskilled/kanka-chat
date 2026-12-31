@@ -2187,6 +2187,14 @@ const level = xp => Math.floor(Math.sqrt((xp || 0) / 5)) + 1;
 // XP her yerden addXp ile verilir: seviye atlanınca kişiye kutlama gider.
 // Davet ödülü: senin sunucu davet linkinle Kanka'ya kaydolan yeni kanka Seviye 5 olunca (kayıt bonuslarıyla değil, gerçekten kullanınca: ~80 XP) +50 XP.
 // Aynı cihazdan/tarayıcıdan açılmış hesap (Kanka Kalkan izleri) ödül vermez; davet eden günde en çok 10 ödül alır.
+// ---- Yılbaşı 2027 hediye saatleri (Türkiye). r = rozet, c = çerçeve + davet ödülü 2 kat + yılın ilk mesajı, gece = 00:00,
+// gun = 1 Ocak (2 kat XP, havai fişek efekti), sp = 3 günlük Spark denemesi (1-3 Ocak). Deneme: YB27_KAYMA=ms (saati kaydırır).
+const YB27 = { rBas: Date.parse('2026-12-31T23:45:00+03:00'), rSon: Date.parse('2027-01-01T00:30:00+03:00'), cBas: Date.parse('2026-12-31T00:00:00+03:00'), cSon: Date.parse('2027-01-05T00:00:00+03:00'),
+  gece: Date.parse('2027-01-01T00:00:00+03:00'), gunSon: Date.parse('2027-01-02T00:00:00+03:00'), spSon: Date.parse('2027-01-04T00:00:00+03:00') };
+const yb27Simdi = () => Date.now() + (+process.env.YB27_KAYMA || 0);
+const YB27_KAT = ['mesaj', 'ses', 'gorev', 'seri', 'arena']; // 2 kat olan XP yolları (tek seferlik ödüller ve davet hariç)
+const xpKat = why => { const t = yb27Simdi(); return t >= YB27.gece && t < YB27.gunSon && YB27_KAT.includes(why) ? 2 : 1; };
+const davetXp = () => { const t = yb27Simdi(); return t >= YB27.cBas && t < YB27.cSon ? DAVET_XP * 2 : DAVET_XP; };
 const DAVET_SV = 5, DAVET_XP = 50, DAVET_GUN = 10;
 function davetOdulu(u) {
   u.davetOdul = { at: Date.now() }; const by = u.davetEden, d = db.users[by];
@@ -2197,16 +2205,16 @@ function davetOdulu(u) {
   if (g.d !== gun) { g.d = gun; g.n = 0; }
   if (g.n >= DAVET_GUN) return (u.davetOdul.yok = 'günlük sınır');
   g.n++; d.davetSay = (d.davetSay || 0) + 1; u.davetOdul.ok = 1;
-  setTimeout(() => { addXp(by, DAVET_XP, 'davet'); io.to('user:' + by).emit('toast', `🎉 ${u.name} senin davetinle geldi ve Seviye ${DAVET_SV} oldu! +${DAVET_XP} XP`); }, 600);
+  const dx = davetXp(); setTimeout(() => { addXp(by, dx, 'davet'); io.to('user:' + by).emit('toast', `🎉 ${u.name} senin davetinle geldi ve Seviye ${DAVET_SV} oldu! +${dx} XP`); }, 600);
 }
 function addXp(name, n, why, srv, chId) {
-  const u = db.users[name]; if (!u || !(n > 0)) return 0;
+  const u = db.users[name]; if (!u || !(n > 0)) return 0; const ham = n; n *= xpKat(why); // 1 Ocak 2027: 2 kat (sunucu içi seviyeler normal)
   const b = level(u.xp); u.xp = (u.xp || 0) + n; const a = level(u.xp);
   { const gunTR = t => new Date(t + 3 * 3600e3).toISOString().slice(0, 10), d = gunTR(Date.now()), H = (u.xpGun ||= {}); if (!H[d]) { H[d] = {}; const cut = gunTR(Date.now() - 14 * 864e5); for (const k of Object.keys(H)) if (k < cut) delete H[k]; } // XP geçmişi: gün gün kaynağına göre (son 14 gün)
     const k = XP_KAYNAK.includes(why) ? why : 'diger'; H[d][k] = (H[d][k] || 0) + n; }
   if (a > b) setTimeout(() => io.to('user:' + name).emit('levelUp', { level: a, from: b, why: why || null }), 300);
   if (a >= DAVET_SV && b < DAVET_SV && u.davetEden && !u.davetOdul) davetOdulu(u);
-  if (srv && !srv.public && srv.levels?.on !== false) srvXp(srv, name, n, chId);
+  if (srv && !srv.public && srv.levels?.on !== false) srvXp(srv, name, ham, chId);
   return a - b;
 }
 const XP_KAYNAK = ['mesaj', 'ses', 'seri', 'gorev', 'arena', 'davet', 'karsilama', 'baslangic'];
@@ -2244,7 +2252,7 @@ function gorevIlerle(name, tip, n = 1, oda) {
   for (const [hafta, x] of gorevListe(g)) {
     if (x.tip !== tip) continue; const P = hafta ? g.wp : g.p, B = hafta ? g.wb : g.b; if (B.includes(x.id)) continue;
     P[x.id] = (P[x.id] || 0) + n;
-    if (P[x.id] >= x.hedef) { B.push(x.id); addXp(name, x.xp, 'gorev'); io.to('user:' + name).emit('gorevBitti', { id: x.id, ad: x.ad, xp: x.xp, hafta }); }
+    if (P[x.id] >= x.hedef) { B.push(x.id); addXp(name, x.xp, 'gorev'); io.to('user:' + name).emit('gorevBitti', { id: x.id, ad: x.ad, xp: x.xp * xpKat('gorev'), hafta }); }
   }
 }
 // ---- Sunucu seviyeleri: her sunucunun kendi XP'si, sıralaması ve rol ödülleri ----
@@ -2275,7 +2283,7 @@ const NAME_BANNERS_SOON = ['kitsune', 'sakuramoon', 'minikhayalet', 'kankaasit',
 const SOCIALS = ['instagram', 'tiktok', 'youtube', 'x', 'twitch', 'steam', 'spotify'];
 const kurucuOk = u => earlierCount(u.createdAt || 0) < 100;
 const frameOk = (u, f) => f === 'none' || (FRAMES_SOON.includes(f) ? isPisago(u.name) : (f in FRAMES && (f === 'kurucu' ? kurucuOk(u) : f === 'filiz' ? !!u.bh?.cer : f === 'yilbasi2027' ? !!u.yb27?.c || isPisago(u.name) : level(u.xp) >= FRAMES[f]))); // filiz: başlangıç haftası ödülü
-const effectOk = (u, ef) => !ef || ef === 'none' || PEFFECTS.includes(ef) || (PEFFECTS_PISAGO.includes(ef) ? isPisago(u.name) : (PEFFECTS_OWNER.includes(ef) && staffRank(u.name) === 'owner'));
+const effectOk = (u, ef) => !ef || ef === 'none' || (ef === 'havaifisek' && (!!u.yb27?.f || isPisago(u.name))) || PEFFECTS.includes(ef) || (PEFFECTS_PISAGO.includes(ef) ? isPisago(u.name) : (PEFFECTS_OWNER.includes(ef) && staffRank(u.name) === 'owner'));
 const nameBannerOk = (u, nb) => !nb || nb === 'none' || NAME_BANNERS.includes(nb) || (NAME_BANNERS_SOON.includes(nb) && isPisago(u.name));
 const NS_FONTS = ['default', 'serif', 'cinzel', 'rounded', 'script', 'pixel', 'cyber', 'mono'];
 const NS_MODES = ['none', 'solid', 'gradient'];
@@ -2372,7 +2380,7 @@ function temaTemiz(t) { // istemciden gelen Spark temasını süz
   const a = Math.round(+t.a), y = Math.round(+t.y);
   return { c, a: Number.isFinite(a) ? ((a % 360) + 360) % 360 : 135, y: Number.isFinite(y) ? Math.min(90, Math.max(20, y)) : 55, ...(typeof t.v === 'string' && TEMA_HEX.test(t.v) ? { v: t.v.toLowerCase() } : {}) };
 }
-const pubUser0 = u => ({ sp: sparkOn(u) ? u.spark.since : null, mf: u.msgFont && MSG_FONTS.includes(u.msgFont) && (sparkOn(u) || staffRank(u.name) === 'owner') ? u.msgFont : null, id: uidOf(u), displayName: u.displayName || '', pronouns: u.pronouns || '', theme: u.theme && (sparkOn(u) || staffRank(u.name) === 'owner') ? u.theme : null, intro: u.intro && (sparkOn(u) || staffRank(u.name) === 'owner') ? u.intro : null, bannerImg: u.bannerImg || null, frame: u.frame && (!FRAMES_SOON.includes(u.frame) || isPisago(u.name)) ? u.frame : null, effect: u.effect && (PEFFECTS_PISAGO.includes(u.effect) ? isPisago(u.name) : (!PEFFECTS_OWNER.includes(u.effect) || staffRank(u.name) === 'owner')) ? u.effect : null, nameBanner: u.nameBanner && (!NAME_BANNERS_SOON.includes(u.nameBanner) || isPisago(u.name)) ? u.nameBanner : null, nameStyle: staffRank(u.name) === 'owner' ? (u.nameStyle || null) : null, odaAv: u.odaAv || null, socials: u.socials || {}, kurucu: kurucuOk(u), bhCer: u.bh?.cer ? 1 : undefined, ybCer: u.yb27?.c ? 1 : undefined, name: u.name, color: u.color, xp: u.xp || 0, level: level(u.xp), avatar: u.avatar || null, status: u.status || '', bio: u.bio || '', banner: u.banner || null, createdAt: u.createdAt || null,
+const pubUser0 = u => ({ sp: sparkPaid(u) ? u.spark.since : sparkDeneme(u) ? YB27.gece : null, sd: !sparkPaid(u) && sparkDeneme(u) ? 1 : undefined, mf: u.msgFont && MSG_FONTS.includes(u.msgFont) && (sparkOn(u) || staffRank(u.name) === 'owner') ? u.msgFont : null, id: uidOf(u), displayName: u.displayName || '', pronouns: u.pronouns || '', theme: u.theme && (sparkOn(u) || staffRank(u.name) === 'owner') ? u.theme : null, intro: u.intro && (sparkOn(u) || staffRank(u.name) === 'owner') ? u.intro : null, bannerImg: u.bannerImg || null, frame: u.frame && (!FRAMES_SOON.includes(u.frame) || isPisago(u.name)) ? u.frame : null, effect: u.effect && (PEFFECTS_PISAGO.includes(u.effect) ? isPisago(u.name) : (!PEFFECTS_OWNER.includes(u.effect) || staffRank(u.name) === 'owner')) ? u.effect : null, nameBanner: u.nameBanner && (!NAME_BANNERS_SOON.includes(u.nameBanner) || isPisago(u.name)) ? u.nameBanner : null, nameStyle: staffRank(u.name) === 'owner' ? (u.nameStyle || null) : null, odaAv: u.odaAv || null, socials: u.socials || {}, kurucu: kurucuOk(u), bhCer: u.bh?.cer ? 1 : undefined, ybCer: u.yb27?.c ? 1 : undefined, ybFx: u.yb27?.f ? 1 : undefined, name: u.name, color: u.color, xp: u.xp || 0, level: level(u.xp), avatar: u.avatar || null, status: u.status || '', bio: u.bio || '', banner: u.banner || null, createdAt: u.createdAt || null,
   birthday: u.birthday || null, music: u.music || null, ...(u.bot ? { bot: { app: u.bot.app, dogrulandi: !!db.apps?.[u.bot.app]?.verified, sahip: db.apps?.[u.bot.app]?.owner || null } } : {}), activities: actFriendsOnly(u) ? null : activitiesOf(u), ...(actFriendsOnly(u) ? { aktArk: true } : {}), tg: u.bot ? null : TAG.of(u), badges: shownBadges(u), ach: u.bot ? undefined : achOf(u), betaNo: betaNoOf(u), streak: u.streak?.count || 0, friendCount: (u.friends || []).length });
 // 18 altı gizli hesap: kişisel profil alanları herkese gitmez; sadece kendisi ve arkadaşları 'privProfiles' ile alır
 const PRIV_KEYS = ['pronouns', 'socials', 'bio', 'birthday', 'music', 'activities', 'friendCount'];
@@ -3473,7 +3481,10 @@ const perkErr = k => `Bu özellik Energy Level ${PERK_LV[k]} ile açılır. Üye
 const FONT_IDS = ['serif', 'cinzel', 'rounded', 'script', 'pixel', 'cyber', 'mono'];
 const INTROS = ['burst', 'portal', 'confetti', 'hearts', 'neon', 'flame', 'glitch', 'stars'];
 // Google Play aboneliğinde yenileme bildirimi birkaç saat gecikebilir: bitişten sonra 6 saat açık kalır, kesin kararı playSync verir
-const sparkOn = u => !!(u?.spark && u.spark.until + (u.spark.play || u.spark.apple ? 6 * 3600e3 : 0) > Date.now());
+const sparkPaid = u => !!(u?.spark && u.spark.until + (u.spark.play || u.spark.apple ? 6 * 3600e3 : 0) > Date.now());
+// 1-3 Ocak 2027: Spark avantajları herkese açık deneme. Kayıt tutulmaz, aboneliğe dönüşmez, Energy vermez. Abonelik/Energy/satın alma kodu HEP sparkPaid'e bakar.
+const sparkDeneme = u => { if (!u || u.bot || u.name === BOT_NAME) return false; const t = yb27Simdi(); return t >= YB27.gece && t < YB27.spSon; };
+const sparkOn = u => sparkPaid(u) || sparkDeneme(u);
 const energyTotal = s => Object.values(s?.energy || {}).reduce((a, b) => a + b, 0);
 const energyLevel = s => { const t = energyTotal(s); let l = 0; for (let i = 1; i < ENERGY_LV.length; i++) if (t >= ENERGY_LV[i]) l = i; return l; };
 const energyPerk = (s, k) => { const l = energyLevel(s); return l ? ENERGY_PERKS[l][k] || 0 : 0; };
@@ -3481,14 +3492,14 @@ const vanityOk = s => isStar(s) || !!energyPerk(s, 'vanity');
 function energyView(s, viewer) {
   const t = energyTotal(s), l = energyLevel(s), u = db.users[viewer];
   return { total: t, level: l, next: ENERGY_LV[l + 1] ?? null, levels: ENERGY_LV, perks: ENERGY_PERKS.map(p => p?.items || []),
-    mine: s.energy?.[viewer] || 0, free: (u?.spark?.energy || []).filter(x => !x.srv).length, spark: sparkOn(u),
+    mine: s.energy?.[viewer] || 0, free: (u?.spark?.energy || []).filter(x => !x.srv).length, spark: sparkPaid(u),
     by: Object.entries(s.energy || {}).filter(([, n]) => n > 0).sort((a, b) => b[1] - a[1]).slice(0, 50).map(([name, n]) => ({ name, n })) };
 }
 function sparkView(u) {
-  const sp = u?.spark; if (!sp) return { active: false };
+  const sp = u?.spark, deneme = !sparkPaid(u) && sparkDeneme(u) ? YB27.spSon : undefined; if (!sp) return { active: false, deneme };
   const e = sp.energy || [], placed = {}; for (const x of e) if (x.srv) placed[x.srv] = (placed[x.srv] || 0) + 1;
   const done = sp.credited || 0;
-  return { active: sparkOn(u), since: sp.since, until: sp.until, months: done, play: !!sp.play, apple: !!sp.apple, nextBonusIn: SPARK_BONUS_EVERY - (done % SPARK_BONUS_EVERY),
+  return { active: sparkPaid(u), deneme, since: sp.since, until: sp.until, months: done, play: !!sp.play, apple: !!sp.apple, nextBonusIn: SPARK_BONUS_EVERY - (done % SPARK_BONUS_EVERY),
     nextCredit: !sp.bekle && (sp.sayac ?? sp.since) + done * SPARK_MONTH < sp.until ? (sp.sayac ?? sp.since) + done * SPARK_MONTH : null, bekle: sp.bekle || null, energy: e.length, free: e.filter(x => !x.srv).length,
     placed: Object.entries(placed).map(([sid, n]) => { const sv = srvById(sid); return { sid, n, name: sv?.name || 'Silinmiş sunucu', icon: sv?.icon || '', iconImg: sv?.iconImg || null, level: sv ? energyLevel(sv) : 0, total: sv ? energyTotal(sv) : 0 }; }) };
 }
@@ -3547,7 +3558,7 @@ function sparkExpire(u, why = 'Kanka Spark aboneliğin sona erdi', kesin = false
 }
 function sparkGrant(u, months, by) { // ödeme/yenileme ya da ekip tarafından verilen abonelik süresi
   let donus = false;
-  if (u.spark && !sparkOn(u)) {
+  if (u.spark && !sparkPaid(u)) {
     const sp = u.spark, son = sp.bekle || sp.until + SPARK_PAY;
     if (son > Date.now()) { donus = true; // tarih ve Energy korunur; aylık Energy sayacı sadece ara kadar kayar (aradaki günler için Energy gelmez)
       sp.sayac = (sp.sayac ?? sp.since) + Math.max(0, Date.now() - sp.until); sp.until = Date.now(); delete sp.bekle; delete sp.eskiKey; delete sp.play; delete sp.apple; energyTouch(energyGeriBas(u));
@@ -3562,7 +3573,7 @@ function sparkGrant(u, months, by) { // ödeme/yenileme ya da ekip tarafından v
 }
 setInterval(() => { try { // abonelik sayacı: ay dolunca Energy ver, süresi bitince sonlandır
   let ch = false;
-  for (const u of usersWhere(u => u.spark)) { if (!u.spark) continue; if (!sparkOn(u)) sparkExpire(u); else if (sparkCredit(u)) { ch = true; io.to('user:' + u.name).emit('spark', sparkView(u)); } }
+  for (const u of usersWhere(u => u.spark)) { if (!u.spark) continue; if (!sparkPaid(u)) sparkExpire(u); else if (sparkCredit(u)) { ch = true; io.to('user:' + u.name).emit('spark', sparkView(u)); } }
   if (ch) save();
 } catch (e) { console.error('spark', e); } }, 5 * 60e3);
 // ================= Google Play Faturalandırma (Kanka Spark aboneliği, Android uygulaması) =================
@@ -3599,7 +3610,7 @@ async function playAck(productId, token) {
   if (!r.ok) throw new Error('Google Play onay: ' + r.status);
 }
 function sparkPlay(u, until, token) { // Google Play aboneliği: bitiş tarihini Google belirler
-  if (!u.spark || !sparkOn(u)) sparkGrant(u, 0, 'google-play'); // yeni abonelik: hoş geldin mesajı ve sayaç
+  if (!u.spark || !sparkPaid(u)) sparkGrant(u, 0, 'google-play'); // yeni abonelik: hoş geldin mesajı ve sayaç
   const sp = u.spark;
   if (until > sp.until) sp.until = until;
   if (sp.play !== token) { sp.play = token; (sp.log ||= []).push({ at: Date.now(), months: 0, by: 'google-play' }); sp.log = sp.log.slice(-30); }
@@ -3677,7 +3688,7 @@ function appleJws(jws) { // Apple'ın imzaladığı JWS'yi doğrula, içeriğini
   return JSON.parse(Buffer.from(p, 'base64url').toString('utf8'));
 }
 function sparkApple(u, until, key) { // App Store aboneliği: bitiş tarihini Apple belirler
-  if (!u.spark || !sparkOn(u)) sparkGrant(u, 0, 'app-store');
+  if (!u.spark || !sparkPaid(u)) sparkGrant(u, 0, 'app-store');
   const sp = u.spark;
   if (until > sp.until) sp.until = until;
   if (sp.apple !== key) { sp.apple = key; (sp.log ||= []).push({ at: Date.now(), months: 0, by: 'app-store' }); sp.log = sp.log.slice(-30); }
@@ -3695,7 +3706,7 @@ function appleApply(tx, claimer = null, renew = null) { // doğrulanmış işlem
   if (claimer && owner && owner !== claimer) return { error: 'Bu abonelik başka bir Kanka hesabına bağlı. O hesapla giriş yap.' };
   if (!owner || !db.users[owner]) return { error: 'Aboneliğin bağlı olduğu Kanka hesabı bulunamadı' };
   const signed = +tx.signedDate || Date.now();
-  if (rec && rec.sd && rec.sd > signed && !renew) { const u = db.users[owner]; return { ok: true, active: sparkOn(u) && u.spark?.apple === key, until: rec.exp, me: sparkView(u) }; } // eski işlem yeniyi ezmesin
+  if (rec && rec.sd && rec.sd > signed && !renew) { const u = db.users[owner]; return { ok: true, active: sparkPaid(u) && u.spark?.apple === key, until: rec.exp, me: sparkView(u) }; } // eski işlem yeniyi ezmesin
   let exp = +tx.expiresDate || 0; const grace = +renew?.gracePeriodExpiresDate || 0; if (grace > exp) exp = grace; // ödeme sorununda ek süre
   const revoked = !!tx.revocationDate, on = !revoked && exp > Date.now();
   db.appleSubs[key] = { u: owner, p: tx.productId, at: rec?.at || Date.now(), exp, sd: signed, env: tx.environment || '', iade: revoked,
@@ -4617,7 +4628,7 @@ function touchStreak(name) {
   u.streak = { last: t, count, best: Math.max(count, u.streak?.best || 0) };
   addXp(name, bonus, 'seri');
   setTimeout(() => pushUsers(), 100);
-  return { count, bonus };
+  return { count, bonus: bonus * xpKat('seri') };
 }
 // Seri hatırlatma: serisi olan ama bugün hiç girmemiş kişiye akşam bir kez telefon bildirimi (Türkiye saatiyle 20:00 sonrası)
 setInterval(() => {
@@ -4693,6 +4704,7 @@ const BADGES = {
   arena: ['🏆', 'Arena Şampiyonu', 'Kanka Arena genel sıralamasında ilk 10'],
   mobil: ['📱', 'Mobil Öncü', 'Mobil uygulamayı mağaza açılışından önce deneyen ilk kankalardan'],
   android: ['🤖', 'Android Öncüsü', 'Android uygulamasının Play Store testini 14 gün boyunca tamamladı'],
+  ilk27: ['🥇', 'Yılın İlk Mesajı', '2027\'nin ilk mesajını yazan tek kanka'],
   yb27: ['🎆', 'Gece Yarısı 2027', '2027\'ye girerken Kanka\'daydı'],
 };
 // Mobil Öncü: telefon uygulamasına (Android/iPhone) mağaza açılışından önce giriş yapan herkes alır. Açılışta MOBIL_ONCU_KAPALI=1 ile kapatılır.
@@ -4700,30 +4712,42 @@ const mobilOncuAcik = () => process.env.MOBIL_ONCU_KAPALI !== '1';
 // ---- Yılbaşı 2027 hediyeleri (31 Aralık 2026, kullanıcı: "2027'ye özel rozet ve çerçeve"). Saatler Türkiye saati.
 // Rozet yb27 (Gece Yarısı 2027): 23:45-00:30 arası bağlı olan ya da giren herkese (görünmez dahil, bot hariç). Çerçeve yilbasi2027: 31 Aralık-4 Ocak
 // arası bir kez giren herkese. Kalıcı, sonradan alınamaz: u.yb27 = {r, c: kazanma zamanı, gr, gc: haber verildi}. Deneme: YB27_KAYMA=ms (saati kaydırır).
-const YB27 = { rBas: Date.parse('2026-12-31T23:45:00+03:00'), rSon: Date.parse('2027-01-01T00:30:00+03:00'), cBas: Date.parse('2026-12-31T00:00:00+03:00'), cSon: Date.parse('2027-01-05T00:00:00+03:00'), gece: Date.parse('2027-01-01T00:00:00+03:00') };
-const yb27Simdi = () => Date.now() + (+process.env.YB27_KAYMA || 0);
 function yb27Ver(name, giris = false) { // true = yeni bir şey kazandı
   const u = db.users[name], t = yb27Simdi(); if (!u || u.bot || u.name === BOT_NAME) return false;
   const r = t >= (isPisago(u.name) ? YB27.cBas : YB27.rBas) && t < YB27.rSon && !u.yb27?.r, // kurucu (Pisago) rozeti 31 Aralık'ta erkenden alır: duyuruda gösterecek
-    c = t >= YB27.cBas && t < YB27.cSon && !u.yb27?.c;
-  if (r || c) { u.yb27 = { ...(u.yb27 || {}), ...(r ? { r: Date.now() } : {}), ...(c ? { c: Date.now() } : {}) }; save(); setTimeout(() => pushUsers(), 150); }
-  const y = u.yb27, hr = y?.r && !y.gr, hc = y?.c && !y.gc;
-  if (hr || hc) setTimeout(() => {
+    c = t >= YB27.cBas && t < YB27.cSon && !u.yb27?.c, f = t >= YB27.gece && t < YB27.gunSon && !u.yb27?.f; // f: havai fişek profil efekti, 1 Ocak'ta giren herkese
+  if (r || c || f) { u.yb27 = { ...(u.yb27 || {}), ...(r ? { r: Date.now() } : {}), ...(c ? { c: Date.now() } : {}), ...(f ? { f: Date.now() } : {}) }; save(); setTimeout(() => pushUsers(), 150); }
+  const y = u.yb27, hr = y?.r && !y.gr, hc = y?.c && !y.gc, hf = y?.f && !y.gf;
+  if (hr || hc || hf) setTimeout(() => {
     const v = db.users[name]; if (!v?.yb27 || ![...online.values()].includes(name)) return; // haber verilmeden çıktıysa sonraki girişte
     if (hr && !v.yb27.gr) io.to('user:' + name).emit('toast', '🎆 Yeni rozet: Gece Yarısı 2027! Bir daha verilmeyecek');
     if (hc && !v.yb27.gc) io.to('user:' + name).emit('toast', '🎁 Yılbaşı 2027 çerçevesi senin! Profil › Görünüm Stüdyosu › Çerçeve');
-    v.yb27 = { ...v.yb27, ...(hr ? { gr: 1 } : {}), ...(hc ? { gc: 1 } : {}) }; save();
+    if (hf && !v.yb27.gf) io.to('user:' + name).emit('toast', '🎁 Yeni yıl hediyelerin: bugün 2 kat XP, havai fişek profil efekti ve 3 gün Kanka Spark');
+    v.yb27 = { ...v.yb27, ...(hr ? { gr: 1 } : {}), ...(hc ? { gc: 1 } : {}), ...(hf ? { gf: 1 } : {}) }; save();
   }, giris ? 5000 : 500);
-  return r || c;
+  return r || c || f;
+}
+// Yılın İlk Mesajı: 00:00'dan sonra Kanka HQ'da ilk yazan üye (ekip, bot, zamanlanmış ve iletilmiş mesaj hariç). Dünyada bir tane.
+const ybDurum = () => ({ t: yb27Simdi(), ilk: db.ilk27?.ad || null });
+function yb27Ilk(name, chId, text) {
+  const t = yb27Simdi(); if (db.ilk27 || t < YB27.gece || t >= YB27.cSon) return;
+  const u = db.users[name], f = findChannel(chId); if (!u || u.bot || name === BOT_NAME || staffRank(name) || f?.s?.id !== 's1') return;
+  if (String(text || '').replace(/\s+/g, '').length < 2) return;
+  db.ilk27 = { ad: name, at: Date.now(), ch: chId }; u.yb27 = { ...(u.yb27 || {}), i: Date.now() }; save(); pushUsers(); io.to('girisli').emit('ybDurum', ybDurum());
+  setTimeout(() => { io.to('user:' + name).emit('toast', '🥇 Yılın İlk Mesajı rozeti senin! Bu rozetten sadece bir tane var');
+    botPost(chId, { title: '🥇 2027\'nin ilk mesajı!', tone: 'ok', text: `Yılın ilk mesajını **${u.displayName || name}** yazdı ve **Yılın İlk Mesajı** rozetini kaptı. Bu rozetten sadece bir tane var.` }); }, 900);
 }
 const yb27Herkes = () => { for (const n of new Set(online.values())) try { yb27Ver(n); } catch (e) { console.error('yılbaşı 2027', e.message); } };
 if (yb27Simdi() < YB27.cSon) {
+  setTimeout(() => { if (!db.ilk27) { const u = usersWhere(u => u.yb27?.i)[0]; if (u) db.ilk27 = { ad: u.name, at: u.yb27.i }; } }, 3000);
   // yayından önce bugün girmiş olanlar da çerçeveyi alsın (haberi sonraki girişte)
   setTimeout(() => { try { if (yb27Simdi() < YB27.cBas) return; const l = usersWhere(u => !u.bot && !u.yb27?.c && u.name !== BOT_NAME && ((u.act || []).at(-1) || '') >= '2026-12-31');
     for (const u of l) u.yb27 = { ...(u.yb27 || {}), c: Date.now() }; if (l.length) { save(); pushUsers(); console.log(`Yılbaşı 2027 çerçevesi: ${l.length} kişiye verildi`); } } catch (e) { console.error('yılbaşı 2027', e.message); } }, 6000);
   setInterval(() => { const t = yb27Simdi(); if (t >= YB27.cBas && t < YB27.cSon) yb27Herkes(); }, 15e3).unref?.();
   const kala = YB27.gece - yb27Simdi();
-  if (kala > 0 && kala < 2 ** 31) setTimeout(() => { yb27Herkes(); io.to('girisli').emit('ybGece'); io.to('girisli').emit('toast', '🎆 Mutlu yıllar kanka! 2027 hepimize güzel gelsin'); }, kala + 200).unref?.();
+  if (kala > 0 && kala < 2 ** 31) setTimeout(() => { yb27Herkes(); io.to('girisli').emit('ybGece'); io.to('girisli').emit('toast', '🎆 Mutlu yıllar kanka! 2027 hepimize güzel gelsin'); pushUsers(); io.to('girisli').emit('ybDurum', ybDurum()); }, kala + 200).unref?.(); // pushUsers: Spark denemesi herkeste açılır
+  const biter = YB27.spSon - yb27Simdi(); // deneme bitince herkes eski hâline döner (seçtikleri saklanır)
+  if (biter > 0 && biter < 2 ** 31) setTimeout(() => { pushUsers(); io.to('girisli').emit('ybDurum', ybDurum()); io.to('girisli').emit('toast', '⚡ 3 günlük Kanka Spark denemesi bitti, umarız sevmişsindir'); }, biter + 500).unref?.();
 }
 // Elle verilen rozetler (Kanka ekibi verir): u.awards = { avci: { by, time } }
 const AWARDS = ['avci', 'android'];
@@ -4776,6 +4800,7 @@ function badgesOf(u) {
   if (own & 1) b.push('kurucu');
   if (u.mobilOncu) b.push('mobil');
   if (u.yb27?.r) b.push('yb27');
+  if (u.yb27?.i) b.push('ilk27');
   if (own & 2) b.push('partner');
   if (own & 4) b.push('yildiz');
   if ((u.friends || []).length >= 5) b.push('sosyal');
@@ -5516,7 +5541,7 @@ function postMessage(me, chId, p = {}) {
     if (real && fresh && crowd) gorevIlerle(me, 'kanal', 1, chId);
     if (real && fresh && crowd && now - (u.xpAt || 0) >= 60e3) { u.xpAt = now; addXp(me, 3 + Math.floor(Math.random() * 4), 'mesaj', f0?.s || null, chId); gorevIlerle(me, 'mesaj'); }
     if (txt) u.xpLast = txt.slice(0, 200); }
-  if (!p.scheduled && !p.xfrom) statMsg(me, chId, msg.text);
+  if (!p.scheduled && !p.xfrom) { statMsg(me, chId, msg.text); if (!db.ilk27) try { yb27Ilk(me, chId, msg.text); } catch (e) { console.error('yılbaşı 2027', e.message); } }
   if (!chId.startsWith('dm:') && !chId.startsWith('g:')) { const pf = findChannel(chId); if (pf?.s.partnerCamp) { partnerAct(pf.s, me); if (!p.scheduled && !p.xfrom && (kind !== 'text' || String(msg.text || '').replace(/\s+/g, '').length >= 2 || msg.image || msg.files?.length)) partnerReal(pf.s, me); } /* zamanlanmış mesaj ve tek harf sayılmaz */ }
   u.msgs = (u.msgs || 0) + 1; u.firstMsgAt ||= Date.now();
   const hr = new Date().getHours(); if (hr >= 0 && hr < 5) u.night = true;
@@ -8333,7 +8358,7 @@ io.on('connection', socket => {
     return { reward, social: social(name), badgeInfo: BADGES, ice: iceServers(), turnMbit: turnMbit(), sfu: sfuOk,
       token, user: pubUser(db.users[name]), users: allUsersFast(), online: presenceList(), voiceFlags: seenBy(flagsState(), name), myStatus: db.users[name].presence || 'online', myStatusUntil: db.users[name].presenceUntil || null, customUntil: db.users[name].statusUntil || null,
       servers: serversFor(name).map(s => serverView(s, name, socket.data.uy === true)), dms: dmsFor(name), voice: seenBy(voiceState(), name), voiceAge: seenBy(voiceAges(), name), calls: callsFor(name), live: seenBy(liveState(), name), dinle: seenBy(dinleState(), name), lastMsg: lastMsgTimes(name), dmSay: dmSay(name), ments: pendingMents(name), prefs: db.users[name].prefs || null,
-      onb: onbOf(db.users[name]), presets: PRESET_AV, ...(db.users[name]?.tema ? { tema: db.users[name].tema } : {}),
+      onb: onbOf(db.users[name]), presets: PRESET_AV, ...(yb27Simdi() < YB27.cSon ? { yb27: ybDurum() } : {}), ...(db.users[name]?.tema ? { tema: db.users[name].tema } : {}),
       ...(geriDondu ? { geriDondu } : {}), ...((() => { const d = bhDurum(db.users[name]); return d && !d.bitti ? { bh: d } : {}; })()),
       ...(Date.now() - (db.users[name]?.createdAt || 0) < 864e5 ? { yeniHesap: true, ilkOda: (srvById('s1') && sysKanal(srvById('s1'))?.id) || null } : {}),
       needVeli: needVeli(db.users[name]), inboxUnseen: inboxUnseen(db.users[name]), minor: isMinor(db.users[name]), magaza: { play: playReady(), apple: appleReady() }, rkOn: RENKLI_YAZI, at: atPub(name), ytAra: !!ytKey(), ytKapali: privCfgOf(db.users[name]).youtube === false, myEmail: db.users[name].email || null, siteAdmin: siteAdmin(name), staff: staffRank(name), warns: (db.users[name].siteWarns || []).filter(w => !w.seen).map(w => ({ id: w.id, at: w.at, reason: w.reason })), reportCounts: reportCounts(name), beta: db.beta.on, tfa: !!db.users[name].tfa?.on, botDmOff: !!db.users[name].botDmOff, wrapOff: !!db.users[name].wrapOff, tagDefs: TAG.defs(), tagCan: TAG.canList(name), npReady: { fcm: !!npCfg.fcm, apns: !!npCfg.apns }, tagCfg: siteAdmin(name) ? TAG.cfg() : null, arenaRooms: arenaRoomsFor(name), entrySound: db.users[name].entrySound || null, matchOff: !!db.users[name].matchOff, ageGate: needAge(db.users[name]) ? (db.users[name].ageLock ? 'locked' : u15Closed(db.users[name]) ? 'u15' : 'need') : null, u15: under15(db.users[name]) && !u15Closed(db.users[name]) ? { son: '31 Mart 2027', acilis: u15OpenDate(db.users[name]) } : u15Closed(db.users[name]) ? { acilis: u15OpenDate(db.users[name]) } : null, gif: gifReady(), gifSrc: gifCfg?.provider === 'giphy' ? 'giphy' : 'klipy', gifHosts: [...gifHosts].slice(0, 40), gifFav: db.users[name].gifFav || []
@@ -8916,7 +8941,7 @@ io.on('connection', socket => {
   });
   // ---- Yönetim paneli: kullanıcılar, ekip, istatistik, kayıtlar ----
   const SM = cb => { if (siteMod(me)) return true; cb({ error: 'Sadece Kanka ekibi' }); return false; };
-  const userCard = u => ({ spark: u.spark ? { active: sparkOn(u), until: u.spark.until, months: u.spark.credited || 0, energy: (u.spark.energy || []).length } : null, linked: canStaff(me, 'lookup') ? linkedOf(u) : [], name: u.name, email: canStaff(me, 'email') && u.email ? u.email.replace(/^(.{2}).*(@.*)$/, '$1•••$2') : null, createdAt: u.createdAt, invitedBy: u.invitedBy || null,
+  const userCard = u => ({ spark: u.spark ? { active: sparkPaid(u), until: u.spark.until, months: u.spark.credited || 0, energy: (u.spark.energy || []).length } : null, linked: canStaff(me, 'lookup') ? linkedOf(u) : [], name: u.name, email: canStaff(me, 'email') && u.email ? u.email.replace(/^(.{2}).*(@.*)$/, '$1•••$2') : null, createdAt: u.createdAt, invitedBy: u.invitedBy || null,
     banned: isBanned(u) ? u.siteBan : null, reports: db.reports.filter(r => r.target === u.name).length, servers: serversFor(u.name).filter(s => !s.public).length,
     level: level(u.xp), xp: u.xp || 0, msgs: u.msgs || 0, streak: u.streak?.count || 0, age: u.ageLock ? 'locked' : u.dob ? 'ok' : 'none', online: onlineNames().includes(u.name), rank: staffRank(u.name),
     warns: (u.siteWarns || []).slice(-10).reverse().map(w => ({ at: w.at, by: w.by, reason: w.reason, seen: w.seen })) });
@@ -8934,7 +8959,7 @@ io.on('connection', socket => {
       const srvLite = sv => ({ id: sv.id, name: sv.name, icon: sv.icon, iconImg: sv.iconImg || null, members: membersOf(sv).length, total: energyTotal(sv), level: energyLevel(sv), kanka: sv.energy?.['@kanka'] || 0 });
       const q = clean(server, 60).toLocaleLowerCase('tr');
       const srvs = q ? db.servers.filter(sv => !sv.public && (sv.id === q || sv.invite === q || sv.vanity === q || sv.name.toLocaleLowerCase('tr').includes(q))).slice(0, 12).map(srvLite) : [];
-      const sparks = Object.values(db.users).filter(u => sparkOn(u)).map(u => ({ name: u.name, until: u.spark.until, play: !!u.spark.play, energy: (u.spark.energy || []).length, free: (u.spark.energy || []).filter(x => !x.srv).length })).sort((a, b) => b.until - a.until);
+      const sparks = Object.values(db.users).filter(u => sparkPaid(u)).map(u => ({ name: u.name, until: u.spark.until, play: !!u.spark.play, energy: (u.spark.energy || []).length, free: (u.spark.energy || []).filter(x => !x.srv).length })).sort((a, b) => b.until - a.until);
       const boosted = db.servers.filter(sv => energyTotal(sv) > 0).map(srvLite).sort((a, b) => b.total - a.total).slice(0, 30);
       return cb({ ok: true, srvs, sparks, boosted, levels: ENERGY_LV, log: (db.mintLog || []).slice(-60).reverse() });
     }
@@ -8942,14 +8967,14 @@ io.on('connection', socket => {
       const u = mintUser(user); if (!u) return cb({ error: 'Kullanıcı bulunamadı (kullanıcı adını @ olmadan yaz)' });
       if (act === 'spark') {
         const m = Math.max(-24, Math.min(24, parseInt(months) || 0)); if (!m) return cb({ error: 'Ay sayısı gir (1-24, kısaltmak için eksi)' });
-        if (m < 0) { if (!sparkOn(u)) return cb({ error: 'Aktif Spark aboneliği yok' }); if (u.spark.play) return cb({ error: 'Bu abonelik Google Play üzerinden, süresi oradan yönetilir' }); if (u.spark.apple) return cb({ error: 'Bu abonelik App Store üzerinden, süresi oradan yönetilir' });
+        if (m < 0) { if (!sparkPaid(u)) return cb({ error: 'Aktif Spark aboneliği yok' }); if (u.spark.play) return cb({ error: 'Bu abonelik Google Play üzerinden, süresi oradan yönetilir' }); if (u.spark.apple) return cb({ error: 'Bu abonelik App Store üzerinden, süresi oradan yönetilir' });
           u.spark.until += m * SPARK_MONTH; if (u.spark.until <= Date.now()) sparkExpire(u, 'Kanka Spark aboneliğin ekip tarafından sonlandırıldı'); else { save(); io.to('user:' + u.name).emit('spark', sparkView(u)); pushUsers(); } }
         else sparkGrant(u, m, me);
         staffLog(me, `Kanka Spark ${m > 0 ? 'verdi' : 'kısalttı'} (${m} ay)`, u.name); mintLog('spark', u.name, m, note);
         return cb({ ok: true, until: u.spark?.until || null });
       }
       const k = Math.max(-100, Math.min(100, parseInt(n) || 0)); if (!k) return cb({ error: 'Energy miktarı gir (1-100, geri almak için eksi)' });
-      if (!sparkOn(u)) return cb({ error: 'Energy sadece Spark üyelerinin hesabında durur. Önce Spark ver ya da Energy\'yi doğrudan sunucuya bas.' });
+      if (!sparkPaid(u)) return cb({ error: 'Energy sadece Spark üyelerinin hesabında durur. Önce Spark ver ya da Energy\'yi doğrudan sunucuya bas.' });
       const e = (u.spark.energy ||= []);
       if (k > 0) for (let i = 0; i < k; i++) e.push({ id: id(), at: Date.now(), src: 'ekip' });
       else { let left = -k; for (let i = e.length - 1; i >= 0 && left; i--) if (!e[i].srv) { e.splice(i, 1); left--; } if (left === -k) return cb({ error: 'Boşta Energy yok (sunucudakiler önce geri çekilmeli)' }); }
@@ -10201,7 +10226,7 @@ io.on('connection', socket => {
     const list = (badgeStatsCache.holders[badge] || []).filter(n => db.users[n]), fr = new Set(db.users[me]?.friends || []); // önbellek 1 dk: bu arada silinen/adı değişen hesaplar listede kalmasın
     const sample = [...list.filter(n => fr.has(n) && n !== owner), ...list.filter(n => !fr.has(n) && n !== owner && n !== me).sort((a, b) => (db.users[b].lastSeen || 0) - (db.users[a].lastSeen || 0))].slice(0, 3);
     const o = db.users[owner]; let earned = null;
-    if (o) earned = o.awards?.[badge]?.time || (badge === 'dev' ? db.devApps?.[owner]?.decidedAt : null) || (['beta', 'erken'].includes(badge) ? o.createdAt : null) || (badge === 'yb27' ? o.yb27?.r : null) || o.badgeAt?.[badge] || null;
+    if (o) earned = o.awards?.[badge]?.time || (badge === 'dev' ? db.devApps?.[owner]?.decidedAt : null) || (['beta', 'erken'].includes(badge) ? o.createdAt : null) || (badge === 'yb27' ? o.yb27?.r : badge === 'ilk27' ? o.yb27?.i : null) || o.badgeAt?.[badge] || null;
     const by = o?.awards?.[badge]?.by || (badge === 'dev' ? db.devApps?.[owner]?.by : null) || null;
     cb({ count: list.length, total: badgeStatsCache.total, sample, earned, by, betaGiven: badge === 'beta' ? Math.min(300, badgeStatsCache.total) : undefined });
   });
@@ -11171,7 +11196,7 @@ io.on('connection', socket => {
     const T = hqTopsData(), xp = u.xp || 0, d = dayKeyTR();
     const r = { name: n, xp, level: level(xp), rank: T ? 1 + kacBuyuk(T.xps, xp) : null, toplam: T ? T.xps.length : null, seri: u.streak?.count || 0, enIyi: u.streak?.best || 0 };
     if (n === me) { const H = u.xpGun || {}, gecmis = []; for (let i = 6; i >= 0; i--) { const k = ymd(new Date(Date.now() - i * 864e5)); gecmis.push({ d: k, ...(H[k] || {}) }); }
-      Object.assign(r, { ses: u.vxp?.d === d ? u.vxp.n : 0, sesMax: 240, seriBugun: u.streak?.last === ymd(), mesajHazir: Date.now() - (u.xpAt || 0) >= 60e3, gorevler: gorevler(u), gecmis }); }
+      Object.assign(r, { ses: u.vxp?.d === d ? u.vxp.n : 0, sesMax: 240, kat: xpKat('mesaj'), davetXp: davetXp(), seriBugun: u.streak?.last === ymd(), mesajHazir: Date.now() - (u.xpAt || 0) >= 60e3, gorevler: gorevler(u), gecmis }); }
     cb(r);
   });
   socket.on('leaderboard', (serverId, cb) => {
@@ -11990,7 +12015,7 @@ const WR_AC_GUN = 19; // Kanka Yılı her yıl bu Aralık gününde açılır
   });
   // Etikete tıklayınca açılan kart
   // Kanka Spark & Energy
-  socket.on('sparkMe', (_, cb = () => {}) => { if (!me) return cb({ error: 'Giriş yap' }); const u = db.users[me]; if (u.spark && !sparkOn(u)) sparkExpire(u); else if (u.spark && sparkCredit(u)) save();
+  socket.on('sparkMe', (_, cb = () => {}) => { if (!me) return cb({ error: 'Giriş yap' }); const u = db.users[me]; if (u.spark && !sparkPaid(u)) sparkExpire(u); else if (u.spark && sparkCredit(u)) save();
     cb({ ...sparkView(u), perMonth: SPARK_PER_MONTH, bonusEvery: SPARK_BONUS_EVERY, levels: ENERGY_LV, perks: ENERGY_PERKS.map(p => p?.items || []),
       playHazir: playReady(), playUrun: PLAY_SPARK[0], playHesap: playAcct(me), play: !!u.spark?.play, playYenile: u.spark?.play ? db.playSubs?.[u.spark.play]?.yenile !== false : null,
       appleHazir: appleReady(), appleUrun: APPLE_SPARK[0], appleHesap: appleAcct(me), apple: !!u.spark?.apple, appleYenile: u.spark?.apple ? db.appleSubs?.[u.spark.apple]?.yenile !== false : null }); });
@@ -11999,7 +12024,7 @@ const WR_AC_GUN = 19; // Kanka Yılı her yıl bu Aralık gününde açılır
     const s = srvById(serverId), u = db.users[me];
     if (!me || !s || !s.members.includes(me)) return cb({ error: 'Bu sunucunun üyesi değilsin' });
     if (s.public) return cb({ error: 'Herkese açık topluluk sunucularına Energy gönderilmez' });
-    if (!sparkOn(u)) return cb({ error: 'Energy göndermek için Kanka Spark gerekli' });
+    if (!sparkPaid(u)) return cb({ error: 'Energy göndermek için Kanka Spark gerekli' });
     if (limited('energy|' + me, 20, 60e3)) return cb({ error: 'Biraz yavaş: dakikada en fazla 20 işlem' });
     n = Math.max(1, Math.min(50, parseInt(n) || 1)); const before = energyLevel(s);
     const moved = energyMove(u, s, pull ? -n : n);

@@ -2198,6 +2198,11 @@
   /* Yılbaşı 2027 hediye şeridi (hdSerit): güncelleme şeridinin yeşil-altın hâli */
   body.has-ub #updbar.hd { background: linear-gradient(90deg, var(--card), color-mix(in srgb, #3ddc84 24%, var(--card)) 35%, color-mix(in srgb, #ffd34d 20%, var(--card)) 65%, var(--card)); border-color: color-mix(in srgb, #ffd34d 50%, transparent); }
   #updbar.hd .ui, #updbar.hd .go { background: linear-gradient(135deg, #ffd34d, #d4ff00); color: #14180a; } #updbar.hd .ui { font-size: 14px; line-height: 1; }
+  .yb-l { display: grid; gap: 8px; margin: 4px 0 2px; } .yb-r { display: flex; align-items: center; gap: 12px; padding: 10px 12px; border-radius: 12px; background: rgba(255,255,255,.04); border: 1px solid var(--line); }
+  .yb-i { width: 36px; height: 36px; flex: none; display: grid; place-items: center; font-size: 22px; color: var(--accent); } .yb-i > svg { width: 24px; height: 24px; } .yb-t { flex: 1; min-width: 0; } .yb-t b, .yb-t small { display: block; } .yb-t small { color: var(--muted); font-size: 12.5px; line-height: 1.35; margin-top: 1px; }
+  .yb-r button, .yb-r button.primary { flex: none; width: auto; min-width: 74px; height: 34px; margin: 0; padding: 0 14px; border-radius: 9px; font-weight: 800; font-size: 13px; } .yb-r button:not(.primary) { background: var(--accent-soft); color: var(--accent); }
+  .ybh-h { display: flex; align-items: center; gap: 12px; margin: 0 0 14px; } .ybh-h > span { width: 46px; height: 46px; flex: none; display: grid; place-items: center; font-size: 26px; border-radius: 13px; background: linear-gradient(135deg, color-mix(in srgb, #ffd34d 28%, transparent), color-mix(in srgb, #d4ff00 20%, transparent)); } .ybh-h h3 { margin: 0; font-size: 19px; } .ybh-h p { margin: 2px 0 0; color: var(--muted); font-size: 13.5px; } .yb-r em { flex: none; font-style: normal; font-weight: 800; font-size: 12.5px; color: var(--muted); } .yb-r em.on { color: var(--accent); }
+  .svp-2kat { margin: 0 0 12px; padding: 9px 12px; border-radius: 11px; font-weight: 800; font-size: 13px; background: linear-gradient(90deg, color-mix(in srgb, #ffd34d 22%, transparent), color-mix(in srgb, #d4ff00 18%, transparent)); }
   .hd-kutu { text-align: center; padding: 6px 4px 0; } .hd-kutu .hd-g { display: grid; place-items: center; min-height: 176px; margin: 2px 0 8px; background: radial-gradient(circle at 50% 50%, rgba(212,255,0,.16), transparent 62%); }
   .hd-kutu h3 { font-size: 20px; margin: 0 0 6px; } .hd-kutu p { color: var(--muted); margin: 0 auto 4px; max-width: 340px; } .hd-kutu .rowb { justify-content: center; }
   #updbar .ui { width: 24px; height: 24px; border-radius: 7px; background: var(--mine); display: grid; place-items: center; flex: none; }
@@ -9879,7 +9884,7 @@ function onAuth(res) {
   S.onb = res.onb || { done: true }; S.presets = res.presets || []; onbWon = ''; renderOnb();
   S.yeniHesap = !!res.yeniHesap; S.ilkOda = res.ilkOda || null;
   S.tema = res.tema || null; store.set('kanka-sptema', S.tema && hasSpark() ? JSON.stringify(S.tema) : null); applyTheme();
-  S.bh = res.bh || null; bhCiz(); if (res.geriDondu) setTimeout(() => geriDonusPencere(res.geriDondu), 1600); // ilk gün: duyuru pencereleri yok, sohbetin döndüğü odadan başlar, bildirim izni bir sebep olunca sorulur
+  ybDurumAl(res.yb27); S.bh = res.bh || null; bhCiz(); if (res.geriDondu) setTimeout(() => geriDonusPencere(res.geriDondu), 1600); // ilk gün: duyuru pencereleri yok, sohbetin döndüğü odadan başlar, bildirim izni bir sebep olunca sorulur
   takimYukle(tkSayTazele);
   { const tq = new URLSearchParams(location.search).get('takim'); if (tq !== null) { history.replaceState(history.state, '', APP_PATH); TK.odak = tq || null; setTimeout(() => showFriends('takim'), 700); } }
   if (new URLSearchParams(location.search).has('androidtest')) { history.replaceState(history.state, '', APP_PATH); setTimeout(() => { if (S.servers.some(x => x.id === 's1')) selectServer('s1'); atPanel(); }, 700); }
@@ -10295,7 +10300,7 @@ function showSettings(tab) {
           return `<button type="button" data-ef="${ef[0]}" class="${on ? 'on' : ''}" title="${ef[1]} · Özel Profil Efekti"><div class="pe-pv ${ef[6] || ''}" style="background:${ef[3]};color:${ef[4]}">${pv}<span class="pe-ktag">${colEfs.includes(ef[0]) ? 'ÖZEL' : '3D'}</span></div><span>${ef[1]}</span></button>`;
         }).join('')}</div>
         <div class="pe-sec-h"><span>Standart Efektler</span></div>` : '';
-      root.innerHTML = head + ownerBlock + `<div class="peffects" id="st-peffects">${PEFFECTS.map(ef => { const on = (draft.effect || 'none') === ef[0];
+      root.innerHTML = head + ownerBlock + `<div class="peffects" id="st-peffects">${PEFFECTS.filter(fxGor).map(ef => { const on = (draft.effect || 'none') === ef[0];
         return `<button type="button" data-ef="${ef[0]}" class="${on ? 'on' : ''}" title="${ef[1]}"><div class="pe-pv" style="background:${ef[3]};color:${ef[4]}">${ef[2]}</div><span>${ef[1]}</span></button>`; }).join('')}</div>`;
       root.querySelectorAll('[data-ef]').forEach(b => b.onclick = () => {
         draft.effect = b.dataset.ef === 'none' ? null : b.dataset.ef;
@@ -13798,7 +13803,7 @@ function marketCatalog() {
       desc: col ? col.effDesc : 'Profil kartın açıldığında kenarlarda sinematik efektler ve parçacık ışıkları oynatır.',
     };
   });
-  const effAmb = (typeof PEFFECTS !== 'undefined' ? PEFFECTS : []).filter(e => e[0] !== 'none').map(e => ({
+  const effAmb = (typeof PEFFECTS !== 'undefined' ? PEFFECTS : []).filter(e => e[0] !== 'none' && fxGor(e)).map(e => ({
     key: 'eff:' + e[0], cat: 'effect', id: e[0], name: e[1], sub: 'Profil Efekti', badge: 'HAREKETLİ', badgeCls: '',
     status: 'Açık', stCls: 'ok', open: true, color: e[4] || '#c8ff00', bg: e[3] || '#121319', img: '', fx: '',
     desc: 'Profil kartının üzerinde hafif hareketli parçacık atmosferi oluşturur. Ayarlar › Profil üzerinden hemen takabilirsin.',
@@ -17129,7 +17134,7 @@ function dmProfilePanel(n) {
 
     <div class="dmp-body">
       ${ac ? `<div class="dmp-card dmp-actc">${ac}</div>` : ''}
-      ${u.sp ? `<div class="dmp-card dmp-spk">${zapSvg}<span><b>Kanka Spark üyesi</b><small>${esc(spSince(u))}'dan beri destekçi</small></span></div>` : ''}
+      ${u.sp && !u.sd ? `<div class="dmp-card dmp-spk">${zapSvg}<span><b>Kanka Spark üyesi</b><small>${esc(spSince(u))}'dan beri destekçi</small></span></div>` : ''}
       ${u.bio || bdayTxt ? `<div class="dmp-card">
         <h5>Hakkında</h5>
         ${u.bio ? `<div class="dmp-bio">${bioFmt(u.bio)}</div>` : ''}
@@ -17296,9 +17301,9 @@ function seviyePanel(n) {
         <div class="svp-ht"><h3>${mine ? 'Seviyen' : esc(dn(n))}</h3><p>${lvUnvan(L)}${d?.rank ? ` · Kanka'da <b>${d.rank}.</b>${d.toplam ? ` / ${d.toplam}` : ''}` : ''}${(d?.seri ?? u.streak) ? ` · 🔥 ${d?.seri ?? u.streak} gün seri` : ''}</p></div></div>
       <div class="svp-ilerle"><div class="svp-bar big"><i style="width:${pct}%"></i></div>
         <div class="svp-xi"><span>${fmtSayi(xp)} XP</span><span>Sv ${L + 1}'e <b>${fmtSayi(kalan)} XP</b></span></div>${mine ? tahmin : ''}</div>
-      ${bugun}${mine && d?.gorevler ? gorevHTML(d.gorevler) : ''}${mine && d?.gecmis ? gecmisHTML(d.gecmis) : ''}
+      ${mine && d?.kat === 2 ? '<div class="svp-2kat">🎆 Bugün 2 kat XP: sohbet, ses, görev, seri ve Arena</div>' : ''}${bugun}${mine && d?.gorevler ? gorevHTML(d.gorevler) : ''}${mine && d?.gecmis ? gecmisHTML(d.gecmis) : ''}
       <div class="svp-sec"><h5>Ödül yolu${sonraki ? `<em>Sıradaki: Sv ${sonraki.L}</em>` : ''}</h5><div class="svp-yol">${acik.length ? `<div class="svp-r ok svp-acik"><span class="svp-ri">${ic('check')}</span><span class="svp-rt"><b>${acik.length} ödül açıldı</b><small>${acik.map(r => esc(r.ad)).join(' · ')}</small></span>${mine && acik.some(r => r.ic === 'sparkle') ? '<button class="svp-dene">Çerçeve seç</button>' : ''}</div>` : ''}${kapali.map(r => `<div class="svp-r ${r === sonraki ? 'next' : ''}"><span class="svp-l ${r.tier ? 'lv-' + r.tier : ''}">Sv ${r.L}</span>${r.fr ? `<span class="svp-fa">${pAv(n, { ...(S.users[n] || {}), frame: r.fr }, 30, false)}</span>` : `<span class="svp-ri">${ic(r.ic)}</span>`}<span class="svp-rt"><b>${esc(r.ad)}</b><small>${fmtSayi(lvlFloor(r.L) - xp)} XP kaldı · ${esc(r.alt)}</small></span></div>`).join('')}${kapali.length ? '' : `<p class="svp-not">Bütün ödülleri açtın. Efsanesin kanka.</p>`}</div></div>
-      ${mine ? `<div class="svp-sec"><h5>XP nasıl kazanılır</h5><div class="svp-xp">${XP_YOL.map(([i, a, x, alt]) => `<div class="svp-xr"><span class="svp-ri">${ic(i)}</span><span class="svp-rt"><b>${a}</b><small>${alt}</small></span><em>${x}</em></div>`).join('')}</div><p class="svp-not">Spam ve tek başına beklemek XP getirmez.</p></div>` : ''}
+      ${mine ? `<div class="svp-sec"><h5>XP nasıl kazanılır</h5><div class="svp-xp">${XP_YOL.map(([i, a, x, alt]) => `<div class="svp-xr"><span class="svp-ri">${ic(i)}</span><span class="svp-rt"><b>${a}</b><small>${alt}</small></span><em>${i === 'userplus' ? `${d?.davetXp || ybDavet()} XP` : x}</em></div>`).join('')}</div><p class="svp-not">Spam ve tek başına beklemek XP getirmez.</p></div>` : ''}
     </div>`;
   };
   const bagla = () => { $('#modal-box .svp-x')?.addEventListener('click', closeModal); $('#modal-box').querySelectorAll('.svp-dene').forEach(b => b.onclick = () => { closeModal(); showSettings('profile'); }); };
@@ -17470,7 +17475,7 @@ socket.on('activity', ({ name, activities }) => {
   if (profileOpen === name && $('#modal').classList.contains('open') && $('#modal-box').classList.contains('pcard')) showProfile(name);
   if (S.view === 'dm' && !S.channel) showFriends();
 });
-const BADGE_IC = { arena: ['trophy', '#ffb347'], avci: ['bug', '#7ed957'], ekip: ['shield', '#5aa9ff'], erken: ['sprout', '#6fd39b'], mobil: ['phone', '#d4ff00'], android: ['phone', '#3ddc84'], yb27: ['sparkle', '#b6f500'], gece: ['moon', '#b9a3ff'], sohbet: ['chat', '#7ec8ff'], efsane: ['crown', '#ffcf5c'], xox: ['grid', '#ff8a4c'], seri7: ['fire', '#ffb347'], kurucu: ['shield', '#ff9fc0'], sosyal: ['users', '#2fd3c3'] };
+const BADGE_IC = { arena: ['trophy', '#ffb347'], avci: ['bug', '#7ed957'], ekip: ['shield', '#5aa9ff'], erken: ['sprout', '#6fd39b'], mobil: ['phone', '#d4ff00'], android: ['phone', '#3ddc84'], yb27: ['sparkle', '#b6f500'], ilk27: ['chat', '#ffd34d'], gece: ['moon', '#b9a3ff'], sohbet: ['chat', '#7ec8ff'], efsane: ['crown', '#ffcf5c'], xox: ['grid', '#ff8a4c'], seri7: ['fire', '#ffb347'], kurucu: ['shield', '#ff9fc0'], sosyal: ['users', '#2fd3c3'] };
 function friendBtn(n) {
   const sc = S.social;
   if (sc.blocked.includes(n)) return '';
@@ -17501,10 +17506,11 @@ const BADGE_DEF = {
   arena: { ic: 'trophy', c: ['#ffe28a', '#e0552a'], r: 3, how: 'Kanka Arena genel sıralamasında ilk 10\'a gir' },
   mobil: { ic: 'phone', c: ['#d4ff00', '#23d18b'], r: 3, how: 'Mobil uygulamaya mağaza açılışından önce giriş yap' },
   android: { ic: 'phone', c: ['#d4ff00', '#3ddc84'], r: 3, how: 'Android uygulamasının Play Store testini 14 gün boyunca tamamla', award: true },
+  ilk27: { ic: 'chat', c: ['#ffe27a', '#d4ff00'], r: 3, how: '2027\'ye girince Kanka HQ\'da ilk mesajı yazan tek kankaya verildi' },
   yb27: { ic: 'sparkle', c: ['#d4ff00', '#3f8f12'], r: 3, how: 'Sadece 2027\'ye girerken (31 Aralık 23:45 - 00:30) Kanka\'da olanlara verildi' },
 };
 // Rozet = nadir olanlar (ismin yanında görünür). Kolay kazanılanlar "Başarım" olarak profilde kademeli durur.
-const RARE_B = ['ekip', 'avci', 'dev', 'partner', 'yildiz', 'beta', 'erken', 'mobil', 'android', 'arena', 'yb27'];
+const RARE_B = ['ekip', 'avci', 'dev', 'partner', 'yildiz', 'beta', 'erken', 'mobil', 'android', 'arena', 'yb27', 'ilk27'];
 const BADGE_ORDER = Object.keys(BADGE_DEF).filter(k => RARE_B.includes(k)).sort((a, b) => BADGE_DEF[b].r - BADGE_DEF[a].r);
 const ACH_ORDER = ['sohbet', 'xox', 'seri7', 'sosyal', 'kurucu', 'gece', 'caylak'];
 const ACH_HOW = { kurucu: 'Kendi sunucunu kur (10 ve 50 üyede kademe atlar)', sohbet: '100 mesaj gönder (1.000 ve 10.000 mesajda kademe atlar)', xox: '3 XOX oyunu kazan (25 ve 100 galibiyette kademe atlar)', seri7: '7 gün üst üste giriş yap (30 ve 100 günde kademe atlar)', sosyal: '5 arkadaş edin (25 ve 100 arkadaşta kademe atlar)' };
@@ -17551,6 +17557,8 @@ const KB_SPRITE = `<svg width="0" height="0" style="position:absolute" aria-hidd
 document.body.insertAdjacentHTML('afterbegin', KB_SPRITE);
 const KB_ART = {
   // Gece Yarısı 2027: kullanıcının kendi görseli (public/avatar/2027-rozet.png); görsel değişince ?v artır
+  // Yılın İlk Mesajı: parlak konuşma balonu + "1" (kendi çizimimiz; kullanıcı görsel verirse <image> ile değişir)
+  ilk27: '<path d="M10 9.5h26.5a5.500 5.500 0 0 1 5.500 5.500v14.500a5.500 5.500 0 0 1-5.500 5.500H25l-9.500 8.200V35H10a5.500 5.500 0 0 1-5.500-5.500V15A5.500 5.500 0 0 1 10 9.500Z" fill="#fff" stroke="#17330a" stroke-width="3.200" stroke-linejoin="round" transform="rotate(-6 24 24)"/><path d="M8.800 13.200h28.500" stroke="#fff" stroke-width="2.400" stroke-linecap="round" opacity=".9" transform="rotate(-6 24 24)"/><path d="M20.200 18.600 25.600 14h3.200v16.600h-5v-10l-3 2.300Z" fill="#d4ff00" stroke="#17330a" stroke-width="2.200" stroke-linejoin="round" transform="rotate(-6 24 24)"/><path d="M39.500 2.500 41 7l4.500 1.500L41 10l-1.500 4.500L38 10l-4.500-1.500L38 7Z" fill="#ffd34d" stroke="#17330a" stroke-width="1.600" stroke-linejoin="round"/><path d="M7 36.500l1 2.600 2.600 1L8 41.200l-1 2.600-1-2.600-2.600-1.100 2.600-1Z" fill="#d4ff00" stroke="#17330a" stroke-width="1.200" stroke-linejoin="round"/>',
   yb27: '<image href="/avatar/yb27.png?v=2" x="1" y="1" width="46" height="46"/>',
   // Mobil Öncü: keskin zırh kalkanı içinde eğik modern telefon, canlı ses dalgaları ve parlayan yıldız
   mobil: '<path d="M24 3.5 41.5 11.5 40 29.5 24 44.5 8 29.5 6.5 11.5Z" fill="#091410"/><path d="M24 3.5V44.5L8 29.5 6.5 11.5Z" fill="#12261d"/><path d="M24 7.2 38.2 13.8 37 28.4 24 40.6 11 28.4 9.8 13.8Z" fill="none" stroke="#23d18b" stroke-width="1.1" opacity=".5"/><path d="M24 3.5 41.5 11.5 40 29.5 24 44.5 8 29.5 6.5 11.5Z" fill="none" stroke="url(#kbg-mobil)" stroke-width="2.4" stroke-linejoin="round"/><g transform="rotate(-11 24 24.5)"><rect x="16.2" y="11.5" width="15.6" height="26" rx="3.8" fill="#0b1b14" stroke="#d4ff00" stroke-width="1.9"/><path d="M17.4 14.5h13.2l-13.2 12Z" fill="#fff" opacity=".08"/><rect x="21.4" y="13.6" width="5.2" height="1.4" rx=".7" fill="#d4ff00"/><rect x="21" y="34.7" width="6" height="1.1" rx=".55" fill="#d4ff00" opacity=".75"/><g class="kb-pulse"><rect x="19.1" y="23.2" width="1.4" height="3.8" rx=".7" fill="#3ddc84"/><rect x="21.2" y="21.4" width="1.4" height="7.4" rx=".7" fill="#3ddc84"/><rect x="23.3" y="19.8" width="1.5" height="10.6" rx=".75" fill="#d4ff00"/><rect x="25.5" y="21.8" width="1.4" height="6.6" rx=".7" fill="#3ddc84"/><rect x="27.6" y="23.4" width="1.4" height="3.4" rx=".7" fill="#3ddc84"/></g></g><path class="kb-twinkle1" d="M38.5 7.2l1.1 2.6 2.6 1.1-2.6 1.1-1.1 2.6-1.1-2.6-2.6-1.1 2.6-1.1Z" fill="#d4ff00"/>',
@@ -17686,7 +17694,9 @@ const PEFFECTS = [
   ['rain', 'Yağmur', '⛆', 'linear-gradient(180deg,#0a1220,#16253d)', '#60a5fa'],
   ['sakura', 'Sakura', '✿', 'linear-gradient(135deg,#210d19,#3d162c)', '#f472b6'],
   ['sparkles', 'Prizma', '✧', 'linear-gradient(135deg,#181429,#26240c)', '#fde047'],
+  ['havaifisek', 'Havai Fişek', '🎆', 'linear-gradient(180deg,#070b1a,#1c2607)', '#d4ff00'], // 1 Ocak 2027 hediyesi (u.ybFx)
 ];
+const fxGor = ef => ef[0] !== 'havaifisek' || !!S.users[S.me]?.ybFx || isPisagoMe(); // almayana listede gösterilmez
 const PEFFECTS_OWNER = [
   ['yin_yang', 'Yin & Yang', '☯️', '#0b0c10', '#e2e8f0', '/effects/yinyang_profile_poster.webp?v=2', ''],
   ['sun_moon', 'Güneş & Ay', '☀️', '#0b1024', '#fcd34d', '/effects/sunmoon_profile_poster.webp?v=2', ''],
@@ -18334,6 +18344,9 @@ function mountProfileEffect(el, fx, opts = {}) {
   } else if (fx === 'sparkles') {
     for (let i = 0; i < 24; i++) pts.push({ x: rnd(10, W - 10), y: rnd(10, H - 10), s: rnd(3, 8), ph: rnd(0, 6.28), sp: rnd(0.05, 0.11), c: ['#d4ff00', '#ffffff', '#00f0ff', '#fde047'][i % 4] });
   }
+  // Havai fişek: yükselen iz → patlama; aynı anda en çok 3 tane, renkler Kanka paletinden
+  const fisek = () => ({ x: rnd(W * .14, W * .86), y: H + 6, ty: rnd(H * .1, H * .48), c: ['#d4ff00', '#ffd34d', '#ffffff', '#ff5c7a', '#7dffb2'][Math.random() * 5 | 0], p: null, a: 1 });
+  if (fx === 'havaifisek') { pts.push(fisek()); const f = fisek(); f.y = f.ty; pts.push(f); }
   const makeBolt = () => {
     const segs = []; let x = rnd(W * 0.2, W * 0.8), y = 0;
     while (y < H * 0.78) {
@@ -18445,6 +18458,18 @@ function mountProfileEffect(el, fx, opts = {}) {
         ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(p.rot); ctx.fillStyle = p.c; ctx.globalAlpha = 0.85;
         ctx.beginPath(); ctx.ellipse(0, 0, p.s, p.s * 0.52, 0, 0, Math.PI * 2); ctx.fill(); ctx.restore();
       }
+    } else if (fx === 'havaifisek') {
+      ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.lineCap = 'round';
+      if (pts.length < 3 && frame % 22 === 0) pts.push(fisek());
+      for (const f of pts) {
+        ctx.strokeStyle = f.c;
+        if (!f.p) { const v = Math.max(1.6, (f.y - f.ty) * .085); f.y -= v; ctx.globalAlpha = .85; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(f.x, f.y + v * 2.4); ctx.lineTo(f.x, f.y); ctx.stroke();
+          if (f.y - f.ty < 3) { const n = 46, g = Math.min(W, H) * .013 + 2; f.p = Array.from({ length: n }, (_, i) => { const a = i / n * 6.283 + rnd(-.08, .08), h = g * (i % 2 ? 1 : .62) * rnd(.85, 1.1); return [f.x, f.ty, Math.cos(a) * h, Math.sin(a) * h]; }); } continue; }
+        f.a -= .016; const A = Math.max(0, f.a); if (A > .82) { const g = ctx.createRadialGradient(f.x, f.ty, 0, f.x, f.ty, 70); g.addColorStop(0, f.c); g.addColorStop(1, 'transparent'); ctx.globalAlpha = (A - .82) * 3.4; ctx.fillStyle = g; ctx.fillRect(f.x - 70, f.ty - 70, 140, 140); }
+        ctx.globalAlpha = Math.min(1, A * 1.5); ctx.lineWidth = 1 + 2 * A;
+        for (const q of f.p) { const ox = q[0], oy = q[1]; q[0] += q[2]; q[1] += q[3]; q[2] *= .962; q[3] = q[3] * .962 + .028; ctx.beginPath(); ctx.moveTo(ox - q[2] * 3.2, oy - q[3] * 3.2); ctx.lineTo(q[0], q[1]); ctx.stroke(); }
+      }
+      pts = pts.filter(f => f.a > 0); if (!pts.length) pts.push(fisek()); ctx.restore();
     } else if (fx === 'sparkles') {
       for (const p of pts) {
         p.ph += p.sp; const a = Math.max(0, Math.sin(p.ph));
@@ -18468,6 +18493,7 @@ function mountProfileEffect(el, fx, opts = {}) {
   el.addEventListener('pointerenter', onEnter);
   el.addEventListener('pointerleave', onLeave);
   cv._stop = () => { stop(); el.removeEventListener('pointerenter', onEnter); el.removeEventListener('pointerleave', onLeave); };
+  if (fx === 'havaifisek') for (let i = 0; i < 17; i++) draw(); // ilk durağan kare patlamanın ortası olsun
   draw();
 }
 const themeOf = u => u?.theme?.length === 2 ? u.theme : null;
@@ -18477,8 +18503,8 @@ const pAv = (n, u, size, dot = true) => `<div class="pav ${u?.frame ? 'fr-' + u.
 // Spark üyeliği profilin her yerinde hemen belli olsun: isim yanında etiket, kartta parıltılı kenar, "Spark üyesi" satırı
 let dmpIntro = null; // DM yan panelinde açılış efekti kişi başına bir kez
 const spSince = u => u?.sp ? new Date(u.sp).toLocaleDateString('tr-TR', { month: 'long', year: 'numeric' }) : '';
-const sparkTag = u => u?.sp ? `<span class="spk-tag" title="Kanka Spark abonesi · ${esc(spSince(u))}'dan beri">${zapSvg}SPARK</span>` : '';
-const badgesHTML = (u, sz = '') => (u?.sp ? `<span class="mchip spk" title="Kanka Spark abonesi · ${esc(new Date(u.sp).toLocaleDateString('tr-TR', { month: 'long', year: 'numeric' }))}'dan beri"><span class="sp-badge-ic" style="width:${sz === 'sm' ? 18 : 22}px;height:${sz === 'sm' ? 18 : 22}px">${zapSvg}</span></span>` : '') + badgeChips(u, sz === 'sm' ? 20 : 24);
+const sparkTag = u => u?.sp && !u.sd ? `<span class="spk-tag" title="Kanka Spark abonesi · ${esc(spSince(u))}'dan beri">${zapSvg}SPARK</span>` : '';
+const badgesHTML = (u, sz = '') => (u?.sp && !u.sd ? `<span class="mchip spk" title="Kanka Spark abonesi · ${esc(new Date(u.sp).toLocaleDateString('tr-TR', { month: 'long', year: 'numeric' }))}'dan beri"><span class="sp-badge-ic" style="width:${sz === 'sm' ? 18 : 22}px;height:${sz === 'sm' ? 18 : 22}px">${zapSvg}</span></span>` : '') + badgeChips(u, sz === 'sm' ? 20 : 24);
 const socialsHTML = u => Object.entries(u?.socials || {}).filter(([k]) => SOCIAL_META[k]).map(([k, h]) => `<a class="psoc" href="${esc(SOCIAL_META[k][2](h))}" target="_blank" rel="noopener noreferrer" style="--c:${SOCIAL_META[k][1]}"><i></i><b>${SOCIAL_META[k][0]}</b><span>${esc(h)}</span>${ic('link')}</a>`).join('');
 const themeVars = u => themeOf(u) ? `--t1:${u.theme[0]};--t2:${u.theme[1]}` : '';
 const ago2 = t => { if (!t) return '—'; const d = Math.floor((Date.now() - t) / 864e5); return d < 1 ? 'bugün' : d < 30 ? d + ' gün' : d < 365 ? Math.floor(d / 30) + ' ay' : Math.floor(d / 365) + ' yıl'; };
@@ -18493,7 +18519,7 @@ function profSideHTML(n, u, { srv, preview } = {}) {
       ${u?.status ? `<div class="pf-bubble">${esc(u.status)}</div>` : ''}
       ${okarHTML(n)}
       <div class="pf-actslot"></div>
-      <div class="pf-meta">${u?.bot ? `${u.bot.sahip ? `<div><span>Geliştirici</span><b><button class="pf-dev" data-dev="${esc(u.bot.sahip)}">@${esc(u.bot.sahip)}</button></b></div>` : ''}<div><span>Oluşturuldu</span><b>${since(u?.createdAt) || '—'}</b></div>` : `<div><span>Kanka üyesi</span><b>${since(u?.createdAt) || '—'}</b></div>`}${u?.sp ? `<div class="pf-spk"><span>${zapSvg}Spark üyesi</span><b>${since(u.sp)}</b></div>` : ''}${srv && !srv.public ? `<div id="pf-jrow" hidden><span>Bu sunucuda</span><b id="pf-joined"></b></div>` : ''}</div>
+      <div class="pf-meta">${u?.bot ? `${u.bot.sahip ? `<div><span>Geliştirici</span><b><button class="pf-dev" data-dev="${esc(u.bot.sahip)}">@${esc(u.bot.sahip)}</button></b></div>` : ''}<div><span>Oluşturuldu</span><b>${since(u?.createdAt) || '—'}</b></div>` : `<div><span>Kanka üyesi</span><b>${since(u?.createdAt) || '—'}</b></div>`}${u?.sp && !u.sd ? `<div class="pf-spk"><span>${zapSvg}Spark üyesi</span><b>${since(u.sp)}</b></div>` : ''}${srv && !srv.public ? `<div id="pf-jrow" hidden><span>Bu sunucuda</span><b id="pf-joined"></b></div>` : ''}</div>
       ${roles.length ? `<div class="pf-roles"><h5>Roller</h5><div>${roles.map(x => `<span><i style="background:${x.color}"></i>${esc(x.name)}</span>`).join('')}${srv && perm(srv, 'manageRoles') && !preview && (n !== srv.owner || S.me === srv.owner) ? `<button id="pf-addrole" title="Rolleri düzenle">${ic('plus')}</button>` : ''}</div></div>`
         : srv && !srv.public && perm(srv, 'manageRoles') && !preview && (n !== srv.owner || S.me === srv.owner) && (n !== S.me || S.me === srv.owner) ? `<div class="pf-roles"><h5>Roller</h5><div><button id="pf-addrole" class="wide">${ic('plus')} Rol ver</button></div></div>` : ''}
     </div></div>`;
@@ -18724,7 +18750,7 @@ function voicePop(n, anchor, chId) {
   const p = document.createElement('div'); p.className = 'vpop vp-modern'; p.setAttribute('role', 'dialog'); p.setAttribute('aria-label', dn(n));
   if (themeOf(u)) { p.classList.add('themed'); p.style.cssText = themeVars(u); }
   if (u.sp) p.classList.add('is-spark');
-  const hasB = !!badgeChips(u, 22) || !!u.sp, act = !inVc && actCards(u), dshort = t => new Date(t).toLocaleDateString('tr-TR', { day: 'numeric', month: 'short', year: 'numeric' });
+  const hasB = !!badgeChips(u, 22) || (!!u.sp && !u.sd), act = !inVc && actCards(u), dshort = t => new Date(t).toLocaleDateString('tr-TR', { day: 'numeric', month: 'short', year: 'numeric' });
   const stTxt = online ? stLabel(n) : 'Çevrimdışı';
   const vWhere = inVc ? null : (() => { for (const sv of S.servers) for (const c of sv.channels) if (voiceLike(c.type) && (S.voice?.[c.id] || []).includes(n)) return { s: sv, c }; return null; })();
   const sc = S.social, isFr = sc.friends.includes(n), isOut = sc.reqOut.includes(n), isIn = sc.reqIn.includes(n);
@@ -18954,7 +18980,8 @@ function usersChanged() {
 
 }
 socket.on('toast', t => { // 2027 hediyesi webde üst şeritle haber verilir (telefon uygulamasında yazı); şerit açılamazsa (güncelleme şeridi açık) yine yazı
-  const h = /^🎁 Yılbaşı 2027/.test(t) ? 'c' : /^🎆 Yeni rozet: Gece/.test(t) ? 'r' : null;
+  const h = /^🎁 Yılbaşı 2027/.test(t) ? 'c' : /^🎆 Yeni rozet: Gece/.test(t) ? 'r' : /^🎁 Yeni yıl hediyelerin/.test(t) ? 'y' : null;
+  if (h === 'y') { setTimeout(() => { if (hdTur && hdTur !== 'y') hdTemizle(); hdSerit(); }, ybSimdi() - YB27_GECE < 6e4 ? 22e3 : 2500); return; } // tam gece yarısı önce kar ve kutlama, hediyeler biraz sonra
   if (h && (!S.me || hdTur || hdSerit(h))) return; // giriş bitmediyse girişten sonraki hdSerit, diğer hediye açıksa kapanınca sıradaki gösterir
   toast(t);
 });
@@ -22508,7 +22535,13 @@ function wrSeritKapat(goster) {
 // her girişte çıkar (5 Ocak'a kadar). Öncelik: güncelleme > hediye > Kanka Yılı.
 let hdTur = null;
 const hdKey = t => `kanka-hd27-${t}-${S.me}`;
+const YB27_GECE = Date.parse('2027-01-01T00:00:00+03:00'), YB27_GUN = Date.parse('2027-01-02T00:00:00+03:00'), YB27_SP = Date.parse('2027-01-04T00:00:00+03:00');
+const ybSimdi = () => Date.now() + (S.ybFark || 0); // sunucu saatiyle (bilgisayarın saati yanlışsa da doğru)
+const yb2Kat = () => { const t = ybSimdi(); return t >= YB27_GECE && t < YB27_GUN; }, ybDavet = () => ybSimdi() < YB27_SON ? 100 : 50;
+function ybDurumAl(d) { if (!d) return; S.ybFark = d.t - Date.now(); S.ybIlk = d.ilk || null; }
+socket.on('ybDurum', d => { ybDurumAl(d); setTimeout(() => { if (S.me) applyTheme(); }, 4000); if ($('#modal-box .ybh')) ybHediyeler(); }); // Spark denemesi açılınca/bitince tema tazelenir
 function hdSira() { // gösterilecek hediye (yoksa null)
+  if (S.me && ybSimdi() >= YB27_GECE && ybSimdi() < YB27_SON) return store.get(hdKey('y')) ? null : 'y'; // yeni yılda tek şerit: bütün hediyeler
   if (!S.me || Date.now() >= YB27_SON) return null; const u = S.users[S.me] || {};
   if (u.ybCer && u.frame !== 'yilbasi2027' && !store.get(hdKey('c'))) return 'c';
   return (u.badges || []).includes('yb27') && !store.get(hdKey('r')) ? 'r' : null;
@@ -22516,16 +22549,35 @@ function hdSira() { // gösterilecek hediye (yoksa null)
 function hdSerit(t = hdSira()) {
   if (!t || updKind || hdTur || devirGizli) return false;
   if (wrSeritYil) { wrSeritYil = null; $('#updbar').classList.remove('wr'); } // Kanka Yılı şeridi hediye alınınca geri gelir
-  hdTur = t; const ui = $('#updbar .ui'); ubSimge ??= ui.innerHTML; ui.textContent = t === 'c' ? '🎁' : '🎆';
-  $('#upd-t').textContent = t === 'c' ? 'Kanka, yılbaşı hediyen geldi' : 'Gece Yarısı 2027 rozeti senin';
-  $('#upd-s').textContent = t === 'c' ? 'Yılbaşı 2027 çerçevesi seni bekliyor' : 'Bir daha verilmeyecek';
-  $('#upd-go').textContent = t === 'c' ? 'Hediyeni al' : 'Rozetimi göster'; $('#upd-go').disabled = false;
+  hdTur = t; const ui = $('#updbar .ui'); ubSimge ??= ui.innerHTML; ui.textContent = t === 'r' ? '🎆' : '🎁';
+  $('#upd-t').textContent = t === 'y' ? 'Yeni yıl hediyelerin geldi' : t === 'c' ? 'Kanka, yılbaşı hediyen geldi' : 'Gece Yarısı 2027 rozeti senin';
+  $('#upd-s').textContent = t === 'y' ? (yb2Kat() ? 'Bugün 2 kat XP, havai fişek efekti ve dahası' : 'Çerçeve, 2 kat davet ödülü ve dahası') : t === 'c' ? 'Yılbaşı 2027 çerçevesi seni bekliyor' : 'Bir daha verilmeyecek';
+  $('#upd-go').textContent = t === 'y' ? 'Hediyelerimi aç' : t === 'c' ? 'Hediyeni al' : 'Rozetimi göster'; $('#upd-go').disabled = false;
   $('#updbar').classList.add('hd', 'on'); document.body.classList.add('has-ub'); ubYerlestir(); return true;
 }
 function hdTemizle() { hdTur = null; $('#updbar').classList.remove('hd'); if (ubSimge) $('#updbar .ui').innerHTML = ubSimge; }
 function hdKapat(ac) {
   const t = hdTur; hdTemizle(); store.set(hdKey(t), '1'); $('#updbar').classList.remove('on'); document.body.classList.remove('has-ub', 'ub-yan');
-  if (ac) hdPencere(t); else setTimeout(() => hdSerit() || wrNudge(), 1500);
+  if (ac) t === 'y' ? ybHediyeler() : hdPencere(t); else setTimeout(() => hdSerit() || wrNudge(), 1500);
+}
+// Yeni yıl hediyeleri penceresi (1-4 Ocak): hepsi tek listede, takılabilenler tek dokunuşla takılır
+function ybHediyeler() {
+  const u = S.users[S.me] || {}, t = ybSimdi(), hq = S.servers.find(x => x.id === 's1');
+  const st = (im, ad, alt, dug) => `<div class="yb-r"><span class="yb-i">${im}</span><span class="yb-t"><b>${ad}</b><small>${alt}</small></span>${dug || ''}</div>`;
+  const tak = (alan, v, takili) => takili ? '<em>Takılı ✓</em>' : `<button type="button" class="primary" data-ybtak="${alan}:${v}">Tak</button>`;
+  const L = [st('⚡', '2 kat XP', t < YB27_GUN ? 'Bu gece yarısına kadar sohbet, ses, görev, seri ve Arena XP\'n ikiye katlanır' : '1 Ocak boyunca açıktı', t < YB27_GUN ? '<em class="on">Açık</em>' : '<em>Bitti</em>')];
+  if (u.ybFx) L.push(st('🎆', 'Havai fişek profil efekti', 'Profiline bakan havai fişekleri görür. Kalıcı', tak('effect', 'havaifisek', u.effect === 'havaifisek')));
+  if (!SPARK_HIDE && t < YB27_SP) L.push(st(zapSvg, 'Kanka Spark, 3 gün', 'Renkli yazı, yazı tipi ve temalar 4 Ocak\'a girene kadar açık. Ücretsiz, aboneliğe dönüşmez', '<button type="button" data-ybgit="spark">Dene</button>'));
+  L.push(st('💌', 'Davet ödülü 2 kat', '4 Ocak gece yarısına kadar davetinle gelen kankan Seviye 5 olunca 100 XP', hq ? '<button type="button" data-ybgit="davet">Davet et</button>' : ''));
+  if (u.ybCer) L.push(st('🎁', 'Yılbaşı 2027 çerçevesi', 'Kalıcı, istediğin zaman tak çıkar', tak('frame', 'yilbasi2027', u.frame === 'yilbasi2027')));
+  if ((u.badges || []).includes('yb27')) L.push(st(medal('yb27', 34), 'Gece Yarısı 2027 rozeti', '2027\'ye girerken Kanka\'daydın', '<em>Sende ✓</em>'));
+  L.push(st(medal('ilk27', 34), 'Yılın İlk Mesajı', S.ybIlk ? (S.ybIlk === S.me ? 'Sen kaptın! Bu rozetten sadece bir tane var' : `Rozeti kapan: ${esc(dn(S.ybIlk))}`) : 'Kanka HQ\'da yılın ilk mesajını yazan kapar'));
+  modal(`<div class="ybh"><div class="ybh-h"><span>🎁</span><div><h3>Yeni yıl hediyelerin</h3><p>Mutlu yıllar kanka! Hepsi ücretsiz.</p></div></div><div class="yb-l">${L.join('')}</div><div class="rowb"><button type="button" class="primary" id="ybh-ok">Tamam</button></div></div>`);
+  for (const k of ['y', 'c', 'r']) store.set(hdKey(k), '1');
+  $('#ybh-ok').onclick = () => { closeModal(); setTimeout(wrNudge, 2500); };
+  $('#modal-box').querySelectorAll('[data-ybtak]').forEach(b => b.onclick = () => { const [alan, v] = b.dataset.ybtak.split(':'); b.disabled = true;
+    socket.emit('updateProfile', { [alan]: v }, r => { if (r?.error) { b.disabled = false; return toast(r.error); } playSound('reward'); b.outerHTML = '<em>Takılı ✓</em>'; }); });
+  $('#modal-box').querySelectorAll('[data-ybgit]').forEach(b => b.onclick = () => { closeModal(); b.dataset.ybgit === 'davet' ? showInvite(hq) : showSettings('look'); });
 }
 function hdPencere(t) {
   const u = S.users[S.me] || {}, c = t === 'c';
@@ -28823,7 +28875,7 @@ function showInvite(s, kod) {
       <div class="inv-bot-t">Veya bir arkadaşına sunucu daveti bağlantısı yolla</div>
       <div class="invbox"><input id="inv" value="${esc(link)}" readonly aria-label="Davet linki"><button type="button" class="inv-cp" id="copy">Kopyala</button></div>
       <div class="inv-sub">
-        <span class="inv-sub-l">Linki açan kişi giriş yapınca sunucuna katılır.${kod ? ` <b class="inv-xp">Bu link sana özel: davetinle Kanka'ya gelen her yeni kanka Seviye 5 olunca +50 XP.</b>` : ''}${!s.public && perm(s, 'manageServer') ? `<button type="button" class="inv-reset" id="inv-reset">Davet bağlantısını yenile.</button>` : ''}</span>
+        <span class="inv-sub-l">Linki açan kişi giriş yapınca sunucuna katılır.${kod ? ` <b class="inv-xp">Bu link sana özel: davetinle Kanka'ya gelen her yeni kanka Seviye 5 olunca +${ybDavet()} XP.</b>` : ''}${!s.public && perm(s, 'manageServer') ? `<button type="button" class="inv-reset" id="inv-reset">Davet bağlantısını yenile.</button>` : ''}</span>
         <span class="inv-sico">${share.map(([k, n, c, u, svg]) => `<a href="${esc(u)}" target="_blank" rel="noopener" data-sh="${k}" title="${n} ile paylaş" style="--c:${c}">${svg}</a>`).join('')}${navigator.share ? `<button type="button" data-sh="native" title="Paylaş" style="--c:var(--accent)">${shareSvg}</button>` : ''}</span>
       </div>
     </div>`, 'invm');
