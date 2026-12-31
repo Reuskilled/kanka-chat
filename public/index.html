@@ -2195,9 +2195,68 @@
   @media (max-width: 760px) { body.has-ab #appbar .ab-more { display: none; } }
   body.has-ub #updbar.wr { background: linear-gradient(90deg, var(--card), color-mix(in srgb, #b07cff 22%, var(--card)) 35%, color-mix(in srgb, #ff6b9a 18%, var(--card)) 65%, var(--card)); border-color: color-mix(in srgb, #b07cff 45%, transparent); }
   #updbar.wr .ui, #updbar.wr .go { background: linear-gradient(135deg, #b07cff, #ff6b9a); } #updbar.wr .ui .ic, #updbar.wr .go { color: #fff; } #updbar.wr .ui .ic { fill: currentColor; stroke: none; }
-  /* Yılbaşı 2027 hediye şeridi (hdSerit): güncelleme şeridinin yeşil-altın hâli */
-  body.has-ub #updbar.hd { background: linear-gradient(90deg, var(--card), color-mix(in srgb, #3ddc84 24%, var(--card)) 35%, color-mix(in srgb, #ffd34d 20%, var(--card)) 65%, var(--card)); border-color: color-mix(in srgb, #ffd34d 50%, transparent); }
-  #updbar.hd .ui, #updbar.hd .go { background: linear-gradient(135deg, #ffd34d, #d4ff00); color: #14180a; } #updbar.hd .ui { font-size: 14px; line-height: 1; }
+  /* 2027 hediye şeridi: yalnızca .hd durumunu boyar; güncelleme ve Kanka Yılı şeritleri değişmez. */
+  #updbar .hd-year { display: none; }
+  body.has-ub #updbar.hd {
+    overflow: hidden;
+    isolation: isolate;
+    color: #f4f6e7;
+    background:
+      radial-gradient(ellipse 32% 300% at 17% 50%, rgba(212,255,0,.13), transparent 85%),
+      radial-gradient(ellipse 27% 280% at 83% 45%, rgba(246,200,74,.1), transparent 88%),
+      linear-gradient(94deg, #0a140f 0%, #102016 48%, #17170f 100%);
+    border-color: rgba(212,255,0,.36);
+    box-shadow: inset 0 1px rgba(244,255,186,.12), 0 7px 24px rgba(0,0,0,.17);
+    gap: 9px;
+  }
+  #updbar.hd::before {
+    content: ''; pointer-events: none; position: absolute; inset: 0 auto 0 -190px;
+    width: 180px; background: linear-gradient(90deg, transparent, rgba(255,255,210,.055), transparent);
+    transform: skewX(-22deg); animation: hdSweep 9s ease-in-out infinite;
+  }
+  @keyframes hdSweep { 0%, 15% { left: -190px; } 35%, 100% { left: calc(100% + 190px); } }
+  #updbar.hd .ui {
+    width: 28px; height: 28px; border-radius: 9px; overflow: visible;
+    background: radial-gradient(circle at 30% 18%, #31432b, #101e13 65%);
+    border: 1px solid rgba(212,255,0,.36);
+    box-shadow: 0 0 15px rgba(212,255,0,.12), inset 0 1px rgba(255,255,255,.1);
+    color: #d4ff00;
+  }
+  #updbar.hd .ui svg { width: 22px; height: 22px; }
+  #updbar.hd .ui img { display: block; width: 28px; height: 28px; object-fit: contain; filter: drop-shadow(0 1px 3px rgba(0,0,0,.32)); }
+  #updbar.hd .hd-year {
+    display: inline-flex; align-items: center; flex: none; gap: 5px;
+    height: 22px; padding: 0 9px; border-radius: 6px;
+    border: 1px solid rgba(236,210,104,.38);
+    background: linear-gradient(100deg, rgba(246,205,79,.14), rgba(212,255,0,.08));
+    color: #f2db88; letter-spacing: 1px; font-size: 9px; font-weight: 900;
+  }
+  #updbar.hd .hd-year::before { content: '✦'; color: #d4ff00; font-size: 10px; }
+  #updbar.hd .ub-t { display: flex; align-items: center; gap: 0; flex: 0 1 auto; color: #c3cfb9; }
+  #updbar.hd .ub-t b { display: block; overflow: hidden; text-overflow: ellipsis; color: #fcfff1; font-weight: 850; letter-spacing: -.15px; }
+  #updbar.hd .ub-t small { color: #b5c3ac; }
+  #updbar.hd .ub-t small:not(:empty)::before { content: '  ·  '; color: #94a985; }
+  #updbar.hd .go {
+    height: 29px; padding: 0 14px; border-radius: 8px;
+    background: linear-gradient(135deg, #e2ff6b 0%, #d4ff00 70%, #b5f000 100%);
+    color: #14200a; font-size: 12px; font-weight: 900;
+    border: 1px solid rgba(232,255,146,.8);
+    box-shadow: 0 3px 14px rgba(212,255,0,.18);
+  }
+  #updbar.hd .go::after { content: ' ›'; font-size: 17px; line-height: 0; vertical-align: -.5px; }
+  #updbar.hd .go:hover { filter: brightness(1.09); box-shadow: 0 4px 17px rgba(212,255,0,.28); }
+  #updbar.hd .later { color: #9ba993; }
+  #updbar.hd .later:hover { color: #fff; background: rgba(212,255,0,.12); }
+  @media (max-width: 1080px) { #updbar.hd .hd-year { display: none; } }
+  @media (max-width: 760px) {
+    body.has-ub #updbar.hd { gap: 8px; }
+    #updbar.hd .ui { width: 26px; height: 26px; }
+    #updbar.hd .ui img { width: 26px; height: 26px; }
+    #updbar.hd .ub-t { flex: 1 1 auto; }
+    #updbar.hd .ub-t b { font-size: 12px; }
+    #updbar.hd .go { height: 27px; padding: 0 10px; font-size: 11.5px; }
+  }
+  @media (prefers-reduced-motion: reduce) { #updbar.hd::before { animation: none; display: none; } }
   .hd-kutu { text-align: center; padding: 6px 4px 0; } .hd-kutu .hd-g { display: grid; place-items: center; min-height: 176px; margin: 2px 0 8px; background: radial-gradient(circle at 50% 50%, rgba(212,255,0,.16), transparent 62%); }
   .hd-kutu h3 { font-size: 20px; margin: 0 0 6px; } .hd-kutu p { color: var(--muted); margin: 0 auto 4px; max-width: 340px; } .hd-kutu .rowb { justify-content: center; }
   #updbar .ui { width: 24px; height: 24px; border-radius: 7px; background: var(--mine); display: grid; place-items: center; flex: none; }
@@ -8868,7 +8927,7 @@ body.light .vpop.vp-modern.themed.has-catfx .okv-tx small { color: #c9b2ff; }
 
 <div id="modal"><div class="box" id="modal-box"></div></div>
 <div id="toasts"></div>
-<div id="updbar" role="status"><span class="ui"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 4v7h-7"/></svg></span><span class="ub-t"><b id="upd-t"></b><small id="upd-s"></small></span><button class="go" id="upd-go"></button><button class="later" id="upd-later" title="Sonra" aria-label="Sonra"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
+<div id="updbar" role="status"><span class="ui"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 4v7h-7"/></svg></span><span class="hd-year" aria-hidden="true">2027 ÖZEL</span><span class="ub-t"><b id="upd-t"></b><small id="upd-s"></small></span><button class="go" id="upd-go"></button><button class="later" id="upd-later" title="Sonra" aria-label="Sonra"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
 <div id="viewer"><button type="button" class="vw-b vw-x" aria-label="Kapat" title="Kapat (Esc)"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button><button type="button" class="vw-b vw-nav vw-prev" aria-label="Önceki görsel" title="Önceki (←)"><svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg></button><img alt=""><button type="button" class="vw-b vw-nav vw-next" aria-label="Sonraki görsel" title="Sonraki (→)"><svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5l7 7-7 7"/></svg></button><div class="vw-cnt"></div><div class="vw-tools"><a class="vw-b vw-t" id="vw-open" target="_blank" rel="noopener" aria-label="Orijinal boyutta aç" title="Orijinal boyutta aç"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 4h6v6M20 4l-8 8M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/></svg></a><a class="vw-b vw-t" id="vw-dl" role="button" tabindex="0" aria-label="İndir" title="İndir"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg></a></div></div>
 
 <script src="/emoji/v17/kanka-emoji.js"></script>
@@ -22516,7 +22575,10 @@ function hdSira() { // gösterilecek hediye (yoksa null)
 function hdSerit(t = hdSira()) {
   if (!t || updKind || hdTur || devirGizli) return false;
   if (wrSeritYil) { wrSeritYil = null; $('#updbar').classList.remove('wr'); } // Kanka Yılı şeridi hediye alınınca geri gelir
-  hdTur = t; const ui = $('#updbar .ui'); ubSimge ??= ui.innerHTML; ui.textContent = t === 'c' ? '🎁' : '🎆';
+  hdTur = t; const ui = $('#updbar .ui'); ubSimge ??= ui.innerHTML;
+  ui.innerHTML = t === 'c'
+    ? '<svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M4 10h16v11H4z" fill="#efffc9" stroke="#d4ff00" stroke-width="1.25" stroke-linejoin="round"/><path d="M3 7h18v4H3z" fill="#d4ff00"/><path d="M12 7v14" stroke="#24360f" stroke-width="1.8"/><path d="M12 7C5.5 7 6 2.5 8.8 2.5 11.3 2.5 12 7Zm0 0c6.5 0 6-4.5 3.2-4.5C12.7 2.5 12 7Z" fill="#f8e38b" stroke="#d4ff00" stroke-width="1.2"/></svg>'
+    : '<img src="/avatar/2027-rozet.png" width="28" height="28" alt="" aria-hidden="true">';
   $('#upd-t').textContent = t === 'c' ? 'Kanka, yılbaşı hediyen geldi' : 'Gece Yarısı 2027 rozeti senin';
   $('#upd-s').textContent = t === 'c' ? 'Yılbaşı 2027 çerçevesi seni bekliyor' : 'Bir daha verilmeyecek';
   $('#upd-go').textContent = t === 'c' ? 'Hediyeni al' : 'Rozetimi göster'; $('#upd-go').disabled = false;
